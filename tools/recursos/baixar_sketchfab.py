@@ -45,13 +45,16 @@ for nome, uid in MODELOS.items():
 	if lic not in LICENCAS_OK:
 		print(nome, "pulado: licença", lic)
 		continue
+	etapa = "pedir o link"
 	try:
 		links = json.loads(api("https://api.sketchfab.com/v3/models/%s/download" % uid, autenticar=True))
+		etapa = "baixar o arquivo"
 		dados = api(links["gltf"]["url"])
 		pasta = os.path.join("trabalho", "sketchfab", nome)
 		zipfile.ZipFile(io.BytesIO(dados)).extractall(pasta)
 		creditos.append("| %s | %s | %s | %s |" % (info["name"], info["user"]["username"], lic, info["viewerUrl"]))
 		print(nome, "baixado (%d KB)" % (len(dados) // 1024))
 	except Exception as e:
-		print(nome, "erro ao baixar:", type(e).__name__)
+		# só o código HTTP (nunca a chave nem o link temporário)
+		print(nome, "erro ao baixar (%s):" % etapa, type(e).__name__, getattr(e, "code", ""))
 open(os.path.join("trabalho", "sketchfab_creditos.md"), "w").write("| Modelo | Autor | Licença | Link |\n|---|---|---|---|\n" + "\n".join(creditos) + "\n")
