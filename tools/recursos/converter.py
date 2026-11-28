@@ -187,6 +187,115 @@ def arvore(nome):
 	shutil.copy(imagens[0], os.path.join(PREVIAS, "arvore_" + nome + ".png"))
 
 
+# ---------------- árvores de perto (D-111) ----------------
+def _eh_folha(o):
+	for slot in o.material_slots:
+		m = slot.material
+		if m is None:
+			continue
+		n = m.name.lower()
+		if any(k in n for k in ("leaf", "leaves", "foliage", "folha", "twig")):
+			return True
+		if m.use_nodes:
+			b = next((x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None)
+			if b is not None and b.inputs["Alpha"].is_linked:
+				return True
+	return False
+
+
+def arvore_perto(nome):
+	"""Tronco de verdade (reduzido) + copa em cartões de 8 lados (512 px cada).
+	Grava <nome>_tronco.glb, <nome>_copa.png (4x2 vistas) e as medidas em
+	arvores_perto.json (eixos do Godot: y para cima)."""
+	limpar()
+	pasta = os.path.join(T, "polyhaven", nome)
+	bpy.ops.import_scene.gltf(filepath=os.path.join(pasta, nome + ".gltf"))
+	malhas = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+	# tira os pais e aplica as transformações (tudo em coordenadas do mundo)
+	bpy.ops.object.select_all(action="DESELECT")
+	for o in malhas:
+		o.select_set(True)
+	bpy.context.view_layer.objects.active = malhas[0]
+	bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+	bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+	folhas = [o for o in malhas if _eh_folha(o)]
+	tronco = [o for o in malhas if o not in folhas]
+	info = {"folhas_obj": [o.name for o in folhas], "tronco_obj": [o.name for o in tronco]}
+	# pé do tronco (mais baixo) — referência de tudo
+	mn, mx = caixa()
+	base = Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
+	if tronco:
+		pts = [o.matrix_world @ v.co for o in tronco for v in o.data.vertices]
+		baixos = [p for p in pts if p.z < mn.z + 0.15 * (mx.z - mn.z)]
+		if baixos:
+			base = Vector((sum(p.x for p in baixos) / len(baixos), sum(p.y for p in baixos) / len(baixos), mn.z))
+		# junta, reduz e exporta o tronco
+		bpy.ops.object.select_all(action="DESELECT")
+		for o in tronco:
+			o.select_set(True)
+		bpy.context.view_layer.objects.active = tronco[0]
+		if len(tronco) > 1:
+			bpy.ops.object.join()
+		tr = bpy.context.view_layer.objects.active
+		n = sum(len(p.vertices) - 2 for p in tr.data.polygons)
+		alvo = 2500
+		if n > alvo:
+			mod = tr.modifiers.new("reduz", "DECIMATE")
+			mod.ratio = alvo / n
+			bpy.ops.object.modifier_apply(modifier=mod.name)
+		for img in bpy.data.images:
+			if img.size[0] > 512:
+				img.scale(512, 512)
+		tr.location -= base
+		bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+		saida = os.path.join(SAIDA, "vegetacao", nome + "_tronco.glb")
+		bpy.ops.export_scene.gltf(filepath=saida, export_format="GLB", use_selection=True, export_image_format="JPEG", export_jpeg_quality=85, export_yup=True)
+		info["tronco_triangulos"] = sum(len(p.vertices) - 2 for p in tr.data.polygons)
+		info["tronco_mb"] = round(os.path.getsize(saida) / 1e6, 2)
+		bpy.data.objects.remove(tr)
+		for o in folhas:
+			o.location -= base
+	else:
+		for o in folhas:
+			o.location -= base
+	bpy.context.view_layer.update()
+	# copa: 8 vistas de 512 px, fundo transparente
+	fmn, fmx = caixa()
+	centro = (fmn + fmx) / 2
+	lado = max(fmx.x - fmn.x, fmx.y - fmn.y, fmx.z - fmn.z) * 1.05
+	vistas = []
+	for k in range(8):
+		a = math.radians(k * 45.0)
+		f = os.path.join(PREVIAS, "_copa_%s_%d.png" % (nome, k))
+		render(f, frente=Vector((math.sin(a), -math.cos(a), 0.0)), tam=(512, 512), transparente=True, orto=True, amostras=32)
+		vistas.append(f)
+	atlas = bpy.data.images.new("copa", 2048, 1024, alpha=True)
+	px = [0.0] * (2048 * 1024 * 4)
+	for k, f in enumerate(vistas):
+		im = bpy.data.images.load(f)
+		p = list(im.pixels)
+		col, lin = k % 4, 1 - k // 4   # vista 0 na linha de cima da imagem
+		for y in range(512):
+			o = ((lin * 512 + y) * 2048 + col * 512) * 4
+			px[o:o + 512 * 4] = p[y * 512 * 4:(y + 1) * 512 * 4]
+	atlas.pixels = px
+	saida = os.path.join(SAIDA, "vegetacao", nome + "_copa.png")
+	atlas.filepath_raw = saida
+	atlas.file_format = "PNG"
+	atlas.save()
+	shutil.copy(vistas[0], os.path.join(PREVIAS, "copa_" + nome + ".png"))
+	# Blender (x, y, z) -> Godot (x, z, -y); o render ortográfico enquadra o
+	# centro da caixa das folhas num quadrado de "lado"
+	info.update({"altura": round(fmx.z, 3), "lado": round(lado, 3),
+		"centro": [round(centro.x, 3), round(centro.z, 3), round(-centro.y, 3)],
+		"copa_mb": round(os.path.getsize(saida) / 1e6, 2)})
+	medidas[nome] = info
+	relatorio.append(dict({"tipo": "arvore_perto", "nome": nome}, **info))
+
+
+medidas = {}
+
+
 # ---------------- coqueiros ----------------
 def coqueiros():
 	cand = [f for f in glob.glob(os.path.join(T, "coqueiros", "**", "*"), recursive=True) if f.lower().endswith((".fbx", ".obj", ".dae", ".blend"))]
@@ -276,11 +385,14 @@ if os.path.exists(os.path.join(T, "sketchfab_creditos.md")):
 	shutil.copy(os.path.join(T, "sketchfab_creditos.md"), os.path.join(SAIDA, "sketchfab", "CREDITOS.md"))
 
 for etapa, args in [(personagem, n) for n in ["Male_Adult_01", "Male_Adult_17", "Male_Adult_04", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11", "Male_Adult_20"]] + \
-		[(arvore, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + [(coqueiros, None)]:
+		[(arvore, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + \
+		[(arvore_perto, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + [(coqueiros, None)]:
 	try:
 		etapa(args) if args is not None else etapa()
 	except Exception as e:
 		import traceback
 		relatorio.append({"erro": str(e), "etapa": etapa.__name__, "args": args, "trace": traceback.format_exc()[-1500:]})
 json.dump(relatorio, open(os.path.join(PREVIAS, "relatorio.json"), "w"), indent=1, ensure_ascii=False)
+if medidas:
+	json.dump(medidas, open(os.path.join(SAIDA, "vegetacao", "arvores_perto.json"), "w"), indent=1, ensure_ascii=False)
 print(json.dumps(relatorio, indent=1, ensure_ascii=False))
