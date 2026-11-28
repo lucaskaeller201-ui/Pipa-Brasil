@@ -503,8 +503,14 @@ func _process(delta: float) -> void:
 		modo.world.combat.links.append({"avoada": av_g, "catcher": eu_g, "chain": av_g.line if av_g.line != null else eu_g.line, "idx": 1, "cchain": eu_g.line, "m": 1.0, "captured": false, "forca": 1.0})
 		_guardar_arg = 2
 	elif _guardar_arg == 2 and modo.world.time > 3.0:
-		modo._recolher()
+		# a aparada chega na mão com a sua pipa ainda no alto (D-107)
+		for l_g in modo.world.combat.links:
+			if l_g["catcher"] == modo.you():
+				l_g["m"] = (l_g["cchain"] as ParticleChain).rest_total()
 		_guardar_arg = 3
+	elif _guardar_arg == 3 and modo.world.time > 11.0:
+		modo._recolher()   # e depois a sua, tirando do alto
+		_guardar_arg = 4
 	if _largada_arg and _lanc_fase == 0 and modo.you_on_hand and modo.world.time > 1.0:
 		_colocar_no_alto_animado()   # captura: coloca no alto sozinho
 	var tq := Time.get_ticks_usec()
