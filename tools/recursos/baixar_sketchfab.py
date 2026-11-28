@@ -13,7 +13,7 @@ import os
 import urllib.request
 import zipfile
 
-TOKEN = os.environ.get("SKETCHFAB_API_TOKEN", "")
+TOKEN = os.environ.get("SKETCHFAB_API_TOKEN", "").strip().strip("\"'")
 MODELOS = {
 	"maos_a": "cbefd9fe847541dd8192e3281adf1bce",          # Hands model rigged — nikita887H — CC BY
 	"casa_favela_1": "b9797c38e4e645b39f0cda8c05bebd5f",   # Favela brasileira — iagoDev — CC BY
@@ -38,6 +38,8 @@ def api(url, autenticar=False):
 if not TOKEN:
 	print("Sem chave: nada a fazer.")
 	raise SystemExit(0)
+# formato da chave (sem mostrar a chave): 32 letras/números esperados
+print("chave: %d caracteres, só letras e números: %s" % (len(TOKEN), TOKEN.isalnum()))
 creditos = []
 for nome, uid in MODELOS.items():
 	info = json.loads(api("https://api.sketchfab.com/v3/models/" + uid))
