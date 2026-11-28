@@ -58,35 +58,5 @@
    0.783
   ],
   "copa_mb": 2.76
- },
- "jacaranda_tree": {
-  "folhas_obj": [
-   "jacaranda_tree_LOD0"
-  ],
-  "tronco_obj": [
-   "jacaranda_tree_LOD0.001",
-   "jacaranda_tree_LOD0.002"
-  ],
-  "materiais": {
-   "jacaranda_tree_LOD0": [
-    "jacaranda_tree_leaves"
-   ],
-   "jacaranda_tree_LOD0.001": [
-    "jacaranda_tree_branches"
-   ],
-   "jacaranda_tree_LOD0.002": [
-    "jacaranda_tree_trunk"
-   ]
-  },
-  "tronco_triangulos": 38181,
-  "tronco_mb": 4.52,
-  "altura": 19.469,
-  "lado": 25.638,
-  "centro": [
-   0.186,
-   10.859,
-   -0.189
-  ],
-  "copa_mb": 2.7
  }
 }

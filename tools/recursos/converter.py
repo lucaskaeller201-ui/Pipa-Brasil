@@ -180,15 +180,17 @@ def bone_feito_na_cabeca():
 	if len(pts) < 50:
 		return None
 	zmax = max(p.z for p in pts)
-	faixa = [p for p in pts if zmax - 0.11 < p.z < zmax - 0.05]
+	# a borda do boné fica ~11 cm abaixo do alto da cabeça (acima das orelhas);
+	# a largura é medida nessa altura, para a borda encostar no cabelo
+	faixa = [p for p in pts if zmax - 0.12 < p.z < zmax - 0.09]
 	if len(faixa) < 10:
-		faixa = [p for p in pts if p.z > zmax - 0.12]
+		faixa = [p for p in pts if p.z > zmax - 0.13]
 	cx = sum(p.x for p in faixa) / len(faixa)
 	cy = sum(p.y for p in faixa) / len(faixa)
-	rx = max(abs(p.x - cx) for p in faixa) * 1.06 + 0.006
-	ry = max(abs(p.y - cy) for p in faixa) * 1.06 + 0.006
-	base_z = zmax - 0.085
-	altura = zmax - base_z + 0.012
+	rx = max(abs(p.x - cx) for p in faixa) * 1.03 + 0.004
+	ry = max(abs(p.y - cy) for p in faixa) * 1.03 + 0.004
+	base_z = zmax - 0.105
+	altura = zmax - base_z + 0.008
 	bm = bmesh.new()
 	bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
 	bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -1e-4], context="VERTS")
@@ -490,7 +492,7 @@ if os.path.exists(os.path.join(T, "sketchfab_creditos.md")):
 
 for etapa, args in [(personagem, n) for n in ["Male_Adult_01", "Male_Adult_17", "Male_Adult_04", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11", "Male_Adult_20"]] + \
 		[(arvore, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + \
-		[(arvore_perto, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + [(coqueiros, None), (texturas_arm, None)]:
+		[(arvore_perto, n) for n in ["island_tree_01", "tree_small_02"]] + [(coqueiros, None), (texturas_arm, None)]:
 	try:
 		etapa(args) if args is not None else etapa()
 	except Exception as e:
