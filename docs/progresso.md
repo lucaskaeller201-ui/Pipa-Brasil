@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-28 (versão 0.33.5: toque duplo vira para o lado tocado — D-108).
+Atualizado em 2026-11-28 (versão 0.33.6: toque duplo para os dois lados — D-109).
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)
 

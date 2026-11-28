@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.33.6 — 2026-11-28
+
+- Corrigido: o toque duplo ia sempre para a esquerda (o jogo via o bico espelhado). Agora vira para o lado tocado, dos dois lados.
+
 ## 0.33.5 — 2026-11-28
 
 - Toque duplo vira o bico para o lado da tela em que você tocou (esquerda ou direita); de um lado para o outro, passa por cima sem afundar.

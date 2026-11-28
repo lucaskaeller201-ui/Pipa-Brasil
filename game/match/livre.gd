@@ -91,6 +91,7 @@ var _puxoes := 0
 var _olhar_yaw := 0.0     ## D-077: graus, para onde a câmera olha com a pipa na mão
 var _olhar_pitch := 18.0  ## graus acima do horizonte                # D-070: quantos puxões (segurar a tela) o jogador deu
 var _dir_volta := 0.0           # sentido em que os toques duplos estão virando
+var _dir_volta_tela := 0.0      # D-109: o mesmo, na tela (+1 = horário)
 var _sentido_antes := 1.0       # lado do bico antes do último toque simples
 var _penultimo_toque := -99.0   # instante do toque antes do último (s)
 const BICO_DE_LADO_DEG := 20.0  ## o duplo só vira a pipa com o bico já para o lado (D-059)
@@ -1035,7 +1036,7 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 
 
 ## Tenteio pelo toque (D-041).
-## D-108: para que lado o toque duplo vira (+1 = horário na tela, ↻). O bico
+## D-108: para que lado o toque duplo vira NA TELA (+1 = horário, ↻). O bico
 ## vai para o LADO DA TELA em que você tocou: tocou na esquerda, o bico vai
 ## para a esquerda pelo caminho mais curto (de um lado para o outro, passa por
 ## cima, sem afundar). Já apontando para esse lado, outro duplo continua
@@ -1049,6 +1050,20 @@ static func sentido_duplo(bico_tela: float, lado_toque: float, sentido_anterior:
 	if absf(delta) > 157.5:
 		return -signf(bico_tela) if absf(bico_tela) > 1.0 else lado
 	return signf(delta)
+
+
+## D-109: o ângulo do bico da física é medido em volta da linha, com o eixo
+## virado para o lado da face da pipa; visto pelo pipeiro (olhando a linha da
+## mão para a pipa), o lado depende de para onde a face está virada. Este
+## sinal converte: tela = -sinal × física, e o comando = sinal × sentido na tela.
+static func sinal_tela(kite: KiteBody) -> float:
+	var nn := kite.rotation * Vector3(0.0, 0.0, 1.0)
+	return 1.0 if nn.dot(kite.line_dir) >= 0.0 else -1.0
+
+
+## Bico (direção do tenteio) em graus na tela: 0 = para cima, + = direita.
+static func bico_na_tela(kite: KiteBody) -> float:
+	return -sinal_tela(kite) * rad_to_deg(kite.direcao_do_bico())
 
 
 func _tentear(lado_toque := 0.0) -> void:
@@ -1066,9 +1081,10 @@ func _tentear(lado_toque := 0.0) -> void:
 			_sentido = _dir_volta
 		var eu_d := modo.you()
 		if lado_toque != 0.0 and eu_d != null and not eu_d.cut:
-			# D-108: vira para o lado da tela tocado
-			var bico_tela := -rad_to_deg(eu_d.kite.direcao_do_bico())
-			_sentido = sentido_duplo(bico_tela, lado_toque, _dir_volta, agora - _duplo_t < VOLTA_SEGUE_S)
+			# D-108/D-109: vira para o lado da tela tocado
+			var na_tela := sentido_duplo(bico_na_tela(eu_d.kite), lado_toque, _dir_volta_tela, agora - _duplo_t < VOLTA_SEGUE_S)
+			_dir_volta_tela = na_tela
+			_sentido = sinal_tela(eu_d.kite) * na_tela
 		_dir_volta = _sentido
 		_duplo_t = agora
 		_desbicar(_sentido, _sentido, 1.0, graus_por_toque)

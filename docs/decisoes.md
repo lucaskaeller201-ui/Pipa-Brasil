@@ -33,6 +33,16 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-109 — Lado do toque duplo como o pipeiro vê (2026-11-28)
+O Lucas (0.33.5): "só está indo para a esquerda e parece que piorou". O
+ângulo do bico da física é medido em volta da linha com o eixo virado para o
+lado da FACE da pipa; na pipa do jogo a face fica do outro lado do que na do
+teste, e o jogo lia o bico espelhado e mandava o giro espelhado. Agora o jogo
+converte com o sinal da face (Livre.sinal_tela: tela = −sinal × física e
+comando = sinal × sentido na tela). O teste novo mede como o pipeiro vê — o
+bico de verdade projetado olhando da mão para a pipa, na pipa do jogo
+(FreeMode) — e testa os dois lados (direita→esquerda e esquerda→direita).
+
 ### D-108 — Toque duplo vira para o lado da tela tocado (2026-11-28)
 O Lucas: com o bico para a direita, dava dois toques para levar para a
 esquerda e a pipa continuava para a direita e afundava; "às vezes dá, às
