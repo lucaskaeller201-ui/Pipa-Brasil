@@ -64,3 +64,14 @@ func test_dar_linha_so_corre_com_a_pipa_puxando() -> void:
 	entrada.haul_speed = 3.0
 	var puxa := Pilot.new()
 	assert_near(puxa.update(h, 0.0, entrada, Vector3(0, 0.5, -1).normalized(), 0.0, 30.0), -3.0 * h, 1e-6, "puxar não muda")
+
+
+## D-108: para que lado o toque duplo vira, pelo lado da tela tocado.
+func test_duplo_vira_para_o_lado_tocado() -> void:
+	assert_eq(Livre.sentido_duplo(0.0, -1.0, 0.0, false), -1.0, "bico em pé, toque à esquerda: anti-horário")
+	assert_eq(Livre.sentido_duplo(0.0, 1.0, 0.0, false), 1.0, "bico em pé, toque à direita: horário")
+	assert_eq(Livre.sentido_duplo(90.0, -1.0, 0.0, false), -1.0, "bico à direita, toque à esquerda: volta por cima")
+	assert_eq(Livre.sentido_duplo(-90.0, 1.0, 0.0, false), 1.0, "bico à esquerda, toque à direita: volta por cima")
+	assert_eq(Livre.sentido_duplo(45.0, -1.0, 0.0, false), -1.0)
+	assert_eq(Livre.sentido_duplo(180.0, -1.0, 0.0, false), 1.0, "bico para baixo, toque à esquerda: vai para a esquerda")
+	assert_eq(Livre.sentido_duplo(-90.0, -1.0, -1.0, true), -1.0, "já à esquerda: continua girando (desce)")

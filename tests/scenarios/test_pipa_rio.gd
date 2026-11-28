@@ -550,3 +550,51 @@ func test_de_lado_tenteando_nao_afunda_nem_roda() -> void:
 	assert_true(com[0] > sem[0], "afunda menos que sem a mira para cima")
 	assert_true(com[1] > 3.0, "vai para o lado (%.1f m)" % com[1])
 	assert_true(com[3] < 150.0, "não roda sozinha: o bico não passa de 150° (%.0f°)" % com[3])
+
+
+## D-108: toque duplo vira para o LADO DA TELA tocado. Bico para a direita e
+## duplos do lado esquerdo: o bico passa por cima e vai para a esquerda (antes
+## continuava para a direita e afundava).
+func test_duplos_do_lado_esquerdo_trazem_o_bico_da_direita_por_cima() -> void:
+	const Livre := preload("res://game/match/livre.gd")
+	var w := _voo()
+	var f: Flyer = w.flyers[0]
+	var sentido := 1.0
+	var dir_volta := 0.0
+	var tela := func() -> float: return -rad_to_deg(f.kite.direcao_do_bico())
+	# 1) dois duplos no sentido horário (+1): o bico vai para a direita
+	for k in 2:
+		_duplo(w, f, -sentido, 1.0)
+	var depois_direita: float = tela.call()
+	# 2) quatro duplos tocando do lado esquerdo da tela
+	var menor := 999.0
+	for k in 4:
+		var s := Livre.sentido_duplo(tela.call(), -1.0, dir_volta, k > 0)
+		dir_volta = s
+		_duplo(w, f, -s, s)
+		menor = minf(menor, absf(tela.call()))
+	var fim: float = tela.call()
+	print("      [duplo do lado tocado] bico à direita %.0f° → depois de 4 duplos à esquerda %.0f° (passou a %.0f° do alto)" % [depois_direita, fim, menor])
+	assert_true(depois_direita > 45.0 and depois_direita < 135.0, "duplos horários põem o bico para a direita (%.0f°)" % depois_direita)
+	assert_true(fim < -45.0 and fim > -135.0, "duplos à esquerda levam o bico para a esquerda (%.0f°)" % fim)
+	assert_true(menor < 30.0, "passou por cima, sem afundar (%.0f° do alto)" % menor)
+	assert_true(w.is_finite_state())
+
+
+## Um toque duplo como na tela: 1º toque (tenteio para um lado), 2º toque
+## anda 45° no sentido escolhido.
+func _duplo(w: SimWorld, f: Flyer, primeiro: float, sentido: float) -> void:
+	f.input.kick_side = primeiro
+	f.input.kick_spin = primeiro
+	f.input.kick_scale = 1.0
+	f.input.kick_base_shift = 0.0
+	f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, w.time)
+	for i in roundi(0.15 / DT):
+		w.step(DT)
+	f.input.kick_side = sentido
+	f.input.kick_spin = sentido
+	f.input.kick_base_shift = 45.0
+	f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, w.time)
+	for i in roundi(0.5 / DT):
+		w.step(DT)
+	f.input.kick_base_shift = 0.0

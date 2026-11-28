@@ -33,6 +33,21 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-108 — Toque duplo vira para o lado da tela tocado (2026-11-28)
+O Lucas: com o bico para a direita, dava dois toques para levar para a
+esquerda e a pipa continuava para a direita e afundava; "às vezes dá, às
+vezes não". Causa: o duplo virava para o lado em que o bico já estava (D-055),
+e esse lado dependia dos toques anteriores — impossível de prever.
+- Agora o lado da TELA decide: duplo do lado esquerdo leva o bico para a
+  esquerda, do lado direito para a direita, 45° por duplo, pelo caminho mais
+  curto. Bico de um lado e duplo do outro: passa por cima (não afunda).
+  Já apontando para o lado tocado, outro duplo continua girando no mesmo
+  sentido (desce e dá a volta, como antes). Toque simples (tenteio) não mudou.
+- A física não mudou: só a escolha do sentido (kick_spin) na tela.
+  KiteBody.direcao_do_bico() é só leitura. Testes: test_puxada_suave
+  (sentido_duplo) e test_pipa_rio (bico à direita + 4 duplos à esquerda =
+  bico à esquerda, passando por cima).
+
 ### D-107 — A aparada também é guardada com as mãos; uma aparada, um aviso (2026-11-28)
 O Lucas (0.33.3): a animação só aparecia ao tirar a sua pipa do alto; a
 aparada ainda sumia. E aparou uma pipa e o aviso "APAROU" saiu 3 vezes.

@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-28 (versão 0.33.4: aparada guardada com as mãos; um aviso por aparada — D-107).
+Atualizado em 2026-11-28 (versão 0.33.5: toque duplo vira para o lado tocado — D-108).
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)
 

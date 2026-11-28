@@ -8,6 +8,8 @@ extends Node3D
 ##   • TOQUE rápido: tenteio — o bico dá um pulo de uns 25°, cada toque para um
 ##     lado; parando, o vento traz o bico de volta para cima. Puxe (deslize
 ##     para baixo) quando o bico apontar para onde quer ir (D-035).
+##   • TOQUE DUPLO: o bico vira 45° para o lado da tela em que você tocou
+##     (esquerda ou direita), pelo caminho mais curto (D-108).
 ##   • LARGADA: com a linha laçada, puxe (pressão) e logo deslize para cima de
 ##     uma vez: a linha corre e serra a do rival com o dobro de força.
 ## No PC: W/↓ puxa, S/↑ dá linha, Espaço desbica, arrastar com o mouse também vale.
@@ -981,7 +983,9 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 	var d: Dictionary = _dedos[indice]
 	_dedos.erase(indice)
 	if agora - float(d["t0"]) < TOQUE_MAX_S and posicao.distance_to(d["ini"]) < TOQUE_MAX_PX:
-		_tentear()
+		# D-108: o lado da tela do toque decide para onde o toque duplo vira
+		var meio := get_viewport().get_visible_rect().size.x * 0.5
+		_tentear(1.0 if posicao.x >= meio else -1.0)
 		_marcar_toque(posicao, _ultimo_duplo)
 
 
@@ -1031,7 +1035,23 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 
 
 ## Tenteio pelo toque (D-041).
-func _tentear() -> void:
+## D-108: para que lado o toque duplo vira (+1 = horário na tela, ↻). O bico
+## vai para o LADO DA TELA em que você tocou: tocou na esquerda, o bico vai
+## para a esquerda pelo caminho mais curto (de um lado para o outro, passa por
+## cima, sem afundar). Já apontando para esse lado, outro duplo continua
+## girando no mesmo sentido (dá para levar para baixo e dar a volta).
+## bico_tela em graus: 0 = para cima, + = para a direita.
+static func sentido_duplo(bico_tela: float, lado_toque: float, sentido_anterior: float, seguindo: bool) -> float:
+	var lado := 1.0 if lado_toque >= 0.0 else -1.0
+	var delta := wrapf(90.0 * lado - bico_tela, -180.0, 180.0)
+	if absf(delta) < 22.5:
+		return sentido_anterior if seguindo and sentido_anterior != 0.0 else lado
+	if absf(delta) > 157.5:
+		return -signf(bico_tela) if absf(bico_tela) > 1.0 else lado
+	return signf(delta)
+
+
+func _tentear(lado_toque := 0.0) -> void:
 	if _lanc_fase > 0:
 		return
 	var agora := Time.get_ticks_msec() / 1000.0
@@ -1044,6 +1064,11 @@ func _tentear() -> void:
 		_sentido = _sentido_antes
 		if agora - _duplo_t < VOLTA_SEGUE_S and _dir_volta != 0.0:
 			_sentido = _dir_volta
+		var eu_d := modo.you()
+		if lado_toque != 0.0 and eu_d != null and not eu_d.cut:
+			# D-108: vira para o lado da tela tocado
+			var bico_tela := -rad_to_deg(eu_d.kite.direcao_do_bico())
+			_sentido = sentido_duplo(bico_tela, lado_toque, _dir_volta, agora - _duplo_t < VOLTA_SEGUE_S)
 		_dir_volta = _sentido
 		_duplo_t = agora
 		_desbicar(_sentido, _sentido, 1.0, graus_por_toque)
@@ -1324,7 +1349,7 @@ func _criar_interface() -> void:
 	_banner.add_theme_constant_override("outline_size", 12)
 	_banner.visible = false
 	_dica = _rotulo(raiz, 20, Color(0.9, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
-	_dica.text = "Deslize ↑ manda linha · ↓ puxa · toque: tenteio · 2 toques: vira · segure 1 s: puxão"
+	_dica.text = "Deslize ↑ manda linha · ↓ puxa · toque: tenteio · 2 toques: vira para o lado tocado · segure 1 s: puxão"
 	_dica.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_dica.offset_left = -420.0
 	_dica.offset_right = 420.0

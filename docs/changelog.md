@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.33.5 — 2026-11-28
+
+- Toque duplo vira o bico para o lado da tela em que você tocou (esquerda ou direita); de um lado para o outro, passa por cima sem afundar.
+
 ## 0.33.4 — 2026-11-28
 
 - A pipa aparada também tem a animação: o pipeiro pega, tira a linha ou a rabiola e põe no canto da laje.
