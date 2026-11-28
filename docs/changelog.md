@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.33.7 — 2026-11-28
+
+- Desbico (toque duplo) de volta exatamente como na 0.33.4, a pedido do Lucas.
+
 ## 0.33.6 — 2026-11-28
 
 - Corrigido: o toque duplo ia sempre para a esquerda (o jogo via o bico espelhado). Agora vira para o lado tocado, dos dois lados.

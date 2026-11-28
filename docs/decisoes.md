@@ -33,6 +33,15 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-110 — Desbico de volta como na 0.33.4 (2026-11-28)
+O Lucas: "o desbico na 0.33.4 estava bem melhor; agora nem afundar eu
+consigo — se não consegue melhorar, volte como estava". Desfeitas a D-108 e
+a D-109 (toque duplo pelo lado da tela): o código do toque, o ajuste de
+leitura do bico e os testes delas voltaram exatamente ao da 0.33.4. O toque
+duplo volta a virar para o lado em que o bico já estava, e duplos seguidos
+continuam no mesmo sentido (D-052, D-055, D-070, D-076). O resto da 0.33.5 e
+da 0.33.6 era só isso; nada mais mudou.
+
 ### D-109 — Lado do toque duplo como o pipeiro vê (2026-11-28)
 O Lucas (0.33.5): "só está indo para a esquerda e parece que piorou". O
 ângulo do bico da física é medido em volta da linha com o eixo virado para o

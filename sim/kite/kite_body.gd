@@ -500,13 +500,6 @@ func d_pull_assist() -> float:
 
 ## Ângulo do bico em relação ao "para cima", no plano da pipa (rad, com sinal:
 ## girar com velocidade positiva em torno da normal diminui este ângulo).
-## D-108: direção do bico (rad, 0 = para cima; negativo = para a direita de
-## quem olha a pipa de frente): a direção em volta da qual o tenteio balança,
-## ou a do bico agora se não está tenteando. Só leitura (para a interface).
-func direcao_do_bico() -> float:
-	return _tenteio_base if _tenteio_ativo else _nose_ang(rotation * Vector3(0.0, 0.0, 1.0))
-
-
 func _nose_ang(nn: Vector3) -> float:
 	# Medido no céu (em torno da linha), não no plano da pipa: assim a pipa
 	# murchar de lado não muda o ângulo do bico (D-042).

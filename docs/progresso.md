@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-28 (versão 0.33.6: toque duplo para os dois lados — D-109).
+Atualizado em 2026-11-28 (versão 0.33.7: desbico de volta como na 0.33.4 — D-110).
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)
 
