@@ -1,0 +1,44 @@
+{
+ "island_tree_01": {
+  "folhas_obj": [
+   "island_tree_01_LOD0"
+  ],
+  "tronco_obj": [],
+  "altura": 5.027,
+  "lado": 5.279,
+  "centro": [
+   0.0,
+   2.514,
+   -0.0
+  ],
+  "copa_mb": 3.42
+ },
+ "tree_small_02": {
+  "folhas_obj": [
+   "tree_small_02_LOD0"
+  ],
+  "tronco_obj": [],
+  "altura": 4.557,
+  "lado": 4.785,
+  "centro": [
+   0.0,
+   2.278,
+   -0.0
+  ],
+  "copa_mb": 2.87
+ },
+ "jacaranda_tree": {
+  "folhas_obj": [
+   "jacaranda_tree_LOD0"
+  ],
+  "tronco_obj": [],
+  "altura": 19.469,
+  "lado": 25.638,
+  "centro": [
+   0.0,
+   9.734,
+   -0.0
+  ],
+  "copa_mb": 2.8
+ }
+}
