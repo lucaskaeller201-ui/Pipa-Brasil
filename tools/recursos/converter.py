@@ -187,9 +187,11 @@ def bone_feito_na_cabeca():
 		faixa = [p for p in pts if p.z > zmax - 0.13]
 	cx = sum(p.x for p in faixa) / len(faixa)
 	cy = sum(p.y for p in faixa) / len(faixa)
-	rx = max(abs(p.x - cx) for p in faixa) * 1.03 + 0.004
-	ry = max(abs(p.y - cy) for p in faixa) * 1.03 + 0.004
 	base_z = zmax - 0.105
+	# largura: tudo o que está acima da borda (cabelo junto), para nada vazar
+	acima = [p for p in pts if p.z > base_z]
+	rx = max(abs(p.x - cx) for p in acima) * 1.04 + 0.004
+	ry = max(abs(p.y - cy) for p in acima) * 1.04 + 0.004
 	altura = zmax - base_z + 0.008
 	bm = bmesh.new()
 	bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
