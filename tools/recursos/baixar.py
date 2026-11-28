@@ -46,6 +46,17 @@ for nome in ARVORES:
 		pegar(inc["url"], os.path.join(pasta, rel))
 	print("poly haven", nome, "ok")
 
+# --- D-113: mapas de oclusão e rugosidade (arm) das texturas que já usamos ---
+TEXTURAS_ARM = {"telha": "roof_tiles_14", "reboco": "plastered_wall", "tijolo": "red_brick_03",
+	"piso": "floor_tiles_06", "concreto": "concrete_floor_02", "asfalto": "asphalt_02"}
+for vaga, pid in TEXTURAS_ARM.items():
+	try:
+		arq = json.load(urllib.request.urlopen(urllib.request.Request("https://api.polyhaven.com/files/" + pid, headers=UA), timeout=60))
+		pegar(arq["arm"]["1k"]["jpg"]["url"], os.path.join(T, "arm", vaga + "_arm.jpg"))
+		print("arm", vaga, "ok")
+	except Exception as e:
+		print("arm", vaga, "erro", e)
+
 # --- Coqueiros CC0 (Yughues, OpenGameArt) ---
 try:
 	pegar("https://opengameart.org/sites/default/files/PACK%20V3.7z", os.path.join(T, "coqueiros.7z"))

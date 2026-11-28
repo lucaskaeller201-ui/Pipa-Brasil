@@ -203,8 +203,8 @@ func _ready() -> void:
 		var corpo: Node3D = Pessoa.new() if Pessoa.disponivel() and not _boneco_antigo else Boneco.new()
 		add_child(corpo)
 		if corpo.has_method("construir_pessoa"):
-			# D-104: sem o boné feito por código (não encaixava na cabeça)
-			corpo.call("construir_pessoa", i, false, CORES[(i + 2) % CORES.size()].darkened(0.2))
+			# D-112: boné medido na cabeça (no GLB) em 2 de cada 3 pipeiros
+			corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
 		else:
 			corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
 		if i > 0:

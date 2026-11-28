@@ -50,8 +50,18 @@ func construir_pessoa(i: int, bone: bool, cor: Color) -> void:
 		_ossos[chave] = _achar_osso(String(nomes[chave]))
 	for b in _esq.get_bone_count():
 		_repouso[b] = _esq.get_bone_pose_rotation(b)
-	if bone and _ossos["cabeca"] >= 0:
-		_por_bone(cor)
+	# D-112: boné medido na cabeça de cada personagem (vem no GLB); sem ele no
+	# arquivo, nenhum boné (o feito por código não encaixava)
+	var bones := _modelo.find_children("bone_cap*", "MeshInstance3D", true, false)
+	for no in bones:
+		var mi := no as MeshInstance3D
+		mi.visible = bone
+		if bone:
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = cor
+			mat.roughness = 0.85
+			mi.material_override = mat
+	_preparar_dedos()
 
 
 ## Compatível com a chamada do Boneco (cores viram a escolha do personagem).
@@ -124,50 +134,59 @@ func _ik(ombro: int, cot: int, mao: int, alvo: Vector3, polo: Vector3) -> float:
 	return d0 - (l1 + l2)   # > 0: longe demais
 
 
-func _por_bone(cor: Color) -> void:
-	var cab := _ossos["cabeca"] as int
-	var presa := BoneAttachment3D.new()
-	presa.bone_idx = cab
-	_esq.add_child(presa)
-	# posição no repouso: no alto da cabeça, aba para a frente
-	var g := _global(cab)
-	var em_modelo := _modelo.global_transform.affine_inverse() * _esq.global_transform
-	var cima := (em_modelo.basis.inverse() * Vector3.UP).normalized()
-	var frente := (em_modelo.basis.inverse() * Vector3.BACK).normalized()   # o glTF olha para +Z
-	var escala := (_esq.global_basis.get_scale().x)
-	var u := 1.0 / maxf(escala, 1e-6)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = cor
-	mat.roughness = 0.85
-	_bone_no = Node3D.new()
-	presa.add_child(_bone_no)
-	var copa := MeshInstance3D.new()
-	var esf := SphereMesh.new()   # copa achatada; a metade de baixo fica no cabelo
-	esf.radius = 0.116
-	esf.height = 0.15
-	esf.radial_segments = 20
-	esf.rings = 10
-	copa.mesh = esf
-	copa.material_override = mat
-	var aba := MeshInstance3D.new()
-	var cil := CylinderMesh.new()
-	cil.top_radius = 0.08
-	cil.bottom_radius = 0.08
-	cil.height = 0.01
-	cil.radial_segments = 20
-	aba.mesh = cil
-	aba.material_override = mat
-	aba.scale = Vector3(1.1, 1.0, 0.85)
-	aba.position = Vector3(0.0, -0.01, 0.105)
-	copa.add_child(aba)
-	copa.scale = Vector3.ONE * u
-	_bone_no.add_child(copa)
-	# copa no espaço do esqueleto: topo da cabeça
-	var base := Basis(Quaternion(Vector3.UP, cima))
-	base = Basis(_de_para(base * Vector3.BACK, frente)) * base
-	var t_esq := Transform3D(base, g.origin + cima * 0.145 * u + frente * 0.005 * u)
-	_bone_no.transform = g.affine_inverse() * t_esq
-	copa.rotation.x = -0.08
+## D-112: dedos fechados na linha (mão direita) e na barriga (esquerda).
+## Para cada lado: [[ossos de um dedo], ...], o eixo e o sinal da dobra
+## (medidos: o que leva a ponta do indicador para perto da base do polegar).
+var _dedos := {}
+
+
+func _preparar_dedos() -> void:
+	_dedos.clear()
+	for lado in ["r", "l"]:
+		var cadeias: Array = []
+		for f in 5:
+			var cad: Array = []
+			for suf in ["", "1", "2"]:
+				var b := _achar_osso("%s finger%d%s" % [lado, f, suf])
+				if b >= 0:
+					cad.append(b)
+			if not cad.is_empty():
+				cadeias.append(cad)
+		if cadeias.size() < 3:
+			continue
+		# eixo/sinal: testa Z e Y, + e -, no indicador (cadeia 1); fica com
+		# o que aproxima a ponta da base do polegar
+		var indic: Array = cadeias[1]
+		var polegar := _global(int((cadeias[0] as Array)[0])).origin
+		var melhor := INF
+		var eixo := Vector3(0, 0, 1)
+		var sinal := 1.0
+		for e in [Vector3(0, 0, 1), Vector3(0, 1, 0)]:
+			for sg in [1.0, -1.0]:
+				for b in indic:
+					_esq.set_bone_pose_rotation(b, _repouso[b] * Quaternion(e, sg * 0.9))
+				var ponta := _global(int(indic[indic.size() - 1])).origin
+				var d := ponta.distance_to(polegar)
+				if d < melhor:
+					melhor = d
+					eixo = e
+					sinal = sg
+				for b in indic:
+					_esq.set_bone_pose_rotation(b, _repouso[b])
+		_dedos[lado] = [cadeias, eixo, sinal]
+
+
+func _fechar_dedos(lado: String, quanto: float) -> void:
+	if not _dedos.has(lado):
+		return
+	var d: Array = _dedos[lado]
+	var cadeias: Array = d[0]
+	var eixo: Vector3 = d[1]
+	var sinal: float = d[2]
+	for i in cadeias.size():
+		var ang := quanto * (0.35 if i == 0 else 1.0)   # polegar dobra menos
+		for b in cadeias[i]:
+			_esq.set_bone_pose_rotation(b, _repouso[b] * Quaternion(eixo, sinal * ang))
 
 
 ## mao: onde está a mão da física; alvo: a pipa; puxando: 0..1.
@@ -220,3 +239,6 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 			var dir_cab := (Basis(Vector3.UP, yaw) * Basis(direita, pitch)) * frente
 			_olhar = dir_cab if _olhar == Vector3.ZERO else _olhar.slerp(dir_cab, 1.0 - exp(-8.0 * delta))
 			_girar(cab, _de_para(ib * frente, ib * _olhar))
+	# D-112: mão da linha fechada; a outra fecha mais quando abraça
+	_fechar_dedos("r", 1.15)
+	_fechar_dedos("l", lerpf(0.6, 1.1, _abraco))

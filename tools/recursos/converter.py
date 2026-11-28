@@ -141,6 +141,7 @@ def personagem(nome):
 		if "Specular IOR Level" in bsdf.inputs:
 			bsdf.inputs["Specular IOR Level"].default_value = 0.3
 		bsdf.inputs["Roughness"].default_value = 0.7
+	bone_info = bone_feito_na_cabeca()
 	tris = triangulos()
 	mn, mx = caixa()
 	saida = os.path.join(SAIDA, "personagens", nome + ".glb")
@@ -148,10 +149,80 @@ def personagem(nome):
 	bpy.ops.export_scene.gltf(filepath=saida, export_format="GLB", export_image_format="JPEG", export_jpeg_quality=85,
 		export_animations=False, export_apply=False, export_yup=True)
 	ossos = [b.name for o in bpy.context.scene.objects if o.type == "ARMATURE" for b in o.data.bones]
-	relatorio.append({"tipo": "personagem", "nome": nome, "triangulos": tris, "altura": round(mx.z - mn.z, 3),
+	relatorio.append({"tipo": "personagem", "nome": nome, "bone": bone_info, "triangulos": tris, "altura": round(mx.z - mn.z, 3),
 		"mb": round(os.path.getsize(saida) / 1e6, 2), "materiais": [m.name for m in bpy.data.materials],
 		"ossos_exemplo": [b for b in ossos if any(k in b.lower() for k in ["upperarm", "forearm", "hand", "head", "spine", "toe", "foot", "clavicle"])][:30]})
 	render(os.path.join(PREVIAS, "personagem_" + nome + ".png"))
+
+
+def bone_feito_na_cabeca():
+	"""D-112: boné medido na cabeça de cada personagem. Pega os vértices
+	presos ao osso da cabeça (cabeça + cabelo), mede o alto do crânio e faz a
+	copa e a aba nesse tamanho, presos ao osso da cabeça. Fica no GLB com o
+	nome "bone_cap" (o jogo mostra ou esconde e pinta)."""
+	import bmesh
+	arm = next((o for o in bpy.context.scene.objects if o.type == "ARMATURE"), None)
+	if arm is None:
+		return None
+	cab = next((b.name for b in arm.data.bones if b.name.lower().endswith("head")), None)
+	if cab is None:
+		return None
+	pts = []
+	for o in bpy.context.scene.objects:
+		if o.type != "MESH" or cab not in o.vertex_groups:
+			continue
+		gi = o.vertex_groups[cab].index
+		for v in o.data.vertices:
+			for g in v.groups:
+				if g.group == gi and g.weight > 0.5:
+					pts.append(o.matrix_world @ v.co)
+					break
+	if len(pts) < 50:
+		return None
+	zmax = max(p.z for p in pts)
+	faixa = [p for p in pts if zmax - 0.11 < p.z < zmax - 0.05]
+	if len(faixa) < 10:
+		faixa = [p for p in pts if p.z > zmax - 0.12]
+	cx = sum(p.x for p in faixa) / len(faixa)
+	cy = sum(p.y for p in faixa) / len(faixa)
+	rx = max(abs(p.x - cx) for p in faixa) * 1.06 + 0.006
+	ry = max(abs(p.y - cy) for p in faixa) * 1.06 + 0.006
+	base_z = zmax - 0.085
+	altura = zmax - base_z + 0.012
+	bm = bmesh.new()
+	bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
+	bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -1e-4], context="VERTS")
+	for v in bm.verts:
+		v.co = Vector((cx + v.co.x * rx, cy + v.co.y * ry, base_z + v.co.z * altura))
+	# aba para a frente (o personagem olha para -Y no Blender)
+	aba = bmesh.ops.create_circle(bm, cap_ends=True, segments=20, radius=1.0)
+	for v in aba["verts"]:
+		x, y = v.co.x, v.co.y
+		if y < 0.0:
+			# metade da frente: a aba sai ~1,6× o raio, caindo um pouco na ponta
+			v.co = Vector((cx + x * rx * 0.95, cy + y * ry * 1.6, base_z + 0.004 + 0.015 * y))
+		else:
+			# metade de trás: rente, escondida dentro da copa
+			v.co = Vector((cx + x * rx * 0.95, cy + y * ry * 0.9, base_z + 0.004))
+	me = bpy.data.meshes.new("bone_cap")
+	bm.to_mesh(me)
+	bm.free()
+	ob = bpy.data.objects.new("bone_cap", me)
+	bpy.context.scene.collection.objects.link(ob)
+	mat = bpy.data.materials.new("bone_tecido")
+	mat.use_nodes = True
+	b = mat.node_tree.nodes.get("Principled BSDF")
+	b.inputs["Base Color"].default_value = (0.1, 0.25, 0.7, 1.0)
+	b.inputs["Roughness"].default_value = 0.85
+	me.materials.append(mat)
+	for f in me.polygons:
+		f.use_smooth = True
+	mundo = ob.matrix_world.copy()
+	ob.parent = arm
+	ob.parent_type = "BONE"
+	ob.parent_bone = cab
+	ob.matrix_world = mundo
+	return {"rx": round(rx, 3), "ry": round(ry, 3), "topo": round(zmax, 3), "pontos": len(pts)}
 
 
 # ---------------- árvores (cartões) ----------------
@@ -218,9 +289,29 @@ def arvore_perto(nome):
 	bpy.context.view_layer.objects.active = malhas[0]
 	bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
 	bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+	# casca e folhas vêm num objeto só, com materiais diferentes: separa
+	for o in malhas:
+		if len(o.material_slots) > 1:
+			bpy.ops.object.select_all(action="DESELECT")
+			o.select_set(True)
+			bpy.context.view_layer.objects.active = o
+			bpy.ops.object.mode_set(mode="EDIT")
+			bpy.ops.mesh.separate(type="MATERIAL")
+			bpy.ops.object.mode_set(mode="OBJECT")
+	malhas = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+	for o in malhas:
+		# depois de separar, cada pedaço fica só com o material que usa
+		usados = {p.material_index for p in o.data.polygons}
+		if len(usados) == 1 and len(o.material_slots) > 1:
+			m = o.material_slots[list(usados)[0]].material
+			o.data.materials.clear()
+			o.data.materials.append(m)
+			for p in o.data.polygons:
+				p.material_index = 0
+	info_mats = {o.name: [sl.material.name for sl in o.material_slots if sl.material] for o in malhas}
 	folhas = [o for o in malhas if _eh_folha(o)]
 	tronco = [o for o in malhas if o not in folhas]
-	info = {"folhas_obj": [o.name for o in folhas], "tronco_obj": [o.name for o in tronco]}
+	info = {"folhas_obj": [o.name for o in folhas], "tronco_obj": [o.name for o in tronco], "materiais": info_mats}
 	# pé do tronco (mais baixo) — referência de tudo
 	mn, mx = caixa()
 	base = Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
@@ -294,6 +385,19 @@ def arvore_perto(nome):
 
 
 medidas = {}
+
+
+def texturas_arm():
+	"""D-113: oclusão (R) e rugosidade (G) das texturas, em 512 px."""
+	os.makedirs(os.path.join(SAIDA, "texturas"), exist_ok=True)
+	for f in sorted(glob.glob(os.path.join(T, "arm", "*_arm.jpg"))):
+		img = bpy.data.images.load(f)
+		if img.size[0] > 512:
+			img.scale(512, 512)
+		img.filepath_raw = os.path.join(SAIDA, "texturas", os.path.basename(f))
+		img.file_format = "JPEG"
+		img.save()
+		relatorio.append({"tipo": "arm", "arquivo": os.path.basename(f)})
 
 
 # ---------------- coqueiros ----------------
@@ -386,7 +490,7 @@ if os.path.exists(os.path.join(T, "sketchfab_creditos.md")):
 
 for etapa, args in [(personagem, n) for n in ["Male_Adult_01", "Male_Adult_17", "Male_Adult_04", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11", "Male_Adult_20"]] + \
 		[(arvore, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + \
-		[(arvore_perto, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + [(coqueiros, None)]:
+		[(arvore_perto, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + [(coqueiros, None), (texturas_arm, None)]:
 	try:
 		etapa(args) if args is not None else etapa()
 	except Exception as e:

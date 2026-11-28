@@ -403,7 +403,76 @@ static func _materiais_arvore() -> void:
 
 ## Árvore (D-065): tronco que afina, galhos, e uma copa feita de várias bolas
 ## de folhagem furadas por ruído (parece um monte de folhas), balançando.
+## D-111: árvores de perto de verdade (Poly Haven, CC0): tronco reduzido +
+## copa em cartão de 8 lados. nome -> {malha, info, mat}.
+static var _perto := {}
+const PERTO_JSON := "res://assets/vegetacao/arvores_perto.json"
+
+
+static func _carregar_perto() -> void:
+	if not _perto.is_empty() or not ResourceLoader.exists(PERTO_JSON):
+		return
+	var j := load(PERTO_JSON) as JSON
+	if j == null or not (j.data is Dictionary):
+		return
+	var dados: Dictionary = j.data
+	for nome in dados:
+		var info: Dictionary = dados[nome]
+		var glb := "res://assets/vegetacao/%s_tronco.glb" % nome
+		var png := "res://assets/vegetacao/%s_copa.png" % nome
+		if not ResourceLoader.exists(png):
+			continue
+		var malha: Mesh = null
+		if ResourceLoader.exists(glb):
+			var cena := (load(glb) as PackedScene).instantiate()
+			var achou := cena.find_children("*", "MeshInstance3D", true, false)
+			if not achou.is_empty():
+				malha = (achou[0] as MeshInstance3D).mesh
+			cena.free()
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://game/world/shaders/arvore_perto.gdshader")
+		mat.set_shader_parameter("atlas", load(png))
+		_perto[nome] = {"malha": malha, "info": info, "mat": mat}
+
+
+static func _arvore_real(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) -> bool:
+	_carregar_perto()
+	if _perto.is_empty():
+		return false
+	var nomes := _perto.keys()
+	var nome: String = nomes[rng.randi() % nomes.size()]
+	var p: Dictionary = _perto[nome]
+	var info: Dictionary = p["info"]
+	var alt := float(info.get("altura", 5.0))
+	var f := rng.randf_range(6.0, 8.5) / maxf(alt, 0.5)
+	var giro := Basis(Vector3.UP, rng.randf() * TAU)
+	if p["malha"] != null:
+		var tr := MeshInstance3D.new()
+		tr.mesh = p["malha"]
+		tr.transform = Transform3D(giro.scaled(Vector3.ONE * f), base)
+		pai.add_child(tr)
+	var c: Array = info.get("centro", [0.0, alt * 0.6, 0.0])
+	var centro := base + giro * (Vector3(float(c[0]), float(c[1]), float(c[2])) * f)
+	var lado := float(info.get("lado", alt)) * f
+	var copa := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	copa.mesh = quad
+	copa.material_override = p["mat"]
+	copa.transform = Transform3D(giro.scaled(Vector3.ONE * lado), centro)
+	# a copa (cartão) cobre um quadrado de "lado": não some quando a câmera
+	# olha de baixo
+	copa.extra_cull_margin = lado
+	pai.add_child(copa)
+	# física: tronco liso, a copa agarra (como antes)
+	obstaculos.add_haste(base, base + Vector3(0.0, float(c[1]) * f, 0.0), 0.25, 0.5)
+	obstaculos.add_bola(centro, lado * 0.32, 0.12)
+	return true
+
+
 static func _arvore(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) -> void:
+	if _arvore_real(pai, base, rng):
+		return
 	_materiais_arvore()
 	var altura := rng.randf_range(3.2, 5.2)
 	var tronco := _cilindro(pai, base, 0.2, 0.11, altura, Color(0.33, 0.24, 0.17), 10)

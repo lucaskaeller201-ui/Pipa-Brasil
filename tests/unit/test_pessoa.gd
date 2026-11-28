@@ -60,3 +60,22 @@ func test_puxando_a_outra_mao_vai_e_volta() -> void:
 		hi = maxf(hi, z)
 	assert_true(hi - lo > 0.08, "abraço com %.2f m de vaivém" % (hi - lo))
 	p.free()
+
+
+## D-112: mãos fechadas (dedos achados nos dois lados) e boné medido na
+## cabeça (só aparece quando pedido).
+func test_dedos_fecham_e_bone_aparece_quando_pedido() -> void:
+	var p := _pessoa(0)
+	var dedos: Dictionary = p.get("_dedos")
+	assert_true(dedos.has("r") and dedos.has("l"), "dedos das duas mãos")
+	var bones := p.find_children("bone_cap*", "MeshInstance3D", true, false)
+	assert_false(bones.is_empty(), "o boné medido veio no personagem")
+	for b in bones:
+		assert_true((b as MeshInstance3D).visible, "pedido: aparece")
+	p.free()
+	var q: Node3D = Pessoa.new()
+	tree.root.add_child(q)
+	q.call("construir_pessoa", 0, false, Color.RED)
+	for b in q.find_children("bone_cap*", "MeshInstance3D", true, false):
+		assert_false((b as MeshInstance3D).visible, "sem boné: escondido")
+	q.free()

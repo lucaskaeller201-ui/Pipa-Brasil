@@ -20,6 +20,11 @@ uniform sampler2D t_tijolo : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D n_tijolo : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_concreto : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D n_concreto : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+// D-113: oclusão (R) e rugosidade (G) das fotos; branco = sem mapa
+uniform sampler2D a_reboco : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D a_tijolo : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D a_concreto : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float com_arm = 0.0;
 uniform vec3 m_reboco = vec3(0.68);
 uniform vec3 m_tijolo = vec3(0.4);
 uniform vec3 m_concreto = vec3(0.45);
@@ -47,6 +52,11 @@ void fragment() {
 		if (texturas > 0.5) {
 			c = texture(t_concreto, mundo.xz / 2.0).rgb / m_concreto * vec3(0.52, 0.51, 0.49);
 			nm = texture(n_concreto, mundo.xz / 2.0).rgb;
+			if (com_arm > 0.5) {
+				vec3 arm = texture(a_concreto, mundo.xz / 2.0).rgb;
+				c *= mix(1.0, arm.r, 0.8);
+				rug = arm.g;
+			}
 		}
 	} else {
 		vec2 t2 = normalize(vec2(-n.z, n.x));
@@ -62,6 +72,11 @@ void fragment() {
 			if (texturas > 0.5) {
 				c = texture(t_tijolo, vec2(u, -v) / 1.1).rgb / m_tijolo * vec3(0.55, 0.3, 0.22);
 				nm = texture(n_tijolo, vec2(u, -v) / 1.1).rgb;
+				if (com_arm > 0.5) {
+					vec3 arm = texture(a_tijolo, vec2(u, -v) / 1.1).rgb;
+					c *= mix(1.0, arm.r, 0.85);   // juntas fundas mais escuras
+					rug = arm.g;
+				}
 			}
 		} else {
 			float sujo = smoothstep(0.0, 1.2, 1.0 - fract(v / 3.0)) * 0.08;
@@ -73,6 +88,11 @@ void fragment() {
 				vec3 det = texture(t_reboco, vec2(u, -v) / 2.0).rgb / m_reboco;
 				c = base_cor * (0.97 - sujo - mancha * 0.5 - escorre) * mix(vec3(1.0), det, 0.85);
 				nm = texture(n_reboco, vec2(u, -v) / 2.0).rgb;
+				if (com_arm > 0.5) {
+					vec3 arm = texture(a_reboco, vec2(u, -v) / 2.0).rgb;
+					c *= mix(1.0, arm.r, 0.7);
+					rug = arm.g;
+				}
 			}
 		}
 		// janelas: uma por módulo de 3 m de largura e 3 m de altura
@@ -102,7 +122,7 @@ void fragment() {
 	if (n.y < 0.5) {
 		float pe = smoothstep(0.0, 0.9, mundo.y);
 		float umidade = (1.0 - smoothstep(0.15, 0.55 + 0.25 * hash(vec2(floor(dot(mundo.xz, vec2(0.7, 1.3)) * 0.8), 7.0)), mundo.y)) * 0.18;
-		c *= mix(0.62, 1.0, pe) * (1.0 - umidade);
+		c *= mix(0.85, 1.0, pe) * (1.0 - umidade);
 		c = mix(c, c * vec3(0.92, 0.85, 0.75), umidade * 2.0);
 	}
 	ALBEDO = c;

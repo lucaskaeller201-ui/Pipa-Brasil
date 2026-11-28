@@ -26,6 +26,12 @@ static func cor(vaga: String) -> Texture2D:
 	return load(PASTA + vaga + "_cor.jpg") if existe(vaga) else null
 
 
+## D-113: oclusão (R) e rugosidade (G), quando existe.
+static func arm(vaga: String) -> Texture2D:
+	var p := PASTA + vaga + "_arm.jpg"
+	return load(p) if ResourceLoader.exists(p) else null
+
+
 static func relevo(vaga: String) -> Texture2D:
 	var p := PASTA + vaga + "_normal.jpg"
 	return load(p) if ResourceLoader.exists(p) else null
@@ -48,6 +54,14 @@ static func material(vaga: String, tinta: Color, metros := 2.0, mundo := true, m
 	if n != null:
 		m.normal_enabled = true
 		m.normal_texture = n
+	var a := arm(vaga)
+	if a != null:
+		m.ao_enabled = true
+		m.ao_texture = a
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.ao_light_affect = 0.4
+		m.roughness_texture = a
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = mundo
 	m.uv1_scale = Vector3.ONE / metros
@@ -67,5 +81,9 @@ static func aplicar(mat: ShaderMaterial, vagas: Array) -> bool:
 		mat.set_shader_parameter("n_" + String(v), relevo(String(v)))
 		var m: Color = MEDIA[String(v)]
 		mat.set_shader_parameter("m_" + String(v), Vector3(m.r, m.g, m.b))
+		var a := arm(String(v))
+		if a != null:
+			mat.set_shader_parameter("a_" + String(v), a)
+			mat.set_shader_parameter("com_arm", 1.0)
 	mat.set_shader_parameter("texturas", 1.0)
 	return true
