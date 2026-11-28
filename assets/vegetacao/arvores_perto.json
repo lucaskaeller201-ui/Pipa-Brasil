@@ -1,44 +1,92 @@
 {
  "island_tree_01": {
   "folhas_obj": [
-   "island_tree_01_LOD0"
+   "island_tree_01_LOD0.002"
   ],
-  "tronco_obj": [],
+  "tronco_obj": [
+   "island_tree_01_LOD0",
+   "island_tree_01_LOD0.001"
+  ],
+  "materiais": {
+   "island_tree_01_LOD0": [
+    "island_tree_01_branches"
+   ],
+   "island_tree_01_LOD0.001": [
+    "island_tree_01"
+   ],
+   "island_tree_01_LOD0.002": [
+    "island_tree_01_leaves"
+   ]
+  },
+  "tronco_triangulos": 5342,
+  "tronco_mb": 0.73,
   "altura": 5.027,
-  "lado": 5.279,
+  "lado": 5.059,
   "centro": [
-   0.0,
-   2.514,
-   -0.0
+   -0.002,
+   2.839,
+   0.011
   ],
-  "copa_mb": 3.42
+  "copa_mb": 3.44
  },
  "tree_small_02": {
   "folhas_obj": [
-   "tree_small_02_LOD0"
+   "tree_small_02_LOD0.002"
   ],
-  "tronco_obj": [],
+  "tronco_obj": [
+   "tree_small_02_LOD0",
+   "tree_small_02_LOD0.001"
+  ],
+  "materiais": {
+   "tree_small_02_LOD0": [
+    "tree_small_02_trunk"
+   ],
+   "tree_small_02_LOD0.001": [
+    "tree_small_02_branches"
+   ],
+   "tree_small_02_LOD0.002": [
+    "tree_small_02_leaves"
+   ]
+  },
+  "tronco_triangulos": 2500,
+  "tronco_mb": 0.41,
   "altura": 4.557,
-  "lado": 4.785,
+  "lado": 4.507,
   "centro": [
-   0.0,
-   2.278,
-   -0.0
+   0.116,
+   3.02,
+   0.783
   ],
-  "copa_mb": 2.87
+  "copa_mb": 2.76
  },
  "jacaranda_tree": {
   "folhas_obj": [
    "jacaranda_tree_LOD0"
   ],
-  "tronco_obj": [],
+  "tronco_obj": [
+   "jacaranda_tree_LOD0.001",
+   "jacaranda_tree_LOD0.002"
+  ],
+  "materiais": {
+   "jacaranda_tree_LOD0": [
+    "jacaranda_tree_leaves"
+   ],
+   "jacaranda_tree_LOD0.001": [
+    "jacaranda_tree_branches"
+   ],
+   "jacaranda_tree_LOD0.002": [
+    "jacaranda_tree_trunk"
+   ]
+  },
+  "tronco_triangulos": 38181,
+  "tronco_mb": 4.52,
   "altura": 19.469,
   "lado": 25.638,
   "centro": [
-   0.0,
-   9.734,
-   -0.0
+   0.186,
+   10.859,
+   -0.189
   ],
-  "copa_mb": 2.8
+  "copa_mb": 2.7
  }
 }
