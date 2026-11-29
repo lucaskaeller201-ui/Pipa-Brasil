@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.36.0 — 2026-11-29
+
+- Andar pelo mapa: joystick que aparece onde o dedo encosta (lado esquerdo), andar devagar, rápido ou correr, parar ao soltar.
+- Colisão de verdade: não atravessa paredes, muretas, casas, postes nem sai do mapa; caiu, volta para um lugar seguro.
+- Escada em cada laje para descer até a rua e subir de novo.
+- Pernas andando de verdade em terceira pessoa; braços balançando quando está sem pipa.
+- Xepa: passe a mão numa avoada caída para levar ao estoque; agarre a linha de uma avoada para amarrar na sua ou, sem pipa, para ela virar sua.
+
 ## 0.35.3 — 2026-11-29
 
 - Braços e mãos do pipeiro em primeira pessoa, agora na direção certa (sem torcer o pulso), com os dedos de verdade.

@@ -40,9 +40,8 @@ func test_amarra_a_linha_da_avoada_na_sua_e_voa_junto() -> void:
 		modo.update(DT)
 	var eu := modo.you()
 	var av := _avoada(modo)
-	var mao := eu.pilot.hand_position
-	av.trailing_line.pos[1] = mao + Vector3(0.2, 0.0, 0.0)
-	av.trailing_line.prev[1] = av.trailing_line.pos[1]
+	# a mão alcança a linha da avoada (sem teletransportar nada)
+	var mao := av.trailing_line.pos[2] + Vector3(0.3, 0.0, 0.0)
 	assert_eq(modo.xepar(mao), "amarrou")
 	assert_true(av.caught_by == eu, "presa na sua linha")
 	for i in 360:
@@ -56,13 +55,16 @@ func test_sem_pipa_agarra_a_linha_e_a_avoada_vira_sua() -> void:
 	var modo := FreeMode.new(1, 3, false)
 	for i in 240:
 		modo.update(DT)
-	var av := _avoada(modo)
-	modo.put_you_on_hand()
-	var base: Vector3 = modo.players[0]["base"]
-	var mao := base + Vector3(0.0, 1.15, 0.0)
+	# a SUA linha rompe perto da mão; você fica sem pipa, e a ponta solta da
+	# linha da avoada passa do seu lado
+	var av := modo.you()
+	av.cut_line(0)
+	av.tag = -1
+	modo.players[0]["flyer"] = null
+	modo.you_on_hand = true
 	var tl := av.trailing_line
-	tl.pos[1] = mao + Vector3(0.0, 0.3, 0.0)
-	tl.prev[1] = tl.pos[1]
+	var mao := tl.pos[0].lerp(av.pilot.hand_position, 0.3)
+	print("      [xepa] ponta solta a %.2f m da mão" % tl.pos[0].distance_to(av.pilot.hand_position))
 	assert_eq(modo.xepar(mao), "pegou")
 	assert_true(modo.you() == av, "agora é a sua pipa")
 	assert_true(not av.cut and av.line != null and av.trailing_line == null)

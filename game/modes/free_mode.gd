@@ -643,7 +643,7 @@ func _xepa(av: Flyer) -> void:
 	for r in _remocoes.duplicate():
 		if r[0] == av:
 			_remocoes.erase(r)
-	_remocoes.append([av, world.time])
+	world.remove_flyer(av)   # sai do céu na hora, como a sua pipa recolhida
 	_messages.append("Xepou! Pipa para o estoque (estoque: %d)." % int(players[0]["stock"]))
 
 

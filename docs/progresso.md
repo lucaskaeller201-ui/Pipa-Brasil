@@ -1,6 +1,20 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.35.3: braços do pipeiro em primeira pessoa corrigidos — D-117).
+Atualizado em 2026-11-29 (versão 0.36.0: andar pelo mapa com joystick e colisão real, escadas, xepa — D-118 e D-119).
+
+## Movimentação livre (0.36.0, D-118 e D-119)
+
+| Item | Situação |
+| --- | --- |
+| Joystick dinâmico, andar e correr progressivos | Feito (D-118), aguardando teste do Lucas |
+| Colisão com casas, muretas, postes, limites; queda no vazio volta | Feito (D-118) |
+| Escadas das lajes | Feito (D-118) |
+| Pernas andando (terceira pessoa) | Feito (D-118) |
+| Xepa, amarrar avoada, pegar avoada pela linha | Feito (D-119), aguardando teste do Lucas |
+| Ver os pés em primeira pessoa | Pendente |
+| Animação própria de subir escada | Pendente (hoje usa a passada normal) |
+| Telhados e lajes vizinhas acessíveis | Pendente (só a sua laje tem escada para a rua; telhados são sólidos) |
+| Nova tela de escolha de pipa e linha | Pendente |
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)
 

@@ -33,6 +33,28 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-119 — Xepa andando pelo mapa (2026-11-29)
+
+- **Pedido do Lucas:** catar avoadas andando ("xepa"), pegar avoada pela linha e manter no alto, amarrar a linha da avoada na sua.
+- **Decisão:** `FreeMode.xepar(mão)` é chamado a cada quadro enquanto o pipeiro pode andar. Três casos, em ordem:
+  1. pipa avoada caída ou baixa a até 1,3 m da mão → **xepa**: vai para o estoque (conta como aparada) e entra na animação de guardar;
+  2. linha de uma avoada no ar a até 0,9 m da mão, com a sua pipa no alto → **amarra** a linha dela na sua, 4 m acima da mão (um embolo do sistema de combate que já existe); ela voa junto e vai para o estoque ao recolher;
+  3. mesma coisa, mas sem pipa no alto → **pega pela linha**: o pedaço de cima da mão vira a sua linha (presa na mão), a avoada vira a sua pipa.
+- A física não mudou: só o estado do jogo (como a aparada). A avoada perdida no chão agora fica 25 s (era 6) para dar tempo de ir até ela.
+- **Testes:** `tests/unit/test_xepa.gd` (os três casos, física estável depois).
+
+### D-118 — Andar pelo mapa com joystick e colisão real (2026-11-29)
+
+- **Pedido do Lucas:** joystick dinâmico à esquerda, andar e correr com aceleração suave, colisão sem atravessar nada, escadas para as lajes "tipo GTA", câmeras de primeira e terceira pessoa, gestos da pipa funcionando junto.
+- **Decisão:** controlador cinemático próprio, em GDScript puro e testável (`game/movimento/`):
+  - `MundoSolido`: o cenário em sólidos simples (caixas, rampas, cilindros, telhados de duas águas) numa grade de 6 m, montado pelo `Bairro` a partir dos mesmos obstáculos da física da pipa, mais muretas, caixas-d'água e escadas;
+  - `Andador`: cilindro de 0,3 m × 1,75 m; passos de no máximo 8 cm (correndo não atravessa parede), degrau de 24 cm, gravidade, "último lugar seguro" (se cair no vazio, volta), limites do mapa;
+  - joystick: aparece onde o dedo encosta na esquerda (40% da tela); até 55% anda (1 a 1,9 m/s), depois corre até 5,2 m/s; soltou, freia e para. No computador: WASD, Shift corre.
+- Cada laje ganhou uma escada de 33 degraus com patamar e corrimão; a mureta da direita tem a passagem.
+- Pernas com passada de verdade (IK de duas juntas, o passo avança com a distância andada, sem patinar); sem pipa, os braços balançam.
+- A pipa só fica sabendo onde está a mão (`pilot.base`), como um pipeiro andando de verdade: a física da pipa é a mesma.
+- **Testes:** `tests/unit/test_movimento.gd` (8 testes: velocidade do joystick, aceleração, muretas correndo em 6 direções, escada para baixo e para cima, 16 corridas de 25 s pela rua, quina, queda no vazio, mureta baixa).
+
 ### D-117 — Mãos XR de volta enquanto os braços são ajustados (2026-11-29)
 O Lucas: os braços da 0.35.1 pareciam "mãos de exorcista", tortas e ao
 contrário; as mãos XR estavam melhores. Voltam as mãos XR por padrão; os
