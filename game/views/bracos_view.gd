@@ -59,7 +59,7 @@ func usar_personagem(i: int) -> void:
 		_rep[b] = _eb.get_bone_pose_rotation(b)
 	# a cabeça do personagem fica logo atrás e abaixo dos olhos (câmera)
 	var cab := _eb.global_transform * _glob(int(_ob["cabeca"])).origin
-	_corpo.position += to_local(global_position) - to_local(cab) + Vector3(0.0, -0.11, 0.07)
+	_corpo.position += to_local(global_position) - to_local(cab) + Vector3(0.0, -0.12, 0.0)
 	# materiais no modelo de visão; cabeça e cabelo escondidos
 	_mats_vm.clear()
 	for no in _corpo.find_children("*", "MeshInstance3D", true, false):
