@@ -297,7 +297,7 @@ jobs:
             if [ "$vista" = maos ]; then extra="--vitrine-maos"; fi
             if [ "$vista" = largada ]; then extra="--largada"; fi
             if [ "$vista" = guardar ]; then extra="--guardar"; fi
-            if [ "$vista" = bracos ]; then extra="--vitrine-maos --bracos"; fi
+            if [ "$vista" = bracos ]; then extra="--vitrine-maos --maos-xr"; fi
             timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
               --rendering-method gl_compatibility --resolution 1280x720 \
               --fixed-fps 15 --quit-after 330 --write-movie "quadros_$vista/q.png" \

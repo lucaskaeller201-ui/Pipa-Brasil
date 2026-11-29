@@ -10,8 +10,10 @@ extends "res://game/views/maos_view.gd"
 const Pessoa := preload("res://game/world/pessoa.gd")
 const SHADER_VM := preload("res://game/views/shaders/braco_vm.gdshader")
 ## quanto cada pose fecha os dedos (rad por junta)
-const DOBRA := {"grip": 1.3, "grip_3": 1.15, "pinch_tight": 1.0, "hold": 0.85, "cup": 0.6,
-	"pinch_large": 0.45, "pinch_flat": 0.3, "default_pose": 0.12}
+## (D-117: mão aberta nunca fica espalmada — dedos sempre um pouco dobrados,
+## como na mão relaxada de verdade)
+const DOBRA := {"grip": 1.3, "grip_3": 1.15, "pinch_tight": 1.0, "hold": 0.85, "cup": 0.75,
+	"pinch_large": 0.6, "pinch_flat": 0.5, "default_pose": 0.4}
 
 var _corpo: Node3D
 var _eb: Skeleton3D           ## esqueleto do personagem

@@ -41,7 +41,11 @@ achadas: (1) a direção da mão de destino era um palpite de eixos ("dedos
 para −Z, palma para −Y") que não vale para a mão XR; agora a frente e a
 palma da mão XR são medidas no esqueleto dela, do mesmo jeito que no
 Rocketbox, e uma é alinhada na outra; (2) toda a torção ia para o pulso
-(meia-volta); agora 60% da torção vai para o antebraço.
+(meia-volta); agora 60% da torção vai para o antebraço. Conferido nas
+capturas lado a lado com as mãos XR: mesma posição e direção, pele e dedos
+de verdade. Mão aberta com os dedos um pouco dobrados (nunca espalmada).
+Na 0.35.3 os braços voltam a ser o padrão; `--maos-xr` usa as mãos antigas
+(a captura "bracos" agora mostra as XR, para comparar).
 
 ### D-116 — Braços do próprio pipeiro em primeira pessoa (2026-11-29)
 Como as mãos A vieram quebradas (D-115), a primeira pessoa usa os braços do
