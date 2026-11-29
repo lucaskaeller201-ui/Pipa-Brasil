@@ -61,7 +61,9 @@ func test_mureta_segura_e_nao_atravessa_correndo() -> void:
 		var y := a.pos.y
 		assert_eq(dentro, 0, "não entra na mureta (%s)" % dir)
 		assert_near(y, Bairro.ALTURA_LAJE, 0.01, "continua na laje, sem cair (%s)" % dir)
-		assert_true(absf(a.pos.x) < 4.2 and absf(a.pos.z) < 4.2, "segura dentro da laje (%s): %s" % [dir, a.pos])
+		# (para trás e à direita fica a passagem da escada: pode chegar ao patamar)
+		var no_patamar: bool = a.pos.x < 5.5 and a.pos.z > 2.5
+		assert_true((absf(a.pos.x) < 4.2 and absf(a.pos.z) < 4.2) or no_patamar, "segura dentro da laje (%s): %s" % [dir, a.pos])
 
 
 func test_desce_e_sobe_a_escada() -> void:
