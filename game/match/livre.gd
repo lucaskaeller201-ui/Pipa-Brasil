@@ -1117,7 +1117,7 @@ func _desbicar(lado: float, sentido := 0.0, escala := 1.0, anda := 0.0) -> void:
 
 func _sobre_botao(posicao: Vector2) -> bool:
 	for b in get_tree().get_nodes_in_group("botao_livre"):
-		if (b as Control).visible and (b as Control).get_global_rect().has_point(posicao):
+		if (b as Control).is_visible_in_tree() and (b as Control).get_global_rect().has_point(posicao):
 			return true
 	return false
 
