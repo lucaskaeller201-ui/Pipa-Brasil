@@ -33,6 +33,29 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-115 — Mãos A (Sketchfab) chegaram com a pele quebrada (2026-11-29)
+O modelo "Hands model rigged" (nikita887H, CC BY) foi baixado, mas o
+esqueleto veio misturado (braços e mãos em ramos separados, escalas de 100×
+e 0,01× no caminho) e a pele não acompanha os ossos: renderizado no Blender,
+os braços viram lâminas de metros de comprimento. Não dá para usar como está.
+As mãos atuais (XR Tools, CC0) continuam. Opções levadas ao Lucas: braços do
+próprio personagem Rocketbox em primeira pessoa (dedos já funcionam, mesma
+pele e manga do corpo), tentar consertar o modelo A no Blender, ou melhorar
+as mãos atuais.
+
+### D-114 — Casas brasileiras de verdade (2026-11-29)
+Favela brasileira 1 e 2 e os dois pacotes de casas antigas (iagoDev) e a
+Favela Modular (alexferrart3D), todos CC BY, vieram do Sketchfab pela chave
+nos segredos do GitHub. O processo põe o pé de cada uma no chão, mede e
+reduz as texturas (casas 512 px, peças da favela modular 256 px). No bairro,
+55% dos lotes de 2 e 3 andares (fora da frente baixa das lajes e dos prédios
+da praia) viram uma delas, na altura dos andares do lote, girada de 90° em
+90°, sem pegar rua nem chegar a menos de 6 m de laje de pipeiro, com caixa de
+colisão para as linhas; no Leve, só as casas feitas por código. Teste:
+test_vegetacao (23 casas de verdade no bairro). Créditos na tela de pausa.
+Custo (primeira pessoa): triângulos 754 → 577 mil, chamadas 221 → 211,
+memória de vídeo 341 → 406 MB.
+
 ### D-113 — Mapas de oclusão e rugosidade (2026-11-29)
 Para reboco, tijolo, concreto, telha, piso e asfalto, o processo de recursos
 baixa o mapa "arm" do Poly Haven (CC0) e reduz para 512 px. As paredes e

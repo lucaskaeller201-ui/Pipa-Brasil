@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.35.0 — 2026-11-29
+
+- Casas brasileiras de verdade no bairro: favelas e casas antigas do iagoDev e a Favela Modular (Sketchfab, CC BY).
+- Créditos dos modelos na tela de pausa.
+- Corrigido: botões escondidos da pausa atrapalhavam o toque na tela.
+
 ## 0.34.0 — 2026-11-29
 
 - Árvores de perto de verdade (Poly Haven): tronco real e copa fotografada de 8 lados, balançando e com sombra.

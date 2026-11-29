@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.34.0: árvores de perto, boné medido, dedos, oclusão — D-111 a D-113; mãos A e casas esperam a chave do Sketchfab válida).
+Atualizado em 2026-11-29 (versão 0.35.0: casas brasileiras de verdade — D-114; mãos A com pele quebrada, decisão com o Lucas — D-115).
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)
 
