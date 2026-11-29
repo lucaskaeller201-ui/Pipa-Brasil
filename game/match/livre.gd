@@ -70,8 +70,8 @@ var _linhas: MeshInstance3D
 var _vistas := {}               # Flyer -> KiteView
 var _estilo_de := {}            # Flyer -> estilo (desenho e fitinhas)
 var _quadros_medidos := 0
-var _boneco_antigo := false
-var _maos_xr_arg := false    ## D-116: --maos-xr usa as mãos antigas (XR Tools) em primeira pessoa   ## D-099: --boneco-antigo volta ao boneco feito por código
+var _boneco_antigo := false   ## D-099: --boneco-antigo volta ao boneco feito por código
+var _bracos_arg := false      ## D-117: braços do personagem em primeira pessoa (em ajuste)
 var _corpos: Array = []         # boneco de cada participante
 
 # gestos
@@ -162,8 +162,8 @@ func _ready() -> void:
 			_inicio_arg = true
 		elif arg == "--escolha":
 			_escolha_arg = true
-		elif arg == "--maos-xr":
-			_maos_xr_arg = true
+		elif arg == "--bracos":
+			_bracos_arg = true
 		elif arg == "--boneco-antigo":
 			_boneco_antigo = true
 		elif arg == "--largada":
@@ -231,8 +231,9 @@ func _ready() -> void:
 	add_child(_camera)
 	# D-089: mãos em primeira pessoa, presas à câmera
 	# D-116: os braços do próprio pipeiro (Rocketbox); sem o modelo, as mãos XR
-	# D-116: os braços do próprio pipeiro; --maos-xr volta às mãos antigas
-	_maos = BracosView.new() if Pessoa.disponivel() and not _maos_xr_arg and not _boneco_antigo else MaosView.new()
+	# D-116/D-117: braços do pipeiro só com --bracos (em ajuste); o padrão
+	# volta às mãos XR, que o Lucas achou melhores que a primeira versão
+	_maos = BracosView.new() if Pessoa.disponivel() and _bracos_arg and not _boneco_antigo else MaosView.new()
 	_maos.name = "Maos"
 	_camera.add_child(_maos)
 	_maos.call("preparar", 0.45)

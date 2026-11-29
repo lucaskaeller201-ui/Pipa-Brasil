@@ -33,6 +33,16 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-117 — Mãos XR de volta enquanto os braços são ajustados (2026-11-29)
+O Lucas: os braços da 0.35.1 pareciam "mãos de exorcista", tortas e ao
+contrário; as mãos XR estavam melhores. Voltam as mãos XR por padrão; os
+braços do personagem ficam só com `--bracos` até ficarem realistas. Causas
+achadas: (1) a direção da mão de destino era um palpite de eixos ("dedos
+para −Z, palma para −Y") que não vale para a mão XR; agora a frente e a
+palma da mão XR são medidas no esqueleto dela, do mesmo jeito que no
+Rocketbox, e uma é alinhada na outra; (2) toda a torção ia para o pulso
+(meia-volta); agora 60% da torção vai para o antebraço.
+
 ### D-116 — Braços do próprio pipeiro em primeira pessoa (2026-11-29)
 Como as mãos A vieram quebradas (D-115), a primeira pessoa usa os braços do
 mesmo personagem Rocketbox do corpo (mesma pele e manga, dedos de verdade).

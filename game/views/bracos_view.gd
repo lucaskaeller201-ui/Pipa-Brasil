@@ -165,7 +165,33 @@ func _ik(ombro: int, cot: int, mao: int, alvo: Vector3, polo: Vector3) -> void:
 
 ## Mede, no repouso, para onde a mão aponta (pulso -> dedo médio) e para onde a
 ## palma olha, no referencial do osso da mão; e o eixo da dobra dos dedos.
+## D-117: o quadro (frente = pulso -> dedo médio, palma) da mão XR em
+## repouso, no referencial da raiz da mão — medido do MESMO jeito que no
+## Rocketbox, para alinhar uma mão na outra sem adivinhar eixos.
+var _quadro_xr := {}
+
+
+func _medir_xr() -> void:
+	for par in [["d", "R", 1.0], ["e", "L", -1.0]]:
+		var m: Dictionary = _mao[par[0]]
+		var esq: Skeleton3D = m["esqueleto"]
+		if esq == null:
+			continue
+		var raiz: Node3D = m["raiz"]
+		var para_raiz := raiz.global_transform.affine_inverse() * esq.global_transform
+		var ponto := func(nome: String) -> Vector3:
+			var b := esq.find_bone("%s_%s" % [nome, par[1]])
+			return para_raiz * esq.get_bone_global_rest(b).origin if b >= 0 else Vector3.ZERO
+		var pulso: Vector3 = ponto.call("Wrist")
+		var frente: Vector3 = ponto.call("Middle_Proximal") - pulso
+		var lateral: Vector3 = ponto.call("Index_Proximal") - ponto.call("Little_Proximal")
+		var palma := (frente.cross(lateral) * float(par[2])).normalized()
+		if frente.length() > 1e-4 and palma.length() > 0.5:
+			_quadro_xr[par[0]] = [frente.normalized(), palma]
+
+
 func _preparar_maos() -> void:
+	_medir_xr()
 	for lado in ["r", "l"]:
 		var m := int(_ob["mao_" + lado])
 		var med := int(_ob["med_" + lado])
@@ -239,11 +265,23 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 			var q: Array = _quadro_mao[l]
 			var f1: Vector3 = gb * (q[0] as Vector3)
 			var p1: Vector3 = gb * (q[1] as Vector3)
-			var f2 := (alvo.basis * Vector3(0, 0, -1)).normalized()
-			var p2 := (alvo.basis * Vector3(0, -1, 0)).normalized()
-			var b1 := _quadro(f1, p1)
-			var b2 := _quadro(f2, p2)
-			_girar_b(m, (b2 * b1.inverse()).orthonormalized().get_rotation_quaternion())
+			var qx: Array = _quadro_xr.get(lado_x, [Vector3(0, 0, -1), Vector3(0, -1, 0)])
+			var f2 := (alvo.basis * (qx[0] as Vector3)).normalized()
+			var p2 := (alvo.basis * (qx[1] as Vector3)).normalized()
+			var giro := (_quadro(f2, p2) * _quadro(f1, p1).inverse()).orthonormalized().get_rotation_quaternion()
+			# D-117: metade da torção vai para o antebraço (o pulso não dá
+			# meia-volta sozinho, o "braço de exorcista")
+			var cot := int(_ob["cot_" + l])
+			var eixo := (_glob(m).origin - _glob(cot).origin).normalized()
+			var t := Vector3(giro.x, giro.y, giro.z).dot(eixo) * eixo
+			var torcao := Quaternion(t.x, t.y, t.z, giro.w).normalized()
+			if torcao.w < 0.0:
+				torcao = -torcao
+			_girar_b(cot, Quaternion.IDENTITY.slerp(torcao, 0.6))
+			var gb2 := _glob(m).basis.orthonormalized()
+			var f1b: Vector3 = gb2 * (q[0] as Vector3)
+			var p1b: Vector3 = gb2 * (q[1] as Vector3)
+			_girar_b(m, (_quadro(f2, p2) * _quadro(f1b, p1b).inverse()).orthonormalized().get_rotation_quaternion())
 		# dedos pelo peso das poses
 		if _dedos_b.has(l):
 			var pesos: Dictionary = _pesos[lado_x]

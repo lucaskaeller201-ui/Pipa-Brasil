@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.35.2 — 2026-11-29
+
+- Primeira pessoa volta às mãos de antes (as novas ficaram tortas); os braços do pipeiro continuam em ajuste.
+
 ## 0.35.1 — 2026-11-29
 
 - Primeira pessoa com os braços e as mãos do próprio pipeiro (dedos de verdade), nos mesmos movimentos de antes.
