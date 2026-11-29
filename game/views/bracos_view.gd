@@ -1,0 +1,272 @@
+extends "res://game/views/maos_view.gd"
+## Braços do próprio pipeiro em primeira pessoa (D-116). Os movimentos (onde
+## cada mão fica e quanto os dedos fecham em cada comando: puxar, mandar,
+## desbicar, tentear, largada, guardar) continuam sendo calculados pela
+## MaosView; aqui eles vão para o esqueleto do personagem Rocketbox: o braço
+## chega no pulso com IK de dois ossos, a mão vira para o lado certo e os
+## dedos fecham pelo peso das poses. O personagem é o mesmo do corpo em
+## terceira pessoa (mesma pele, mesma manga). A cabeça fica escondida.
+
+const Pessoa := preload("res://game/world/pessoa.gd")
+const SHADER_VM := preload("res://game/views/shaders/braco_vm.gdshader")
+## quanto cada pose fecha os dedos (rad por junta)
+const DOBRA := {"grip": 1.3, "grip_3": 1.15, "pinch_tight": 1.0, "hold": 0.85, "cup": 0.6,
+	"pinch_large": 0.45, "pinch_flat": 0.3, "default_pose": 0.12}
+
+var _corpo: Node3D
+var _eb: Skeleton3D           ## esqueleto do personagem
+var _ob := {}                 ## nome curto -> osso
+var _rep := {}                ## osso -> rotação de repouso
+var _dedos_b := {}            ## "r"/"l" -> [cadeias, eixo, sinal]
+var _quadro_mao := {}         ## "r"/"l" -> [frente local, palma local]
+var _mats_vm: Array = []
+var modelo := 0
+
+
+func preparar(tom := 0.45) -> void:
+	super.preparar(tom)
+	for lado in ["d", "e"]:
+		(_mao[lado]["raiz"] as Node3D).visible = false   # só calculam o movimento
+	usar_personagem(modelo)
+
+
+## Troca o personagem (o mesmo do corpo do jogador).
+func usar_personagem(i: int) -> void:
+	modelo = i
+	if _corpo != null:
+		_corpo.queue_free()
+		_corpo = null
+		_eb = null
+	if not Pessoa.disponivel():
+		for lado in ["d", "e"]:
+			(_mao[lado]["raiz"] as Node3D).visible = true   # sem o personagem: as mãos antigas
+		return
+	var cena := load(Pessoa.PASTA + Pessoa.MODELOS[i % Pessoa.MODELOS.size()] + ".glb") as PackedScene
+	_corpo = cena.instantiate() as Node3D
+	_corpo.rotation.y = PI   # o glTF olha para +Z; a câmera olha para -Z
+	add_child(_corpo)
+	var achados := _corpo.find_children("*", "Skeleton3D", true, false)
+	if achados.is_empty():
+		return
+	_eb = achados[0]
+	var nomes := {"ombro_r": "r upperarm", "cot_r": "r forearm", "mao_r": "r hand",
+		"ombro_l": "l upperarm", "cot_l": "l forearm", "mao_l": "l hand", "cabeca": "head",
+		"med_r": "r finger2", "ind_r": "r finger1", "min_r": "r finger4", "pol_r": "r finger02", "ind1_r": "r finger11",
+		"med_l": "l finger2", "ind_l": "l finger1", "min_l": "l finger4", "pol_l": "l finger02", "ind1_l": "l finger11"}
+	for k in nomes:
+		_ob[k] = _achar(String(nomes[k]))
+	for b in _eb.get_bone_count():
+		_rep[b] = _eb.get_bone_pose_rotation(b)
+	# a cabeça do personagem fica logo atrás e abaixo dos olhos (câmera)
+	var cab := _eb.global_transform * _glob(int(_ob["cabeca"])).origin
+	_corpo.position += to_local(global_position) - to_local(cab) + Vector3(0.0, -0.11, 0.07)
+	# materiais no modelo de visão; cabeça e cabelo escondidos
+	_mats_vm.clear()
+	for no in _corpo.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 4.0
+		for s in mi.mesh.get_surface_count():
+			var orig := mi.get_active_material(s)
+			var nome := (orig.resource_name if orig != null else "").to_lower() + " " + mi.name.to_lower()
+			if nome.contains("head") or nome.contains("hair") or nome.contains("eye") or nome.contains("lash") \
+					or nome.contains("teeth") or nome.contains("tongue") or nome.contains("opacity") or nome.contains("bone_cap"):
+				mi.set_surface_override_material(s, _invisivel())
+				continue
+			var sm := ShaderMaterial.new()
+			sm.shader = SHADER_VM
+			if orig is BaseMaterial3D:
+				var bm := orig as BaseMaterial3D
+				sm.set_shader_parameter("foto", bm.albedo_texture)
+				sm.set_shader_parameter("cor", bm.albedo_color)
+				if bm.normal_enabled and bm.normal_texture != null:
+					sm.set_shader_parameter("relevo", bm.normal_texture)
+					sm.set_shader_parameter("tem_relevo", true)
+				if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+					sm.set_shader_parameter("recorte", bm.alpha_scissor_threshold)
+			mi.set_surface_override_material(s, sm)
+			_mats_vm.append(sm)
+	_preparar_maos()
+
+
+func _invisivel() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0, 0, 0, 0)
+	return m
+
+
+func _achar(parte: String) -> int:
+	for b in _eb.get_bone_count():
+		var n := _eb.get_bone_name(b).to_lower()
+		if n.ends_with(parte) and not n.contains("nub"):
+			return b
+	return -1
+
+
+func _glob(b: int) -> Transform3D:
+	var t := _eb.get_bone_pose(b)
+	var p := _eb.get_bone_parent(b)
+	while p >= 0:
+		t = _eb.get_bone_pose(p) * t
+		p = _eb.get_bone_parent(p)
+	return t
+
+
+func _girar_b(b: int, q: Quaternion) -> void:
+	var g := _glob(b)
+	var nova := Basis(q) * g.basis.orthonormalized()
+	var p := _eb.get_bone_parent(b)
+	var pai := _glob(p).basis.orthonormalized() if p >= 0 else Basis.IDENTITY
+	_eb.set_bone_pose_rotation(b, (pai.inverse() * nova).get_rotation_quaternion())
+
+
+## Base ortonormal com x = frente e y = palma (ajustada para ser perpendicular).
+static func _quadro(frente: Vector3, palma: Vector3) -> Basis:
+	var x := frente.normalized()
+	var z := x.cross(palma).normalized()
+	var y := z.cross(x)
+	return Basis(x, y, z)
+
+
+static func _de_para(a: Vector3, b: Vector3) -> Quaternion:
+	if a.length_squared() < 1e-10 or b.length_squared() < 1e-10:
+		return Quaternion.IDENTITY
+	return Quaternion(a.normalized(), b.normalized())
+
+
+func _ik(ombro: int, cot: int, mao: int, alvo: Vector3, polo: Vector3) -> void:
+	var a := _glob(ombro).origin
+	var b := _glob(cot).origin
+	var c := _glob(mao).origin
+	var l1 := a.distance_to(b)
+	var l2 := b.distance_to(c)
+	var para := alvo - a
+	var d0 := para.length()
+	if d0 < 1e-4:
+		return
+	var dir := para / d0
+	var d := clampf(d0, absf(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
+	var x := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var h := sqrt(maxf(l1 * l1 - x * x, 0.0))
+	var lado := (polo - a) - dir * (polo - a).dot(dir)
+	if lado.length_squared() < 1e-8:
+		lado = dir.cross(Vector3.UP)
+	var cotovelo := a + dir * x + lado.normalized() * h
+	_girar_b(ombro, _de_para(b - a, cotovelo - a))
+	var b2 := _glob(cot).origin
+	var c2 := _glob(mao).origin
+	_girar_b(cot, _de_para(c2 - b2, a + dir * d - b2))
+
+
+## Mede, no repouso, para onde a mão aponta (pulso -> dedo médio) e para onde a
+## palma olha, no referencial do osso da mão; e o eixo da dobra dos dedos.
+func _preparar_maos() -> void:
+	for lado in ["r", "l"]:
+		var m := int(_ob["mao_" + lado])
+		var med := int(_ob["med_" + lado])
+		var ind := int(_ob["ind_" + lado])
+		var mn := int(_ob["min_" + lado])
+		if m < 0 or med < 0 or ind < 0 or mn < 0:
+			continue
+		var g := _glob(m)
+		var frente := _glob(med).origin - g.origin
+		var lateral := _glob(ind).origin - _glob(mn).origin
+		var sinal := 1.0 if lado == "r" else -1.0
+		var palma := (frente.cross(lateral) * sinal).normalized()
+		var inv := g.basis.orthonormalized().inverse()
+		_quadro_mao[lado] = [inv * frente.normalized(), inv * palma]
+		# dedos (como no Pessoa): 5 dedos × 3 juntas, eixo e sinal medidos
+		var cadeias: Array = []
+		for f in 5:
+			var cad: Array = []
+			for suf in ["", "1", "2"]:
+				var b := _achar("%s finger%d%s" % [lado, f, suf])
+				if b >= 0:
+					cad.append(b)
+			if not cad.is_empty():
+				cadeias.append(cad)
+		if cadeias.size() < 3:
+			continue
+		var indic: Array = cadeias[1]
+		var polegar := _glob(int((cadeias[0] as Array)[0])).origin
+		var melhor := INF
+		var eixo := Vector3(0, 0, 1)
+		var sg_m := 1.0
+		for e in [Vector3(0, 0, 1), Vector3(0, 1, 0)]:
+			for sg in [1.0, -1.0]:
+				for b in indic:
+					_eb.set_bone_pose_rotation(b, _rep[b] * Quaternion(e, sg * 0.9))
+				var dd := _glob(int(indic[indic.size() - 1])).origin.distance_to(polegar)
+				if dd < melhor:
+					melhor = dd
+					eixo = e
+					sg_m = sg
+				for b in indic:
+					_eb.set_bone_pose_rotation(b, _rep[b])
+		_dedos_b[lado] = [cadeias, eixo, sg_m]
+
+
+func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
+	super.atualizar(cam, estado, delta)
+	if _eb == null:
+		return
+	for sm in _mats_vm:
+		(sm as ShaderMaterial).set_shader_parameter("escala_vm", _escala)
+	for b in _rep:
+		_eb.set_bone_pose_rotation(b, _rep[b])
+	var para_esq := _eb.global_transform.affine_inverse() * global_transform
+	for par in [["d", "r", 1.0], ["e", "l", -1.0]]:
+		var lado_x: String = par[0]
+		var l: String = par[1]
+		var sx: float = par[2]
+		var t: Transform3D = (_mao[lado_x]["raiz"] as Node3D).transform   # pulso, no referencial da câmera
+		var alvo := para_esq * t
+		var ombro := int(_ob["ombro_" + l])
+		if ombro < 0:
+			continue
+		# cotovelo para baixo e para fora
+		var polo := para_esq * (Vector3(0.18 * sx, -0.25, 0.05) + Vector3(0.35 * sx, -0.5, 0.15))
+		_ik(ombro, int(_ob["cot_" + l]), int(_ob["mao_" + l]), alvo.origin, polo)
+		# a mão aponta como a da MaosView: dedos para -Z, palma para -Y
+		if _quadro_mao.has(l):
+			var m := int(_ob["mao_" + l])
+			var gb := _glob(m).basis.orthonormalized()
+			var q: Array = _quadro_mao[l]
+			var f1: Vector3 = gb * (q[0] as Vector3)
+			var p1: Vector3 = gb * (q[1] as Vector3)
+			var f2 := (alvo.basis * Vector3(0, 0, -1)).normalized()
+			var p2 := (alvo.basis * Vector3(0, -1, 0)).normalized()
+			var b1 := _quadro(f1, p1)
+			var b2 := _quadro(f2, p2)
+			_girar_b(m, (b2 * b1.inverse()).orthonormalized().get_rotation_quaternion())
+		# dedos pelo peso das poses
+		if _dedos_b.has(l):
+			var pesos: Dictionary = _pesos[lado_x]
+			var soma := 0.0
+			var dobra := 0.0
+			for p in pesos:
+				var w: float = pesos[p]
+				soma += w
+				dobra += w * float(DOBRA.get(p, 0.5))
+			dobra = dobra / soma if soma > 0.001 else 0.5
+			var d: Array = _dedos_b[l]
+			for i in (d[0] as Array).size():
+				var ang := dobra * (0.4 if i == 0 else 1.0)
+				for b in d[0][i]:
+					_eb.set_bone_pose_rotation(b, _rep[b] * Quaternion(d[1], float(d[2]) * ang))
+	_desenhar_linha()
+
+
+## Onde a linha passa na mão (entre o polegar e o indicador), no referencial da câmera.
+func ponto_mao(lado := "d") -> Vector3:
+	if _eb == null:
+		return super.ponto_mao(lado)
+	var l := "r" if lado == "d" else "l"
+	var a := int(_ob["pol_" + l])
+	var b := int(_ob["ind1_" + l])
+	if a < 0 or b < 0:
+		return super.ponto_mao(lado)
+	var pa := _eb.global_transform * _glob(a).origin
+	var pb := _eb.global_transform * _glob(b).origin
+	return to_local(pa.lerp(pb, 0.5))

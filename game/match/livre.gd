@@ -24,6 +24,7 @@ const KiteView := preload("res://game/views/kite_view.gd")
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 const LinesView := preload("res://game/views/lines_view.gd")
 const MaosView := preload("res://game/views/maos_view.gd")
+const BracosView := preload("res://game/views/bracos_view.gd")
 const Visual := preload("res://game/ui/visual.gd")
 const BotaoRedondo := preload("res://game/ui/botao_redondo.gd")
 const BotaoCapsula := preload("res://game/ui/botao_capsula.gd")
@@ -226,7 +227,8 @@ func _ready() -> void:
 	_camera.current = true
 	add_child(_camera)
 	# D-089: mãos em primeira pessoa, presas à câmera
-	_maos = MaosView.new()
+	# D-116: os braços do próprio pipeiro (Rocketbox); sem o modelo, as mãos XR
+	_maos = BracosView.new() if Pessoa.disponivel() and not _boneco_antigo else MaosView.new()
 	_maos.name = "Maos"
 	_camera.add_child(_maos)
 	_maos.call("preparar", 0.45)
