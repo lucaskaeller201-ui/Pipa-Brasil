@@ -273,8 +273,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 			# meia-volta sozinho, o "braço de exorcista")
 			var cot := int(_ob["cot_" + l])
 			var eixo := (_glob(m).origin - _glob(cot).origin).normalized()
-			var t := Vector3(giro.x, giro.y, giro.z).dot(eixo) * eixo
-			var torcao := Quaternion(t.x, t.y, t.z, giro.w).normalized()
+			var tw := Vector3(giro.x, giro.y, giro.z).dot(eixo) * eixo
+			var torcao := Quaternion(tw.x, tw.y, tw.z, giro.w).normalized()
 			if torcao.w < 0.0:
 				torcao = -torcao
 			_girar_b(cot, Quaternion.IDENTITY.slerp(torcao, 0.6))
