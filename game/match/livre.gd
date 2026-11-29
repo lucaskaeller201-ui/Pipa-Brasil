@@ -70,7 +70,8 @@ var _linhas: MeshInstance3D
 var _vistas := {}               # Flyer -> KiteView
 var _estilo_de := {}            # Flyer -> estilo (desenho e fitinhas)
 var _quadros_medidos := 0
-var _boneco_antigo := false   ## D-099: --boneco-antigo volta ao boneco feito por código
+var _boneco_antigo := false
+var _bracos_arg := false     ## D-116: braços do personagem em primeira pessoa (em teste)   ## D-099: --boneco-antigo volta ao boneco feito por código
 var _corpos: Array = []         # boneco de cada participante
 
 # gestos
@@ -161,6 +162,8 @@ func _ready() -> void:
 			_inicio_arg = true
 		elif arg == "--escolha":
 			_escolha_arg = true
+		elif arg == "--bracos":
+			_bracos_arg = true
 		elif arg == "--boneco-antigo":
 			_boneco_antigo = true
 		elif arg == "--largada":
@@ -228,7 +231,8 @@ func _ready() -> void:
 	add_child(_camera)
 	# D-089: mãos em primeira pessoa, presas à câmera
 	# D-116: os braços do próprio pipeiro (Rocketbox); sem o modelo, as mãos XR
-	_maos = BracosView.new() if Pessoa.disponivel() and not _boneco_antigo else MaosView.new()
+	# (D-116 em teste: só com --bracos, até os braços aparecerem nas capturas)
+	_maos = BracosView.new() if Pessoa.disponivel() and _bracos_arg else MaosView.new()
 	_maos.name = "Maos"
 	_camera.add_child(_maos)
 	_maos.call("preparar", 0.45)

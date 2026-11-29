@@ -54,3 +54,33 @@ func test_bracada_alterna_e_dedos_fecham() -> void:
 	var dedos: Dictionary = b.get("_dedos_b")
 	assert_true(dedos.has("r") and dedos.has("l"), "dedos das duas mãos")
 	cam.free()
+
+
+## Diagnóstico (D-116): o que fica visível no modelo de visão e onde.
+func test_diagnostico_partes_visiveis() -> void:
+	var m := _montar()
+	var cam: Camera3D = m[0]
+	var b: Node3D = m[1]
+	var estado := {"modo": "voo", "arm": 0.0, "tensao": 4.0, "haul": 0.0}
+	for i in 10:
+		b.call("atualizar", cam, estado, 1.0 / 60.0)
+	var corpo: Node3D = b.get("_corpo")
+	var visiveis := 0
+	for no in corpo.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		var linhas := []
+		for s in mi.mesh.get_surface_count():
+			var orig := mi.mesh.surface_get_material(s)
+			var ov := mi.get_surface_override_material(s)
+			var esc := ov is StandardMaterial3D
+			if not esc:
+				visiveis += 1
+			linhas.append("%s%s" % [orig.resource_name if orig != null else "?", " (escondida)" if esc else ""])
+		print("      [diag] malha '%s' visível=%s pele=%s: %s" % [mi.name, mi.is_visible_in_tree(), mi.skin != null, ", ".join(linhas)])
+	var eb: Skeleton3D = b.get("_eb")
+	for k in ["ombro_r", "cot_r", "mao_r"]:
+		var p: Vector3 = cam.to_local(eb.global_transform * (b.call("_glob", int((b.get("_ob") as Dictionary)[k])) as Transform3D).origin)
+		print("      [diag] %s no olho: %s" % [k, p])
+	print("      [diag] corpo em %s escala %s" % [corpo.position, eb.global_transform.basis.get_scale()])
+	assert_true(visiveis > 0, "alguma parte do corpo fica visível")
+	cam.free()
