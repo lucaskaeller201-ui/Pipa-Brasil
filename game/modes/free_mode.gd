@@ -14,7 +14,7 @@ const APELIDOS := ["Tião do Morro", "Biel Rabiola", "Nando Carretilha", "Dudu D
 const LINHA_INICIAL := 20.0
 const PIPA_NOVA_APOS := 3.0      ## s depois do corte
 const SOME_APARADA := 4.0        ## s até a avoada aparada sair do céu
-const SOME_PERDIDA := 6.0        ## s até a avoada perdida sumir do chão
+const SOME_PERDIDA := 25.0       ## s até a avoada perdida sumir do chão (D-119: dá tempo de ir xepar; era 6)
 const RAIO_MAXIMO := 450.0
 const RECOLHER_LINHA := Pilot.MIN_LINE + 0.5   ## m: linha toda recolhida, a pipa chega na mão (D-037)
 ## Escolhas antes de subir a pipa (D-037). As pipas brasileiras novas entram
@@ -581,3 +581,109 @@ func take_screen_events() -> Array:
 	var e := screen_events
 	screen_events = []
 	return e
+
+
+# ---------------- D-119: xepa (andando pelo mapa) ----------------
+
+const XEPA_ALCANCE := 1.3     ## m (no plano) da mão até a pipa caída para pegar
+const LINHA_ALCANCE := 0.9    ## m da mão até a linha de uma avoada para agarrar
+const AMARRA_ACIMA := 4.0     ## m da sua linha acima da mão onde a avoada fica amarrada
+
+
+## Avoadas que dá para pegar com a mão (cortadas, sem dono, ainda no jogo).
+func _avoada_livre(f: Flyer) -> bool:
+	return f.tag < 0 and f.cut and not f.captured and f.caught_by == null and players[0]["flyer"] != f
+
+
+## Mão do pipeiro em `mao`: pega uma avoada ao alcance. Retorna o que fez:
+## "xepa" (pipa caída/baixa vai para o estoque), "amarrou" (a linha da avoada
+## foi amarrada na sua linha no alto e voa junto), "pegou" (você estava sem
+## pipa no alto: agarrou a linha da avoada e agora ela é a sua) ou "".
+## Só mexe no estado do jogo, como a aparada: a física continua a mesma.
+func xepar(mao: Vector3) -> String:
+	if _you_bot:
+		return ""
+	for f in world.flyers:
+		var av: Flyer = f
+		if not _avoada_livre(av) or _agendada(av) and not av.lost:
+			continue
+		var k := av.kite.position
+		if Vector2(k.x - mao.x, k.z - mao.z).length() < XEPA_ALCANCE and k.y > mao.y - 2.2 and k.y < mao.y + 1.0:
+			_xepa(av)
+			return "xepa"
+	for f in world.flyers:
+		var av: Flyer = f
+		if not _avoada_livre(av) or av.lost or av.trailing_line == null or av.kite_on_ground:
+			continue
+		var tl := av.trailing_line
+		var perto := -1
+		for i in tl.size():
+			if tl.pos[i].distance_to(mao) < LINHA_ALCANCE:
+				perto = i
+				break
+		if perto < 0:
+			continue
+		var eu := you()
+		if eu != null and not eu.cut and eu.line != null and not you_on_hand:
+			_amarrar(av, tl, perto, eu)
+			return "amarrou"
+		if eu == null and you_on_hand and perto < tl.size() - 2:
+			_pegar_pela_linha(av, tl, perto, mao)
+			return "pegou"
+	return ""
+
+
+func _xepa(av: Flyer) -> void:
+	world.combat.forget(av)
+	av.captured = true
+	players[0]["catches"] = int(players[0]["catches"]) + 1
+	players[0]["stock"] = int(players[0]["stock"]) + 1
+	screen_events.append({"type": "aparada", "quem": 0, "xepa": true})
+	guardar.append([av, false, false])
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	_remocoes.append([av, world.time])
+	_messages.append("Xepou! Pipa para o estoque (estoque: %d)." % int(players[0]["stock"]))
+
+
+func _amarrar(av: Flyer, tl: ParticleChain, idx: int, eu: Flyer) -> void:
+	var m := maxf(0.0, eu.line.rest_total() - AMARRA_ACIMA)
+	world.combat.links.append({"avoada": av, "chain": tl, "idx": idx, "catcher": eu, "cchain": eu.line,
+		"m": m, "captured": false, "forca": 2.0})
+	av.caught_by = eu
+	eu.holding += 1
+	_messages.append("Amarrou a avoada na sua linha! Recolha para levar ao estoque.")
+
+
+func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> void:
+	world.combat.forget(av)
+	# o pedaço de baixo da mão fica solto; o de cima (até a pipa) vira a sua linha
+	var nova := tl.split(idx) if idx > 0 else tl
+	if idx > 0:
+		world.loose_chains.append(tl)
+	var pl := Pilot.new()
+	pl.base = players[0]["base"]
+	pl.hand_position += pl.base
+	nova.pos[0] = pl.hand_position
+	nova.prev[0] = pl.hand_position
+	nova.vel[0] = Vector3.ZERO
+	nova.inv_mass[0] = 0.0
+	av.pilot = pl
+	av.hand_position = pl.hand_position
+	av.line = nova
+	av.trailing_line = null
+	av.cut = false
+	av.cut_age = 0.0
+	av.lost = false
+	av.caught_by = null
+	av.input.clear()
+	av.tag = 0
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	players[0]["flyer"] = av
+	players[0]["respawn"] = -1.0
+	players[0]["chao"] = 0.0
+	you_on_hand = false
+	_messages.append("Pegou a avoada pela linha! Agora ela é sua.")

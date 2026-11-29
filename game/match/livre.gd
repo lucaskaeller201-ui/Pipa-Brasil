@@ -695,6 +695,14 @@ func _andar(delta: float) -> void:
 	var eu := modo.you()
 	if eu != null:
 		eu.pilot.base = nova
+	# D-119: xepa — passando a mão perto de uma avoada caída (ou da linha dela)
+	if _pode_andar() and modo.has_method("xepar"):
+		var mao := nova + Vector3(0.0, 1.15, 0.0)
+		if eu != null and eu.pilot != null:
+			mao = eu.pilot.hand_position
+		var fez: String = modo.xepar(mao)
+		if fez != "":
+			Input.vibrate_handheld(60)
 	if not _corpos.is_empty() and _corpos[0].has_method("andar"):
 		_corpos[0].call("andar", _andador.vel, delta)
 		_corpos[0].set("sem_linha", eu == null or eu.cut)
