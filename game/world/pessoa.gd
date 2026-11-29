@@ -45,7 +45,9 @@ func construir_pessoa(i: int, bone: bool, cor: Color) -> void:
 	var nomes := {"ombro_d": "r upperarm", "cot_d": "r forearm", "mao_d": "r hand",
 			"ombro_e": "l upperarm", "cot_e": "l forearm", "mao_e": "l hand",
 			"cabeca": "head", "coluna": "spine1", "coluna2": "spine2",
-			"clav_d": "r clavicle", "clav_e": "l clavicle"}
+			"clav_d": "r clavicle", "clav_e": "l clavicle",
+			"coxa_d": "r thigh", "joelho_d": "r calf", "pe_d": "r foot",
+			"coxa_e": "l thigh", "joelho_e": "l calf", "pe_e": "l foot"}
 	for chave in nomes:
 		_ossos[chave] = _achar_osso(String(nomes[chave]))
 	for b in _esq.get_bone_count():
@@ -189,6 +191,56 @@ func _fechar_dedos(lado: String, quanto: float) -> void:
 			_esq.set_bone_pose_rotation(b, _repouso[b] * Quaternion(eixo, sinal * ang))
 
 
+## D-118: andando. vel = velocidade no chão (m/s, mundo); chao_em = função
+## (x, z) -> altura do chão (para o pé pisar no degrau certo), ou null.
+## sem_linha: sem pipa no alto, os braços balançam.
+var _vel_andar := Vector3.ZERO
+var _fase := 0.0
+var _anda := 0.0              ## 0 parado .. 1 andando (suave)
+var sem_linha := false
+var chao_em: Callable
+
+
+func andar(vel: Vector3, delta: float) -> void:
+	_vel_andar = Vector3(vel.x, 0.0, vel.z)
+	var v := _vel_andar.length()
+	_anda = lerpf(_anda, 1.0 if v > 0.15 else 0.0, 1.0 - exp(-10.0 * delta))
+	# passo: meia passada de 0,65 m andando a 0,95 m correndo; a fase anda
+	# com a distância (o pé não desliza no chão)
+	var meia := lerpf(0.65, 0.95, clampf((v - 1.9) / 3.3, 0.0, 1.0))
+	_fase = fmod(_fase + v * delta / meia * PI, TAU)
+
+
+func _pernas() -> void:
+	if _ossos.get("coxa_d", -1) < 0 or _ossos.get("coxa_e", -1) < 0:
+		return
+	var inv := _esq.global_transform.affine_inverse()
+	var v := _vel_andar.length()
+	var correndo := clampf((v - 1.9) / 3.3, 0.0, 1.0)
+	# quadril desce um pouco andando (os joelhos dobram) e sobe e desce no passo
+	_modelo.position.y = -_anda * (0.03 + 0.05 * correndo) - _anda * absf(cos(_fase)) * (0.02 + 0.03 * correndo)
+	if _anda < 0.02:
+		return
+	var dir := (_vel_andar / v) if v > 0.05 else -global_basis.z
+	var direita := global_basis.x
+	var meia := lerpf(0.32, 0.5, correndo)
+	var levanta := lerpf(0.1, 0.22, correndo)
+	for par in [["d", 0.0, 1.0], ["e", PI, -1.0]]:
+		var f: float = _fase + float(par[1])
+		var base := global_position + direita * (0.11 * float(par[2]))
+		# vai à frente quando sobe, volta apoiado no chão
+		var avanco := -cos(f) * meia * _anda
+		var alto := maxf(0.0, sin(f)) * levanta * _anda
+		var alvo := base + dir * avanco
+		var chao := global_position.y
+		if chao_em.is_valid():
+			chao = float(chao_em.call(alvo.x, alvo.z, global_position.y + 0.3))
+		alvo.y = chao + 0.09 + alto
+		var polo := base + Vector3.UP * 0.5 + dir * 1.0
+		var lado: String = par[0]
+		_ik(_ossos["coxa_" + lado], _ossos["joelho_" + lado], _ossos["pe_" + lado], inv * alvo, inv * polo)
+
+
 ## mao: onde está a mão da física; alvo: a pipa; puxando: 0..1.
 func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> void:
 	if _esq == null or not is_inside_tree():
@@ -213,6 +265,13 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	var ombro_d := global_transform * Vector3(0.18, 1.42, 0.0)
 	var polo_d := ombro_d + Vector3.DOWN * 0.6 + direita * 0.35 - frente * 0.1
 	var falta := 0.0
+	if sem_linha and _anda > 0.05:
+		# D-118: sem pipa no alto e andando, o braço balança ao lado do corpo
+		var corr := clampf((_vel_andar.length() - 1.9) / 3.3, 0.0, 1.0)
+		var bal := sin(_fase + PI) * lerpf(0.18, 0.35, corr)
+		var parado := mao
+		mao = global_transform * Vector3(0.22, lerpf(0.92, 1.05, corr), bal * -1.0)
+		mao = parado.lerp(mao, _anda)
 	if _ossos["ombro_d"] >= 0:
 		falta = _ik(_ossos["ombro_d"], _ossos["cot_d"], _ossos["mao_d"], inv * mao, inv * polo_d)
 	_inclinar = clampf(_inclinar + (0.06 if falta > 0.0 else -0.03) * clampf(absf(falta) * 40.0, 0.05, 1.0), 0.0, 0.5)
@@ -220,6 +279,10 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	_abraco = lerpf(_abraco, p, 1.0 - exp(-8.0 * delta))
 	var vai := sin(_t * 9.0) * 0.16 * _abraco
 	var barriga := global_transform * Vector3(-0.05, 1.05 + vai * 0.4, -0.28 - vai)
+	if sem_linha and _anda > 0.05:
+		var corr2 := clampf((_vel_andar.length() - 1.9) / 3.3, 0.0, 1.0)
+		var bal2 := sin(_fase) * lerpf(0.18, 0.35, corr2)
+		barriga = barriga.lerp(global_transform * Vector3(-0.22, lerpf(0.92, 1.05, corr2), -bal2), _anda)
 	var polo_e := global_transform * Vector3(-0.6, 0.7, 0.1)
 	if _ossos["ombro_e"] >= 0:
 		_ik(_ossos["ombro_e"], _ossos["cot_e"], _ossos["mao_e"], inv * barriga, inv * polo_e)
@@ -239,6 +302,7 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 			var dir_cab := (Basis(Vector3.UP, yaw) * Basis(direita, pitch)) * frente
 			_olhar = dir_cab if _olhar == Vector3.ZERO else _olhar.slerp(dir_cab, 1.0 - exp(-8.0 * delta))
 			_girar(cab, _de_para(ib * frente, ib * _olhar))
+	_pernas()
 	# D-112: mão da linha fechada; a outra fecha mais quando abraça
 	_fechar_dedos("r", 1.15)
 	_fechar_dedos("l", lerpf(0.6, 1.1, _abraco))

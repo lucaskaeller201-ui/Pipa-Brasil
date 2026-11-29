@@ -18,6 +18,7 @@ const Ambiente := preload("res://game/world/ambiente.gd")
 const Bairro := preload("res://game/world/bairro.gd")
 const Boneco := preload("res://game/world/boneco.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
+const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
 const KiteView := preload("res://game/views/kite_view.gd")
@@ -70,6 +71,10 @@ var _linhas: MeshInstance3D
 var _vistas := {}               # Flyer -> KiteView
 var _estilo_de := {}            # Flyer -> estilo (desenho e fitinhas)
 var _quadros_medidos := 0
+## D-118: andar pelo mapa
+var _andador: Andador = null
+var _joy: Control = null
+var _andar_arg := Vector2.ZERO   ## captura: direção fixa do joystick (--andar)
 var _boneco_antigo := false   ## D-099: --boneco-antigo volta ao boneco feito por código
 var _maos_xr_arg := false     ## D-117: --maos-xr usa as mãos antigas (XR Tools) em primeira pessoa
 var _corpos: Array = []         # boneco de cada participante
@@ -168,6 +173,9 @@ func _ready() -> void:
 			_boneco_antigo = true
 		elif arg == "--largada":
 			_largada_arg = true    # D-089: captura da largada pelos olhos
+		elif arg.begins_with("--andar="):
+			var pp := arg.substr(8).split(",")
+			_andar_arg = Vector2(float(pp[0]), float(pp[1]))   # D-118: captura andando
 		elif arg == "--guardar":
 			_guardar_arg = 1       # D-106: captura da animação de guardar
 		elif arg == "--vitrine-maos":
@@ -522,6 +530,7 @@ func _process(delta: float) -> void:
 		_colocar_no_alto_animado()   # captura: coloca no alto sozinho
 	var tq := Time.get_ticks_usec()
 	_ver_toque_pendente()
+	_andar(delta)
 	_animar_bonecos(delta)
 	tq = _medir_tempo("bonecos", tq)
 	if _no_lobby and _titulo_pipa != null:
@@ -645,6 +654,52 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool) -> void:
 	var v: Node3D = _vistas[fl]
 	_tomadas[fl] = true
 	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform})
+
+
+## D-118: pode andar agora? (não no início, na escolha, na largada nem guardando)
+func _pode_andar() -> bool:
+	return not _no_lobby and _lanc_fase == 0 and not _guardar_ativo() and _guardar_fila.is_empty() \
+		and (_selecao == null or not _selecao.visible) and Bairro.solidos != null
+
+
+## D-118: joystick (ou WASD no computador) -> andador -> onde o pipeiro está.
+## A física da pipa só fica sabendo de onde está a mão (pilot.base), como
+## quando o pipeiro anda de verdade segurando a linha.
+func _andar(delta: float) -> void:
+	if Bairro.solidos == null:
+		return
+	var base: Vector3 = modo.players[0]["base"]
+	if _andador == null or _andador.mundo != Bairro.solidos:
+		_andador = Andador.new(Bairro.solidos, base)
+	elif _andador.pos.distance_to(base) > 0.5:
+		_andador.teleportar(base)   # a partida pôs o pipeiro em outro lugar
+	var j := Vector2.ZERO
+	if _pode_andar():
+		if _joy != null:
+			j = _joy.valor()
+		var kx := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
+		var ky := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
+		if kx != 0.0 or ky != 0.0:
+			j = Vector2(kx, ky).normalized() * (1.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 0.5)
+		if _andar_arg != Vector2.ZERO:
+			j = _andar_arg
+	# para onde a câmera olha (no chão)
+	var frente := -_camera.global_basis.z
+	frente.y = 0.0
+	frente = frente.normalized() if frente.length() > 0.01 else Vector3.FORWARD
+	var direita := Vector3(-frente.z, 0.0, frente.x)
+	var dir := direita * j.x + frente * (-j.y)
+	_andador.passo(Vector2(dir.x, dir.z), delta)
+	var nova := _andador.pos
+	modo.players[0]["base"] = nova
+	var eu := modo.you()
+	if eu != null:
+		eu.pilot.base = nova
+	if not _corpos.is_empty() and _corpos[0].has_method("andar"):
+		_corpos[0].call("andar", _andador.vel, delta)
+		_corpos[0].set("sem_linha", eu == null or eu.cut)
+		if not (_corpos[0].get("chao_em") as Callable).is_valid():
+			_corpos[0].set("chao_em", Bairro.solidos.chao)
 
 
 ## Onde a pipa fica segura na frente do pipeiro (como na largada).
@@ -974,8 +1029,15 @@ func _input(evento: InputEvent) -> void:
 
 func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 	var agora := Time.get_ticks_msec() / 1000.0
+	# D-118: o dedo do joystick é só do joystick (não vira gesto da pipa)
+	if _joy != null and not apertou and indice == _joy.dedo:
+		_joy.soltar(indice)
+		return
 	if apertou:
 		if _sobre_botao(posicao):
+			return
+		if _joy != null and _pode_andar() and not _joy.ativo and _joy.na_zona(posicao):
+			_joy.comecar(indice, posicao)
 			return
 		if _guardar_ativo():
 			return   # D-107: guardando a pipa, os dedos esperam (uns 3 s)
@@ -1021,6 +1083,9 @@ func _marcar_toque(posicao: Vector2, duplo: bool) -> void:
 
 
 func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
+	if _joy != null and indice == _joy.dedo:
+		_joy.arrastar(indice, posicao)
+		return
 	if not _dedos.has(indice):
 		return
 	if modo.you_on_hand and not _no_lobby:
@@ -1282,6 +1347,11 @@ func _criar_interface() -> void:
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	camada.add_child(raiz)
 
+	# D-118: joystick do lado esquerdo (aparece onde o dedo toca)
+	_joy = Joystick.new()
+	_joy.name = "Joystick"
+	raiz.add_child(_joy)
+
 	_sobreposicao = Control.new()
 	_sobreposicao.name = "Sobreposicao"
 	_sobreposicao.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1461,7 +1531,10 @@ func _animar_bonecos(delta: float) -> void:
 			corpo.call("atualizar", gp, gp + Vector3(0.0, -0.3, -0.6), 0.0, delta)
 			continue
 		if fl == null or fl.cut or fl.line == null:
-			corpo.call("atualizar", base + Vector3(0.3, 1.0, -0.4), base + Vector3(0.0, 10.0, -20.0), 0.0, delta)
+			var olha := base + Vector3(0.0, 10.0, -20.0)
+			if i == 0 and _andador != null and _andador.rapidez() > 0.2:
+				olha = base + Vector3(_andador.vel.x, 0.0, _andador.vel.z).normalized() * 20.0 + Vector3(0.0, 1.6, 0.0)
+			corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4) if i == 0 else base + Vector3(0.3, 1.0, -0.4), olha, 0.0, delta)
 			continue
 		var puxando := 1.0 if fl.input.haul_speed > 0.1 or fl.input.pull > 0.05 or fl.pilot.is_pulling(modo.world.time) else 0.0
 		corpo.call("atualizar", fl.hand_position, fl.kite.position, puxando, delta)

@@ -38,6 +38,10 @@ static var _ruas: Array = RUAS
 ## D-079: as formas que a linha e a pipa não atravessam, montadas junto com o
 ## cenário (a cena passa para SimWorld.obstacles).
 static var obstaculos := Obstacles.new()
+## D-118: o que é sólido para andar (montado no fim do criar()).
+static var solidos: MundoSolido = null
+static var _caixas_das_lajes := {}   ## índices em obstaculos.caixas que vêm das lajes (refeitas à mão)
+static var _escadas: Array = []      ## [base da laje] com escada
 ## D-100: qualidade dos gráficos ("ultra", "alto", "leve"), definida pela partida.
 static var qualidade := "ultra"
 ## Árvores de verdade (Poly Haven, CC0) em cartões: [nome, altura, largura,
@@ -103,8 +107,13 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	var raiz := Node3D.new()
 	raiz.name = "Bairro"
 	pai.add_child(raiz)
+	_caixas_das_lajes.clear()
+	_escadas.clear()
 	for i in mini(lajes, LAJES.size()):
+		var antes := obstaculos.caixas.size()
 		_laje(raiz, LAJES[i], CORES_LAJE[i], rng, i == 0)
+		for k in range(antes, obstaculos.caixas.size()):
+			_caixas_das_lajes[k] = true
 	# Casas em quadras, fora das ruas e do espaço das lajes.
 	var feitas := 0
 	var tentativas := 0
@@ -160,6 +169,101 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	else:
 		_morro(raiz)
 	_fechar_detalhes(raiz)
+	solidos = _montar_solidos(praia)
+
+
+## D-118: sólidos para andar. Casas, telhados, postes e troncos vêm das mesmas
+## formas que seguram as linhas; as lajes dos pipeiros são refeitas aqui com o
+## piso no lugar certo, a mureta com a passagem da escada e a escada (rampa).
+static func _montar_solidos(praia: bool) -> MundoSolido:
+	var m := MundoSolido.new()
+	if praia:
+		m.limites = Rect2(-110.0, -40.0, 225.0, 120.0)
+	for k in obstaculos.caixas.size():
+		if _caixas_das_lajes.has(k):
+			continue
+		var c: Array = obstaculos.caixas[k]
+		var mn: Vector3 = c[0]
+		var mx: Vector3 = c[1]
+		m.add_caixa((mn + mx) * 0.5, mx - mn)
+	for t in obstaculos.telhados:
+		var tt: Array = t
+		var tmn: Vector3 = tt[0]
+		var tmx: Vector3 = tt[1]
+		var ao_x: bool = tt[2]
+		var alt: float = tt[3]
+		var vao := float(tt[4]) * 2.0
+		var comp := (tmx.x - tmn.x) if ao_x else (tmx.z - tmn.z)
+		m.add_telhado(Vector3((tmn.x + tmx.x) * 0.5, tmn.y, (tmn.z + tmx.z) * 0.5), vao, alt, comp, ao_x)
+	for hh in obstaculos.hastes:
+		var a: Vector3 = hh[0]
+		var b: Vector3 = hh[1]
+		var r: float = hh[2]
+		if b.y - a.y > 1.0:
+			m.add_cilindro(a, r, b.y - a.y)
+	var hl := ALTURA_LAJE
+	var e := ESCADA
+	for base in _escadas:
+		var bs: Vector3 = base
+		m.add_caixa(bs + Vector3(0.0, hl * 0.5, 0.0), Vector3(8.2, hl, 8.2))           # corpo + piso (alto = 6 m)
+		m.add_caixa(bs + Vector3(0.0, hl + 0.45, 4.0), Vector3(8.2, 0.9, 0.2))          # mureta de trás
+		var frente_alta := 0.25 if bs == (LAJES[0] as Vector3) else 0.9
+		m.add_caixa(bs + Vector3(0.0, hl + frente_alta * 0.5, -4.0), Vector3(8.2, frente_alta, 0.2))
+		m.add_caixa(bs + Vector3(-4.0, hl + 0.45, 0.0), Vector3(0.2, 0.9, 8.2))         # mureta da esquerda
+		# direita: com a passagem para a escada (z de 2,6 a 4,1)
+		m.add_caixa(bs + Vector3(4.0, hl + 0.45, -0.75), Vector3(0.2, 0.9, 6.7))
+		m.add_caixa(bs + Vector3(-2.8, hl + 0.6, 2.8), Vector3(1.3, 1.2, 1.3))          # caixa d'água
+		m.add_cilindro(bs + Vector3(-3.3, hl, -0.5), 0.32, 0.9)                         # bombona
+		# escada: patamar no alto, rampa descendo para -z, corrimão por fora
+		var x0: float = e["x0"]
+		var x1: float = e["x1"]
+		var zt: float = e["z_topo"]
+		var zp: float = e["z_pe"]
+		# patamar encostado na laje (sem fresta entre a laje e a escada)
+		m.add_caixa(bs + Vector3((4.0 + x1) * 0.5, hl * 0.5, (zt + 4.1) * 0.5), Vector3(x1 - 4.0, hl, 4.1 - zt))
+		m.add_rampa(bs + Vector3(x0, 0.0, zp), bs + Vector3(x1, 0.0, zt), 2, 0.0, hl)
+		m.add_caixa(bs + Vector3(x1 + 0.08, (hl + 1.0) * 0.5, (zp + 4.1) * 0.5), Vector3(0.16, hl + 1.0, 4.1 - zp))
+		m.add_caixa(bs + Vector3((x0 + x1) * 0.5 + 0.08, hl + 0.5, 4.18), Vector3(x1 - x0 + 0.16, 1.0, 0.16))
+	return m
+
+
+## D-118: escada de cada laje de pipeiro, por fora, no lado direito (+x):
+## patamar no alto (z de 2,6 a 4,1) e lance descendo para -z a 35°.
+const ESCADA := {"x0": 4.25, "x1": 5.45, "z_topo": 2.6, "z_pe": -5.97}
+
+
+static func _escada(base: Vector3, cor: Color) -> void:
+	var e := ESCADA
+	var h := ALTURA_LAJE
+	var degraus := 33
+	var x0: float = e["x0"]
+	var x1: float = e["x1"]
+	var zt: float = e["z_topo"]
+	var zp: float = e["z_pe"]
+	var largura := x1 - x0
+	var xm := (x0 + x1) * 0.5
+	var corrida := (zt - zp) / degraus
+	var espelho := h / degraus
+	var concreto := Color(0.62, 0.6, 0.57)
+	for k in degraus:
+		var topo_k := espelho * (k + 1)
+		var z_k := zp + corrida * (k + 0.5)
+		# degrau maciço até o chão (o vão de baixo fica fechado)
+		_st_caixa(_det, base + Vector3(xm, topo_k * 0.5, z_k), Vector3(largura, topo_k, corrida + 0.01), concreto if k % 2 == 0 else concreto.darkened(0.05))
+	_st_caixa(_det, base + Vector3((4.05 + x1) * 0.5, h * 0.5, (zt + 4.1) * 0.5), Vector3(x1 - 4.05, h, 4.1 - zt), cor.darkened(0.08))
+	# corrimão de ferro: pilares e barra
+	var ferro := Color(0.18, 0.18, 0.2)
+	for k in range(0, degraus + 1, 4):
+		_st_caixa(_det, base + Vector3(x1 + 0.05, espelho * k + 0.5, zp + corrida * k), Vector3(0.05, 1.0, 0.05), ferro)
+	var partes := 24
+	for k in partes:
+		var t0 := float(k) / partes
+		var t1 := float(k + 1) / partes
+		var za := lerpf(zp, zt, t0)
+		var zb := lerpf(zp, zt, t1)
+		_st_caixa(_det, base + Vector3(x1 + 0.05, h * (t0 + t1) * 0.5 + 1.0, (za + zb) * 0.5), Vector3(0.05, 0.05 + absf(zb - za) * 0.7, absf(zb - za) + 0.02), ferro)
+	_st_caixa(_det, base + Vector3(x1 + 0.05, h + 1.0, (zt + 4.1) * 0.5), Vector3(0.05, 0.05, 4.1 - zt), ferro)
+	_st_caixa(_det, base + Vector3(xm, h + 1.0, 4.15), Vector3(largura, 0.05, 0.05), ferro)
 
 
 static func _perto_de_laje(x: float, z: float, lajes: int) -> bool:
@@ -290,9 +394,15 @@ static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumb
 		# (obstáculo mais grosso que o muro: a linha não "pula" entre dois pontos)
 		obstaculos.add_caixa(base + Vector3(0.0, h + alta * 0.5, 0.0) + lado, Vector3(8.4, alta, 0.4), 0.5)
 	for lado in [Vector3(4.0, 0, 0), Vector3(-4.0, 0, 0)]:
-		var mu2 := _caixa(pai, base + Vector3(0.0, h + 0.45, 0.0) + lado, Vector3(0.15, 0.9, 8.2), cor_parede.darkened(0.1), 0.9)
+		# D-118: a da direita tem a passagem para a escada (z de 2,6 a 4,1)
+		var direita: bool = lado.x > 0.0
+		var comp := 6.7 if direita else 8.2
+		var dz := -0.75 if direita else 0.0
+		var mu2 := _caixa(pai, base + Vector3(0.0, h + 0.45, dz) + lado, Vector3(0.15, 0.9, comp), cor_parede.darkened(0.1), 0.9)
 		mu2.material_override = _material_parede(cor_parede.darkened(0.1), false)
 		obstaculos.add_caixa(base + Vector3(0.0, h + 0.45, 0.0) + lado, Vector3(0.4, 0.9, 8.4), 0.5)
+	_escada(base, cor_parede)
+	_escadas.append(base)
 	_caixa_dagua(pai, base + Vector3(-2.8, h, 2.8))
 	# D-068: coisas de laje — cadeira de plástico, engradado, bombona, vasos
 	Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(2.6, h, 2.6), PI + rng.randf_range(-0.5, 0.5))

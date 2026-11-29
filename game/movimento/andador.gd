@@ -1,0 +1,120 @@
+class_name Andador
+extends RefCounted
+## D-118: o pipeiro andando pelo mapa. Corpo = cilindro (raio 0,3 m, 1,75 m).
+## Entrada analógica (joystick): de 0 a 1 a velocidade sobe aos poucos —
+## caminhada lenta, caminhada rápida, corrida. Aceleração e freada suaves,
+## gravidade, sobe degrau baixo (meio-fio, rampa da escada), não sobe mureta,
+## não atravessa nada (passos de no máximo 8 cm contra paredes de 15 cm ou
+## mais) e volta a um lugar seguro se cair fora do mapa.
+
+const RAIO := 0.3
+const ALTURA := 1.75
+const DEGRAU := 0.24          ## sobe sozinho até isso (a mureta baixa tem 0,25)
+const GRAVIDADE := 18.0
+const ANDAR_LENTO := 1.0      ## m/s com o dedo pouco empurrado
+const ANDAR := 1.9            ## caminhada rápida
+const CORRER := 5.2           ## dedo no limite
+const ACELERA := 9.0          ## m/s²
+const FREIA := 14.0           ## m/s² (soltou: para logo, sem deslizar)
+const PASSO_MAX := 0.08       ## m por sub-passo (não atravessa parede)
+
+var mundo: MundoSolido
+var pos := Vector3.ZERO
+var vel := Vector3.ZERO       ## horizontal em x/z; vertical em y
+var no_chao := true
+var rumo := 0.0               ## para onde o corpo olha (rad, como rotation.y)
+var andado := 0.0             ## metros andados (para o passo das pernas)
+var _seguro := Vector3.ZERO
+var _t_seguro := 0.0
+
+
+func _init(m: MundoSolido, inicio: Vector3) -> void:
+	mundo = m
+	pos = inicio
+	_seguro = inicio
+
+
+## Velocidade alvo para o quanto o dedo empurra (0..1), progressiva.
+static func velocidade_para(forca: float) -> float:
+	var f := clampf(forca, 0.0, 1.0)
+	if f < 0.08:
+		return 0.0
+	if f < 0.55:
+		return lerpf(ANDAR_LENTO, ANDAR, (f - 0.08) / 0.47)
+	return lerpf(ANDAR, CORRER, smoothstep(0.55, 1.0, f))
+
+
+## direcao: no plano xz (x, z), comprimento = força do dedo (0..1).
+func passo(direcao: Vector2, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var forca := clampf(direcao.length(), 0.0, 1.0)
+	var alvo := Vector2.ZERO
+	if forca > 0.001:
+		alvo = direcao.normalized() * velocidade_para(forca)
+	var atual := Vector2(vel.x, vel.z)
+	var dv := alvo - atual
+	var lim := (ACELERA if alvo.length() > atual.length() else FREIA) * dt
+	if dv.length() > lim:
+		dv = dv.normalized() * lim
+	atual += dv
+	if alvo == Vector2.ZERO and atual.length() < 0.05:
+		atual = Vector2.ZERO
+	if atual.length() > 0.2:
+		rumo = lerp_angle(rumo, atan2(-atual.x, -atual.y), 1.0 - exp(-10.0 * dt))
+	# horizontal em sub-passos curtos, empurrando para fora das paredes
+	var mover := atual * dt
+	var n := maxi(1, ceili(mover.length() / PASSO_MAX))
+	var antes := Vector2(pos.x, pos.z)
+	var c := antes
+	for k in n:
+		c = mundo.empurrar(c + mover / n, RAIO, pos.y, DEGRAU, ALTURA)
+		# chão: se o novo ponto tem um chão alto demais (mais que o degrau),
+		# é parede (borda de rampa vista de lado, por exemplo): fica onde estava
+		var ch := mundo.chao(c.x, c.y, pos.y + DEGRAU)
+		pos.x = c.x
+		pos.z = c.y
+		if no_chao and ch > pos.y - DEGRAU and ch <= pos.y + DEGRAU:
+			pos.y = ch   # segue o chão (sobe degrau, desce rampa sem pular)
+	var real := Vector2(pos.x, pos.z) - antes
+	andado += real.length()
+	# a velocidade que sobrou depois de bater (não acumula contra a parede)
+	atual = real / dt if real.length() < mover.length() - 1e-4 else atual
+	vel.x = atual.x
+	vel.z = atual.y
+	# vertical: gravidade, pouso
+	var chao_y := mundo.chao(pos.x, pos.z, pos.y + DEGRAU)
+	if pos.y > chao_y + 0.02:
+		no_chao = false
+		vel.y -= GRAVIDADE * dt
+		pos.y += vel.y * dt
+		if pos.y <= chao_y:
+			pos.y = chao_y
+			vel.y = 0.0
+			no_chao = true
+	else:
+		pos.y = chao_y
+		vel.y = 0.0
+		no_chao = true
+	# fora do mapa ou caindo no vazio: volta para o último lugar seguro
+	if pos.y < -5.0 or not (is_finite(pos.x) and is_finite(pos.y) and is_finite(pos.z)):
+		pos = _seguro
+		vel = Vector3.ZERO
+		no_chao = true
+		return
+	_t_seguro += dt
+	if no_chao and _t_seguro > 0.5 and not mundo.dentro_de_algo(pos, RAIO, ALTURA):
+		_seguro = pos
+		_t_seguro = 0.0
+
+
+## Velocidade no chão (m/s), para as animações.
+func rapidez() -> float:
+	return Vector2(vel.x, vel.z).length()
+
+
+func teleportar(p: Vector3) -> void:
+	pos = p
+	_seguro = p
+	vel = Vector3.ZERO
+	no_chao = true
