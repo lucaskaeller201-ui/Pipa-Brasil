@@ -21,7 +21,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(foto, UV) * cor;
-	ALBEDO = c.rgb;
+	ALBEDO = c.rgb * 0.88;   // a pele saía alaranjada demais contra o céu claro
 	if (recorte > 0.0) {
 		ALPHA = c.a;
 		ALPHA_SCISSOR_THRESHOLD = recorte;
@@ -32,7 +32,7 @@ void fragment() {
 		NORMAL_MAP = texture(relevo, UV).rgb;
 		NORMAL_MAP_DEPTH = 0.6;
 	}
-	BACKLIGHT = c.rgb * vec3(0.25, 0.1, 0.06);
+	BACKLIGHT = c.rgb * vec3(0.12, 0.05, 0.03);
 	float aro = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = vec3(0.55, 0.65, 0.8) * aro * 0.08;
 }

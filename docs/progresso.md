@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.35.0: casas brasileiras de verdade — D-114; mãos A com pele quebrada, decisão com o Lucas — D-115).
+Atualizado em 2026-11-29 (versão 0.35.1: casas brasileiras — D-114; braços do pipeiro em primeira pessoa — D-116; mãos A descartadas — D-115).
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)
 

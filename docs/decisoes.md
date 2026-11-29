@@ -33,6 +33,18 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-116 — Braços do próprio pipeiro em primeira pessoa (2026-11-29)
+Como as mãos A vieram quebradas (D-115), a primeira pessoa usa os braços do
+mesmo personagem Rocketbox do corpo (mesma pele e manga, dedos de verdade).
+A MaosView continua calculando onde cada mão fica em cada comando (puxar,
+mandar, desbicar, tentear, largada, arrancão, guardar); a BracosView leva
+isso para o esqueleto: IK de dois ossos até o pulso, a mão virada como a da
+MaosView e os dedos fechando pelo peso das poses. Cabeça e cabelo ficam
+escondidos. Primeira versão saiu invisível: a malha do corpo inteiro se chama
+"..._opacity" no Rocketbox e o filtro de cabelo escondia tudo; agora o filtro
+olha só o nome do material (teste de diagnóstico em test_bracos e captura
+conferida). `--maos-xr` volta às mãos antigas.
+
 ### D-115 — Mãos A (Sketchfab) chegaram com a pele quebrada (2026-11-29)
 O modelo "Hands model rigged" (nikita887H, CC BY) foi baixado, mas o
 esqueleto veio misturado (braços e mãos em ramos separados, escalas de 100×

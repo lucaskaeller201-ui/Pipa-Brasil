@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.35.1 — 2026-11-29
+
+- Primeira pessoa com os braços e as mãos do próprio pipeiro (dedos de verdade), nos mesmos movimentos de antes.
+
 ## 0.35.0 — 2026-11-29
 
 - Casas brasileiras de verdade no bairro: favelas e casas antigas do iagoDev e a Favela Modular (Sketchfab, CC BY).
