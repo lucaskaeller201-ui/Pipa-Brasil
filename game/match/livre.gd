@@ -1712,8 +1712,8 @@ func _criar_pausa(raiz: Control) -> void:
 	_painel_pausa.set_anchors_preset(Control.PRESET_CENTER)
 	_painel_pausa.offset_left = -190.0
 	_painel_pausa.offset_right = 190.0
-	_painel_pausa.offset_top = -130.0
-	_painel_pausa.offset_bottom = 130.0
+	_painel_pausa.offset_top = -175.0
+	_painel_pausa.offset_bottom = 175.0
 	_painel_pausa.add_theme_stylebox_override("panel", Visual.caixa(26, Visual.AZUL))
 	_painel_pausa.visible = false
 	_painel_pausa.add_to_group("botao_livre")
@@ -1735,6 +1735,16 @@ func _criar_pausa(raiz: Control) -> void:
 	lab.pressed.connect(func() -> void:
 		get_tree().paused = false
 		_ao_abrir_laboratorio())
+	# D-114: créditos dos modelos (CC BY pede o nome dos autores)
+	var cred := Label.new()
+	cred.text = "Créditos — personagens: Microsoft Rocketbox (MIT) · árvores e texturas: Poly Haven (CC0) · coqueiros: Yughues (CC0) · casas: iagoDev e alexferrart3D · mãos: nikita887H · coqueiros: hamzaunity3d e 00amza (CC BY, Sketchfab) · fontes: Baloo 2 e Luckiest Guy"
+	cred.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cred.custom_minimum_size = Vector2(340.0, 0.0)
+	cred.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cred.add_theme_font_override("font", Visual.fonte(500))
+	cred.add_theme_font_size_override("font_size", 11)
+	cred.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	caixa.add_child(cred)
 
 
 func _botao_capsula(pai: Control, texto: String, cor: Color) -> Button:

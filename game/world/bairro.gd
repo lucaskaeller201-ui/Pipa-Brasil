@@ -123,6 +123,13 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 			andares = 1
 		var altura := andares * 3.0 - rng.randf_range(0.0, 0.3)
 		var cor: Color = CORES_PAREDE[rng.randi() % CORES_PAREDE.size()]
+		# D-114: casas brasileiras de verdade (iagoDev e Favela Modular, CC BY)
+		# em parte dos lotes de 2 e 3 andares; a frente baixa das lajes e os
+		# prédios da praia continuam como estavam
+		var sorteio := rng.randf()
+		if andares >= 2 and not (praia and z > 36.0) and sorteio < FRACAO_CASAS_REAIS and _casa_real(raiz, Vector3(x, 0.0, z), andares, rng):
+			feitas += 1
+			continue
 		_casa(raiz, Vector3(x, 0.0, z), Vector3(largura, altura, fundo), cor, rng.randf() < 0.3, rng)
 		feitas += 1
 	# Árvores e coqueiros nas calçadas.
@@ -403,6 +410,64 @@ static func _materiais_arvore() -> void:
 
 ## Árvore (D-065): tronco que afina, galhos, e uma copa feita de várias bolas
 ## de folhagem furadas por ruído (parece um monte de folhas), balançando.
+## D-114: casas do Sketchfab. Cada uma: [arquivo, andares que ela tem]. As
+## medidas (largura, altura, fundo) vêm de assets/sketchfab/medidas.json.
+const CASAS_REAIS := [["casa_favela_1", 3.0], ["casa_favela_2", 3.0], ["favela_modular", 2.0], ["casas_antigas_1", 2.0], ["casas_antigas_2", 2.0]]
+const FRACAO_CASAS_REAIS := 0.55
+static var _medidas_casas := {}
+static var _cenas_casas := {}
+
+
+static func _casas_reais_existem() -> bool:
+	if _medidas_casas.is_empty() and ResourceLoader.exists("res://assets/sketchfab/medidas.json"):
+		var j := load("res://assets/sketchfab/medidas.json") as JSON
+		if j != null and j.data is Dictionary:
+			_medidas_casas = j.data
+	return not _medidas_casas.is_empty()
+
+
+## Uma casa de verdade no lote, na altura de `andares` (3 m cada). false =
+## não tem o arquivo (fica a casa feita por código).
+static func _casa_real(pai: Node3D, base: Vector3, andares: int, rng: RandomNumberGenerator) -> bool:
+	if qualidade == "leve" or not _casas_reais_existem():
+		return false
+	var escolha: Array = CASAS_REAIS[rng.randi() % CASAS_REAIS.size()]
+	var nome: String = escolha[0]
+	if not _medidas_casas.has(nome):
+		return false
+	var arq := "res://assets/sketchfab/%s.glb" % nome
+	if not _cenas_casas.has(nome):
+		if not ResourceLoader.exists(arq):
+			return false
+		_cenas_casas[nome] = load(arq)
+	var m: Array = _medidas_casas[nome]
+	var tam := Vector3(float(m[0]), float(m[1]), float(m[2]))
+	# escala: a casa fica com a altura de andares × 3 m (as fileiras de casas
+	# antigas ficam do tamanho delas: 2 andares)
+	var pisos := minf(float(andares), float(escolha[1]))
+	var alvo := pisos * 3.0 + 1.2   # + a mureta/caixa d'água em cima
+	var esc := clampf(alvo / maxf(tam.y, 0.1), 0.25, 1.6)
+	var giro := float(rng.randi() % 4) * PI * 0.5
+	var t := tam * esc
+	if int(round(giro / (PI * 0.5))) % 2 == 1:
+		t = Vector3(t.z, t.y, t.x)
+	# não pode pegar rua nem laje de pipeiro (as fileiras são grandes)
+	if _na_rua(base.x, base.z, t.x, t.z):
+		return false
+	for l in LAJES:
+		var lv: Vector3 = l
+		if absf(base.x - lv.x) < t.x * 0.5 + 6.0 and absf(base.z - lv.z) < t.z * 0.5 + 6.0:
+			return false
+	var casa := (_cenas_casas[nome] as PackedScene).instantiate() as Node3D
+	casa.transform = Transform3D(Basis(Vector3.UP, giro).scaled(Vector3.ONE * esc), base)
+	pai.add_child(casa)
+	for mi in casa.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# física: uma caixa no tamanho da casa (girada de 90° troca largura e fundo)
+	obstaculos.add_caixa(base + Vector3(0.0, t.y * 0.5, 0.0), t + Vector3(0.2, 0.0, 0.2), 0.55)
+	return true
+
+
 ## D-111: árvores de perto de verdade (Poly Haven, CC0): tronco reduzido +
 ## copa em cartão de 8 lados. nome -> {malha, info, mat}.
 static var _perto := {}
