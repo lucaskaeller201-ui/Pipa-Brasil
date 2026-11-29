@@ -471,9 +471,34 @@ def sketchfab(nome):
 	if not gltf:
 		return
 	bpy.ops.import_scene.gltf(filepath=gltf[0])
+	# D-114: texturas pelo uso (memória de vídeo no celular): mãos 1024,
+	# casas 512, peças pequenas da favela modular 256
+	lim = 1024 if nome.startswith("maos") else (256 if nome == "favela_modular" else 512)
 	for img in bpy.data.images:
-		if img.size[0] > 1024:
-			img.scale(1024, max(1, int(1024 * img.size[1] / img.size[0])))
+		if img.size[0] > lim:
+			img.scale(lim, max(1, int(lim * img.size[1] / img.size[0])))
+	if not nome.startswith("maos"):
+		# casas e coqueiros: pé no chão e no meio (origem = centro da base)
+		mn, mx = caixa()
+		raiz = bpy.data.objects.new("raiz", None)
+		bpy.context.scene.collection.objects.link(raiz)
+		for o in list(bpy.context.scene.objects):
+			if o.parent is None and o is not raiz:
+				o.parent = raiz
+		raiz.location = Vector((-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, -mn.z))
+		bpy.context.view_layer.update()
+		mn, mx = caixa()
+		# Godot: largura x, altura y, fundo z
+		medidas_sk[nome] = [round(mx.x - mn.x, 3), round(mx.z - mn.z, 3), round(mx.y - mn.y, 3)]
+	else:
+		# mãos: lista os ossos com a posição no mundo (para encaixar no jogo)
+		arm = next((o for o in bpy.context.scene.objects if o.type == "ARMATURE"), None)
+		if arm is not None:
+			ossos = {b.name: [round(v, 3) for v in (arm.matrix_world @ b.head_local)] + [round(v, 3) for v in (arm.matrix_world @ b.tail_local)] for b in arm.data.bones}
+			json.dump({"ossos": ossos, "pais": {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}},
+				open(os.path.join(PREVIAS, "maos_a_ossos.json"), "w"), indent=1)
+		for k, frente in enumerate([Vector((0, -1, 0)), Vector((0, 0, -1)), Vector((1, 0, 0))]):
+			render(os.path.join(PREVIAS, "maos_a_vista%d.png" % k), frente=frente, tam=(768, 512))
 	saida = os.path.join(SAIDA, "sketchfab", nome + ".glb")
 	os.makedirs(os.path.dirname(saida), exist_ok=True)
 	bpy.ops.export_scene.gltf(filepath=saida, export_format="GLB", export_image_format="JPEG", export_jpeg_quality=85, export_yup=True)
@@ -483,11 +508,15 @@ def sketchfab(nome):
 	render(os.path.join(PREVIAS, "sketchfab_" + nome + ".png"), tam=(768, 512))
 
 
+medidas_sk = {}
 for n in sorted(os.listdir(os.path.join(T, "sketchfab"))) if os.path.isdir(os.path.join(T, "sketchfab")) else []:
 	try:
 		sketchfab(n)
 	except Exception as e:
 		relatorio.append({"erro": str(e), "etapa": "sketchfab", "args": n})
+if medidas_sk:
+	os.makedirs(os.path.join(SAIDA, "sketchfab"), exist_ok=True)
+	json.dump(medidas_sk, open(os.path.join(SAIDA, "sketchfab", "medidas.json"), "w"), indent=1)
 if os.path.exists(os.path.join(T, "sketchfab_creditos.md")):
 	os.makedirs(os.path.join(SAIDA, "sketchfab"), exist_ok=True)
 	shutil.copy(os.path.join(T, "sketchfab_creditos.md"), os.path.join(SAIDA, "sketchfab", "CREDITOS.md"))
