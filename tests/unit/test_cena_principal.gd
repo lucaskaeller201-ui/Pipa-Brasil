@@ -329,3 +329,37 @@ func test_soltar_em_cima_de_botao_nao_deixa_dedo_fantasma() -> void:
 	raiz.call("_toque", 0, onde, false)
 	assert_eq(dedos.size(), 0, "o dedo saiu da lista")
 	raiz.queue_free()
+
+
+## D-120: tela de escolha nova. Tocar no cartão só marca (prévia grande);
+## EQUIPAR PIPA / EQUIPAR LINHA confirmam, com a mesma lógica de antes.
+## Todas as pipas e linhas abrem a prévia sem erro.
+func test_tela_de_escolha_marca_e_equipa() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	var modo: FreeMode = raiz.get("modo")
+	raiz.call("_abrir_pipas")
+	var antes := modo.you_style
+	for i in Estilos.ESTILOS.size():
+		raiz.call("_marcar", i)
+		assert_eq(int(raiz.get("_sel_marcada")), i)
+	assert_eq(modo.you_style, antes, "marcar não equipa")
+	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR PIPA")
+	raiz.call("_marcar", 9)
+	raiz.call("_equipar")
+	assert_eq(modo.you_style, 9, "EQUIPAR PIPA equipa a marcada")
+	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR LINHA")
+	assert_eq((raiz.get("_sel_grade") as GridContainer).get_child_count(), Estilos.LINHAS.size(), "um cartão por linha")
+	for i in Estilos.LINHAS.size():
+		raiz.call("_marcar", i)
+	# voltar da linha volta para a pipa
+	raiz.call("_voltar_selecao")
+	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR PIPA")
+	raiz.call("_equipar")
+	raiz.call("_marcar", 4)
+	raiz.call("_equipar")
+	assert_eq(modo.you_line, 4, "EQUIPAR LINHA equipa a marcada")
+	assert_eq(int(raiz.get("_lanc_fase")), 1, "e começa a colocar no alto")
+	raiz.queue_free()

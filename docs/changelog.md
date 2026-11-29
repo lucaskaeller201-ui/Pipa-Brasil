@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.36.1 — 2026-11-29
+
+- Tela nova de escolha da pipa e da linha: prévia grande, atributos em barras, botões EQUIPAR PIPA e EQUIPAR LINHA.
+
 ## 0.36.0 — 2026-11-29
 
 - Andar pelo mapa: joystick que aparece onde o dedo encosta (lado esquerdo), andar devagar, rápido ou correr, parar ao soltar.

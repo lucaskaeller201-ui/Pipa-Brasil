@@ -1938,36 +1938,114 @@ func _rolar_lista(evento: InputEvent) -> bool:
 	return false
 
 
+## D-120: tela de escolha nova — fundo grafite azulado, destaque ciano,
+## detalhes amarelos; prévia grande à esquerda (com os atributos em barras) e
+## a grade à direita. Tocar um cartão só marca; EQUIPAR confirma (chama as
+## mesmas funções de antes: _escolheu_pipa / _escolheu_linha).
+const SEL_FUNDO := Color(0.055, 0.07, 0.105, 0.97)
+const SEL_PAINEL := Color(0.09, 0.115, 0.165)
+const SEL_CARTAO := Color(0.12, 0.15, 0.21)
+const SEL_CIANO := Color(0.2, 0.85, 0.95)
+const SEL_AMARELO := Color(1.0, 0.84, 0.22)
+var _sel_modo := ""            ## "pipa" ou "linha"
+var _sel_marcada := 0
+var _sel_previa: Control
+var _sel_previa_caixa: Control
+var _sel_nome: Label
+var _sel_sub: Label
+var _sel_barras: VBoxContainer
+var _sel_equipar: Button
+var _sel_passo: Label
+
+
+func _caixa_estilo(cor: Color, raio := 14, borda := Color(0, 0, 0, 0), largura := 0) -> StyleBoxFlat:
+	var e := StyleBoxFlat.new()
+	e.bg_color = cor
+	e.set_corner_radius_all(raio)
+	e.border_color = borda
+	e.set_border_width_all(largura)
+	e.set_content_margin_all(10)
+	return e
+
+
 func _criar_selecao(raiz: Control) -> void:
 	_selecao = PanelContainer.new()
 	_selecao.name = "Selecao"
 	_selecao.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var fundo := StyleBoxFlat.new()
-	fundo.bg_color = Color(0.04, 0.06, 0.14, 0.96)
-	_selecao.add_theme_stylebox_override("panel", fundo)
+	_selecao.add_theme_stylebox_override("panel", _caixa_estilo(SEL_FUNDO, 0))
 	_selecao.add_to_group("botao_livre")
 	_selecao.visible = false
 	raiz.add_child(_selecao)
+	var margem := MarginContainer.new()
+	for lado in ["left", "right", "top", "bottom"]:
+		margem.add_theme_constant_override("margin_" + lado, 14)
+	_selecao.add_child(margem)
 	var coluna := VBoxContainer.new()
-	coluna.add_theme_constant_override("separation", 8)
-	_selecao.add_child(coluna)
+	coluna.add_theme_constant_override("separation", 10)
+	margem.add_child(coluna)
+	# barra de cima: voltar, título, passo 1/2 · 2/2
 	var topo := HBoxContainer.new()
+	topo.add_theme_constant_override("separation", 12)
 	coluna.add_child(topo)
 	var voltar := _botao(topo, "‹ Voltar")
-	voltar.add_theme_font_size_override("font_size", 22)
-	voltar.pressed.connect(_fechar_selecao)
-	_sel_titulo = _rotulo(topo, 28, Color(1.0, 0.86, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
+	voltar.add_theme_font_size_override("font_size", 20)
+	voltar.add_theme_stylebox_override("normal", _caixa_estilo(SEL_PAINEL, 12))
+	voltar.add_theme_stylebox_override("hover", _caixa_estilo(SEL_PAINEL, 12))
+	voltar.pressed.connect(_voltar_selecao)
+	_sel_titulo = _rotulo(topo, 26, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	_sel_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sel_passo = _rotulo(topo, 16, SEL_CIANO, HORIZONTAL_ALIGNMENT_RIGHT)
+	# corpo: prévia (esquerda) e grade (direita)
+	var corpo := HBoxContainer.new()
+	corpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	corpo.add_theme_constant_override("separation", 14)
+	coluna.add_child(corpo)
+	var painel := PanelContainer.new()
+	painel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	painel.size_flags_stretch_ratio = 0.8
+	painel.add_theme_stylebox_override("panel", _caixa_estilo(SEL_PAINEL, 18, SEL_CIANO.darkened(0.55), 1))
+	corpo.add_child(painel)
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 6)
+	painel.add_child(pv)
+	_sel_previa_caixa = Control.new()
+	_sel_previa_caixa.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sel_previa_caixa.custom_minimum_size = Vector2(0.0, 120.0)
+	_sel_previa_caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pv.add_child(_sel_previa_caixa)
+	_sel_nome = _rotulo(pv, 24, SEL_AMARELO, HORIZONTAL_ALIGNMENT_CENTER)
+	_sel_sub = _rotulo(pv, 14, Color(0.7, 0.78, 0.88), HORIZONTAL_ALIGNMENT_CENTER)
+	_sel_barras = VBoxContainer.new()
+	_sel_barras.add_theme_constant_override("separation", 6)
+	pv.add_child(_sel_barras)
+	_sel_equipar = Button.new()
+	_sel_equipar.focus_mode = Control.FOCUS_NONE
+	_sel_equipar.custom_minimum_size = Vector2(0.0, 58.0)
+	_sel_equipar.add_theme_font_size_override("font_size", 22)
+	_sel_equipar.add_theme_color_override("font_color", Color(0.03, 0.08, 0.12))
+	_sel_equipar.add_theme_color_override("font_pressed_color", Color(0.03, 0.08, 0.12))
+	_sel_equipar.add_theme_color_override("font_hover_color", Color(0.03, 0.08, 0.12))
+	_sel_equipar.add_theme_stylebox_override("normal", _caixa_estilo(SEL_CIANO, 16))
+	_sel_equipar.add_theme_stylebox_override("hover", _caixa_estilo(SEL_CIANO, 16))
+	_sel_equipar.add_theme_stylebox_override("pressed", _caixa_estilo(SEL_CIANO.lightened(0.25), 16, SEL_AMARELO, 3))
+	_sel_equipar.add_to_group("botao_livre")
+	_sel_equipar.pressed.connect(_equipar)
+	pv.add_child(_sel_equipar)
 	_sel_rolagem = ScrollContainer.new()
 	_sel_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sel_rolagem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sel_rolagem.size_flags_stretch_ratio = 1.2
 	_sel_rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	coluna.add_child(_sel_rolagem)
+	corpo.add_child(_sel_rolagem)
 	_sel_grade = GridContainer.new()
-	_sel_grade.columns = 6
-	_sel_grade.add_theme_constant_override("h_separation", 8)
-	_sel_grade.add_theme_constant_override("v_separation", 8)
+	_sel_grade.columns = 4
+	_sel_grade.add_theme_constant_override("h_separation", 10)
+	_sel_grade.add_theme_constant_override("v_separation", 10)
 	_sel_grade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sel_rolagem.add_child(_sel_grade)
+	# responsivo: colunas pelo tamanho da tela
+	_sel_rolagem.resized.connect(func() -> void:
+		_sel_grade.columns = clampi(int(_sel_rolagem.size.x / 150.0), 2, 6))
 
 
 func _limpar_grade() -> void:
@@ -1977,22 +2055,15 @@ func _limpar_grade() -> void:
 	_sel_rolagem.scroll_vertical = 0
 
 
-func _cartao(texto_cima: String, linhas: Array) -> Button:
+func _cartao(texto_cima: String, _linhas: Array) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200.0, 250.0)
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(130.0, 150.0)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(0.13, 0.36, 0.72)
-	estilo.bg_color = estilo.bg_color.lerp(Color(0.98, 0.72, 0.42), 0.15)
-	estilo.set_corner_radius_all(10)
-	estilo.border_color = Color(0.25, 0.55, 0.95)
-	estilo.set_border_width_all(2)
-	b.add_theme_stylebox_override("normal", estilo)
-	b.add_theme_stylebox_override("hover", estilo)
-	var apertado := estilo.duplicate() as StyleBoxFlat
-	apertado.border_color = Color(1.0, 0.86, 0.2)
-	apertado.set_border_width_all(4)
-	b.add_theme_stylebox_override("pressed", apertado)
+	var normal := _caixa_estilo(SEL_CARTAO, 14, Color(1, 1, 1, 0.06), 1)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", normal)
+	b.add_theme_stylebox_override("pressed", _caixa_estilo(SEL_CARTAO.lightened(0.08), 14, SEL_CIANO, 2))
 	var caixa := VBoxContainer.new()
 	caixa.set_anchors_preset(Control.PRESET_FULL_RECT)
 	caixa.offset_left = 6.0
@@ -2004,7 +2075,8 @@ func _cartao(texto_cima: String, linhas: Array) -> Button:
 	b.add_child(caixa)
 	var numero := Label.new()
 	numero.text = texto_cima
-	numero.add_theme_font_size_override("font_size", 14)
+	numero.add_theme_font_size_override("font_size", 12)
+	numero.add_theme_color_override("font_color", Color(0.6, 0.68, 0.78))
 	numero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caixa.add_child(numero)
 	b.set_meta("caixa", caixa)
@@ -2015,33 +2087,74 @@ func _linha_info(caixa: VBoxContainer, texto: String, grande := false) -> void:
 	var l := Label.new()
 	l.text = texto
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 19 if grande else 15)
-	l.add_theme_color_override("font_color", Color(1.0, 0.95, 0.6) if grande else Color.WHITE)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	l.add_theme_constant_override("outline_size", 4 if grande else 2)
+	l.add_theme_font_size_override("font_size", 14 if grande else 12)
+	l.add_theme_color_override("font_color", Color.WHITE if grande else Color(0.7, 0.78, 0.88))
+	l.clip_text = true
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caixa.add_child(l)
 
 
+## Uma barra de atributo (0..1) com o valor escrito.
+func _barra(rotulo: String, valor: float, texto: String) -> void:
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 8)
+	_sel_barras.add_child(linha)
+	var r := Label.new()
+	r.text = rotulo
+	r.custom_minimum_size = Vector2(96.0, 0.0)
+	r.add_theme_font_size_override("font_size", 14)
+	r.add_theme_color_override("font_color", Color(0.75, 0.82, 0.9))
+	linha.add_child(r)
+	var fundo := Panel.new()
+	fundo.custom_minimum_size = Vector2(0.0, 10.0)
+	fundo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fundo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fundo.add_theme_stylebox_override("panel", _caixa_estilo(Color(1, 1, 1, 0.08), 5))
+	linha.add_child(fundo)
+	var cheio := Panel.new()
+	cheio.add_theme_stylebox_override("panel", _caixa_estilo(SEL_CIANO, 5))
+	cheio.anchor_bottom = 1.0
+	cheio.anchor_right = 0.0
+	fundo.add_child(cheio)
+	var tw := create_tween()
+	tw.tween_property(cheio, "anchor_right", clampf(valor, 0.04, 1.0), 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var v := Label.new()
+	v.text = texto
+	v.custom_minimum_size = Vector2(64.0, 0.0)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_theme_font_size_override("font_size", 14)
+	v.add_theme_color_override("font_color", SEL_AMARELO)
+	linha.add_child(v)
+
+
+func _abrir_selecao_animada() -> void:
+	if not _selecao.visible:
+		_selecao.modulate.a = 0.0
+		_selecao.visible = true
+		create_tween().tween_property(_selecao, "modulate:a", 1.0, 0.18)
+
+
 func _abrir_pipas() -> void:
 	_limpar_grade()
+	_sel_modo = "pipa"
 	_sel_titulo.text = "Escolha a sua pipa"
+	_sel_passo.text = "1/2 · PIPA"
+	_sel_equipar.text = "EQUIPAR PIPA"
 	for i in Estilos.ESTILOS.size():
 		var e: Dictionary = Estilos.ESTILOS[i]
 		var b := _cartao(str(i + 1), [])
 		var caixa: VBoxContainer = b.get_meta("caixa")
 		var previa: Control = PreviaPipa.new()
-		previa.custom_minimum_size = Vector2(0.0, 112.0)
+		previa.custom_minimum_size = Vector2(0.0, 92.0)
+		previa.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		previa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		caixa.add_child(previa)
 		previa.set("estilo", e)
-		_linha_info(caixa, String(e["nome"]).to_upper(), true)
-		_linha_info(caixa, "Velocidade %d km" % int(e["velocidade"]))
-		_linha_info(caixa, "Força %d g" % int(e["forca"]))
-		_linha_info(caixa, "Rabiola %d m" % int(e["rabiola"]))
-		b.pressed.connect(_escolheu_pipa.bind(i))
+		_linha_info(caixa, String(e["nome"]), true)
+		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
-	_selecao.visible = true
+	_marcar_sem_toque(clampi(modo.you_style, 0, Estilos.ESTILOS.size() - 1))
+	_abrir_selecao_animada()
 
 
 func _escolheu_pipa(i: int) -> void:
@@ -2053,23 +2166,104 @@ func _escolheu_pipa(i: int) -> void:
 
 func _abrir_linhas() -> void:
 	_limpar_grade()
+	_sel_modo = "linha"
 	_sel_titulo.text = "Agora escolha a linha"
+	_sel_passo.text = "2/2 · LINHA"
+	_sel_equipar.text = "EQUIPAR LINHA"
 	for i in Estilos.LINHAS.size():
 		var l: Dictionary = Estilos.LINHAS[i]
 		var b := _cartao("", [])
-		b.custom_minimum_size = Vector2(200.0, 230.0)
 		var caixa: VBoxContainer = b.get_meta("caixa")
 		var c: Control = Carretel.new()
-		c.custom_minimum_size = Vector2(0.0, 110.0)
+		c.custom_minimum_size = Vector2(0.0, 92.0)
+		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.set("grossura", float(l["grossura"]))
 		c.set("cor", l["cor"])
 		caixa.add_child(c)
 		_linha_info(caixa, String(l["nome"]), true)
 		_linha_info(caixa, "Resistência %d%%" % roundi(float(l["resistencia"]) * 100.0))
-		_linha_info(caixa, "Peso %s" % ("leve" if float(l["peso"]) < 0.9 else ("pesada" if float(l["peso"]) > 1.2 else "médio")))
-		b.pressed.connect(_escolheu_linha.bind(i))
+		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
+	_marcar_sem_toque(clampi(modo.you_line, 0, Estilos.LINHAS.size() - 1))
+	_abrir_selecao_animada()
+
+
+## Tocou um cartão: só marca (prévia grande + atributos). EQUIPAR confirma.
+func _marcar(i: int) -> void:
+	if _rolou:
+		return
+	_marcar_sem_toque(i)
+
+
+func _marcar_sem_toque(i: int) -> void:
+	_sel_marcada = i
+	for k in _sel_grade.get_child_count():
+		var b := _sel_grade.get_child(k) as Button
+		var marcado := k == i
+		var e := _caixa_estilo(SEL_CARTAO.lightened(0.06) if marcado else SEL_CARTAO, 14,
+			SEL_CIANO if marcado else Color(1, 1, 1, 0.06), 3 if marcado else 1)
+		b.add_theme_stylebox_override("normal", e)
+		b.add_theme_stylebox_override("hover", e)
+	for filho in _sel_previa_caixa.get_children():
+		_sel_previa_caixa.remove_child(filho)
+		filho.queue_free()
+	for filho in _sel_barras.get_children():
+		_sel_barras.remove_child(filho)
+		filho.queue_free()
+	var grande: Control
+	if _sel_modo == "pipa":
+		var e: Dictionary = Estilos.ESTILOS[i]
+		grande = PreviaPipa.new()
+		grande.set("estilo", e)
+		_sel_nome.text = String(e["nome"]).to_upper()
+		_sel_sub.text = "Pipa %d de %d" % [i + 1, Estilos.ESTILOS.size()]
+		var vmax := 1.0
+		var fmax := 1.0
+		var rmax := 1.0
+		for o in Estilos.ESTILOS:
+			vmax = maxf(vmax, float(o["velocidade"]))
+			fmax = maxf(fmax, float(o["forca"]))
+			rmax = maxf(rmax, float(o["rabiola"]))
+		_barra("Velocidade", float(e["velocidade"]) / vmax, "%d km" % int(e["velocidade"]))
+		_barra("Força", float(e["forca"]) / fmax, "%d g" % int(e["forca"]))
+		_barra("Rabiola", float(e["rabiola"]) / rmax, "%d m" % int(e["rabiola"]) if int(e["rabiola"]) > 0 else "sem")
+	else:
+		var l: Dictionary = Estilos.LINHAS[i]
+		grande = Carretel.new()
+		grande.set("grossura", float(l["grossura"]))
+		grande.set("cor", l["cor"])
+		_sel_nome.text = String(l["nome"]).to_upper()
+		var peso := float(l["peso"])
+		_sel_sub.text = "Peso " + ("leve" if peso < 0.9 else ("pesada" if peso > 1.2 else "médio"))
+		_barra("Resistência", float(l["resistencia"]) / 1.3, "%d%%" % roundi(float(l["resistencia"]) * 100.0))
+		_barra("Peso", peso / 1.5, "%.2f" % peso)
+	grande.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grande.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sel_previa_caixa.add_child(grande)
+	# animação leve: a prévia nasce pequena e cresce
+	grande.pivot_offset = _sel_previa_caixa.size * 0.5
+	grande.scale = Vector2(0.85, 0.85)
+	grande.modulate.a = 0.3
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(grande, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(grande, "modulate:a", 1.0, 0.15)
+
+
+## EQUIPAR: confirma com as mesmas funções de antes.
+func _equipar() -> void:
+	_rolou = false
+	if _sel_modo == "pipa":
+		_escolheu_pipa(_sel_marcada)
+	else:
+		_escolheu_linha(_sel_marcada)
+
+
+func _voltar_selecao() -> void:
+	if _sel_modo == "linha":
+		_abrir_pipas()   # volta para a escolha da pipa
+	else:
+		_fechar_selecao()
 
 
 func _escolheu_linha(i: int) -> void:

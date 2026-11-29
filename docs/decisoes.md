@@ -33,6 +33,13 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-120 — Tela nova de escolha da pipa e da linha (2026-11-29)
+
+- **Pedido do Lucas (anexo):** tema escuro grafite azulado, destaque ciano, detalhes amarelos; prévia grande e grade; atributos em barras; botões EQUIPAR PIPA e EQUIPAR LINHA; layout que se ajusta; animações leves. Sem mudar física, valores, nomes nem a lógica de equipar.
+- **Decisão:** só a interface mudou (`livre.gd`, seção da escolha). Tocar num cartão marca (borda ciano, prévia grande com barras de Velocidade/Força/Rabiola ou Resistência/Peso); EQUIPAR chama as mesmas `_escolheu_pipa` e `_escolheu_linha` de antes. "Voltar" na linha volta para a pipa. A grade tem de 2 a 6 colunas pela largura da tela.
+- Backup no ramo `backup-antes-tela-escolha`.
+- **Testes:** `test_tela_de_escolha_marca_e_equipa` (todas as pipas e linhas abrem a prévia; marcar não equipa; equipar sim) e os testes antigos da escolha continuam passando.
+
 ### D-119 — Xepa andando pelo mapa (2026-11-29)
 
 - **Pedido do Lucas:** catar avoadas andando ("xepa"), pegar avoada pela linha e manter no alto, amarrar a linha da avoada na sua.
