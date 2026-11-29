@@ -68,7 +68,11 @@ func usar_personagem(i: int) -> void:
 		mi.extra_cull_margin = 4.0
 		for s in mi.mesh.get_surface_count():
 			var orig := mi.get_active_material(s)
-			var nome := (orig.resource_name if orig != null else "").to_lower() + " " + mi.name.to_lower()
+			# pelo nome do MATERIAL (a malha do corpo inteiro se chama
+			# "..._opacity" no Rocketbox e escondia tudo)
+			var nome := (orig.resource_name if orig != null else "").to_lower()
+			if mi.name.to_lower().begins_with("bone_cap"):
+				nome = "bone_cap"
 			if nome.contains("head") or nome.contains("hair") or nome.contains("eye") or nome.contains("lash") \
 					or nome.contains("teeth") or nome.contains("tongue") or nome.contains("opacity") or nome.contains("bone_cap"):
 				mi.set_surface_override_material(s, _invisivel())
