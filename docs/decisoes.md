@@ -33,6 +33,32 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-113 — Mapas de oclusão e rugosidade (2026-11-29)
+Para reboco, tijolo, concreto, telha, piso e asfalto, o processo de recursos
+baixa o mapa "arm" do Poly Haven (CC0) e reduz para 512 px. As paredes e
+lajes (shader) e os materiais comuns usam a oclusão (juntas e frestas mais
+escuras) e a rugosidade de verdade. Tirada a sombra de contato repetida no pé
+das paredes (a D-102 escurecia duas vezes).
+
+### D-112 — Boné medido na cabeça e dedos fechados (2026-11-29)
+O boné é feito no Blender para cada personagem: mede os vértices da cabeça e
+do cabelo e faz a copa e a aba nesse tamanho, preso ao osso da cabeça (vai no
+GLB como "bone_cap"). Voltou em 2 de cada 3 pipeiros, em cores variadas.
+Dedos: a mão da linha fica fechada e a outra fecha mais ao abraçar; o eixo e o
+sentido da dobra são medidos em cada personagem (o que leva a ponta do
+indicador para perto da base do polegar).
+
+### D-111 — Árvores de perto do Poly Haven (2026-11-29)
+As árvores perto das lajes eram tronco feito por código com bolas de arbusto.
+Agora: tronco de verdade da árvore do Poly Haven (casca separada das folhas e
+reduzida para ~2.500 a 5.300 triângulos) e a copa fotografada de 8 lados em
+512 px, num cartão que olha para a câmera, balança com o vento e faz sombra
+(na sombra o cartão olha para o sol). Espécies: island_tree_01 e
+tree_small_02 (o jacarandá ficou só de longe: o tronco não reduzia bem). A
+mata distante continua nos cartões leves da D-100.
+Custo medido (primeira pessoa): 131 → 221 chamadas de desenho, triângulos
+iguais (~754 mil), memória de vídeo 301 → 341 MB.
+
 ### D-110 — Desbico de volta como na 0.33.4 (2026-11-28)
 O Lucas: "o desbico na 0.33.4 estava bem melhor; agora nem afundar eu
 consigo — se não consegue melhorar, volte como estava". Desfeitas a D-108 e

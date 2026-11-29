@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.34.0 — 2026-11-29
+
+- Árvores de perto de verdade (Poly Haven): tronco real e copa fotografada de 8 lados, balançando e com sombra.
+- Boné de volta, feito no tamanho da cabeça de cada pipeiro.
+- Dedos fechados na linha.
+- Paredes, lajes e telhados com oclusão e rugosidade de verdade.
+
 ## 0.33.7 — 2026-11-28
 
 - Desbico (toque duplo) de volta exatamente como na 0.33.4, a pedido do Lucas.

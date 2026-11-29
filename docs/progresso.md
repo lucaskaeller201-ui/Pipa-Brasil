@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-28 (versão 0.33.7: desbico de volta como na 0.33.4 — D-110).
+Atualizado em 2026-11-29 (versão 0.34.0: árvores de perto, boné medido, dedos, oclusão — D-111 a D-113; mãos A e casas esperam a chave do Sketchfab válida).
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)
 
