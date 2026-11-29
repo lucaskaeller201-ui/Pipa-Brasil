@@ -683,6 +683,11 @@ func _andar(delta: float) -> void:
 			j = Vector2(kx, ky).normalized() * (1.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 0.5)
 		if _andar_arg != Vector2.ZERO:
 			j = _andar_arg
+			if _joy != null and _joy.valor() == Vector2.ZERO:
+				# captura: mostra o joystick como se o dedo estivesse nele
+				var c0 := Vector2(170.0, get_viewport().get_visible_rect().size.y - 170.0)
+				_joy.comecar(99, c0)
+				_joy.arrastar(99, c0 + _andar_arg * 70.0)
 	# para onde a câmera olha (no chão)
 	var frente := -_camera.global_basis.z
 	frente.y = 0.0
@@ -798,6 +803,9 @@ func _guardar_ponto() -> Vector3:
 
 # ---------------- câmera ----------------
 
+var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro andando
+
+
 func _posicionar_camera(imediato: bool) -> void:
 	if _no_lobby:
 		# Página inicial: a câmera passeia devagar em volta das lajes.
@@ -866,6 +874,17 @@ func _posicionar_camera(imediato: bool) -> void:
 	# também olha para baixo do horizonte: afundando a pipa, ela continua na
 	# tela (D-059).
 	var inclinacao := clampf(elevacao - fov * 0.06, -45.0, 75.0)
+	# D-118: terceira pessoa andando — a câmera desce para trás do pipeiro e
+	# olha para a frente (o corpo inteiro aparece); parado, volta a seguir a pipa
+	if not _primeira_pessoa:
+		var andando := _andador != null and _andador.rapidez() > 0.3
+		_foco_andar = move_toward(_foco_andar, 1.0 if andando else 0.0, (0.05 if andando else 0.012))
+		if _foco_andar > 0.0:
+			var tras := Vector3(sin(guinada), 0.0, cos(guinada))
+			var lado := Vector3(cos(guinada), 0.0, -sin(guinada))
+			var f := smoothstep(0.0, 1.0, _foco_andar)
+			olho = olho.lerp(base + tras * 4.3 + lado * 0.7 + Vector3(0.0, 2.4, 0.0), f)
+			inclinacao = lerpf(inclinacao, -12.0, f)
 	var desejada := Transform3D(Basis.from_euler(Vector3(deg_to_rad(inclinacao), guinada, 0.0)), olho)
 	if imediato:
 		_camera.global_transform = desejada
@@ -1256,7 +1275,8 @@ func _desenhar_sobreposicao() -> void:
 	var fonte := ThemeDB.fallback_font
 	# Carretilha no canto de baixo à esquerda (gira com a linha) — só na 3ª
 	# pessoa; na 1ª, as mãos mostram a linha (D-089).
-	if not _primeira_pessoa:
+	# (D-118: some enquanto o joystick está no mesmo canto)
+	if not _primeira_pessoa and (_joy == null or float(_joy.get("_alfa")) <= 0.01):
 		_desenhar_carretilha(c, tela)
 	_desenhar_relo_e_vento(c, tela)
 	_desenhar_resto_sobreposicao(c, tela, fonte)

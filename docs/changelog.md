@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.36.2 — 2026-11-29
+
+- Terceira pessoa andando: a câmera desce para trás do pipeiro e mostra o corpo inteiro; parado, volta a seguir a pipa.
+- A carretilha desenhada no canto some enquanto o joystick está na tela.
+
 ## 0.36.1 — 2026-11-29
 
 - Tela nova de escolha da pipa e da linha: prévia grande, atributos em barras, botões EQUIPAR PIPA e EQUIPAR LINHA.

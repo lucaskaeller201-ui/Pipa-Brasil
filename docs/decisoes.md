@@ -59,6 +59,7 @@ topo da seção correspondente. A especificação original fica em
   - joystick: aparece onde o dedo encosta na esquerda (40% da tela); até 55% anda (1 a 1,9 m/s), depois corre até 5,2 m/s; soltou, freia e para. No computador: WASD, Shift corre.
 - Cada laje ganhou uma escada de 33 degraus com patamar e corrimão; a mureta da direita tem a passagem.
 - Pernas com passada de verdade (IK de duas juntas, o passo avança com a distância andada, sem patinar); sem pipa, os braços balançam.
+- Terceira pessoa andando: a câmera vai para trás do pipeiro (4,3 m, 2,4 m de altura) olhando para a frente; parado, volta devagar a seguir a pipa. A carretilha desenhada some enquanto o joystick aparece no mesmo canto.
 - A pipa só fica sabendo onde está a mão (`pilot.base`), como um pipeiro andando de verdade: a física da pipa é a mesma.
 - **Testes:** `tests/unit/test_movimento.gd` (8 testes: velocidade do joystick, aceleração, muretas correndo em 6 direções, escada para baixo e para cima, 16 corridas de 25 s pela rua, quina, queda no vazio, mureta baixa).
 

@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.36.1: andar pelo mapa com joystick e colisão real, escadas, xepa, tela nova de escolha — D-118 a D-120).
+Atualizado em 2026-11-29 (versão 0.36.2: andar pelo mapa com joystick e colisão real, escadas, xepa, tela nova de escolha — D-118 a D-120).
 
 ## Movimentação livre (0.36.0, D-118 e D-119)
 
