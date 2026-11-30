@@ -209,7 +209,7 @@ func _ready() -> void:
 		_mapa = _mapa_arg
 	if Ambiente.HORAS.has(_hora_arg):
 		_hora = _hora_arg
-	_no_lobby = (not _automatico or _inicio_arg) and not _largada_arg
+	_no_lobby = (not _automatico or _inicio_arg) and not _largada_arg and _andar_arg == Vector2.ZERO
 	_aplicar_graficos()
 	_montar_cenario()
 	for i in modo.players.size():
