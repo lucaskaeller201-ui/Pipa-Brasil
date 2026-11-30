@@ -1,0 +1,834 @@
+[
+ {
+  "tipo": "sketchfab",
+  "nome": "casa_favela_1",
+  "triangulos": 780,
+  "tamanho": [
+   11.52,
+   15.5,
+   14.93
+  ],
+  "mb": 0.36
+ },
+ {
+  "tipo": "sketchfab",
+  "nome": "casa_favela_2",
+  "triangulos": 950,
+  "tamanho": [
+   7.67,
+   10.36,
+   13.82
+  ],
+  "mb": 0.47
+ },
+ {
+  "tipo": "sketchfab",
+  "nome": "casas_antigas_1",
+  "triangulos": 2240,
+  "tamanho": [
+   48.59,
+   29.7,
+   15.54
+  ],
+  "mb": 0.95
+ },
+ {
+  "tipo": "sketchfab",
+  "nome": "casas_antigas_2",
+  "triangulos": 2676,
+  "tamanho": [
+   26.05,
+   37.32,
+   16.24
+  ],
+  "mb": 0.91
+ },
+ {
+  "tipo": "sketchfab",
+  "nome": "coqueiro_1",
+  "triangulos": 6340,
+  "tamanho": [
+   16.8,
+   16.89,
+   10.29
+  ],
+  "mb": 0.31
+ },
+ {
+  "tipo": "sketchfab",
+  "nome": "coqueiro_2",
+  "triangulos": 1812,
+  "tamanho": [
+   3.68,
+   3.63,
+   7.16
+  ],
+  "mb": 0.36
+ },
+ {
+  "tipo": "sketchfab",
+  "nome": "favela_modular",
+  "triangulos": 16661,
+  "tamanho": [
+   17.3,
+   8.15,
+   7.79
+  ],
+  "mb": 1.43
+ },
+ {
+  "tipo": "sketchfab",
+  "nome": "maos_a",
+  "triangulos": 6698,
+  "tamanho": [
+   4.56,
+   2.14,
+   3.83
+  ],
+  "mb": 0.46
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Adult_01",
+  "bone": {
+   "rx": 0.111,
+   "ry": 0.146,
+   "topo": 1.823,
+   "pontos": 1473
+  },
+  "triangulos": 7722,
+  "altura": 1.832,
+  "mb": 0.84,
+  "materiais": [
+   "bone_tecido",
+   "m002_body",
+   "m002_head",
+   "m002_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Adult_17",
+  "bone": {
+   "rx": 0.104,
+   "ry": 0.14,
+   "topo": 1.812,
+   "pontos": 1078
+  },
+  "triangulos": 7366,
+  "altura": 1.82,
+  "mb": 0.45,
+  "materiais": [
+   "bone_tecido",
+   "m022_body",
+   "m022_head"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Adult_04",
+  "bone": {
+   "rx": 0.142,
+   "ry": 0.16,
+   "topo": 1.868,
+   "pontos": 1804
+  },
+  "triangulos": 8966,
+  "altura": 1.877,
+  "mb": 0.86,
+  "materiais": [
+   "bone_tecido",
+   "m006_body",
+   "m006_head",
+   "m006_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Adult_16",
+  "bone": {
+   "rx": 0.093,
+   "ry": 0.125,
+   "topo": 1.809,
+   "pontos": 997
+  },
+  "triangulos": 7346,
+  "altura": 1.817,
+  "mb": 0.5,
+  "materiais": [
+   "bone_tecido",
+   "m019_body",
+   "m019_head"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Adult_09",
+  "bone": {
+   "rx": 0.099,
+   "ry": 0.125,
+   "topo": 1.821,
+   "pontos": 1430
+  },
+  "triangulos": 7708,
+  "altura": 1.83,
+  "mb": 0.76,
+  "materiais": [
+   "bone_tecido",
+   "m017_body",
+   "m017_head",
+   "m017_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Adult_11",
+  "bone": {
+   "rx": 0.093,
+   "ry": 0.148,
+   "topo": 1.802,
+   "pontos": 994
+  },
+  "triangulos": 7022,
+  "altura": 1.811,
+  "mb": 0.4,
+  "materiais": [
+   "bone_tecido",
+   "m001_body",
+   "m001_head"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Adult_20",
+  "bone": {
+   "rx": 0.094,
+   "ry": 0.168,
+   "topo": 1.805,
+   "pontos": 1015
+  },
+  "triangulos": 7402,
+  "altura": 1.813,
+  "mb": 0.5,
+  "materiais": [
+   "bone_tecido",
+   "m027_body",
+   "m027_head"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Female_Adult_01",
+  "bone": {
+   "rx": 0.09,
+   "ry": 0.201,
+   "topo": 1.739,
+   "pontos": 1802
+  },
+  "triangulos": 9014,
+  "altura": 1.751,
+  "mb": 0.99,
+  "materiais": [
+   "bone_tecido",
+   "f001_body",
+   "f001_head",
+   "f001_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Female_Adult_02",
+  "bone": {
+   "rx": 0.085,
+   "ry": 0.171,
+   "topo": 1.731,
+   "pontos": 1304
+  },
+  "triangulos": 9222,
+  "altura": 1.743,
+  "mb": 0.8,
+  "materiais": [
+   "bone_tecido",
+   "f002_body",
+   "f002_head",
+   "f002_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Female_Adult_03",
+  "bone": {
+   "rx": 0.104,
+   "ry": 0.147,
+   "topo": 1.739,
+   "pontos": 1536
+  },
+  "triangulos": 9490,
+  "altura": 1.747,
+  "mb": 1.09,
+  "materiais": [
+   "bone_tecido",
+   "f003_body",
+   "f003_head",
+   "f003_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Female_Adult_04",
+  "bone": {
+   "rx": 0.089,
+   "ry": 0.176,
+   "topo": 1.762,
+   "pontos": 2178
+  },
+  "triangulos": 9566,
+  "altura": 1.774,
+  "mb": 1.06,
+  "materiais": [
+   "bone_tecido",
+   "f004_body",
+   "f004_head",
+   "f004_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Female_Adult_05",
+  "bone": {
+   "rx": 0.117,
+   "ry": 0.157,
+   "topo": 1.736,
+   "pontos": 1604
+  },
+  "triangulos": 8570,
+  "altura": 1.744,
+  "mb": 0.97,
+  "materiais": [
+   "bone_tecido",
+   "f005_body",
+   "f005_head",
+   "f005_opacity"
+  ],
+  "ossos_exemplo": [
+   "Bip01 Spine",
+   "Bip01 Spine1",
+   "Bip01 Spine2",
+   "Bip01 Head",
+   "Bip01 L Clavicle",
+   "Bip01 L UpperArm",
+   "Bip01 L Forearm",
+   "Bip01 L Hand",
+   "Bip01 R Clavicle",
+   "Bip01 R UpperArm",
+   "Bip01 R Forearm",
+   "Bip01 R Hand",
+   "Bip01 L Foot",
+   "Bip01 L Toe0",
+   "Bip01 R Foot",
+   "Bip01 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Female_Child_01",
+  "bone": {
+   "rx": 0.087,
+   "ry": 0.165,
+   "topo": 1.431,
+   "pontos": 1110
+  },
+  "triangulos": 7384,
+  "altura": 1.441,
+  "mb": 0.5,
+  "materiais": [
+   "bone_tecido",
+   "cf001_body",
+   "cf001_head"
+  ],
+  "ossos_exemplo": [
+   "Bip02 Spine",
+   "Bip02 Spine1",
+   "Bip02 Spine2",
+   "Bip02 Head",
+   "Bip02 L Clavicle",
+   "Bip02 L UpperArm",
+   "Bip02 L Forearm",
+   "Bip02 L Hand",
+   "Bip02 R Clavicle",
+   "Bip02 R UpperArm",
+   "Bip02 R Forearm",
+   "Bip02 R Hand",
+   "Bip02 L Foot",
+   "Bip02 L Toe0",
+   "Bip02 R Foot",
+   "Bip02 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Female_Child_02",
+  "bone": {
+   "rx": 0.085,
+   "ry": 0.162,
+   "topo": 1.437,
+   "pontos": 769
+  },
+  "triangulos": 7152,
+  "altura": 1.446,
+  "mb": 0.49,
+  "materiais": [
+   "bone_tecido",
+   "cf011_body",
+   "cf011_head"
+  ],
+  "ossos_exemplo": [
+   "Bip02 Spine",
+   "Bip02 Spine1",
+   "Bip02 Spine2",
+   "Bip02 Head",
+   "Bip02 L Clavicle",
+   "Bip02 L UpperArm",
+   "Bip02 L Forearm",
+   "Bip02 L Hand",
+   "Bip02 R Clavicle",
+   "Bip02 R UpperArm",
+   "Bip02 R Forearm",
+   "Bip02 R Hand",
+   "Bip02 L Foot",
+   "Bip02 L Toe0",
+   "Bip02 R Foot",
+   "Bip02 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Child_01",
+  "bone": {
+   "rx": 0.081,
+   "ry": 0.14,
+   "topo": 1.434,
+   "pontos": 993
+  },
+  "triangulos": 6942,
+  "altura": 1.441,
+  "mb": 0.47,
+  "materiais": [
+   "bone_tecido",
+   "cm001_body",
+   "cm001_head"
+  ],
+  "ossos_exemplo": [
+   "Bip02 Spine",
+   "Bip02 Spine1",
+   "Bip02 Spine2",
+   "Bip02 Head",
+   "Bip02 L Clavicle",
+   "Bip02 L UpperArm",
+   "Bip02 L Forearm",
+   "Bip02 L Hand",
+   "Bip02 R Clavicle",
+   "Bip02 R UpperArm",
+   "Bip02 R Forearm",
+   "Bip02 R Hand",
+   "Bip02 L Foot",
+   "Bip02 L Toe0",
+   "Bip02 R Foot",
+   "Bip02 R Toe0"
+  ]
+ },
+ {
+  "tipo": "personagem",
+  "nome": "Male_Child_02",
+  "bone": {
+   "rx": 0.085,
+   "ry": 0.13,
+   "topo": 1.425,
+   "pontos": 981
+  },
+  "triangulos": 7592,
+  "altura": 1.434,
+  "mb": 0.5,
+  "materiais": [
+   "bone_tecido",
+   "cm012_body",
+   "cm012_head"
+  ],
+  "ossos_exemplo": [
+   "Bip02 Spine",
+   "Bip02 Spine1",
+   "Bip02 Spine2",
+   "Bip02 Head",
+   "Bip02 L Clavicle",
+   "Bip02 L UpperArm",
+   "Bip02 L Forearm",
+   "Bip02 L Hand",
+   "Bip02 R Clavicle",
+   "Bip02 R UpperArm",
+   "Bip02 R Forearm",
+   "Bip02 R Hand",
+   "Bip02 L Foot",
+   "Bip02 L Toe0",
+   "Bip02 R Foot",
+   "Bip02 R Toe0"
+  ]
+ },
+ {
+  "tipo": "arvore",
+  "nome": "island_tree_01",
+  "triangulos_original": 1599403,
+  "altura": 5.03,
+  "largura": 4.82,
+  "mb": 1.72
+ },
+ {
+  "tipo": "arvore",
+  "nome": "tree_small_02",
+  "triangulos_original": 2062487,
+  "altura": 4.56,
+  "largura": 4.29,
+  "mb": 1.42
+ },
+ {
+  "tipo": "arvore",
+  "nome": "jacaranda_tree",
+  "triangulos_original": 3863832,
+  "altura": 19.47,
+  "largura": 24.42,
+  "mb": 1.42
+ },
+ {
+  "tipo": "arvore_perto",
+  "nome": "island_tree_01",
+  "folhas_obj": [
+   "island_tree_01_LOD0.002"
+  ],
+  "tronco_obj": [
+   "island_tree_01_LOD0",
+   "island_tree_01_LOD0.001"
+  ],
+  "materiais": {
+   "island_tree_01_LOD0": [
+    "island_tree_01_branches"
+   ],
+   "island_tree_01_LOD0.001": [
+    "island_tree_01"
+   ],
+   "island_tree_01_LOD0.002": [
+    "island_tree_01_leaves"
+   ]
+  },
+  "tronco_triangulos": 5342,
+  "tronco_mb": 0.73,
+  "altura": 5.027,
+  "lado": 5.059,
+  "centro": [
+   -0.002,
+   2.839,
+   0.011
+  ],
+  "copa_mb": 3.44
+ },
+ {
+  "tipo": "arvore_perto",
+  "nome": "tree_small_02",
+  "folhas_obj": [
+   "tree_small_02_LOD0.002"
+  ],
+  "tronco_obj": [
+   "tree_small_02_LOD0",
+   "tree_small_02_LOD0.001"
+  ],
+  "materiais": {
+   "tree_small_02_LOD0": [
+    "tree_small_02_trunk"
+   ],
+   "tree_small_02_LOD0.001": [
+    "tree_small_02_branches"
+   ],
+   "tree_small_02_LOD0.002": [
+    "tree_small_02_leaves"
+   ]
+  },
+  "tronco_triangulos": 2500,
+  "tronco_mb": 0.41,
+  "altura": 4.557,
+  "lado": 4.507,
+  "centro": [
+   0.116,
+   3.02,
+   0.783
+  ],
+  "copa_mb": 2.76
+ },
+ {
+  "tipo": "coqueiros_arquivos",
+  "arquivos": [
+   "coqueiros/palm_bend.obj",
+   "coqueiros/palm_trio.FBX",
+   "coqueiros/palm_trio.obj",
+   "coqueiros/palm_dual_bend.obj",
+   "coqueiros/palm_dual.FBX",
+   "coqueiros/palm_dual.obj",
+   "coqueiros/palm_straight.FBX",
+   "coqueiros/palm_dual_bend.FBX",
+   "coqueiros/palm_bend.FBX",
+   "coqueiros/palm_straight.obj"
+  ]
+ },
+ {
+  "tipo": "coqueiros_lidos",
+  "arquivos": [
+   "palm_bend.obj",
+   "palm_dual.obj",
+   "palm_dual_bend.obj",
+   "palm_straight.obj",
+   "palm_trio.obj"
+  ]
+ },
+ {
+  "tipo": "coqueiros_textura",
+  "difusa": [
+   "/home/runner/work/Pipa-Brasil/Pipa-Brasil/trabalho/coqueiros/diffuse.tga"
+  ],
+  "materiais": [
+   "palma"
+  ]
+ },
+ {
+  "tipo": "coqueiros",
+  "fonte": "coqueiros/palm_bend.obj",
+  "triangulos": 8460,
+  "altura": 8.64,
+  "objetos": [
+   "palm_bend_palm_bend",
+   "palm_dual_palm_dual",
+   "palm_dual_bend_palm_dual_bend",
+   "palm_straight_palm_straight",
+   "palm_trio_palm_trio"
+  ],
+  "mb": 2.43
+ },
+ {
+  "tipo": "arm",
+  "arquivo": "asfalto_arm.jpg"
+ },
+ {
+  "tipo": "arm",
+  "arquivo": "concreto_arm.jpg"
+ },
+ {
+  "tipo": "arm",
+  "arquivo": "piso_arm.jpg"
+ },
+ {
+  "tipo": "arm",
+  "arquivo": "reboco_arm.jpg"
+ },
+ {
+  "tipo": "arm",
+  "arquivo": "telha_arm.jpg"
+ },
+ {
+  "tipo": "arm",
+  "arquivo": "tijolo_arm.jpg"
+ }
+]
