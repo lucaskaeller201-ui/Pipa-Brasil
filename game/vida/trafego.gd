@@ -294,10 +294,10 @@ func _trafego(dt: float) -> void:
 				dentro = k
 			else:
 				for a in [3.0, 6.0, 9.0, 12.0]:
-					var q := pos + d * a
+					var q: Vector3 = pos + d * float(a)
 					if r.has_point(Vector2(q.x, q.z)):
 						if a < dist_cruz:
-							dist_cruz = a
+							dist_cruz = float(a)
 							adiante = k
 						break
 		e["cruz"] = dentro
