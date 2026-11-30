@@ -1,0 +1,387 @@
+extends Node3D
+## D-127: rua viva. Carros, motos e bicicletas circulando pelo anel de ruas
+## do bairro (mão inglesa não: no Brasil anda pela direita), pedestres nas
+## calçadas (sozinhos, em dupla, com criança, com carrinho de bebê, com
+## cachorro), cachorros soltos perto das casas. Tudo leve: caminhos fixos
+## (sem atravessar casa), para quando tem alguém na frente, e quem está
+## longe da câmera não é animado.
+##
+## Os veículos estacionados ficam na lista `estacionados`: o jogador pode
+## montar/entrar e dirigir (livre.gd).
+
+const Veiculo := preload("res://game/vida/veiculo.gd")
+const Cachorro := preload("res://game/vida/cachorro.gd")
+const Pessoa := preload("res://game/world/pessoa.gd")
+
+## anel de ruas (centro das pistas), nos cantos uma curva redonda
+const CANTOS := [Vector2(-56.0, 30.0), Vector2(66.0, 30.0), Vector2(66.0, -58.0), Vector2(-56.0, -58.0)]
+const RAIO_CURVA := 7.0
+const FAIXA := 2.0          ## m do centro da rua até o meio da faixa
+const CALCADA := 5.2        ## m do centro da rua até o meio da calçada
+const CORES_CARRO := [Color(0.85, 0.85, 0.86), Color(0.12, 0.12, 0.13), Color(0.7, 0.08, 0.08), Color(0.1, 0.25, 0.6),
+	Color(0.55, 0.56, 0.58), Color(0.95, 0.95, 0.95), Color(0.15, 0.4, 0.2), Color(0.85, 0.6, 0.1)]
+
+var veiculos: Array = []      ## [{v: Veiculo, sentido, s, vel, vdes}]
+var estacionados: Array = []  ## Veiculo
+var pedestres: Array = []     ## [{p, laco, s, vel, sentido, lado, crianca, carrinho, cao, dono}]
+var caes: Array = []          ## [{c, modo, ...}]
+var _caminhos: Array = []     ## [faixa sentido 0, faixa sentido 1] -> {"pts", "s", "total"}
+var _calcadas: Array = []     ## [de fora, de dentro]
+var _rng := RandomNumberGenerator.new()
+var camera: Camera3D
+## quem o trânsito respeita (o jogador a pé ou dirigindo)
+var jogador_pos := Vector3(9999, 0, 9999)
+var jogador_veiculo: Node3D
+
+
+var _mundo: MundoSolido
+
+
+func montar(qualidade: String, mundo: MundoSolido) -> void:
+	_rng.seed = 4242
+	_mundo = mundo
+	_caminhos = [_laco(1.0, FAIXA), _laco(-1.0, FAIXA)]
+	_calcadas = [_laco(1.0, CALCADA, 2.5), _laco(1.0, -CALCADA, 2.5)]
+	var leve := qualidade == "leve"
+	var n_carros := 3 if leve else 7
+	var n_motos := 1 if leve else 3
+	var n_bikes := 1 if leve else 3
+	var lista: Array = []
+	for i in n_carros:
+		lista.append(Veiculo.CARRO)
+	for i in n_motos:
+		lista.append(Veiculo.MOTO)
+	for i in n_bikes:
+		lista.append(Veiculo.BICICLETA)
+	for i in lista.size():
+		var tipo: String = lista[i]
+		var v: Node3D = Veiculo.new()
+		add_child(v)
+		v.call("construir", tipo, CORES_CARRO[i % CORES_CARRO.size()])
+		v.set("no_transito", true)
+		v.set("parado_na_rua", false)
+		var sentido := i % 2
+		var cam: Dictionary = _caminhos[sentido]
+		var vdes := 9.0 if tipo == Veiculo.CARRO else (10.5 if tipo == Veiculo.MOTO else 4.5)
+		veiculos.append({"v": v, "sentido": sentido, "s": float(cam["total"]) * float(i) / lista.size(), "vel": 0.0,
+			"vdes": vdes * _rng.randf_range(0.85, 1.1), "pausa": 0.0})
+	# estacionados perto da sua laje (para pegar e sair andando)
+	for e in [[Veiculo.BICICLETA, Vector3(7.6, 0.0, -2.5), 0.0, Color(0.1, 0.55, 0.85)],
+			[Veiculo.MOTO, Vector3(-6.8, 0.0, -2.0), PI, Color(0.75, 0.1, 0.1)],
+			[Veiculo.CARRO, Vector3(-1.5, 0.0, -9.0), PI * 0.5, Color(0.95, 0.75, 0.15)]]:
+		var pv: Node3D = Veiculo.new()
+		add_child(pv)
+		pv.call("construir", e[0], e[3])
+		pv.position = e[1]
+		pv.set("rumo", e[2])
+		pv.rotation.y = e[2]
+		estacionados.append(pv)
+	_pedestres(leve, mundo)
+
+
+## caminho fechado em volta do anel, deslocado para a direita do sentido
+func _laco(sentido: float, desloca: float, raio := RAIO_CURVA) -> Dictionary:
+	var cantos: Array = CANTOS.duplicate()
+	if sentido < 0.0:
+		cantos.reverse()
+	var pts := PackedVector2Array()
+	var n := cantos.size()
+	for i in n:
+		var a: Vector2 = cantos[(i - 1 + n) % n]
+		var b: Vector2 = cantos[i]
+		var c: Vector2 = cantos[(i + 1) % n]
+		var d1 := (b - a).normalized()
+		var d2 := (c - b).normalized()
+		var r1 := Vector2(-d1.y, d1.x)
+		var r2 := Vector2(-d2.y, d2.x)
+		# curva redonda no canto (deslocada para o lado da faixa)
+		var p_in := b - d1 * raio + r1 * desloca
+		var p_out := b + d2 * raio + r2 * desloca
+		var controle := b + (r1 + r2) * desloca
+		for k in 9:
+			var t := float(k) / 8.0
+			pts.append(p_in.lerp(controle, t).lerp(controle.lerp(p_out, t), t))
+	var s := PackedFloat32Array()
+	var total := 0.0
+	for i in pts.size():
+		s.append(total)
+		total += pts[i].distance_to(pts[(i + 1) % pts.size()])
+	return {"pts": pts, "s": s, "total": total}
+
+
+func _no_laco(cam: Dictionary, s: float) -> Array:
+	var pts: PackedVector2Array = cam["pts"]
+	var ss: PackedFloat32Array = cam["s"]
+	var total: float = cam["total"]
+	s = fposmod(s, total)
+	var i := ss.bsearch(s, true) - 1
+	i = clampi(i, 0, pts.size() - 1)
+	var a := pts[i]
+	var b := pts[(i + 1) % pts.size()]
+	var seg := ss[i + 1] - ss[i] if i + 1 < ss.size() else total - ss[i]
+	var t := clampf((s - ss[i]) / maxf(seg, 1e-4), 0.0, 1.0)
+	var p := a.lerp(b, t)
+	var d := (b - a).normalized()
+	return [Vector3(p.x, 0.0, p.y), atan2(-d.x, -d.y)]
+
+
+func _process(delta: float) -> void:
+	var cam_pos := camera.global_position if camera != null else Vector3.ZERO
+	_trafego(delta)
+	_andar_pedestres(delta, cam_pos)
+	for c in caes:
+		var d: Dictionary = c
+		(d["c"] as Node3D).call("passo", delta, cam_pos)
+
+
+func _trafego(dt: float) -> void:
+	for i in veiculos.size():
+		var e: Dictionary = veiculos[i]
+		var v: Node3D = e["v"]
+		var cam: Dictionary = _caminhos[int(e["sentido"])]
+		var total: float = cam["total"]
+		# quem está na frente na mesma faixa
+		var vao := 999.0
+		for j in veiculos.size():
+			if j == i or int(veiculos[j]["sentido"]) != int(e["sentido"]):
+				continue
+			var ds := fposmod(float(veiculos[j]["s"]) - float(e["s"]), total)
+			vao = minf(vao, ds)
+		# o jogador (a pé ou dirigindo) e os pedestres atravessando
+		var aqui: Array = _no_laco(cam, float(e["s"]))
+		var pos: Vector3 = aqui[0]
+		var fr := Vector3(-sin(float(aqui[1])), 0.0, -cos(float(aqui[1])))
+		var obst := [jogador_pos]
+		if jogador_veiculo != null and is_instance_valid(jogador_veiculo):
+			obst.append(jogador_veiculo.position)
+		for est in estacionados:
+			obst.append((est as Node3D).position)
+		for o in obst:
+			var rel: Vector3 = (o as Vector3) - pos
+			var na_frente := rel.dot(fr)
+			var lado := absf(rel.x * fr.z - rel.z * fr.x)
+			if na_frente > 0.0 and na_frente < 14.0 and lado < 1.8:
+				vao = minf(vao, na_frente)
+		var vdes: float = e["vdes"]
+		# devagar nas curvas
+		var adiante: Array = _no_laco(cam, float(e["s"]) + 8.0)
+		var curva := absf(wrapf(float(adiante[1]) - float(aqui[1]), -PI, PI))
+		vdes *= lerpf(1.0, 0.45, clampf(curva / 1.2, 0.0, 1.0))
+		vdes = minf(vdes, maxf(0.0, (vao - 6.5) * 0.9))
+		var vel: float = e["vel"]
+		vel = move_toward(vel, vdes, (3.0 if vdes > vel else 7.0) * dt)
+		e["vel"] = vel
+		e["s"] = fposmod(float(e["s"]) + vel * dt, total)
+		var novo: Array = _no_laco(cam, float(e["s"]))
+		v.call("seguir", novo[0], novo[1], vel, dt)
+
+
+# ---------------- pedestres ----------------
+
+func _modelos_disponiveis() -> Dictionary:
+	var adultos: Array = []
+	var mulheres: Array = []
+	var criancas: Array = []
+	for nome in Pessoa.MODELOS:
+		adultos.append(nome)
+	for k in range(1, 21):
+		var f := "Female_Adult_%02d" % k
+		if ResourceLoader.exists(Pessoa.PASTA + f + ".glb"):
+			mulheres.append(f)
+	var dir := DirAccess.open(Pessoa.PASTA)
+	if dir != null:
+		for arq in dir.get_files():
+			var a := arq.trim_suffix(".import")
+			if a.ends_with(".glb") and a.to_lower().contains("child"):
+				var n := a.trim_suffix(".glb")
+				if not criancas.has(n):
+					criancas.append(n)
+	return {"homens": adultos, "mulheres": mulheres, "criancas": criancas}
+
+
+func _pessoa(nome: String, escala := 1.0) -> Node3D:
+	var p: Node3D = Pessoa.new()
+	add_child(p)
+	if p.has_method("construir_modelo"):
+		p.call("construir_modelo", nome, false)
+	p.scale = Vector3.ONE * escala
+	p.set("sem_linha", true)
+	return p
+
+
+func _pedestres(leve: bool, mundo: MundoSolido) -> void:
+	if not Pessoa.disponivel():
+		return
+	var mods := _modelos_disponiveis()
+	var grupos := 4 if leve else 9
+	for g in grupos:
+		var laco := g % 2
+		var cal: Dictionary = _calcadas[laco]
+		var s0 := float(cal["total"]) * (float(g) + _rng.randf()) / grupos
+		var sentido := 1.0 if _rng.randf() < 0.5 else -1.0
+		var tipo := g % 5   # 0 sozinho, 1 dupla, 2 com criança, 3 com carrinho, 4 com cachorro
+		var mulher: bool = not (mods["mulheres"] as Array).is_empty() and _rng.randf() < 0.5
+		var lista: Array = mods["mulheres"] if mulher else mods["homens"]
+		var adulto := _pessoa(String(lista[_rng.randi() % lista.size()]))
+		var dono := {"p": adulto, "laco": laco, "s": s0, "vel": _rng.randf_range(1.05, 1.45), "sentido": sentido, "lado": 0.0, "papel": "adulto"}
+		pedestres.append(dono)
+		match tipo:
+			1:
+				var outro_lista: Array = mods["homens"] if mulher else (mods["mulheres"] if not (mods["mulheres"] as Array).is_empty() else mods["homens"])
+				var par := _pessoa(String(outro_lista[_rng.randi() % outro_lista.size()]))
+				pedestres.append({"p": par, "segue": dono, "lado": 0.65, "atras": 0.0, "papel": "par"})
+			2:
+				var c: Node3D
+				if not (mods["criancas"] as Array).is_empty():
+					c = _pessoa(String(mods["criancas"][_rng.randi() % (mods["criancas"] as Array).size()]))
+				else:
+					c = _pessoa(String(mods["homens"][_rng.randi() % (mods["homens"] as Array).size()]), 0.62)
+				pedestres.append({"p": c, "segue": dono, "lado": 0.55, "atras": -0.1, "papel": "crianca"})
+			3:
+				var carrinho := _carrinho()
+				dono["carrinho"] = carrinho
+			4:
+				var cao: Node3D = Cachorro.new()
+				add_child(cao)
+				cao.call("construir", _rng.randi() % 5, _rng.randf_range(0.7, 1.15))
+				cao.set("dono", adulto)
+				caes.append({"c": cao})
+	# cachorros soltos, descansando ou farejando na frente de casas
+	for k in (2 if leve else 5):
+		var cao: Node3D = Cachorro.new()
+		add_child(cao)
+		cao.call("construir", (k + 2) % 5, _rng.randf_range(0.7, 1.2))
+		var cal2: Dictionary = _calcadas[k % 2]
+		var pos: Array = _no_laco(cal2, float(cal2["total"]) * (k + 0.37) / 5.0)
+		cao.set("casa", pos[0])
+		cao.set("mundo", mundo)
+		cao.position = pos[0]
+		caes.append({"c": cao})
+
+
+func _carrinho() -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var tecido := StandardMaterial3D.new()
+	tecido.albedo_color = [Color(0.2, 0.35, 0.65), Color(0.75, 0.3, 0.45), Color(0.3, 0.3, 0.32)][_rng.randi() % 3]
+	tecido.roughness = 0.9
+	var ferro := StandardMaterial3D.new()
+	ferro.albedo_color = Color(0.15, 0.15, 0.16)
+	var cesto := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.45, 0.28, 0.75)
+	cesto.mesh = b
+	cesto.material_override = tecido
+	cesto.position = Vector3(0.0, 0.62, 0.0)
+	n.add_child(cesto)
+	var capota := MeshInstance3D.new()
+	var esf := SphereMesh.new()
+	esf.radius = 0.26
+	esf.height = 0.52
+	esf.is_hemisphere = true
+	capota.mesh = esf
+	capota.material_override = tecido
+	capota.position = Vector3(0.0, 0.76, -0.22)
+	capota.rotation.x = -0.4
+	n.add_child(capota)
+	for x in [-0.2, 0.2]:
+		for z in [-0.28, 0.28]:
+			var r := MeshInstance3D.new()
+			var cil := CylinderMesh.new()
+			cil.top_radius = 0.09
+			cil.bottom_radius = 0.09
+			cil.height = 0.04
+			r.mesh = cil
+			r.material_override = ferro
+			r.position = Vector3(x, 0.09, z)
+			r.rotation.z = PI * 0.5
+			n.add_child(r)
+	var alca := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(0.45, 0.03, 0.03)
+	alca.mesh = bb
+	alca.material_override = ferro
+	alca.position = Vector3(0.0, 0.98, 0.5)
+	n.add_child(alca)
+	return n
+
+
+func _andar_pedestres(dt: float, cam_pos: Vector3) -> void:
+	for e in pedestres:
+		var d: Dictionary = e
+		var p: Node3D = d["p"]
+		if d.has("segue"):
+			continue
+		var cal: Dictionary = _calcadas[int(d["laco"])]
+		var vel: float = d["vel"]
+		# alguém (o jogador, um veículo dirigido) na frente: espera / desvia
+		var aqui: Array = _no_laco(cal, float(d["s"]))
+		var fr := Vector3(-sin(float(aqui[1])), 0.0, -cos(float(aqui[1]))) * float(d["sentido"])
+		var desvio := 0.0
+		for o in [jogador_pos, jogador_veiculo.position if jogador_veiculo != null and is_instance_valid(jogador_veiculo) else Vector3(9999, 0, 9999)]:
+			var rel: Vector3 = (o as Vector3) - (aqui[0] as Vector3)
+			if rel.length() < 2.2 and rel.dot(fr) > -0.3:
+				desvio = 0.7
+				if rel.length() < 1.0:
+					vel = 0.0
+		d["lado"] = lerpf(float(d["lado"]), desvio, 1.0 - exp(-3.0 * dt))
+		d["s"] = fposmod(float(d["s"]) + vel * float(d["sentido"]) * dt, float(cal["total"]))
+		var novo: Array = _no_laco(cal, float(d["s"]))
+		var rumo := float(novo[1]) + (0.0 if float(d["sentido"]) > 0.0 else PI)
+		var dir := Vector3(-sin(rumo), 0.0, -cos(rumo))
+		var lado := Vector3(-dir.z, 0.0, dir.x)
+		var pos: Vector3 = (novo[0] as Vector3) + lado * float(d["lado"])
+		_mover_pessoa(p, pos, dir, vel, dt, cam_pos)
+		if d.has("carrinho"):
+			var c: Node3D = d["carrinho"]
+			c.position = pos + dir * 0.85
+			c.rotation.y = rumo + PI
+		d["dir"] = dir
+		d["pos"] = pos
+	for e in pedestres:
+		var d: Dictionary = e
+		if not d.has("segue"):
+			continue
+		var dono: Dictionary = d["segue"]
+		if not dono.has("dir"):
+			continue
+		var dir: Vector3 = dono["dir"]
+		var lado := Vector3(-dir.z, 0.0, dir.x)
+		var pos: Vector3 = (dono["pos"] as Vector3) + lado * float(d["lado"]) + dir * float(d["atras"])
+		_mover_pessoa(d["p"], pos, dir, float(dono["vel"]), dt, cam_pos)
+
+
+func _mover_pessoa(p: Node3D, pos: Vector3, dir: Vector3, vel: float, dt: float, cam_pos: Vector3) -> void:
+	var antes := p.position
+	# não atravessa poste, árvore, escada nem parede: desvia (mundo sólido)
+	if _mundo != null:
+		var c := _mundo.empurrar(Vector2(pos.x, pos.z), 0.25, 0.0, 0.1, 1.6)
+		pos = Vector3(c.x, 0.0, c.y)
+	p.position = pos
+	var longe := pos.distance_to(cam_pos) > 75.0
+	p.visible = not longe
+	if longe:
+		return
+	var v := (pos - antes) / maxf(dt, 1e-4)
+	p.call("andar", v, dt)
+	p.call("atualizar", p.global_transform * Vector3(0.3, 0.95, -0.1), pos + dir * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt)
+
+
+## veículo mais perto do ponto (para montar/entrar), ou null
+func veiculo_perto(p: Vector3, raio := 2.6) -> Node3D:
+	var melhor: Node3D = null
+	var md := raio
+	for v in estacionados:
+		var n: Node3D = v
+		var d := Vector2(n.position.x - p.x, n.position.z - p.z).length()
+		if d < md:
+			md = d
+			melhor = n
+	return melhor
+
+
+func todos_veiculos() -> Array:
+	var out: Array = estacionados.duplicate()
+	for e in veiculos:
+		out.append(e["v"])
+	return out

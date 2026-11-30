@@ -52,7 +52,9 @@ static var _escadas: Array = []      ## [base da laje] com escada
 static var _candidatas_escada: Array = []
 static var _escadas_casas: Array = []
 static var _caixas_sem_andar := {}   ## obstáculos da linha que, para andar, viram mureta com vão
-static var _muretas_com_vao: Array = []   ## [centro, tamanho] das muretas com a passagem da escada
+static var _muretas_com_vao: Array = []
+## D-128: canteiros de flores na frente das casas: [centro, tamanho (x, z)]
+static var canteiros: Array = []   ## [centro, tamanho] das muretas com a passagem da escada
 ## D-100: qualidade dos gráficos ("ultra", "alto", "leve"), definida pela partida.
 static var qualidade := "ultra"
 ## Árvores de verdade (Poly Haven, CC0) em cartões: [nome, altura, largura,
@@ -121,6 +123,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_caixas_das_lajes.clear()
 	_escadas.clear()
 	_candidatas_escada.clear()
+	canteiros.clear()
 	_escadas_casas.clear()
 	_caixas_sem_andar.clear()
 	_muretas_com_vao.clear()
@@ -183,6 +186,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		_morros_verdes(raiz)
 	else:
 		_morro(raiz)
+	_mais_arvores(raiz, praia, lajes)
 	_escadas_das_casas(lajes)
 	_fechar_detalhes(raiz)
 	solidos = _montar_solidos(praia)
@@ -339,7 +343,8 @@ static func _escadas_das_casas(lajes: int) -> void:
 		var ok := lim.encloses(ret)
 		for r in _ruas:
 			var rr: Vector4 = r
-			if mx.x > rr.x - 0.5 and mn.x < rr.y + 0.5 and mx.y > rr.z - 0.5 and mn.y < rr.w + 0.5:
+			# D-127: longe da calçada (por onde andam os pedestres)
+			if mx.x > rr.x - 2.3 and mn.x < rr.y + 2.3 and mx.y > rr.z - 2.3 and mn.y < rr.w + 2.3:
 				ok = false
 		for k in mini(lajes, LAJES.size()):
 			var l: Vector3 = LAJES[k]
@@ -423,6 +428,58 @@ static func _escada_casa(d: Dictionary) -> void:
 		_st_tubo(_det, Vector3(fim + 0.05, h + 0.95, fora), Vector3(fim + 0.05, h + 0.95, rmn.z), 0.03, ferro, 10)
 
 
+## D-128: bairro mais arborizado — árvores em quintais e terrenos vazios,
+## longe de ruas, calçadas, casas, lajes de pipeiro e escadas. Sorteio
+## próprio (o resto do bairro sai igual).
+static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var quero := 14 if qualidade == "leve" else (26 if qualidade == "alto" else 40)
+	var feitas := 0
+	for tent in 500:
+		if feitas >= quero:
+			break
+		var p := Vector3(rng.randf_range(-100.0, 108.0), 0.0, rng.randf_range(-14.0, 70.0) if praia else rng.randf_range(-118.0, 68.0))
+		var ok := true
+		for r in _ruas:
+			var rr: Vector4 = r
+			if p.x > rr.x - 4.0 and p.x < rr.y + 4.0 and p.z > rr.z - 4.0 and p.z < rr.w + 4.0:
+				ok = false
+				break
+		if not ok:
+			continue
+		for l in LAJES.slice(0, mini(lajes, LAJES.size())):
+			var lv: Vector3 = l
+			if absf(p.x - lv.x) < 9.0 and absf(p.z - lv.z) < 10.0:
+				ok = false
+				break
+		if not ok:
+			continue
+		for c in obstaculos.caixas:
+			var mn: Vector3 = c[0]
+			var mx: Vector3 = c[1]
+			if p.x > mn.x - 2.6 and p.x < mx.x + 2.6 and p.z > mn.z - 2.6 and p.z < mx.z + 2.6:
+				ok = false
+				break
+		if not ok:
+			continue
+		for e in _candidatas_escada:
+			if (e["ret"] as Rect2).grow(2.5).has_point(Vector2(p.x, p.z)):
+				ok = false
+				break
+		for cv in canteiros:
+			if (cv[0] as Vector3).distance_to(p) < 2.0:
+				ok = false
+				break
+		if not ok:
+			continue
+		if rng.randf() < 0.25:
+			_coqueiro(pai, p, rng)
+		else:
+			_arvore(pai, p, rng)
+		feitas += 1
+
+
 static func _perto_de_laje(x: float, z: float, lajes: int) -> bool:
 	for k in mini(lajes, LAJES.size()):
 		var l: Vector3 = LAJES[k]
@@ -463,6 +520,13 @@ static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijo
 	var comercio := rng.randf() < 0.3
 	var com_telhado := tamanho.y < 7.0 and rng.randf() < 0.45
 	_fachada(base, tamanho, tijolo, frente, comercio, not com_telhado, rng)
+	# D-128: canteiros de flores na frente (dos dois lados da porta), sem sortear
+	if not comercio:
+		var zc := base.z + frente * (tamanho.z * 0.5 + 0.5)
+		var meio := (tamanho.x - 1.6) * 0.5
+		if meio > 0.8:
+			for sx in [-1.0, 1.0]:
+				canteiros.append([Vector3(base.x + sx * (0.8 + meio * 0.5), 0.0, zc), Vector2(meio - 0.2, 0.55)])
 	if comercio:
 		Modelos.por_variante(pai, "rollershutter_door", "rollershutter_door" if rng.randf() < 0.6 else "rollershutter_door_graffiti",
 			base + Vector3(rng.randf_range(-0.25, 0.25) * tamanho.x, 0.0, frente * tamanho.z * 0.5 - frente * 0.05),

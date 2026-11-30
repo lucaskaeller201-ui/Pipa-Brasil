@@ -18,6 +18,8 @@ const Ambiente := preload("res://game/world/ambiente.gd")
 const Bairro := preload("res://game/world/bairro.gd")
 const Boneco := preload("res://game/world/boneco.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
+const Trafego := preload("res://game/vida/trafego.gd")
+const Natureza := preload("res://game/vida/natureza.gd")
 const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
@@ -251,6 +253,16 @@ func _montar_cenario() -> void:
 	Ambiente.criar(_cenario, _hora, _mapa)
 	Bairro.criar(_cenario, Bairro.LAJES.size(), 7, _mapa)   # D-124: todas as lajes (bots entram e saem)
 	modo.world.obstacles = Bairro.obstaculos   # D-079: a linha e a pipa não atravessam
+	# D-127/D-128: rua viva (trânsito, pedestres, cachorros) e natureza
+	_no_veiculo = null
+	_trafego = Trafego.new()
+	_trafego.name = "Trafego"
+	_cenario.add_child(_trafego)
+	_trafego.call("montar", _graficos, Bairro.solidos)
+	_natureza = Natureza.new()
+	_natureza.name = "Natureza"
+	_cenario.add_child(_natureza)
+	_natureza.call("montar", _graficos)
 
 
 ## D-066: suavização das bordas (antisserrilhado), sombras nítidas e
@@ -597,7 +609,7 @@ func _process(delta: float) -> void:
 	_banner.visible = agora_real < _banner_ate
 	if eu != null:
 		_giro_carretilha += eu.input.haul_speed * delta * 3.0
-	_painel_mao.visible = modo.you_on_hand and not _no_lobby and not _selecao.visible and _lanc_fase == 0 and not _guardar_ativo() and _guardar_fila.is_empty()
+	_painel_mao.visible = _no_veiculo == null and modo.you_on_hand and not _no_lobby and not _selecao.visible and _lanc_fase == 0 and not _guardar_ativo() and _guardar_fila.is_empty()
 	if modo.you_on_hand:
 		_atualizar_painel_mao()
 	tq = Time.get_ticks_usec()
@@ -657,8 +669,159 @@ func _pode_andar() -> bool:
 	var eu := modo.you() if modo != null else null
 	if eu != null and not eu.cut:
 		return false
+	if _no_veiculo != null:
+		return false   # D-127: dirigindo (o joystick dirige)
 	return not _no_lobby and _lanc_fase == 0 and not _guardar_ativo() and _guardar_fila.is_empty() \
 		and (_selecao == null or not _selecao.visible) and Bairro.solidos != null
+
+
+# ---------------- D-127: bicicleta, moto e carro ----------------
+
+var _trafego: Node3D
+var _natureza: Node3D
+var _no_veiculo: Node3D
+var _botao_veiculo: Button
+
+
+func _criar_botao_veiculo(raiz: Control) -> void:
+	_botao_veiculo = Button.new()
+	_botao_veiculo.name = "Veiculo"
+	_botao_veiculo.focus_mode = Control.FOCUS_NONE
+	_botao_veiculo.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_botao_veiculo.offset_left = -170.0
+	_botao_veiculo.offset_right = -40.0
+	_botao_veiculo.offset_top = -420.0
+	_botao_veiculo.offset_bottom = -350.0
+	_botao_veiculo.add_theme_font_size_override("font_size", 18)
+	var e := StyleBoxFlat.new()
+	e.bg_color = Color(0.05, 0.1, 0.2, 0.55)
+	e.set_corner_radius_all(18)
+	e.border_color = Color(1.0, 0.84, 0.22, 0.8)
+	e.set_border_width_all(3)
+	_botao_veiculo.add_theme_stylebox_override("normal", e)
+	_botao_veiculo.add_theme_stylebox_override("hover", e)
+	var e2 := e.duplicate() as StyleBoxFlat
+	e2.bg_color = Color(1.0, 0.84, 0.22, 0.5)
+	_botao_veiculo.add_theme_stylebox_override("pressed", e2)
+	_botao_veiculo.add_to_group("botao_livre")
+	_botao_veiculo.visible = false
+	_botao_veiculo.pressed.connect(_entrar_ou_sair)
+	raiz.add_child(_botao_veiculo)
+
+
+func _veiculo_perto() -> Node3D:
+	if _trafego == null or _andador == null:
+		return null
+	return _trafego.call("veiculo_perto", _andador.pos) as Node3D
+
+
+func _entrar_ou_sair() -> void:
+	if _no_veiculo != null:
+		_sair_do_veiculo()
+		return
+	if not _pode_andar():
+		return
+	var v := _veiculo_perto()
+	if v == null:
+		return
+	_no_veiculo = v
+	v.set("com_jogador", true)
+	v.set("parado_na_rua", false)
+	var tipo := String(v.get("tipo"))
+	_avisar("Dirigindo: joystick para frente acelera, para trás freia e dá ré; para os lados vira." if tipo == "carro" else "Pedalando: joystick para frente anda, para trás freia; para os lados vira." if tipo == "bicicleta" else "Pilotando: joystick para frente acelera, para trás freia; para os lados vira.")
+
+
+func _sair_do_veiculo() -> void:
+	var v := _no_veiculo
+	_no_veiculo = null
+	if v == null:
+		return
+	v.set("com_jogador", false)
+	v.set("parado_na_rua", true)
+	v.set("v", 0.0)
+	# desce do lado (esquerdo, direito ou atrás), num lugar livre e no chão
+	var fr: Vector3 = v.call("frente")
+	var lado := Vector3(-fr.z, 0.0, fr.x)
+	var largura := 1.35 if String(v.get("tipo")) == "carro" else 0.8
+	for off in [-lado * largura, lado * largura, -fr * 2.6, fr * 2.6]:
+		var p: Vector3 = v.position + off
+		p.y = Bairro.solidos.chao(p.x, p.z, 0.5) if Bairro.solidos != null else 0.0
+		if Bairro.solidos == null or not Bairro.solidos.dentro_de_algo(p, Andador.RAIO, Andador.ALTURA):
+			_andador.teleportar(p)
+			break
+	modo.players[0]["base"] = _andador.pos
+	if not _corpos.is_empty():
+		_corpos[0].visible = true
+		_corpos[0].set("montado_pes", [])
+		_corpos[0].rotation = Vector3(0.0, v.rotation.y, 0.0)
+
+
+func _veiculos(delta: float) -> void:
+	if _trafego == null:
+		return
+	_trafego.set("camera", _camera)
+	_trafego.set("jogador_veiculo", _no_veiculo)
+	if _andador != null:
+		_trafego.set("jogador_pos", _andador.pos if _no_veiculo == null else Vector3(9999, 0, 9999))
+	if _natureza != null:
+		_natureza.set("camera", _camera)
+	if _botao_veiculo != null:
+		var perto := _veiculo_perto() if _no_veiculo == null and _pode_andar() else null
+		_botao_veiculo.visible = _no_veiculo != null or perto != null
+		if _no_veiculo != null:
+			_botao_veiculo.text = "SAIR" if String(_no_veiculo.get("tipo")) == "carro" else "DESCER"
+		elif perto != null:
+			_botao_veiculo.text = "ENTRAR" if String(perto.get("tipo")) == "carro" else "MONTAR"
+	if _no_veiculo == null:
+		return
+	var j := Vector2.ZERO
+	if _joy != null:
+		j = _joy.valor()
+	var kx := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
+	var ky := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
+	if kx != 0.0 or ky != 0.0:
+		j = Vector2(kx, ky)
+	if _andar_arg != Vector2.ZERO:
+		j = _andar_arg
+	_no_veiculo.call("dirigir", -j.y, j.x, delta, Bairro.solidos, _trafego.call("todos_veiculos"))
+	var v := _no_veiculo
+	var chao := Vector3(v.position.x, 0.0, v.position.z)
+	if _andador != null:
+		_andador.teleportar(chao)
+	modo.players[0]["base"] = chao
+	if not _corpos.is_empty():
+		var c: Node3D = _corpos[0]
+		var tipo := String(v.get("tipo"))
+		if tipo == "carro":
+			c.visible = false   # dentro do carro
+		else:
+			c.visible = true
+			var assento: Vector3 = v.call("assento")
+			c.global_position = assento - v.global_basis.y * 0.93
+			c.global_rotation = v.global_rotation
+			c.set("montado_pes", v.call("pes"))
+			c.call("atualizar", v.call("guidao"), assento + (v.call("frente") as Vector3) * 20.0, 0.0, delta)
+
+
+func _camera_veiculo(imediato: bool) -> void:
+	var v := _no_veiculo
+	var fr: Vector3 = v.call("frente")
+	var tipo := String(v.get("tipo"))
+	var quer: Transform3D
+	if _primeira_pessoa:
+		var olho: Vector3 = (v.call("assento") as Vector3) + Vector3(0.0, 0.7 if tipo == "carro" else 0.75, 0.0) + fr * (0.05 if tipo == "carro" else 0.25)
+		quer = Transform3D(Basis.looking_at(fr + Vector3(0.0, -0.08, 0.0), Vector3.UP), olho)
+	else:
+		var dist := 6.0 if tipo == "carro" else 4.2
+		var olho2 := v.global_position - fr * dist + Vector3(0.0, 2.3 if tipo == "carro" else 1.9, 0.0)
+		var alvo := v.global_position + fr * 3.0 + Vector3(0.0, 1.0, 0.0)
+		quer = Transform3D(Basis.looking_at(alvo - olho2, Vector3.UP), olho2)
+	_camera.global_transform = quer if imediato else _camera.global_transform.interpolate_with(quer, 0.25)
+	_camera.fov = lerpf(_camera.fov, 70.0, 0.2)
+	_camera.h_offset = 0.0
+	_camera.v_offset = 0.0
+	if not _corpos.is_empty():
+		_corpos[0].set("sem_cabeca", false)
 
 
 func _pular() -> void:
@@ -679,10 +842,13 @@ func _andar(delta: float) -> void:
 		_andador.teleportar(base)   # a partida pôs o pipeiro em outro lugar
 	var j := Vector2.ZERO
 	var pode := _pode_andar()
-	if not pode and _joy != null and _joy.ativo:
+	_veiculos(delta)
+	if not pode and _no_veiculo == null and _joy != null and _joy.ativo:
 		_joy.soltar(_joy.dedo)
 	if _botao_pular != null:
 		_botao_pular.visible = pode
+	if _no_veiculo != null:
+		return   # o andador acompanha o veículo (em _veiculos)
 	if pode:
 		if _joy != null:
 			j = _joy.valor()
@@ -1001,6 +1167,9 @@ func _corpo_jogador(como: int) -> void:
 
 
 func _posicionar_camera(imediato: bool) -> void:
+	if _no_veiculo != null and not _no_lobby:
+		_camera_veiculo(imediato)
+		return
 	if _no_lobby:
 		# Página inicial: a câmera passeia devagar em volta das lajes.
 		# D-095: atrás do pipeiro, na laje, olhando o morro (e o Cristo), com
@@ -1287,7 +1456,7 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 	if apertou:
 		if _sobre_botao(posicao):
 			return
-		if _joy != null and _pode_andar() and not _joy.ativo and _joy.na_zona(posicao):
+		if _joy != null and (_pode_andar() or _no_veiculo != null) and not _joy.ativo and _joy.na_zona(posicao):
 			_joy.comecar(indice, posicao)
 			return
 		if _guardar_ativo():
@@ -1678,6 +1847,7 @@ func _criar_interface() -> void:
 	_joy = Joystick.new()
 	_joy.name = "Joystick"
 	raiz.add_child(_joy)
+	_criar_botao_veiculo(raiz)
 	# D-121: botão de pular (some com a pipa no alto)
 	_botao_pular = Button.new()
 	_botao_pular.name = "Pular"
@@ -1857,6 +2027,8 @@ func _animar_bonecos(delta: float) -> void:
 		var corpo: Node3D = _corpos[i]
 		var fl: Flyer = modo.players[i]["flyer"]
 		var base: Vector3 = modo.players[i]["base"]
+		if i == 0 and _no_veiculo != null:
+			continue   # D-127: montado/dirigindo (_veiculos cuida do corpo)
 		if i == 0 and _lanc_fase >= 1 and _lanc_fase <= 3:
 			var pose := _pose_largada()
 			corpo.position = pose["corpo"]

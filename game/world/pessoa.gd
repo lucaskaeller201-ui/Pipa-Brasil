@@ -29,9 +29,15 @@ static func disponivel() -> bool:
 ## i: número do participante (escolhe o personagem); bone: boné na cabeça;
 ## cor: cor do boné.
 func construir_pessoa(i: int, bone: bool, cor: Color) -> void:
+	construir_modelo(MODELOS[i % MODELOS.size()], bone, cor)
+
+
+## D-127: qualquer personagem pelo nome do arquivo (pedestres: mulheres e
+## crianças também, quando estão no jogo).
+func construir_modelo(nome: String, bone: bool, cor := Color(0.2, 0.2, 0.25)) -> void:
 	for filho in get_children():
 		filho.queue_free()
-	var cena := load(PASTA + MODELOS[i % MODELOS.size()] + ".glb") as PackedScene
+	var cena := load(PASTA + nome + ".glb") as PackedScene
 	if cena == null:
 		return
 	_modelo = cena.instantiate() as Node3D
@@ -241,10 +247,24 @@ func so_sombra(sim: bool) -> void:
 var sem_cabeca := false
 
 
+## D-127: montado na bicicleta/moto: pés presos aos pedais (no mundo).
+var montado_pes: Array = []
+
+
 func _pernas() -> void:
 	var cab := int(_ossos.get("cabeca", -1))
 	if cab >= 0:
 		_esq.set_bone_pose_scale(cab, Vector3.ONE * (0.001 if sem_cabeca else 1.0))
+	if montado_pes.size() == 2 and _ossos.get("coxa_d", -1) >= 0 and _ossos.get("coxa_e", -1) >= 0:
+		_modelo.position.y = 0.0
+		var inv0 := _esq.global_transform.affine_inverse()
+		var fr := -global_basis.z
+		for par in [["e", 0], ["d", 1]]:
+			var alvo: Vector3 = montado_pes[int(par[1])]
+			var polo := alvo + fr * 0.8 + Vector3.UP * 0.6
+			var l: String = par[0]
+			_ik(_ossos["coxa_" + l], _ossos["joelho_" + l], _ossos["pe_" + l], inv0 * alvo, inv0 * polo)
+		return
 	if _ossos.get("coxa_d", -1) < 0 or _ossos.get("coxa_e", -1) < 0:
 		return
 	var inv := _esq.global_transform.affine_inverse()

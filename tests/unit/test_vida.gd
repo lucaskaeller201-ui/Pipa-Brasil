@@ -1,0 +1,165 @@
+extends "res://tests/test_case.gd"
+## D-127/D-128: bicicleta, moto e carro (dirigir de verdade, colisão), trânsito,
+## pedestres e cachorros (não atravessam nada), natureza.
+
+const Bairro := preload("res://game/world/bairro.gd")
+const Veiculo := preload("res://game/vida/veiculo.gd")
+const Trafego := preload("res://game/vida/trafego.gd")
+const DT := 1.0 / 60.0
+
+var _raiz: Node3D
+
+
+func _mundo() -> MundoSolido:
+	if _raiz == null:
+		_raiz = Node3D.new()
+		tree.root.add_child(_raiz)
+		Bairro.criar(_raiz, Bairro.LAJES.size(), 7, "bairro")
+	return Bairro.solidos
+
+
+func _veiculo(tipo: String, pos: Vector3, rumo: float) -> Node3D:
+	var v: Node3D = Veiculo.new()
+	_raiz.add_child(v)
+	v.call("construir", tipo, Color.RED)
+	v.position = pos
+	v.set("rumo", rumo)
+	return v
+
+
+func _dentro(v: Node3D, m: MundoSolido) -> bool:
+	var tipo := String(v.get("tipo"))
+	for c in Veiculo.PARAM[tipo]["circulos"]:
+		var p: Vector3 = v.position + (v.call("frente") as Vector3) * float(c)
+		if m.dentro_de_algo(p, float(Veiculo.PARAM[tipo]["raio"]) - 0.05, 1.2):
+			return true
+	return false
+
+
+func test_dirigir_acelera_vira_freia_e_da_re() -> void:
+	var m := _mundo()
+	for tipo in ["carro", "moto", "bicicleta"]:
+		var v := _veiculo(tipo, Vector3(0.0, 0.0, 32.0), -PI * 0.5)   # na rua, para +x
+		for i in roundi(4.0 / DT):
+			v.call("dirigir", 1.0, 0.0, DT, m, [])
+		var andou: float = v.position.x
+		var vel: float = v.get("v")
+		print("      [%s] 4 s acelerando: %.1f m, %.1f m/s" % [tipo, andou, vel])
+		assert_true(andou > 8.0, "%s anda" % tipo)
+		assert_true(vel <= float(Veiculo.PARAM[tipo]["vmax"]) + 0.01, "respeita a velocidade máxima")
+		var rumo0: float = v.get("rumo")
+		for i in roundi(1.0 / DT):
+			v.call("dirigir", 0.5, 1.0, DT, m, [])
+		assert_true(absf(wrapf(float(v.get("rumo")) - rumo0, -PI, PI)) > 0.2, "%s vira" % tipo)
+		for i in roundi(4.0 / DT):
+			v.call("dirigir", -1.0, 0.0, DT, m, [])
+		assert_true(float(v.get("v")) <= 0.0, "freia e depois dá ré")
+		v.queue_free()
+
+
+func test_veiculo_nao_atravessa_casa_nem_muro() -> void:
+	var m := _mundo()
+	# a partir da rua, aponta para várias direções e acelera tudo por 8 s
+	var batidas := 0
+	for tipo in ["carro", "moto", "bicicleta"]:
+		for k in 8:
+			var v := _veiculo(tipo, Vector3(-40.0 + k * 11.0, 0.0, 30.0), k * PI / 4.0)
+			var dentro := 0
+			for i in roundi(8.0 / DT):
+				v.call("dirigir", 1.0, 0.25 * sin(i * 0.01), DT, m, [])
+				if _dentro(v, m):
+					dentro += 1
+			batidas += dentro
+			var p: Vector3 = v.position
+			assert_true(m.limites.grow(1.5).has_point(Vector2(p.x, p.z)), "não sai do mapa")
+			v.queue_free()
+	print("      [veículos] quadros dentro de casas/muros: %d" % batidas)
+	assert_eq(batidas, 0, "nunca dentro de um sólido")
+
+
+func test_transito_anda_na_rua_e_para_para_o_jogador() -> void:
+	_mundo()
+	var t: Node3D = Trafego.new()
+	_raiz.add_child(t)
+	t.call("montar", "ultra", Bairro.solidos)
+	var veics: Array = t.get("veiculos")
+	assert_true(veics.size() >= 8, "carros, motos e bicicletas na rua")
+	var inicio: Array = []
+	for e in veics:
+		inicio.append(float(e["s"]))
+	for i in roundi(20.0 / DT):
+		t.call("_process", DT)
+	var andaram := 0
+	for k in veics.size():
+		var e: Dictionary = veics[k]
+		if absf(float(e["s"]) - float(inicio[k])) > 20.0:
+			andaram += 1
+		var p: Vector3 = (e["v"] as Node3D).position
+		var na_rua := false
+		for r in Bairro._ruas:
+			var rv: Vector4 = r
+			if p.x > rv.x - 0.5 and p.x < rv.y + 0.5 and p.z > rv.z - 0.5 and p.z < rv.w + 0.5:
+				na_rua = true
+		assert_true(na_rua, "veículo do trânsito na rua (%s)" % p)
+	print("      [trânsito] %d de %d andaram mais de 20 m em 20 s" % [andaram, veics.size()])
+	assert_true(andaram >= veics.size() - 2, "o trânsito anda")
+	# o jogador entra na frente de um carro: ele para antes
+	var e0: Dictionary = veics[0]
+	var v0: Node3D = e0["v"]
+	t.set("jogador_pos", v0.position + (v0.call("frente") as Vector3) * 9.0)
+	for i in roundi(4.0 / DT):
+		t.call("_process", DT)
+	var d := v0.position.distance_to(t.get("jogador_pos"))
+	print("      [trânsito] parou a %.1f m do jogador" % d)
+	assert_true(d > 3.5, "não atropela")
+	# nenhum par na mesma faixa encostado
+	for a in veics.size():
+		for b in range(a + 1, veics.size()):
+			var pa: Vector3 = (veics[a]["v"] as Node3D).position
+			var pb: Vector3 = (veics[b]["v"] as Node3D).position
+			assert_true(pa.distance_to(pb) > 2.0, "veículos não se atravessam")
+	t.queue_free()
+
+
+func test_pedestres_e_cachorros_nao_atravessam_paredes() -> void:
+	var m := _mundo()
+	var t: Node3D = Trafego.new()
+	_raiz.add_child(t)
+	t.call("montar", "ultra", m)
+	var peds: Array = t.get("pedestres")
+	var caes: Array = t.get("caes")
+	print("      [rua] %d pedestres, %d cachorros" % [peds.size(), caes.size()])
+	assert_true(peds.size() >= 8, "gente na rua")
+	assert_true(caes.size() >= 4, "cachorros")
+	var dentro := 0
+	for i in roundi(25.0 / DT):
+		t.call("_process", DT)
+		if i % 15 == 0:
+			for e in peds:
+				var p: Vector3 = (e["p"] as Node3D).position
+				if m.dentro_de_algo(p, 0.2, 1.6):
+					dentro += 1
+			for c in caes:
+				var pc: Vector3 = (c["c"] as Node3D).position
+				if m.dentro_de_algo(pc, 0.15, 0.5):
+					dentro += 1
+	print("      [rua] amostras dentro de sólidos: %d" % dentro)
+	assert_eq(dentro, 0)
+	t.queue_free()
+
+
+func test_natureza_flores_grama_e_bichos() -> void:
+	_mundo()
+	var Natureza := load("res://game/vida/natureza.gd")
+	var n: Node3D = Natureza.new()
+	_raiz.add_child(n)
+	n.call("montar", "ultra")
+	print("      [natureza] %d canteiros" % Bairro.canteiros.size())
+	assert_true(Bairro.canteiros.size() >= 20, "canteiros de flores")
+	assert_true((n.get("_passaros") as Array).size() >= 8, "pássaros")
+	assert_true((n.get("_borboletas") as Array).size() >= 6, "borboletas")
+	for i in roundi(10.0 / DT):
+		n.call("_process", DT)
+	for p in n.get("_passaros"):
+		assert_true(((p as Dictionary)["n"] as Node3D).position.is_finite())
+	n.queue_free()

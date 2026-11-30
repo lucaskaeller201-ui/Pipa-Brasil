@@ -1,0 +1,322 @@
+extends Node3D
+## D-128: bairro vivo e florido. Canteiros de flores (beijinhos, orquídeas,
+## flores de jardim) na frente das casas, tufos de grama na beira das ruas,
+## pássaros em bandos (voam, pousam nos fios), borboletas nos canteiros e
+## beija-flores que param nas flores. Leve: flores e grama em MultiMesh
+## (uma chamada de desenho para todas), bichos animados só perto da câmera.
+
+const Bairro := preload("res://game/world/bairro.gd")
+
+## cores das flores (beijinho rosa/branco/vermelho, orquídea roxa, amarela,
+## laranja, lilás)
+const CORES_FLOR := [Color(0.95, 0.35, 0.65), Color(0.98, 0.97, 0.95), Color(0.9, 0.12, 0.18), Color(0.62, 0.25, 0.8),
+	Color(1.0, 0.85, 0.15), Color(1.0, 0.5, 0.12), Color(0.78, 0.6, 0.95), Color(0.98, 0.6, 0.75)]
+
+var camera: Camera3D
+var _rng := RandomNumberGenerator.new()
+var _passaros: Array = []    ## [{n, asas:[a,b], estado, pos, vel, alvo, t, poleiro}]
+var _borboletas: Array = []  ## [{n, asas, centro, fase, cor}]
+var _beija: Array = []       ## [{n, asas, pos, alvo, t}]
+var _canteiros: Array = []   ## centros (Vector3)
+var _fios: Array = []        ## [a, b]
+
+
+func montar(qualidade: String) -> void:
+	_rng.seed = 777
+	var leve := qualidade == "leve"
+	_canteiros.clear()
+	for c in Bairro.canteiros:
+		_canteiros.append(c[0])
+	_flores(leve)
+	_grama(leve)
+	for f in Bairro.obstaculos.fios:
+		_fios.append([f[0], f[1]])
+	for b in (2 if leve else 4):
+		_bando(_rng.randi_range(3, 6))
+	var n_borb := 4 if leve else 10
+	for k in mini(n_borb, _canteiros.size()):
+		_borboleta(_canteiros[(k * 7) % _canteiros.size()])
+	if not leve:
+		for k in mini(3, _canteiros.size()):
+			_beija_flor(_canteiros[(k * 11 + 3) % _canteiros.size()])
+
+
+# ---------------- flores e grama ----------------
+
+func _malha_flor() -> ArrayMesh:
+	# flor de 6 pétalas (estrela) com miolo, para cima, dos dois lados
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := 0.055
+	for k in 6:
+		var a0 := TAU * k / 6.0
+		var a1 := TAU * (k + 0.5) / 6.0
+		var a2 := TAU * (k + 1) / 6.0
+		var p0 := Vector3(cos(a0) * r * 0.35, 0.0, sin(a0) * r * 0.35)
+		var p1 := Vector3(cos(a1) * r, 0.012, sin(a1) * r)
+		var p2 := Vector3(cos(a2) * r * 0.35, 0.0, sin(a2) * r * 0.35)
+		for q in [Vector3.ZERO, p0, p1, Vector3.ZERO, p1, p2]:
+			st.set_color(Color(1, 1, 1))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q)
+	for k in 6:
+		var a0 := TAU * k / 6.0
+		var a1 := TAU * (k + 1) / 6.0
+		for q in [Vector3(0.0, 0.006, 0.0), Vector3(cos(a0) * 0.014, 0.006, sin(a0) * 0.014), Vector3(cos(a1) * 0.014, 0.006, sin(a1) * 0.014)]:
+			st.set_color(Color(1.0, 0.85, 0.3))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q)
+	return st.commit()
+
+
+func _malha_tufo(altura: float, largura: float) -> ArrayMesh:
+	# folhas cruzadas (3 lâminas), base mais escura
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 3:
+		var a := PI * k / 3.0
+		var d := Vector3(cos(a), 0.0, sin(a)) * largura * 0.5
+		var topo := Vector3(cos(a + 0.4) * 0.03, altura, sin(a + 0.4) * 0.03)
+		for q in [[-d, Color(0.5, 0.6, 0.5)], [d, Color(0.5, 0.6, 0.5)], [topo, Color(1, 1, 1)]]:
+			st.set_color(q[1])
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[0])
+	return st.commit()
+
+
+func _mm(malha: Mesh, cores: bool, mat: Material, n: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = cores
+	mm.mesh = malha
+	mm.instance_count = n
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func _flores(leve: bool) -> void:
+	var por_canteiro := 14 if leve else 34
+	var lista: Array = []
+	for c in Bairro.canteiros:
+		var centro: Vector3 = c[0]
+		var tam: Vector2 = c[1]
+		var paleta := [CORES_FLOR[_rng.randi() % CORES_FLOR.size()], CORES_FLOR[_rng.randi() % CORES_FLOR.size()]]
+		var n := int(por_canteiro * clampf(tam.x * tam.y / 1.5, 0.4, 1.5))
+		for k in n:
+			var p := centro + Vector3(_rng.randf_range(-0.5, 0.5) * tam.x, 0.0, _rng.randf_range(-0.5, 0.5) * tam.y)
+			lista.append([p, paleta[k % 2], _rng.randf_range(0.18, 0.42)])
+	if lista.is_empty():
+		return
+	var mat_flor := StandardMaterial3D.new()
+	mat_flor.vertex_color_use_as_albedo = true
+	mat_flor.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_flor.roughness = 0.8
+	var mat_caule := StandardMaterial3D.new()
+	mat_caule.albedo_color = Color(0.22, 0.48, 0.18)
+	mat_caule.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_caule.roughness = 0.9
+	var flores := _mm(_malha_flor(), true, mat_flor, lista.size())
+	var folhas := _mm(_malha_tufo(1.0, 0.16), false, mat_caule, lista.size())
+	for i in lista.size():
+		var p: Vector3 = lista[i][0]
+		var h: float = lista[i][2]
+		var giro := Basis(Vector3.UP, _rng.randf() * TAU)
+		flores.multimesh.set_instance_transform(i, Transform3D(giro * Basis(Vector3.RIGHT, _rng.randf_range(-0.25, 0.25)), p + Vector3(0.0, h, 0.0)))
+		flores.multimesh.set_instance_color(i, lista[i][1])
+		folhas.multimesh.set_instance_transform(i, Transform3D(giro.scaled(Vector3(1.0, h * 0.9, 1.0)), p))
+
+
+func _grama(leve: bool) -> void:
+	var pontos: Array = []
+	var por_rua := 120 if leve else 380
+	for r in Bairro._ruas:
+		var rv: Vector4 = r
+		var ao_longo_x := rv.x < -500.0
+		for k in por_rua:
+			var t := _rng.randf_range(-100.0, 110.0) if ao_longo_x else _rng.randf_range(-120.0, 70.0)
+			var lado := _rng.randf() < 0.5
+			var d := _rng.randf_range(1.75, 2.25)   # entre a calçada e as casas
+			var p := Vector3(t, 0.0, (rv.z - d) if lado else (rv.w + d)) if ao_longo_x else Vector3((rv.x - d) if lado else (rv.y + d), 0.0, t)
+			if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(p, 0.15, 0.3):
+				continue
+			pontos.append(p)
+	if pontos.is_empty():
+		return
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(0.36, 0.55, 0.22)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.95
+	var mi := _mm(_malha_tufo(0.32, 0.3), false, mat, pontos.size())
+	for i in pontos.size():
+		var s := _rng.randf_range(0.6, 1.3)
+		mi.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.3), s)), pontos[i]))
+
+
+# ---------------- bichos ----------------
+
+func _asa(pai: Node3D, lado: float, tam: Vector2, cor: Color) -> Node3D:
+	var piv := Node3D.new()
+	pai.add_child(piv)
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = tam
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_color = cor
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.8
+	mi.material_override = m
+	mi.rotation.x = -PI * 0.5
+	mi.position = Vector3(lado * tam.x * 0.5, 0.0, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	piv.add_child(mi)
+	return piv
+
+
+func _bicho(corpo_cor: Color, corpo_tam: Vector3) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var mi := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = corpo_tam.x
+	c.height = corpo_tam.z
+	mi.mesh = c
+	var m := StandardMaterial3D.new()
+	m.albedo_color = corpo_cor
+	mi.material_override = m
+	mi.rotation.x = PI * 0.5
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	return n
+
+
+func _bando(n: int) -> void:
+	var centro := Vector3(_rng.randf_range(-60.0, 60.0), _rng.randf_range(18.0, 32.0), _rng.randf_range(-60.0, 20.0))
+	var cor := [Color(0.12, 0.12, 0.13), Color(0.45, 0.35, 0.25), Color(0.3, 0.3, 0.33)][_rng.randi() % 3]
+	var vel := Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)).normalized() * 7.0
+	for k in n:
+		var b := _bicho(cor, Vector3(0.035, 0.0, 0.16))
+		var asas := [_asa(b, -1.0, Vector2(0.17, 0.07), cor), _asa(b, 1.0, Vector2(0.17, 0.07), cor)]
+		b.position = centro + Vector3(_rng.randf_range(-2.0, 2.0), _rng.randf_range(-0.6, 0.6), _rng.randf_range(-2.0, 2.0))
+		_passaros.append({"n": b, "asas": asas, "estado": "voa", "vel": vel, "fase": _rng.randf() * TAU,
+			"t": _rng.randf_range(15.0, 40.0), "alvo": Vector3.INF, "lider": k == 0, "bando": _passaros.size() - k if k > 0 else _passaros.size()})
+
+
+func _borboleta(centro: Vector3) -> void:
+	var cor: Color = [Color(1.0, 0.65, 0.1), Color(0.95, 0.95, 0.4), Color(0.3, 0.55, 1.0), Color(1.0, 1.0, 1.0)][_rng.randi() % 4]
+	var b := _bicho(Color(0.1, 0.08, 0.06), Vector3(0.008, 0.0, 0.04))
+	var asas := [_asa(b, -1.0, Vector2(0.05, 0.06), cor), _asa(b, 1.0, Vector2(0.05, 0.06), cor)]
+	b.position = centro + Vector3(0.0, 0.6, 0.0)
+	_borboletas.append({"n": b, "asas": asas, "centro": centro, "fase": _rng.randf() * 100.0})
+
+
+func _beija_flor(centro: Vector3) -> void:
+	var b := _bicho(Color(0.1, 0.45, 0.3), Vector3(0.015, 0.0, 0.09))
+	var asas := [_asa(b, -1.0, Vector2(0.07, 0.025), Color(0.25, 0.3, 0.28)), _asa(b, 1.0, Vector2(0.07, 0.025), Color(0.25, 0.3, 0.28))]
+	b.position = centro + Vector3(0.0, 0.8, 0.0)
+	_beija.append({"n": b, "asas": asas, "alvo": centro, "t": 0.0, "parado": 0.0})
+
+
+func _process(delta: float) -> void:
+	var cam := camera.global_position if camera != null else Vector3.ZERO
+	var tempo := Time.get_ticks_msec() / 1000.0
+	_voar_passaros(delta, cam, tempo)
+	for b in _borboletas:
+		var d: Dictionary = b
+		var n: Node3D = d["n"]
+		var perto := n.global_position.distance_to(cam) < 45.0
+		n.visible = perto
+		if not perto:
+			continue
+		d["fase"] = float(d["fase"]) + delta
+		var f: float = d["fase"]
+		var c: Vector3 = d["centro"]
+		# voo de borboleta: sobe e desce aos trancos, sem caminho fixo
+		var alvo := c + Vector3(sin(f * 0.53) * 1.3 + sin(f * 1.7) * 0.3, 0.55 + sin(f * 0.9) * 0.35 + absf(sin(f * 2.9)) * 0.15, cos(f * 0.41) * 1.2 + sin(f * 1.3) * 0.3)
+		var dir := alvo - n.position
+		n.position = n.position.lerp(alvo, 1.0 - exp(-2.0 * delta))
+		if dir.length() > 0.01:
+			n.rotation.y = atan2(-dir.x, -dir.z)
+		var bat := sin(tempo * 26.0 + f) * 1.1
+		(d["asas"][0] as Node3D).rotation.z = bat
+		(d["asas"][1] as Node3D).rotation.z = -bat
+	for b in _beija:
+		var d: Dictionary = b
+		var n: Node3D = d["n"]
+		var perto := n.global_position.distance_to(cam) < 45.0
+		n.visible = perto
+		if not perto:
+			continue
+		d["t"] = float(d["t"]) - delta
+		if float(d["t"]) <= 0.0:
+			# vai para outra flor perto e para nela um pouco
+			var base: Vector3 = d["alvo"]
+			var outro: Vector3 = base
+			for k in 6:
+				var cand: Vector3 = _canteiros[_rng.randi() % _canteiros.size()]
+				if cand.distance_to(base) < 14.0:
+					outro = cand
+					break
+			d["destino"] = outro + Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf_range(0.3, 0.55), _rng.randf_range(-0.4, 0.4))
+			d["t"] = _rng.randf_range(2.5, 5.0)
+		var destino: Vector3 = d.get("destino", n.position)
+		var falta := destino - n.position
+		n.position += falta.limit_length(6.0 * delta)
+		if falta.length() > 0.05:
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(-falta.x, -falta.z), 1.0 - exp(-10.0 * delta))
+		n.position.y += sin(tempo * 7.0) * 0.002
+		var bat := sin(tempo * 60.0) * 1.2
+		(d["asas"][0] as Node3D).rotation.z = bat
+		(d["asas"][1] as Node3D).rotation.z = -bat
+
+
+func _voar_passaros(dt: float, cam: Vector3, tempo: float) -> void:
+	for p in _passaros:
+		var d: Dictionary = p
+		var n: Node3D = d["n"]
+		d["t"] = float(d["t"]) - dt
+		match String(d["estado"]):
+			"voa":
+				var vel: Vector3 = d["vel"]
+				# vira devagar, sobe e desce; fica dentro do bairro
+				vel = vel.rotated(Vector3.UP, sin(tempo * 0.21 + float(d["fase"])) * 0.35 * dt)
+				var volta := Vector3(-n.position.x, 0.0, -20.0 - n.position.z) * 0.002
+				vel += volta
+				vel.y = (24.0 + sin(tempo * 0.13 + float(d["fase"])) * 6.0 - n.position.y) * 0.3
+				vel = vel.normalized() * 7.0 if vel.length() > 0.1 else Vector3(7, 0, 0)
+				d["vel"] = vel
+				n.position += vel * dt
+				if float(d["t"]) <= 0.0 and not _fios.is_empty():
+					var f: Array = _fios[_rng.randi() % _fios.size()]
+					d["alvo"] = (f[0] as Vector3).lerp(f[1], _rng.randf_range(0.15, 0.85)) + Vector3(0.0, 0.06, 0.0)
+					d["estado"] = "desce"
+			"desce":
+				var alvo: Vector3 = d["alvo"]
+				var falta := alvo - n.position
+				if falta.length() < 0.15:
+					n.position = alvo
+					d["estado"] = "pousado"
+					d["t"] = _rng.randf_range(6.0, 16.0)
+				else:
+					d["vel"] = falta.normalized() * minf(7.0, falta.length() * 2.0 + 1.0)
+					n.position += (d["vel"] as Vector3) * dt
+			"pousado":
+				if float(d["t"]) <= 0.0 or n.position.distance_to(cam) < 3.0:
+					d["estado"] = "voa"
+					d["vel"] = Vector3(_rng.randf_range(-1, 1), 0.6, _rng.randf_range(-1, 1)).normalized() * 7.0
+					d["t"] = _rng.randf_range(20.0, 45.0)
+		var v: Vector3 = d["vel"]
+		if String(d["estado"]) != "pousado" and Vector2(v.x, v.z).length() > 0.1:
+			n.rotation.y = atan2(-v.x, -v.z)
+		var longe := n.global_position.distance_to(cam) > 140.0
+		n.visible = not longe
+		if longe:
+			continue
+		var bat := 0.0 if String(d["estado"]) == "pousado" else sin(tempo * 13.0 + float(d["fase"])) * 0.9
+		(d["asas"][0] as Node3D).rotation.z = bat
+		(d["asas"][1] as Node3D).rotation.z = -bat
