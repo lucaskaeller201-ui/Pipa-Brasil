@@ -1802,25 +1802,46 @@ func _desenhar_mini_mapa(c: Control) -> void:
 	var tela_de := func(x: float, z: float) -> Vector2:
 		var d := Vector2(x - p.x, z - p.z)
 		return MAPA_CENTRO + Vector2(d.dot(rt), -d.dot(fw)) * k
+	# D-131: sem recorte de polígono (o recorte gerava polígonos inválidos e o
+	# motor reclamava a cada quadro, pesando o jogo): casas como quadriláteros
+	# convexos com os cantos trazidos para dentro do círculo; ruas como faixas.
 	var desenhar_ret := func(mn: Vector2, mx: Vector2, cor: Color) -> void:
-		mn = mn.clamp(Vector2(p.x, p.z) - Vector2.ONE * 70.0, Vector2(p.x, p.z) + Vector2.ONE * 70.0)
-		mx = mx.clamp(Vector2(p.x, p.z) - Vector2.ONE * 70.0, Vector2(p.x, p.z) + Vector2.ONE * 70.0)
-		if mx.x - mn.x < 0.05 or mx.y - mn.y < 0.05:
+		var centro: Vector2 = tela_de.call((mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5)
+		if centro.distance_to(MAPA_CENTRO) > MAPA_RAIO - 2.0:
 			return
-		var pol := PackedVector2Array([tela_de.call(mn.x, mn.y), tela_de.call(mx.x, mn.y), tela_de.call(mx.x, mx.y), tela_de.call(mn.x, mx.y)])
-		var dentro := true
-		for q in pol:
-			if q.distance_to(MAPA_CENTRO) > MAPA_RAIO:
-				dentro = false
-				break
-		if dentro:
+		var pol := PackedVector2Array()
+		for q in [Vector2(mn.x, mn.y), Vector2(mx.x, mn.y), Vector2(mx.x, mx.y), Vector2(mn.x, mx.y)]:
+			var t: Vector2 = tela_de.call(q.x, q.y)
+			var d := t - MAPA_CENTRO
+			if d.length() > MAPA_RAIO - 1.0:
+				t = MAPA_CENTRO + d.normalized() * (MAPA_RAIO - 1.0)
+			pol.append(t)
+		var area := 0.0
+		for kk in 4:
+			area += pol[kk].cross(pol[(kk + 1) % 4])
+		if absf(area) > 4.0:
 			c.draw_colored_polygon(pol, cor)
-			return
-		for parte in Geometry2D.intersect_polygons(pol, circulo):
-			c.draw_colored_polygon(parte, cor)
 	for r in Bairro._ruas:
 		var rv: Vector4 = r
-		desenhar_ret.call(Vector2(rv.x, rv.z), Vector2(rv.y, rv.w), Color(0.32, 0.33, 0.36, 0.95))
+		var ao_x := rv.x < -500.0
+		var meio := (rv.z + rv.w) * 0.5 if ao_x else (rv.x + rv.y) * 0.5
+		var larg := (rv.w - rv.z) if ao_x else (rv.y - rv.x)
+		var a0: Vector2 = tela_de.call(p.x - 80.0, meio) if ao_x else tela_de.call(meio, p.z - 80.0)
+		var a1: Vector2 = tela_de.call(p.x + 80.0, meio) if ao_x else tela_de.call(meio, p.z + 80.0)
+		# trecho dentro do círculo (interseção reta-círculo)
+		var d := a1 - a0
+		var f := a0 - MAPA_CENTRO
+		var aa := d.dot(d)
+		var bb := 2.0 * f.dot(d)
+		var cc := f.dot(f) - (MAPA_RAIO - 1.0) * (MAPA_RAIO - 1.0)
+		var disc := bb * bb - 4.0 * aa * cc
+		if disc <= 0.0 or aa < 1e-6:
+			continue
+		var t0 := clampf((-bb - sqrt(disc)) / (2.0 * aa), 0.0, 1.0)
+		var t1 := clampf((-bb + sqrt(disc)) / (2.0 * aa), 0.0, 1.0)
+		if t1 - t0 < 1e-3:
+			continue
+		c.draw_line(a0 + d * t0, a0 + d * t1, Color(0.32, 0.33, 0.36, 0.95), maxf(2.0, larg * k * 0.9))
 	var m := Bairro.solidos
 	for i in m.perto(p.x, p.z, MAPA_METROS * 1.45):
 		var sd: Dictionary = m.solidos[i]
