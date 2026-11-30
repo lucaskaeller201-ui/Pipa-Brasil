@@ -304,6 +304,9 @@ func _mira(i: int) -> float:
 	var p: Dictionary = players[i]
 	var me: Flyer = p["flyer"]
 	var humor := String(p.get("humor", "ataque"))
+	var bot: BotPilot = p["bot"]
+	if p["profile"] == "alto" and bot != null and me.line_length() < bot.line_target - 8.0:
+		return 0.0   # o "alto" sobe reto primeiro (dando linha), como antes
 	if humor == "reposiciona" or p["profile"] == "alto" and humor != "ataque":
 		return float(p.get("mira_livre", 0.0))
 	var alvo_i := int(p.get("alvo", -1))

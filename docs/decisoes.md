@@ -33,6 +33,51 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-130 — Carretilhas modernas, linhas de várias cores e equipamento guardado (2026-11-30)
+
+- **Pedido do Lucas:** trocar os carretéis simples por carretilhas sofisticadas (catraca, manivela, laterais coloridas, metálicas), linhas de 1, 2 e 3 cores, nomes próprios inspirados nas numerações conhecidas (linha 10, 24), sem marcas; seleção valorizando a carretilha; migração segura.
+- **Decisão:** `Estilos.LINHAS` ganhou `cores`, `carretilha` (modelo) e `vitrine` (nome de vitrine). Os 10 itens antigos ficam na mesma posição e com os mesmos valores; 8 novos (Maré, Eclipse, Canarinho, Aurora, Farol, Tigre, Tricolor, Prisma) copiam os atributos das faixas que já existem (sem mudar o equilíbrio). A carretilha é desenhada em vetor (`game/ui/carretel.gd`, 5 modelos: compacta, catraca sport, manivela clássica, titanium, raiada), gira na vitrine. A linha no céu aparece em trechos alternados das cores. A pipa e a linha equipadas passam a ser guardadas em `preferencias.json`; arquivo antigo sem esses campos e índices inválidos são ignorados.
+- **Não mudou:** resistência, peso e espessura das linhas; física; combate.
+
+### D-129 — Roupas de verdade no varal, que cedem ao passar (2026-11-30)
+
+- Peças com formato (camiseta, camisa, calça, bermuda, short, cueca, meias, toalha), dobras e pregadores, numa malha por varal. Shader `roupa.gdshader`: balança com o vento (mais embaixo), cede quando o pipeiro passa (empurrada para longe, sobe um pouco) e balança e volta devagar depois. Sem simulação de pano (leve no celular). Os sorteios do bairro continuam os mesmos.
+
+### D-128 — Bairro mais verde: flores, grama, árvores e bichos (2026-11-30)
+
+- Canteiros de flores (cores de beijinho, orquídea, flores de jardim) na frente das casas, dos dois lados da porta; tufos de grama na beira das ruas; até 40 árvores e coqueiros a mais em quintais e terrenos (longe de rua, calçada, casa, laje e escada); bandos de pássaros que voam e pousam nos fios dos postes; borboletas nos canteiros; beija-flores que vão de flor em flor. Flores e grama em MultiMesh; bichos só animados perto da câmera. No Leve, bem menos de tudo.
+
+### D-127 — Rua viva e veículos de verdade (2026-11-30)
+
+- **Veículos (`game/vida/veiculo.gd`):** bicicleta, moto e carro com rodas que giram e esterçam; o jogador monta/entra (botão MONTAR/ENTRAR perto do veículo estacionado), dirige com o mesmo joystick (frente acelera, trás freia e dá ré, lados viram), a moto e a bicicleta deitam na curva, os pés pedalam (IK nos pedais) e as mãos vão ao guidão; colisão com o mesmo mundo sólido do andador (não sobe escada) e com os outros veículos; DESCER/SAIR põe o pipeiro do lado, num lugar livre. Câmera de perseguição (ou do banco, em primeira pessoa). Com a pipa no alto não dá para dirigir.
+- **Trânsito (`game/vida/trafego.gd`):** carros, motos e bicicletas no anel de ruas, pela direita, mais devagar nas curvas, param antes do jogador e de quem está na frente. **Pedestres:** homens, mulheres e crianças (personagens Rocketbox, MIT, baixados pelo processo de recursos), sozinhos, em dupla, criança com adulto, bebê no carrinho empurrado por adulto, adulto com cachorro; desviam do jogador e não atravessam poste, escada ou parede. **Cachorros (`cachorro.gd`):** caramelo, preto, branco, malhado e marrom, de portes diferentes; andam, trotam, farejam, deitam, acompanham o dono.
+
+### D-126 — Mulheres e crianças no processo de recursos (2026-11-30)
+
+- `tools/recursos/baixar.py` lista as pastas do próprio repositório Rocketbox e pega 5 mulheres adultas e 4 crianças (sem adivinhar nomes); o conversor do Blender trata o caminho completo. Chegaram Female_Adult_01–05, Female_Child_01–02, Male_Child_01–02.
+
+### D-125 — Pipa sem rabiola sem "furacão" (2026-11-30)
+
+- **Física autorizada só para estas pipas:** o estabilizador invisível passou de 1,5 m para 2,5 m, o giro mandando linha é 70% do das outras, o giro solto morre 2,2× mais rápido e a rotação fora do plano é amortecida com mais força (só quando `tail_hidden`). As outras pipas não mudam.
+- **Teste:** `test_sem_rabiola.gd` compara com e sem rabiola em ventos 4, 6 e 8: solta, ela para de girar (menos de 0,1 volta), não capota sem parar e continua no alto (20° a 35°).
+
+### D-124 — De 1 a 19 bots e bots que participam (2026-11-30)
+
+- Botões − BOT / + BOT discretos ao lado dos botões de cima, com a quantidade; começa com 9 (5 de antes + 4); entra e sai sem reiniciar, cada bot na laje dele (12 lajes novas no bairro). O bot que sai leva a pipa dele.
+- Inteligência (mesmos comandos do jogador): "humor" que muda (ataque, reposiciona, defesa) conforme o perfil (caçador, alto, equilibrado, fujão, técnico, doido), alvo de verdade (a pipa mais perto ou você), sobe e desce, perto do alvo manda linha ou dá puxadas, laçado reage, de vez em quando erra; quem fica parado 8 s muda de plano.
+
+### D-123 — Guardar a pipa como gente (2026-11-30)
+
+- A pipa recolhida vem puxada pela linha até a mão (sem pular), com a rabiola de verdade continuando (pontos da física copiados e uma corrente leve com gravidade). Na laje de pipeiro o pipeiro anda (andador de verdade, com colisão) até o canto da laje em que está e põe a pipa no piso medido no mundo sólido, com a rabiola enrolando; fora dela (rua, calçada, outra laje) a pipa vai para as costas dele. A linha desenhada não atravessa telhado, parede nem mureta (pontos extras empurrados para fora das mesmas formas da física; a física da linha não muda). Rabiola desenhada como fita acetinada, lisa e molenga.
+
+### D-122 — Primeira pessoa com o corpo, sombras, lajes e meio-dia (2026-11-30)
+
+- Primeira pessoa: o olho sai do osso da cabeça do próprio corpo, logo à frente do rosto; o corpo olha para onde a câmera olha e a câmera não fica mais atrasada (atrasada, o corpo aparecia de costas). Olhando para baixo: tronco, pernas e pés. Voando em primeira pessoa o corpo vira só sombra (a sombra segue a pose de verdade).
+- Sombras: os pipeiros dos bots voltam a fazer sombra (menos no Leve).
+- Lajes "piscando": causa real era z-fighting — o alto do beiral de concreto ficava exatamente na altura do alto da casa; agora fica 3 cm acima.
+- Meio-dia estourado: o sol do céu de foto (HDR) era multiplicado e estourava o céu e a luz nas superfícies; os brilhos fortes são comprimidos no shader do céu, exposição do meio-dia um pouco menor e branco do tonemap mais alto.
+- Escadas: corrimãos de tubo redondo (pilares, barra contínua, barra do meio, curva até o patamar) e acabamento na quina dos degraus.
+
 ### D-121 — Pulo, mini mapa, escadas nas casas, olhar os pés e correções do andar (2026-11-29)
 
 - **Pedido do Lucas (teste no iPhone):** FOV mais aberto; joystick some com a pipa no alto; câmera dava meia-volta sozinha com dois dedos; não conseguia sair da laje (quer pular, mas voltar pela escada); mini mapa tipo GTA com o ícone da casa (some com a pipa no alto); pipa de 0 m de rabiola ainda mostrava rabiola; olhar os pés; subir nos telhados e nas lajes de outras casas por escada.

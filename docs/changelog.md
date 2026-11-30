@@ -1,5 +1,18 @@
 # Histórico de alterações
 
+## 0.38.0 — 2026-11-30
+
+- Bicicleta, moto e carro: monte, pedale, pilote, dirija, dê ré e desça.
+- Rua viva: carros, motos e bicicletas no trânsito; homens, mulheres e crianças nas calçadas, bebê no carrinho, gente com cachorro; cachorros pelo bairro.
+- Muito mais verde: canteiros de flores, grama, mais árvores; pássaros pousando nos fios, borboletas e beija-flores.
+- Roupas de verdade no varal, que cedem quando você passa.
+- Carretilhas modernas e linhas de 2 e 3 cores; a pipa e a linha escolhidas ficam guardadas.
+- De 1 a 19 bots (botões − BOT / + BOT), começando com 9, e bots muito mais ativos.
+- Guardar a pipa: ela vem pela linha, a rabiola não some, o pipeiro vai até o canto da laje e põe no chão; na rua, vai para as costas.
+- Primeira pessoa com o próprio corpo (sem cabeça na frente), sombra do pipeiro sempre.
+- Corrigido: lajes piscando, meio-dia estourado, linha atravessando telhado, pipa sem rabiola girando como furacão.
+- Corrimãos de tubo nas escadas.
+
 ## 0.37.0 — 2026-11-29
 
 - Botão PULAR: pule a mureta e desça da laje; volte pela escada.

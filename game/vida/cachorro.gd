@@ -26,6 +26,7 @@ var _t := 0.0
 var _vel := 0.0
 var _rng := RandomNumberGenerator.new()
 var _porte := 1.0
+var _iniciado := false
 
 
 func construir(pelagem: int, porte: float) -> void:
@@ -137,6 +138,10 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 		vmax = 1.1
 	if quero == Vector3.INF:
 		return
+	if not _iniciado:
+		# nasce junto do dono (ou de casa), não onde o nó foi criado
+		_iniciado = true
+		position = Vector3(quero.x, 0.0, quero.z)
 	var d := quero - position
 	d.y = 0.0
 	var alvo_v := clampf(d.length() * 1.4, 0.0, vmax) if d.length() > 0.15 else 0.0

@@ -1,6 +1,23 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.37.0: pulo, mini mapa, escadas nas casas, olhar os pés — D-121).
+Atualizado em 2026-11-29 (versão 0.38.0: rua viva, veículos, natureza, bots de 1 a 19, guardar a pipa, primeira pessoa com corpo — D-122 a D-130).
+
+## Grande atualização de imersão (0.38.0, D-122 a D-130)
+
+| Item | Situação |
+| --- | --- |
+| Primeira pessoa com o corpo (sem cabeça), sombra do jogador | Feito (D-122), aguardando teste do Lucas |
+| Lajes piscando (z-fighting) e meio-dia estourado | Feito (D-122) |
+| Corrimãos de tubo | Feito (D-122) |
+| Guardar a pipa (linha, rabiola, canto da laje, costas na rua) | Feito (D-123) |
+| Linha desenhada sem atravessar telhado/parede | Feito (D-123) |
+| Bots de 1 a 19 e mais ativos | Feito (D-124) |
+| Pipa sem rabiola sem furacão | Feito (D-125) |
+| Bicicleta, moto e carro dirigíveis; trânsito; pedestres; cachorros | Feito (D-127) |
+| Flores, grama, árvores, pássaros, borboletas, beija-flores | Feito (D-128) |
+| Roupas no varal que cedem | Feito (D-129) |
+| Carretilhas modernas, linhas de várias cores, equipamento guardado | Feito (D-130) |
+| Medir FPS no iPhone | Pendente (precisa do Lucas) |
 
 ## Movimentação livre (0.36.0, D-118 e D-119)
 

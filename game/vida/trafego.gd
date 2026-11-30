@@ -245,6 +245,7 @@ func _pedestres(leve: bool, mundo: MundoSolido) -> void:
 				add_child(cao)
 				cao.call("construir", _rng.randi() % 5, _rng.randf_range(0.7, 1.15))
 				cao.set("dono", adulto)
+				cao.set("mundo", mundo)
 				caes.append({"c": cao})
 	# cachorros soltos, descansando ou farejando na frente de casas
 	for k in (2 if leve else 5):
