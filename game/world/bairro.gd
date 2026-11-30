@@ -1034,6 +1034,10 @@ static func _arvore_real(pai: Node3D, base: Vector3, rng: RandomNumberGenerator)
 		tr.mesh = p["malha"]
 		tr.transform = Transform3D(giro.scaled(Vector3.ONE * f), base)
 		pai.add_child(tr)
+		# D-140: reforço do tronco (em algumas árvores o tronco da malha é fino
+		# demais ou não chega no chão, e de longe a copa parecia flutuar)
+		var reforco := _cilindro(pai, base, 0.17, 0.1, maxf((centro.y - base.y) * 0.75, 1.8), Color(0.33, 0.24, 0.17), 8)
+		reforco.material_override = _mat_tronco
 	else:
 		# D-136: sem a malha do tronco, um tronco de verdade (antes ficava só a copa)
 		var alto_tronco := maxf(centro.y - base.y, 2.0)

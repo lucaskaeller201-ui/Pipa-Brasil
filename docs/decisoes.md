@@ -33,6 +33,14 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-140 — Nó visível, rabiola enrolada na pipa, sem atravessar carro, sombras (2026-11-30)
+
+- O nó não aparecia porque, com a pipa no alto, a câmera está com zoom e as mãos (posição fixa na tela) ficavam fora da imagem. No nó as mãos usam o mesmo campo de visão próprio do voo; a linha entre as mãos aparece (da esquerda, que segura a da avoada, à direita, que desce até a lata no chão) só depois de pegar a ponta da sua.
+- Guardar com rabiola (sua, aparada ou avoada): nova fase "enrolar" (3,6 s) depois de desamarrar. A mão direita dá as voltas e a rabiola vai ficando presa na pipa, cruzando a frente e as costas, da ponta da vareta de baixo até a ponta da vareta de cima (a largura acompanha o contorno da pipa); o resto pende da mão. Enrolada, ela fica assim no canto da laje. Teste no `test_guardar_na_laje_vai_ao_canto_e_poe_no_piso`.
+- O pipeiro não atravessa carro, moto nem bicicleta (parados ou no trânsito): é empurrado para fora dos círculos do veículo.
+- Sombras: no celular iam só até 55 m e o limite andava com o pipeiro (onde tinha sombra virava sol). Agora até 85 m, faixas misturadas e borda que some devagar; objetos médios (casas pequenas, muros) somem só bem longe, com margem.
+- Árvores de foto ganham um reforço de tronco (em algumas o tronco da malha era fino ou não chegava no chão).
+
 ### D-139 — Cabine do carro, linha da avoada com nó, mini mapa moderno (2026-11-30)
 
 - Carro por dentro: capô na cor do carro, painel curvo, cluster com dois mostradores acesos e tela central, saídas de ar, colunas finas, teto, portas, retrovisor e volante de três raios girando no eixo da coluna. As mãos no volante são as mãos da primeira pessoa (mesmas da pipa), em 10 e 2 horas, girando com ele.

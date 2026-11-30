@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-30 (versão 0.41.0: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
+Atualizado em 2026-11-30 (versão 0.41.1: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
 
 ## Segunda rodada do teste do Lucas (0.40.0, D-137)
 
@@ -21,6 +21,10 @@ Atualizado em 2026-11-30 (versão 0.41.0: mais liso, mãos soltas, segurar avoad
 | Linha da avoada com limite, nó com a lata e duas cores | Feito (D-139) |
 | Mini mapa moderno | Feito (D-139) |
 | Árvore no meio da rua | Feito (D-139) |
+| Nó visível com a pipa no alto | Feito (D-140), aguardando teste do Lucas |
+| Enrolar a rabiola na pipa ao guardar | Feito (D-140) |
+| Atravessar carros | Feito (D-140) |
+| Sombras que somem andando | Feito (D-140) |
 
 ## Correções do teste do Lucas (0.39.0, D-133 a D-136)
 

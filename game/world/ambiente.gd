@@ -137,7 +137,12 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	sol.light_color = h["sol_cor"]
 	sol.light_energy = float(h["sol_forca"])
 	sol.shadow_enabled = true
-	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else 55.0   # D-139: celular, sombra até 55 m
+	# D-140: no celular a sombra ia só até 55 m e o limite andava junto com o
+	# pipeiro (onde tinha sombra virava sol). Agora vai até 85 m, as faixas se
+	# misturam e a borda some devagar (sem "linha" de sombra aparecendo)
+	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else 85.0
+	sol.directional_shadow_blend_splits = true
+	sol.directional_shadow_fade_start = 0.7
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if sombra_faixas >= 4 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sombra_faixas == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL)
 	sol.shadow_blur = 1.5   # D-066: sombra com borda macia, não serrilhada
 	sol.rotation_degrees = h["sol_rot"]

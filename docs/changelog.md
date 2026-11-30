@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.41.1 — 2026-11-30
+
+- Animação do nó aparece com a pipa no alto (lata no chão, mãos dando as voltas, as duas linhas).
+- Ao guardar pipa com rabiola, o pipeiro enrola a rabiola na pipa, volta por volta.
+- Não dá mais para atravessar carros, motos e bicicletas.
+- Sombras sem sumir enquanto anda; árvores com tronco.
+
 ## 0.41.0 — 2026-11-30
 
 - Carro por dentro de verdade: painel com mostradores, tela, volante que gira com as mãos nele.

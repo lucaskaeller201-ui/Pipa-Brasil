@@ -426,8 +426,11 @@ func test_guardar_na_laje_vai_ao_canto_e_poe_no_piso() -> void:
 	assert_true(Vector2(eu.x - p.x, eu.z - p.z).length() < 1.6, "o pipeiro foi até o canto")
 	var rab: Dictionary = pilha[0]["rab"]
 	if not rab.is_empty():
+		# D-140: a rabiola foi enrolada na pipa (toda em volta dela)
+		assert_true(bool(rab.get("enrolada", false)), "rabiola enrolada antes de guardar")
 		for q in (rab["p"] as PackedVector3Array):
 			assert_true(q.y > laje.y + Bairro.ALTURA_LAJE - 0.05, "a rabiola fica no piso")
+			assert_true(q.distance_to(p) < 0.8, "a rabiola está enrolada na pipa")
 	assert_eq((raiz.get("_costas") as Array).size(), 0)
 	raiz.queue_free()
 

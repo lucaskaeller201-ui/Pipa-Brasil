@@ -37,6 +37,7 @@ var _rapido := false     ## braçada: segue a mão sem atraso
 var pronto := false
 var _fase_passo := 0.0
 var _sem_linha := false  ## D-137: mãos soltas (sem linha)
+var _no_linha := false   ## D-140: dando o nó: a sua linha vai da mão direita para a lata no chão
 
 
 ## tom: 0 = pele clara, 1 = escura (mistura das duas fotos de pele).
@@ -182,7 +183,9 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	_t += delta
 	var modo: String = estado.get("modo", "voo")
 	_escala = 1.0
-	if modo == "voo":
+	# D-140: no nó a câmera está com o zoom da pipa no alto: as mãos usam o
+	# mesmo campo de visão próprio do voo (antes ficavam fora da tela)
+	if modo == "voo" or modo == "no_linha":
 		_escala = tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(FOV_MAOS) * 0.5)
 	for mat in [_material, _material_braco, _linha_mat]:
 		mat.set_shader_parameter("escala_vm", _escala)
@@ -190,7 +193,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	var poses := {}
 	var flick := 0.0
 	_mao_frente = "d"
-	_sem_linha = modo == "solto" or modo == "no_linha" or modo == "volante"
+	_sem_linha = modo == "solto" or modo == "volante"
+	_no_linha = modo == "no_linha"
 	_rapido = false
 	_bracada = false
 	var lado_toque: float = estado.get("lado", 1.0)
@@ -324,12 +328,16 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				var t: float = estado.get("t", 0.0)
 				var dur: float = estado.get("dur", 4.4)
 				var lata: Vector3 = estado.get("lata", Vector3(0.12, -0.9, -0.5))
+				# a lata fica embaixo, fora da tela: a mão desce até a borda de baixo
+				lata = Vector3(clampf(lata.x, 0.05, 0.22), -0.34, -0.42)
 				var centro := Vector3(0.0, -0.19, -0.37)
 				var e_pos := Vector3(-0.1, -0.15, -0.42)
 				var d_pos := Vector3(0.16, -0.24, -0.42)
 				var pd := {"grip": 1.0}
 				var pe := {"pinch_tight": 1.0}
 				var lata_mao := lata + Vector3(0.0, 0.1, 0.0)
+				if t < 1.4:
+					_sem_linha = true   # ainda não pegou a ponta da sua linha
 				if t < 0.8:
 					d_pos = d_pos.lerp(lata_mao, smoothstep(0.0, 0.8, t))
 				elif t < 1.4:
@@ -443,6 +451,11 @@ func _desenhar_linha() -> void:
 	var d := ponto_saida()
 	var e := ponto_mao("e")
 	if _bracada and ponto_mao("e").z < ponto_mao("d").z:
+		e = ponto_mao("d")
+	if _no_linha:
+		# D-140: da mão esquerda (linha da avoada, que sobe) à direita (a sua,
+		# que desce até a lata no chão)
+		d = ponto_mao("e")
 		e = ponto_mao("d")
 	var pts: Array[Vector3] = []
 	# da mão da frente até a de trás, com barriga
