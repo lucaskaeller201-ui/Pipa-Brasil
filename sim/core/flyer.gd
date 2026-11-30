@@ -61,7 +61,7 @@ func chains() -> Array:
 		out.append(line)
 	if trailing_line != null:
 		out.append(trailing_line)
-	if tail != null:
+	if tail != null and not kite.definition.tail_hidden:
 		out.append(tail)
 	return out
 

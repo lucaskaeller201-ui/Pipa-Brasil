@@ -363,3 +363,24 @@ func test_tela_de_escolha_marca_e_equipa() -> void:
 	assert_eq(modo.you_line, 4, "EQUIPAR LINHA equipa a marcada")
 	assert_eq(int(raiz.get("_lanc_fase")), 1, "e começa a colocar no alto")
 	raiz.queue_free()
+
+
+## D-121: com a pipa no alto o joystick, o pulo e o mini mapa somem; com a
+## pipa na mão, voltam.
+func test_joystick_some_com_a_pipa_no_alto() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	var modo: FreeMode = raiz.get("modo")
+	assert_true(modo.you_on_hand)
+	assert_true(bool(raiz.call("_pode_andar")), "pipa na mão: anda")
+	modo.launch_you(5, 2, true)
+	assert_false(bool(raiz.call("_pode_andar")), "pipa no alto: não anda")
+	raiz.call("_process", 1.0 / 60.0)
+	assert_false((raiz.get("_botao_pular") as Button).visible, "pulo some")
+	# tocar no canto esquerdo não abre o joystick
+	raiz.call("_toque", 5, Vector2(100, 500), true)
+	assert_false(bool((raiz.get("_joy") as Object).get("ativo")), "joystick não aparece")
+	raiz.call("_toque", 5, Vector2(100, 500), false)
+	raiz.queue_free()

@@ -82,6 +82,10 @@ extends Resource
 
 @export_group("Rabiola")
 @export var tail_enabled := true
+## D-121: pipa "sem rabiola" (0 m no catálogo): fica um estabilizador curto
+## na física (sem ele a pipa do Rio cai, veja test_rabiola_estabiliza_a_raia),
+## mas ele não aparece na tela e não enrosca em linha nenhuma.
+@export var tail_hidden := false
 @export var tail_length := 2.0     ## m
 @export var tail_mass := 0.006     ## kg
 @export var tail_segments := 10

@@ -225,6 +225,16 @@ func _pernas() -> void:
 	var direita := global_basis.x
 	var meia := lerpf(0.32, 0.5, correndo)
 	var levanta := lerpf(0.1, 0.22, correndo)
+	# D-121: subindo ou descendo escada — joelho mais alto e o pé pisa no degrau
+	var inclinacao := 0.0
+	if chao_em.is_valid():
+		var pf := global_position + dir * 0.4
+		var pt := global_position - dir * 0.4
+		inclinacao = absf(float(chao_em.call(pf.x, pf.z, global_position.y + 0.6)) - float(chao_em.call(pt.x, pt.z, global_position.y + 0.6))) / 0.8
+	var na_escada := inclinacao > 0.3 and inclinacao < 3.0
+	if na_escada:
+		levanta += 0.14
+		meia *= 0.85
 	for par in [["d", 0.0, 1.0], ["e", PI, -1.0]]:
 		var f: float = _fase + float(par[1])
 		var base := global_position + direita * (0.11 * float(par[2]))
@@ -235,6 +245,8 @@ func _pernas() -> void:
 		var chao := global_position.y
 		if chao_em.is_valid():
 			chao = float(chao_em.call(alvo.x, alvo.z, global_position.y + 0.3))
+			if na_escada:
+				chao = ceilf(chao / 0.185 - 0.1) * 0.185   # em cima do degrau, não na rampa
 		alvo.y = chao + 0.09 + alto
 		var polo := base + Vector3.UP * 0.5 + dir * 1.0
 		var lado: String = par[0]

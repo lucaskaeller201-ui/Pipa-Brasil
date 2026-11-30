@@ -5,6 +5,7 @@ extends "res://tests/test_case.gd"
 ## jogo; a física continua a mesma.
 
 const DT := 1.0 / 120.0
+const Estilos := preload("res://game/views/estilos_pipa.gd")
 
 
 ## A pipa do bot 1 é cortada e vira avoada (como depois de um corte).
@@ -76,3 +77,25 @@ func test_sem_pipa_agarra_a_linha_e_a_avoada_vira_sua() -> void:
 	assert_true(modo.world.is_finite_state(), "física estável")
 	assert_true(av.line.pos[0].distance_to(av.hand_position) < 0.05, "a linha segue na mão")
 	print("      [xepa] pegou pela linha: pipa a %.1f m de altura, linha %.1f m" % [av.kite.position.y, av.line_length()])
+
+
+## D-121: pipa "sem rabiola" (0 m): o estabilizador da física não aparece e
+## não enrosca; as outras continuam com rabiola de verdade.
+func test_pipa_sem_rabiola_nao_mostra_nem_enrosca() -> void:
+	var sem := -1
+	var com := -1
+	for i in Estilos.ESTILOS.size():
+		var r := int(Estilos.ESTILOS[i]["rabiola"])
+		if r == 0 and sem < 0:
+			sem = i
+		if r > 0 and com < 0:
+			com = i
+	assert_true(sem >= 0 and com >= 0)
+	assert_true(FreeMode.kite_for(sem).tail_hidden, "sem rabiola: escondida")
+	assert_false(FreeMode.kite_for(com).tail_hidden, "com rabiola: aparece")
+	var w := SimWorld.new()
+	var f := w.add_flyer(FreeMode.kite_for(sem), Vector3.ZERO, 20.0)
+	assert_not_null(f.tail, "a física continua com o estabilizador")
+	assert_false(f.chains().has(f.tail), "não enrosca")
+	var g := w.add_flyer(FreeMode.kite_for(com), Vector3(10, 0, 0), 20.0)
+	assert_true(g.chains().has(g.tail))

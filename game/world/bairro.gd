@@ -42,6 +42,11 @@ static var obstaculos := Obstacles.new()
 static var solidos: MundoSolido = null
 static var _caixas_das_lajes := {}   ## índices em obstaculos.caixas que vêm das lajes (refeitas à mão)
 static var _escadas: Array = []      ## [base da laje] com escada
+## D-121: escadas por fora das casas (sobe na laje ou no telhado)
+static var _candidatas_escada: Array = []
+static var _escadas_casas: Array = []
+static var _caixas_sem_andar := {}   ## obstáculos da linha que, para andar, viram mureta com vão
+static var _muretas_com_vao: Array = []   ## [centro, tamanho] das muretas com a passagem da escada
 ## D-100: qualidade dos gráficos ("ultra", "alto", "leve"), definida pela partida.
 static var qualidade := "ultra"
 ## Árvores de verdade (Poly Haven, CC0) em cartões: [nome, altura, largura,
@@ -109,6 +114,10 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	pai.add_child(raiz)
 	_caixas_das_lajes.clear()
 	_escadas.clear()
+	_candidatas_escada.clear()
+	_escadas_casas.clear()
+	_caixas_sem_andar.clear()
+	_muretas_com_vao.clear()
 	for i in mini(lajes, LAJES.size()):
 		var antes := obstaculos.caixas.size()
 		_laje(raiz, LAJES[i], CORES_LAJE[i], rng, i == 0)
@@ -168,6 +177,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		_morros_verdes(raiz)
 	else:
 		_morro(raiz)
+	_escadas_das_casas(lajes)
 	_fechar_detalhes(raiz)
 	solidos = _montar_solidos(praia)
 
@@ -180,7 +190,7 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 	if praia:
 		m.limites = Rect2(-110.0, -40.0, 225.0, 120.0)
 	for k in obstaculos.caixas.size():
-		if _caixas_das_lajes.has(k):
+		if _caixas_das_lajes.has(k) or _caixas_sem_andar.has(k):
 			continue
 		var c: Array = obstaculos.caixas[k]
 		var mn: Vector3 = c[0]
@@ -201,6 +211,20 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 		var r: float = hh[2]
 		if b.y - a.y > 1.0:
 			m.add_cilindro(a, r, b.y - a.y)
+	for mv in _muretas_com_vao:
+		m.add_caixa(mv[0], mv[1])
+	for es in _escadas_casas:
+		var d: Dictionary = es
+		var h: float = d["h"]
+		var x0c: float = d["x0"]
+		var x1c: float = d["x1"]
+		var zpc: float = d["zp"]
+		var zlc: float = d["zl"]
+		var ztc: float = d["zt"]
+		m.add_rampa(Vector3(x0c, 0.0, zpc), Vector3(x1c, 0.0, zlc), 2, 0.0, h)
+		m.add_caixa(Vector3((x0c + x1c) * 0.5, h * 0.5, (zlc + ztc) * 0.5), Vector3(x1c - x0c, h, ztc - zlc))
+		m.add_caixa(Vector3(x1c + 0.08, (h + 1.0) * 0.5, (zpc + ztc) * 0.5), Vector3(0.16, h + 1.0, ztc - zpc))
+		m.add_caixa(Vector3((x0c + x1c) * 0.5 + 0.08, h + 0.5, ztc + 0.08), Vector3(x1c - x0c + 0.16, 1.0, 0.16))
 	var hl := ALTURA_LAJE
 	var e := ESCADA
 	for base in _escadas:
@@ -266,6 +290,72 @@ static func _escada(base: Vector3, cor: Color) -> void:
 	_st_caixa(_det, base + Vector3(xm, h + 1.0, 4.15), Vector3(largura, 0.05, 0.05), ferro)
 
 
+## D-121: confere as escadas candidatas (não pegam rua, laje de pipeiro nem
+## casa vizinha) e desenha as que ficam.
+static func _escadas_das_casas(lajes: int) -> void:
+	for c in _candidatas_escada:
+		var d: Dictionary = c
+		var mn := Vector2(float(d["x0"]) - 0.05, float(d["zp"]) - 0.3)
+		var mx := Vector2(float(d["x1"]) + 0.3, float(d["zt"]) + 0.3)
+		var ok := true
+		for r in _ruas:
+			var rr: Vector4 = r
+			if mx.x > rr.x - 0.5 and mn.x < rr.y + 0.5 and mx.y > rr.z - 0.5 and mn.y < rr.w + 0.5:
+				ok = false
+		for k in mini(lajes, LAJES.size()):
+			var l: Vector3 = LAJES[k]
+			if mx.x > l.x - 6.5 and mn.x < l.x + 6.5 and mx.y > l.z - 6.5 and mn.y < l.z + 6.5:
+				ok = false
+		var b: Vector3 = d["base"]
+		var t: Vector3 = d["tam"]
+		if ok:
+			for cx in obstaculos.caixas:
+				var cmn: Vector3 = cx[0]
+				var cmx: Vector3 = cx[1]
+				if cmx.y < 0.3:
+					continue
+				# a própria casa (e o que está em cima dela) não conta
+				if cmn.x >= b.x - t.x * 0.5 - 0.6 and cmx.x <= b.x + t.x * 0.5 + 0.6 and cmn.z >= b.z - t.z * 0.5 - 0.6 and cmx.z <= b.z + t.z * 0.5 + 0.6:
+					continue
+				if cmx.x > mn.x and cmn.x < mx.x and cmx.z > mn.y and cmn.z < mx.y:
+					ok = false
+					break
+		if not ok:
+			continue
+		_escadas_casas.append(d)
+		_escada_casa(d)
+
+
+static func _escada_casa(d: Dictionary) -> void:
+	var h: float = d["h"]
+	var x0: float = d["x0"]
+	var x1: float = d["x1"]
+	var zp: float = d["zp"]
+	var zl: float = d["zl"]
+	var zt: float = d["zt"]
+	var degraus := maxi(4, ceili(h / 0.19))
+	var corrida := (zl - zp) / degraus
+	var espelho := h / degraus
+	var xm := (x0 + x1) * 0.5
+	var concreto := Color(0.62, 0.6, 0.57)
+	for k in degraus:
+		var topo_k := espelho * (k + 1)
+		_st_caixa(_det, Vector3(xm, topo_k * 0.5, zp + corrida * (k + 0.5)), Vector3(x1 - x0, topo_k, corrida + 0.01), concreto if k % 2 == 0 else concreto.darkened(0.05))
+	_st_caixa(_det, Vector3(xm, h * 0.5, (zl + zt) * 0.5), Vector3(x1 - x0, h, zt - zl), (d["cor"] as Color).darkened(0.1))
+	var ferro := Color(0.18, 0.18, 0.2)
+	for k in range(0, degraus + 1, 4):
+		_st_caixa(_det, Vector3(x1 + 0.05, espelho * k + 0.5, zp + corrida * k), Vector3(0.05, 1.0, 0.05), ferro)
+	var partes := maxi(6, degraus / 2)
+	for k in partes:
+		var t0 := float(k) / partes
+		var t1 := float(k + 1) / partes
+		var za := lerpf(zp, zl, t0)
+		var zb := lerpf(zp, zl, t1)
+		_st_caixa(_det, Vector3(x1 + 0.05, h * (t0 + t1) * 0.5 + 1.0, (za + zb) * 0.5), Vector3(0.05, 0.05 + absf(zb - za) * 0.7, absf(zb - za) + 0.02), ferro)
+	_st_caixa(_det, Vector3(x1 + 0.05, h + 1.0, (zl + zt) * 0.5), Vector3(0.05, 0.05, zt - zl), ferro)
+	_st_caixa(_det, Vector3(xm, h + 1.0, zt + 0.05), Vector3(x1 - x0, 0.05, 0.05), ferro)
+
+
 static func _perto_de_laje(x: float, z: float, lajes: int) -> bool:
 	for k in mini(lajes, LAJES.size()):
 		var l: Vector3 = LAJES[k]
@@ -318,6 +408,16 @@ static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijo
 		Modelos.por_variante(pai, "fern_02", "fern_02_" + "abcd"[rng.randi() % 4],
 			base + Vector3(-tamanho.x * 0.5 + 0.8, 0.0, frente * (tamanho.z * 0.5 + 0.8)), rng.randf() * TAU, Vector3.ONE * 1.6)
 	var topo := base + Vector3(0.0, tamanho.y, 0.0)
+	# D-121: escada por fora, no lado +x, em 2 de cada 3 casas de até 3 andares
+	# (sem sortear: o resto do bairro sai igual). Conferida no fim (rua, vizinhas).
+	var esc_cand := {}
+	if tamanho.y <= 9.6 and int(absf(base.x * 3.1 + base.z * 1.7)) % 3 != 0:
+		var h := tamanho.y
+		var x0 := base.x + tamanho.x * 0.5 + 0.15
+		var zt := base.z + tamanho.z * 0.5 - 0.1
+		var zl := zt - 1.0
+		esc_cand = {"h": h, "x0": x0, "x1": x0 + 1.1, "zt": zt, "zl": zl, "zp": zl - h * 1.19, "base": base, "tam": tamanho, "cor": cor}
+		_candidatas_escada.append(esc_cand)
 	# D-065: parte das casas com telhado de telha de barro (menos "caixote")
 	if com_telhado:
 		_telhado(pai, topo, tamanho, rng)
@@ -329,6 +429,16 @@ static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijo
 			_caixa(pai, topo + Vector3(0.0, 0.4, 0.0) + lado, Vector3(tamanho.x, 0.8, 0.12), mc, 0.9)
 			obstaculos.add_caixa(topo + Vector3(0.0, 0.4, 0.0) + lado, Vector3(tamanho.x + 0.2, 0.8, 0.4), 0.5)
 		for lado in [Vector3(tamanho.x * 0.5, 0.0, 0.0), Vector3(-tamanho.x * 0.5, 0.0, 0.0)]:
+			if lado.x > 0.0 and not esc_cand.is_empty():
+				# D-121: com a passagem da escada no canto (a linha da pipa
+				# continua batendo na mureta inteira, como antes)
+				var comp := tamanho.z - 1.2
+				var cz := -tamanho.z * 0.5 + comp * 0.5
+				_caixa(pai, topo + Vector3(0.0, 0.4, cz) + lado, Vector3(0.12, 0.8, comp), mc, 0.9)
+				_caixas_sem_andar[obstaculos.caixas.size()] = true
+				obstaculos.add_caixa(topo + Vector3(0.0, 0.4, 0.0) + lado, Vector3(0.4, 0.8, tamanho.z + 0.2), 0.5)
+				_muretas_com_vao.append([topo + Vector3(0.0, 0.4, cz) + lado, Vector3(0.4, 0.8, comp + 0.1)])
+				continue
 			_caixa(pai, topo + Vector3(0.0, 0.4, 0.0) + lado, Vector3(0.12, 0.8, tamanho.z), mc, 0.9)
 			obstaculos.add_caixa(topo + Vector3(0.0, 0.4, 0.0) + lado, Vector3(0.4, 0.8, tamanho.z + 0.2), 0.5)
 	# ferragem saindo da laje (casa "em obra"), comum no bairro

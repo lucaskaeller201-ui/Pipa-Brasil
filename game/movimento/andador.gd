@@ -17,6 +17,7 @@ const CORRER := 5.2           ## dedo no limite
 const ACELERA := 9.0          ## m/s²
 const FREIA := 14.0           ## m/s² (soltou: para logo, sem deslizar)
 const PASSO_MAX := 0.08       ## m por sub-passo (não atravessa parede)
+const PULO := 5.6             ## m/s para cima: sobe ~0,87 m (passa por cima da mureta de 0,9 m)
 
 var mundo: MundoSolido
 var pos := Vector3.ZERO
@@ -84,7 +85,7 @@ func passo(direcao: Vector2, dt: float) -> void:
 	vel.z = atual.y
 	# vertical: gravidade, pouso
 	var chao_y := mundo.chao(pos.x, pos.z, pos.y + DEGRAU)
-	if pos.y > chao_y + 0.02:
+	if pos.y > chao_y + 0.02 or vel.y > 0.0:
 		no_chao = false
 		vel.y -= GRAVIDADE * dt
 		pos.y += vel.y * dt
@@ -106,6 +107,16 @@ func passo(direcao: Vector2, dt: float) -> void:
 	if no_chao and _t_seguro > 0.5 and not mundo.dentro_de_algo(pos, RAIO, ALTURA):
 		_seguro = pos
 		_t_seguro = 0.0
+
+
+## D-121: pulo (só do chão). Durante o pulo os pés ficam mais altos, então
+## a mureta passa a ser "degrau": dá para pular a mureta e descer da laje.
+func pular() -> bool:
+	if not no_chao:
+		return false
+	vel.y = PULO
+	no_chao = false
+	return true
 
 
 ## Velocidade no chão (m/s), para as animações.

@@ -567,7 +567,7 @@ func _process(delta: float) -> void:
 			_linhas.call("desenhar_cadeia", _linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos, cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, 4 if fl.tag == 0 else 2)
 		if fl.trailing_line != null:
 			_linhas.call("desenhar_cadeia", fl.trailing_line.pos, cor, 0.0012)
-		if fl.tail != null:
+		if fl.tail != null and not fl.kite.definition.tail_hidden:
 			# Rabiola: o barbante fininho e as fitinhas coloridas (D-043).
 			var estilo: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
 			_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2 if fl.tag == 0 else 1)
@@ -658,8 +658,18 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool) -> void:
 
 ## D-118: pode andar agora? (não no início, na escolha, na largada nem guardando)
 func _pode_andar() -> bool:
+	# D-121: com a pipa no alto o joystick, o pulo e o mini mapa somem (os
+	# dedos são da pipa)
+	var eu := modo.you() if modo != null else null
+	if eu != null and not eu.cut:
+		return false
 	return not _no_lobby and _lanc_fase == 0 and not _guardar_ativo() and _guardar_fila.is_empty() \
 		and (_selecao == null or not _selecao.visible) and Bairro.solidos != null
+
+
+func _pular() -> void:
+	if _andador != null and _pode_andar():
+		_andador.pular()
 
 
 ## D-118: joystick (ou WASD no computador) -> andador -> onde o pipeiro está.
@@ -674,7 +684,12 @@ func _andar(delta: float) -> void:
 	elif _andador.pos.distance_to(base) > 0.5:
 		_andador.teleportar(base)   # a partida pôs o pipeiro em outro lugar
 	var j := Vector2.ZERO
-	if _pode_andar():
+	var pode := _pode_andar()
+	if not pode and _joy != null and _joy.ativo:
+		_joy.soltar(_joy.dedo)
+	if _botao_pular != null:
+		_botao_pular.visible = pode
+	if pode:
 		if _joy != null:
 			j = _joy.valor()
 		var kx := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
@@ -803,6 +818,8 @@ func _guardar_ponto() -> Vector3:
 
 # ---------------- câmera ----------------
 
+var _ultimo_toque_ms := -100000
+var _botao_pular: Button
 var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro andando
 
 
@@ -827,13 +844,14 @@ func _posicionar_camera(imediato: bool) -> void:
 		# D-089: primeira pessoa com a pipa na mão — pelos olhos do pipeiro.
 		# Escolhendo: o dedo olha em volta. Na largada: olha a pipa nas mãos
 		# (amarrando), anda até a beira (com o balanço do passo) e ergue.
-		_corpos[0].visible = false
+		# D-121: olhando para baixo aparece o próprio corpo (pernas e pés)
+		_corpos[0].visible = _olhando_os_pes()
 		var olhos_q := _olhos_largada()
 		if imediato:
 			_camera.global_transform = olhos_q
 		else:
 			_camera.global_transform = _camera.global_transform.interpolate_with(olhos_q, 0.3)
-		_camera.fov = lerpf(_camera.fov, 66.0, 0.2)
+		_camera.fov = lerpf(_camera.fov, 76.0, 0.2)   # D-121: mais amplo (era 66)
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
 		return
@@ -852,7 +870,7 @@ func _posicionar_camera(imediato: bool) -> void:
 			_camera.global_transform = quer
 		else:
 			_camera.global_transform = _camera.global_transform.interpolate_with(quer, 0.35)
-		_camera.fov = lerpf(_camera.fov, 62.0, 0.2)
+		_camera.fov = lerpf(_camera.fov, 72.0, 0.2)   # D-121: mais amplo (era 62)
 		return
 	var olho := base + Pilot.SHOULDER + Vector3(0.0, 0.2, 0.15)
 	if not _primeira_pessoa:
@@ -867,7 +885,7 @@ func _posicionar_camera(imediato: bool) -> void:
 	# D-074: como no Pipa Combate, a pipa aparece maior e no meio da tela
 	var fov := clampf(rad_to_deg(envergadura / maxf(dist, 1.0)) / 0.1, 12.0, 55.0)
 	if not _primeira_pessoa:
-		fov = 50.0
+		fov = 58.0   # D-121: era 50
 	var guinada := atan2(-alvo.x, -alvo.z)
 	var elevacao := rad_to_deg(atan2(alvo.y, Vector2(alvo.x, alvo.z).length()))
 	# A pipa fica um pouco acima do meio (acima dos textos de baixo). A câmera
@@ -927,14 +945,23 @@ func _olhos_largada() -> Transform3D:
 	var pit := deg_to_rad(_olhar_pitch)
 	var frente := Vector3(-sin(yaw) * cos(pit), sin(pit), -cos(yaw) * cos(pit))
 	var olho2 := base + Vector3(0.0, 1.62, 0.0)
+	# D-121: olhando para baixo, o olho vai um pouco para a frente do rosto
+	# (como quem inclina a cabeça): vê as pernas e os pés, não a cabeça por dentro
+	var baixo := clampf((-_olhar_pitch - 20.0) / 40.0, 0.0, 1.0)
+	olho2 += Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.2 * baixo
 	return Transform3D(Basis.looking_at(frente, Vector3.UP), olho2)
+
+
+func _olhando_os_pes() -> bool:
+	return _primeira_pessoa and _olhar_pitch < -30.0 and _lanc_fase == 0 and not _guardar_ativo()
 
 
 ## D-089: atualiza as mãos com o que a física está fazendo (ou com a fase da largada).
 func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	if _maos == null:
 		return
-	var mostrar := _primeira_pessoa and not _no_lobby and (modo.you_on_hand or _lanc_fase > 0 or (eu != null and not eu.cut))
+	var mostrar := _primeira_pessoa and not _no_lobby and (modo.you_on_hand or _lanc_fase > 0 or (eu != null and not eu.cut)) \
+		and not (modo.you_on_hand and _olhando_os_pes())
 	_maos.visible = mostrar
 	if not mostrar:
 		return
@@ -1030,10 +1057,14 @@ func _input(evento: InputEvent) -> void:
 		return
 	if evento is InputEventScreenTouch:
 		var t := evento as InputEventScreenTouch
+		_ultimo_toque_ms = Time.get_ticks_msec()
 		_toque(t.index, t.position, t.pressed)
 	elif evento is InputEventScreenDrag:
 		var d := evento as InputEventScreenDrag
+		_ultimo_toque_ms = Time.get_ticks_msec()
 		_arrasto(d.index, d.position, d.relative)
+	elif Time.get_ticks_msec() - _ultimo_toque_ms < 1500 and (evento is InputEventMouseButton or evento is InputEventMouseMotion):
+		return   # D-121: o navegador do celular também manda "mouse" do toque: não conta duas vezes
 	elif evento is InputEventMouseButton and evento.device != InputEvent.DEVICE_ID_EMULATION:
 		var m := evento as InputEventMouseButton
 		if m.button_index == MOUSE_BUTTON_LEFT:
@@ -1051,7 +1082,10 @@ func _input(evento: InputEvent) -> void:
 			_sentido = 1.0
 			_desbicar(1.0, 1.0)
 		elif tecla == KEY_SPACE:
-			_tentear()
+			if _pode_andar():
+				_pular()
+			else:
+				_tentear()
 
 
 func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
@@ -1115,11 +1149,16 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 		return
 	if not _dedos.has(indice):
 		return
-	if modo.you_on_hand and not _no_lobby:
+	if (modo.you_on_hand or _pode_andar()) and not _no_lobby:
 		# D-077: pipa na mão — arrastar o dedo gira a câmera e olha em volta
-		_olhar_yaw -= relativo.x * 0.25
+		# D-121: o quanto andou é medido pelo próprio dedo (no navegador o
+		# "relative" às vezes vinha do OUTRO dedo e a câmera dava meia-volta)
+		var ult: Vector2 = (_dedos[indice] as Dictionary)["ult"]
+		var rel := (posicao - ult).limit_length(60.0)
+		_olhar_yaw -= rel.x * 0.25
 		# D-096: arrastar para cima olha para cima (era invertido)
-		_olhar_pitch = clampf(_olhar_pitch - relativo.y * 0.2, -25.0, 75.0)
+		# D-121: dá para olhar para baixo até os pés
+		_olhar_pitch = clampf(_olhar_pitch - rel.y * 0.2, -80.0, 75.0)
 		(_dedos[indice] as Dictionary)["ult"] = posicao
 		return
 	_dy_quadro += relativo.y
@@ -1279,8 +1318,78 @@ func _desenhar_sobreposicao() -> void:
 	if not _primeira_pessoa and (_joy == null or float(_joy.get("_alfa")) <= 0.01):
 		_desenhar_carretilha(c, tela)
 	_desenhar_relo_e_vento(c, tela)
+	if _pode_andar() and _andador != null:
+		_desenhar_mini_mapa(c)
 	_desenhar_resto_sobreposicao(c, tela, fonte)
 	_desenhar_hud(c, tela)
+
+
+## D-121: mini mapa (tipo GTA): gira com a câmera (para cima = para onde você
+## olha), ruas, casas, a sua casa com o ícone e você no meio. Some com a pipa
+## no alto.
+const MAPA_CENTRO := Vector2(96.0, 178.0)
+const MAPA_RAIO := 74.0
+const MAPA_METROS := 45.0
+
+
+func _desenhar_mini_mapa(c: Control) -> void:
+	var p := _andador.pos
+	var f3 := -_camera.global_basis.z
+	var fw := Vector2(f3.x, f3.z)
+	fw = fw.normalized() if fw.length() > 0.01 else Vector2(0, -1)
+	var rt := Vector2(-fw.y, fw.x)
+	var k := MAPA_RAIO / MAPA_METROS
+	var circulo := PackedVector2Array()
+	for i in 32:
+		circulo.append(MAPA_CENTRO + Vector2.from_angle(TAU * i / 32.0) * MAPA_RAIO)
+	c.draw_colored_polygon(circulo, Color(0.2, 0.42, 0.2, 0.88))
+	var tela_de := func(x: float, z: float) -> Vector2:
+		var d := Vector2(x - p.x, z - p.z)
+		return MAPA_CENTRO + Vector2(d.dot(rt), -d.dot(fw)) * k
+	var desenhar_ret := func(mn: Vector2, mx: Vector2, cor: Color) -> void:
+		mn = mn.clamp(Vector2(p.x, p.z) - Vector2.ONE * 70.0, Vector2(p.x, p.z) + Vector2.ONE * 70.0)
+		mx = mx.clamp(Vector2(p.x, p.z) - Vector2.ONE * 70.0, Vector2(p.x, p.z) + Vector2.ONE * 70.0)
+		if mx.x - mn.x < 0.05 or mx.y - mn.y < 0.05:
+			return
+		var pol := PackedVector2Array([tela_de.call(mn.x, mn.y), tela_de.call(mx.x, mn.y), tela_de.call(mx.x, mx.y), tela_de.call(mn.x, mx.y)])
+		var dentro := true
+		for q in pol:
+			if q.distance_to(MAPA_CENTRO) > MAPA_RAIO:
+				dentro = false
+				break
+		if dentro:
+			c.draw_colored_polygon(pol, cor)
+			return
+		for parte in Geometry2D.intersect_polygons(pol, circulo):
+			c.draw_colored_polygon(parte, cor)
+	for r in Bairro._ruas:
+		var rv: Vector4 = r
+		desenhar_ret.call(Vector2(rv.x, rv.z), Vector2(rv.y, rv.w), Color(0.32, 0.33, 0.36, 0.95))
+	var m := Bairro.solidos
+	for i in m.perto(p.x, p.z, MAPA_METROS * 1.45):
+		var sd: Dictionary = m.solidos[i]
+		var mx3: Vector3 = sd["mx"]
+		if mx3.y < 2.5 or int(sd["tipo"]) == MundoSolido.CILINDRO:
+			continue
+		var mn3: Vector3 = sd["mn"]
+		var cor := Color(0.95, 0.62, 0.45) if int(sd["tipo"]) == MundoSolido.TELHADO else Color(0.78, 0.76, 0.7)
+		if int(sd["tipo"]) == MundoSolido.RAMPA:
+			cor = Color(0.4, 0.85, 1.0)   # escadas em ciano: por onde se sobe
+		desenhar_ret.call(Vector2(mn3.x, mn3.z), Vector2(mx3.x, mx3.z), cor)
+	c.draw_arc(MAPA_CENTRO, MAPA_RAIO, 0.0, TAU, 48, Color(1, 1, 1, 0.75), 3.0, true)
+	# a sua casa (ícone), presa na borda se estiver longe
+	var casa: Vector3 = Bairro.LAJES[0]
+	var pc: Vector2 = tela_de.call(casa.x, casa.z)
+	if pc.distance_to(MAPA_CENTRO) > MAPA_RAIO - 10.0:
+		pc = MAPA_CENTRO + (pc - MAPA_CENTRO).normalized() * (MAPA_RAIO - 10.0)
+	c.draw_circle(pc, 11.0, Color(0.05, 0.08, 0.12, 0.9))
+	c.draw_colored_polygon(PackedVector2Array([pc + Vector2(-6, 0), pc + Vector2(6, 0), pc + Vector2(6, 6), pc + Vector2(-6, 6)]), Color(1.0, 0.84, 0.22))
+	c.draw_colored_polygon(PackedVector2Array([pc + Vector2(-8, 0), pc + Vector2(0, -8), pc + Vector2(8, 0)]), Color(1.0, 0.84, 0.22))
+	# você: seta para onde o corpo está virado
+	var olha := Vector2(-sin(_andador.rumo), -cos(_andador.rumo))
+	var dir := Vector2(olha.dot(rt), -olha.dot(fw)).normalized()
+	var lado := Vector2(-dir.y, dir.x)
+	c.draw_colored_polygon(PackedVector2Array([MAPA_CENTRO + dir * 10.0, MAPA_CENTRO - dir * 6.0 + lado * 7.0, MAPA_CENTRO - dir * 3.0, MAPA_CENTRO - dir * 6.0 - lado * 7.0]), Color(0.3, 0.9, 1.0))
 
 
 func _desenhar_carretilha(c: Control, tela: Vector2) -> void:
@@ -1379,6 +1488,31 @@ func _criar_interface() -> void:
 	_joy = Joystick.new()
 	_joy.name = "Joystick"
 	raiz.add_child(_joy)
+	# D-121: botão de pular (some com a pipa no alto)
+	_botao_pular = Button.new()
+	_botao_pular.name = "Pular"
+	_botao_pular.text = "PULAR"
+	_botao_pular.focus_mode = Control.FOCUS_NONE
+	_botao_pular.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_botao_pular.offset_left = -150.0
+	_botao_pular.offset_right = -50.0
+	_botao_pular.offset_top = -320.0
+	_botao_pular.offset_bottom = -220.0
+	_botao_pular.add_theme_font_size_override("font_size", 18)
+	var ep := StyleBoxFlat.new()
+	ep.bg_color = Color(0.05, 0.1, 0.2, 0.35)
+	ep.set_corner_radius_all(50)
+	ep.border_color = Color(0.4, 0.9, 1.0, 0.7)
+	ep.set_border_width_all(3)
+	_botao_pular.add_theme_stylebox_override("normal", ep)
+	_botao_pular.add_theme_stylebox_override("hover", ep)
+	var ep2 := ep.duplicate() as StyleBoxFlat
+	ep2.bg_color = Color(0.3, 0.8, 1.0, 0.45)
+	_botao_pular.add_theme_stylebox_override("pressed", ep2)
+	_botao_pular.add_to_group("botao_livre")
+	_botao_pular.button_down.connect(_pular)
+	_botao_pular.visible = false
+	raiz.add_child(_botao_pular)
 
 	_sobreposicao = Control.new()
 	_sobreposicao.name = "Sobreposicao"

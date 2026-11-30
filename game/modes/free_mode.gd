@@ -438,6 +438,7 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	d.tail_length = r
 	d.tail_mass = 0.0015 * r
 	d.tail_segments = clampi(roundi(r * 4.0), 8, 28)
+	d.tail_hidden = float(e.get("rabiola", 5)) <= 0.0   # D-121: "sem rabiola" não mostra rabiola
 	return d
 
 

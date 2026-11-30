@@ -158,3 +158,43 @@ func test_mureta_baixa_da_frente_nao_vira_degrau() -> void:
 	_andar(a, Vector2(0, -1), 3.0)
 	assert_true(a.pos.z > -4.2, "parou na mureta baixa (%s)" % a.pos)
 	assert_near(a.pos.y, Bairro.ALTURA_LAJE, 0.01)
+
+
+## D-121: pulando, passa por cima da mureta e desce da laje (cai na rua sem
+## entrar em nada); sem pular, a mureta segura.
+func test_pula_a_mureta_e_desce_da_laje() -> void:
+	var a := _na_laje()
+	# corre até a mureta da esquerda (-x) e fica parado nela
+	assert_eq(_andar(a, Vector2(-1.0, 0.0), 2.0), 0)
+	assert_near(a.pos.y, Bairro.ALTURA_LAJE, 0.01, "a mureta segurou")
+	assert_true(a.pular(), "pula do chão")
+	assert_false(a.pular(), "não pula no ar")
+	var dentro := _andar(a, Vector2(-1.0, 0.0), 3.0)
+	print("      [pulo] depois de pular a mureta: %s" % a.pos)
+	assert_eq(dentro, 0, "nunca dentro de um sólido")
+	assert_true(a.pos.x < -4.3, "passou da mureta")
+	assert_true(a.pos.y < 1.0 and a.no_chao, "desceu até a rua")
+
+
+## D-121: as casas com escada por fora: sobe a escada, entra na laje ou no
+## telhado da casa, e nunca fica dentro de nada.
+func test_sobe_nas_lajes_e_telhados_das_casas_pela_escada() -> void:
+	var m := _mundo()
+	var escadas: Array = Bairro._escadas_casas
+	print("      [escadas das casas] %d casas com escada" % escadas.size())
+	assert_true(escadas.size() >= 8, "várias casas com escada")
+	var subiu := 0
+	var falhas: Array = []
+	for d in escadas:
+		var e: Dictionary = d
+		var xm := (float(e["x0"]) + float(e["x1"])) * 0.5
+		var a := Andador.new(m, Vector3(xm, 0.0, float(e["zp"]) - 0.6))
+		var dentro := _andar(a, Vector2(0.0, 1.0), float(e["h"]) * 1.5 / 1.9 + 3.0)
+		dentro += _andar(a, Vector2(-1.0, 0.0), 2.0)
+		var h: float = e["h"]
+		if dentro == 0 and a.pos.y >= h - 0.05 and a.pos.x < float(e["x0"]) - 0.2:
+			subiu += 1
+		else:
+			falhas.append("%s h=%.1f dentro=%d" % [a.pos, h, dentro])
+	print("      [escadas das casas] subiu em %d de %d %s" % [subiu, escadas.size(), str(falhas.slice(0, 3))])
+	assert_eq(subiu, escadas.size(), "subiu em todas")
