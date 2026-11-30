@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dhajr6e16gu5d"
+
+[deps]
+
+files=["res://tests/golden/voo_raia_turbulencia.x.translation", "res://tests/golden/voo_raia_turbulencia.y.translation", "res://tests/golden/voo_raia_turbulencia.z.translation", "res://tests/golden/voo_raia_turbulencia.tensao.translation", "res://tests/golden/voo_raia_turbulencia.linha.translation"]
+
+source_file="res://tests/golden/voo_raia_turbulencia.csv"
+dest_files=["res://tests/golden/voo_raia_turbulencia.x.translation", "res://tests/golden/voo_raia_turbulencia.y.translation", "res://tests/golden/voo_raia_turbulencia.z.translation", "res://tests/golden/voo_raia_turbulencia.tensao.translation", "res://tests/golden/voo_raia_turbulencia.linha.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

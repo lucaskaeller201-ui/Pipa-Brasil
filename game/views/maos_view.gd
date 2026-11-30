@@ -91,6 +91,8 @@ func preparar(tom := 0.45) -> void:
 		var centro := Vector3(-0.0038 if lado == "d" else 0.0038, -0.0024, 0.0)
 		braco.transform = Transform3D(giro * Basis.from_scale(Vector3(0.78, 1.0, 1.0)), centro + giro * Vector3(0.0, 0.31 - 0.03, 0.0))
 		raiz.add_child(braco)
+		if lado == "e":
+			_relogio(raiz, centro, giro)
 		var poses := {}
 		var suf := "R" if lado == "d" else "L"
 		for p in POSES:
@@ -112,6 +114,123 @@ func preparar(tom := 0.45) -> void:
 	_linha_no.extra_cull_margin = 4.0
 	add_child(_linha_no)
 	pronto = true
+
+
+var _mats_relogio: Array = []
+
+
+func _mat_relogio(cor: Color, metal: float, aspereza: float, brilho := Color(0, 0, 0)) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://game/views/shaders/relogio.gdshader")
+	m.set_shader_parameter("cor", cor)
+	m.set_shader_parameter("metal", metal)
+	m.set_shader_parameter("aspereza", aspereza)
+	m.set_shader_parameter("brilho", brilho)
+	_mats_relogio.append(m)
+	return m
+
+
+## D-142: relógio de prata no pulso esquerdo: pulseira de elos (anel de metal
+## em volta do antebraço), caixa redonda com aro, mostrador azul-escuro com
+## os ponteiros e a coroa do lado.
+func _relogio(raiz: Node3D, centro: Vector3, giro: Basis) -> void:
+	var r := Node3D.new()
+	r.name = "Relogio"
+	# no antebraço, 4 cm atrás do pulso
+	r.transform = Transform3D(giro, centro + giro * Vector3(0.0, 0.045, 0.0))
+	raiz.add_child(r)
+	var prata := _mat_relogio(Color(0.8, 0.81, 0.84), 1.0, 0.2)
+	var pulseira := MeshInstance3D.new()
+	var anel := TorusMesh.new()
+	anel.inner_radius = 0.0335
+	anel.outer_radius = 0.0395
+	anel.rings = 28
+	anel.ring_segments = 8
+	pulseira.mesh = anel
+	pulseira.material_override = prata
+	pulseira.scale = Vector3(0.8, 1.0, 1.0)
+	r.add_child(pulseira)
+	# elos (marquinhas na pulseira)
+	for k in 14:
+		var a := TAU * k / 14.0
+		var elo := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.006, 0.0115, 0.004)
+		elo.mesh = bx
+		elo.material_override = _mat_relogio(Color(0.62, 0.63, 0.66), 1.0, 0.35)
+		elo.position = Vector3(cos(a) * 0.0378 * 0.8, 0.0, sin(a) * 0.0378)
+		elo.rotation.y = -a
+		r.add_child(elo)
+	# a caixa fica em cima do pulso (lado de fora: -Z do antebraço aqui)
+	var caixa := Node3D.new()
+	caixa.position = Vector3(0.0, 0.0, -0.041)
+	caixa.rotation.x = -PI * 0.5
+	r.add_child(caixa)
+	var corpo := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.019
+	cil.bottom_radius = 0.0205
+	cil.height = 0.009
+	cil.radial_segments = 28
+	corpo.mesh = cil
+	corpo.material_override = prata
+	caixa.add_child(corpo)
+	var aro := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.0155
+	tor.outer_radius = 0.0195
+	tor.rings = 28
+	tor.ring_segments = 6
+	aro.mesh = tor
+	aro.position = Vector3(0.0, 0.0048, 0.0)
+	aro.material_override = _mat_relogio(Color(0.88, 0.89, 0.92), 1.0, 0.12)
+	caixa.add_child(aro)
+	var mostrador := MeshInstance3D.new()
+	var disco := CylinderMesh.new()
+	disco.top_radius = 0.0158
+	disco.bottom_radius = 0.0158
+	disco.height = 0.001
+	disco.radial_segments = 28
+	mostrador.mesh = disco
+	mostrador.position = Vector3(0.0, 0.0046, 0.0)
+	mostrador.material_override = _mat_relogio(Color(0.03, 0.06, 0.14), 0.2, 0.15, Color(0.01, 0.02, 0.05))
+	caixa.add_child(mostrador)
+	# índices das horas e ponteiros
+	for k in 12:
+		var a2 := TAU * k / 12.0
+		var ind := MeshInstance3D.new()
+		var b2 := BoxMesh.new()
+		b2.size = Vector3(0.0012, 0.0008, 0.0035 if k % 3 == 0 else 0.002)
+		ind.mesh = b2
+		ind.material_override = _mat_relogio(Color(0.92, 0.93, 0.95), 1.0, 0.2, Color(0.15, 0.15, 0.15))
+		ind.position = Vector3(sin(a2) * 0.0128, 0.0054, cos(a2) * 0.0128)
+		ind.rotation.y = a2
+		caixa.add_child(ind)
+	for p in [[0.009, 0.0016, 0.9], [0.0125, 0.0011, 2.6]]:
+		var pt := MeshInstance3D.new()
+		var b3 := BoxMesh.new()
+		b3.size = Vector3(float(p[1]), 0.0006, float(p[0]))
+		pt.mesh = b3
+		pt.material_override = _mat_relogio(Color(0.95, 0.95, 0.97), 1.0, 0.15, Color(0.2, 0.2, 0.2))
+		var piv := Node3D.new()
+		piv.position = Vector3(0.0, 0.0058, 0.0)
+		piv.rotation.y = float(p[2])
+		pt.position = Vector3(0.0, 0.0, float(p[0]) * 0.45)
+		piv.add_child(pt)
+		caixa.add_child(piv)
+	var coroa := MeshInstance3D.new()
+	var c2 := CylinderMesh.new()
+	c2.top_radius = 0.0025
+	c2.bottom_radius = 0.0025
+	c2.height = 0.004
+	coroa.mesh = c2
+	coroa.material_override = prata
+	coroa.position = Vector3(0.0215, 0.0, 0.0)
+	coroa.rotation.z = PI * 0.5
+	caixa.add_child(coroa)
+	for n in r.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(n as MeshInstance3D).extra_cull_margin = 4.0
 
 
 ## Rotação de cada osso numa pose (o primeiro quadro da animação da pose).
@@ -188,6 +307,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	if modo == "voo" or modo == "no_linha" or modo == "recolher":
 		_escala = tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(FOV_MAOS) * 0.5)
 	for mat in [_material, _material_braco, _linha_mat]:
+		mat.set_shader_parameter("escala_vm", _escala)
+	for mat in _mats_relogio:
 		mat.set_shader_parameter("escala_vm", _escala)
 	var alvo := {}
 	var poses := {}
@@ -310,6 +431,18 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				alvo["d"] = Transform3D(_rot(70.0, 10.0, -35.0 + 40.0 * abre), pipa + Vector3(0.17 + 0.1 * abre, -0.08, 0.06))
 				poses["d"] = {"grip": 1.0 - abre, "default_pose": abre}
 				poses["e"] = {"grip": 1.0 - abre, "default_pose": abre}
+			"enrolar":
+				# D-142: a pipa de costas; a direita segura a rabiola e vai subindo
+				# e descendo de um bico ao outro, dando a volta em cada bico; a
+				# esquerda segura a pipa pelo lado
+				var pt: Vector3 = estado.get("ponto", Vector3(0.05, -0.15, -0.45))
+				var pp: Vector3 = estado.get("pipa", Vector3(0.0, -0.15, -0.5))
+				alvo["d"] = Transform3D(_rot(35.0, 15.0, -40.0), pt + Vector3(0.025, -0.06, 0.05))
+				alvo["e"] = Transform3D(_rot(40.0, -20.0, 50.0), pp + Vector3(-0.2, -0.06, 0.04))
+				poses["d"] = {"pinch_tight": 1.0}
+				poses["e"] = {"grip": 1.0}
+				_sem_linha = true
+				_rapido = true
 			"recolher":
 				# D-141: puxando a linha mão sobre mão: uma mão vai lá na frente,
 				# fecha na linha e puxa para trás e para baixo enquanto a outra

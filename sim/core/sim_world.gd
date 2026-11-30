@@ -173,18 +173,63 @@ func _marca(nome: String, t0: int) -> int:
 	return t
 
 
+## D-142: as contas de cada pipa (forças, linha, chão, obstáculos) não mexem
+## em nada das outras: com `paralelo`, cada pipa vai para um núcleo do
+## processador (WorkerThreadPool). As contas são as mesmas, na mesma ordem
+## dentro de cada pipa — o resultado é idêntico; só termina mais cedo. O
+## contato entre linhas (que mexe em duas pipas) continua num núcleo só.
+var paralelo := false
+var _ph := 0.0
+var _pt := 0.0
+var _pobs := false
+
+
+func _em_paralelo(tarefa: Callable) -> void:
+	var id := WorkerThreadPool.add_group_task(tarefa, flyers.size(), -1, true, "física")
+	WorkerThreadPool.wait_for_group_task_completion(id)
+
+
+func _par_inicio(i: int) -> void:
+	(flyers[i] as Flyer).begin_substep(wind, _pt, _ph)
+
+
+func _par_restricoes(i: int) -> void:
+	(flyers[i] as Flyer).solve_internal(_ph)
+
+
+func _par_chao(i: int) -> void:
+	var f: Flyer = flyers[i]
+	f.solve_ground()
+	if _pobs:
+		f.solve_obstacles(obstacles)
+
+
+func _par_fim(i: int) -> void:
+	(flyers[i] as Flyer).end_substep(_ph)
+
+
 func _substep(h: float) -> void:
 	var t := time
 	var m := Time.get_ticks_usec() if medir else 0
-	for f in flyers:
-		(f as Flyer).begin_substep(wind, t, h)
+	var par := paralelo and flyers.size() >= 3
+	_ph = h
+	_pt = t
+	_pobs = obstacles != null and _ultimo_subpasso and not obstacles.vazio()
+	if par:
+		_em_paralelo(_par_inicio)
+	else:
+		for f in flyers:
+			(f as Flyer).begin_substep(wind, t, h)
 	for c in loose_chains:
 		(c as ParticleChain).compute_forces(wind, t)
 		(c as ParticleChain).integrate(h)
 	if medir:
 		m = _marca("forças e integração", m)
-	for f in flyers:
-		(f as Flyer).solve_internal(h)
+	if par:
+		_em_paralelo(_par_restricoes)
+	else:
+		for f in flyers:
+			(f as Flyer).solve_internal(h)
 	for c in loose_chains:
 		(c as ParticleChain).solve_segments(h)
 	if medir:
@@ -192,19 +237,26 @@ func _substep(h: float) -> void:
 	combat.solve(flyers, loose_chains, h)
 	if medir:
 		m = _marca("contato entre linhas", m)
-	for f in flyers:
-		(f as Flyer).solve_ground()
+	if par:
+		_em_paralelo(_par_chao)
+	else:
+		for f in flyers:
+			(f as Flyer).solve_ground()
 	for c in loose_chains:
 		(c as ParticleChain).solve_ground()
-	if obstacles != null and _ultimo_subpasso and not obstacles.vazio():
-		for f in flyers:
-			(f as Flyer).solve_obstacles(obstacles)
+	if _pobs:
+		if not par:
+			for f in flyers:
+				(f as Flyer).solve_obstacles(obstacles)
 		for c in loose_chains:
 			(c as ParticleChain).solve_obstacles(obstacles)
 	if medir:
 		m = _marca("chão e obstáculos", m)
-	for f in flyers:
-		(f as Flyer).end_substep(h)
+	if par:
+		_em_paralelo(_par_fim)
+	else:
+		for f in flyers:
+			(f as Flyer).end_substep(h)
 	for c in loose_chains:
 		(c as ParticleChain).update_velocities(h)
 	combat.check_breaks(flyers, loose_chains)

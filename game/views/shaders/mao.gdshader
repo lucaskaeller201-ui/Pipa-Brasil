@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, depth_draw_opaque, skip_vertex_transform;
+render_mode cull_back, depth_draw_opaque, skip_vertex_transform, diffuse_lambert_wrap;   // D-142: luz "embrulha" a pele (mais macia, menos de plástico)
 // Mãos em primeira pessoa (D-089). Pele realista (mistura de duas fotos de
 // pele CC0, para o tom do pipeiro), relevo e oclusão. A projeção própria
 // (escala_vm) deixa as mãos com um campo de visão fixo mesmo quando a câmera
@@ -28,9 +28,19 @@ void vertex() {
 
 void fragment() {
 	if (braco) {
-		ALBEDO = cor_braco;
-		ROUGHNESS = 0.6;
-		BACKLIGHT = cor_braco * 0.25;
+		// D-142: braço com pele de verdade: manchinhas, um tom mais vermelho
+		// embaixo, poros e pelinhos finos (relevo procedural), brilho de pele
+		vec2 q = UV * vec2(9.0, 26.0);
+		float n1 = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
+		float n2 = fract(sin(dot(floor(q * 3.1), vec2(39.346, 11.135))) * 24634.6345);
+		vec3 c = cor_braco * (0.93 + 0.08 * n1 + 0.04 * n2);
+		c = mix(c, c * vec3(1.06, 0.93, 0.9), smoothstep(0.3, 0.7, UV.x));
+		ALBEDO = c;
+		ROUGHNESS = 0.52 + 0.1 * n2;
+		SPECULAR = 0.35;
+		NORMAL_MAP = normalize(vec3(0.5 + 0.08 * (n2 - 0.5), 0.5 + 0.08 * (n1 - 0.5), 1.0));
+		NORMAL_MAP_DEPTH = 0.3;
+		BACKLIGHT = c * vec3(0.3, 0.12, 0.08);
 	} else {
 		vec3 c = mix(texture(pele_clara, UV).rgb, texture(pele_escura, UV).rgb, tom);
 		// a foto clara é bem alaranjada: tira um pouco da saturação
@@ -39,7 +49,8 @@ void fragment() {
 		ALBEDO = c;
 		AO = o.r;
 		AO_LIGHT_AFFECT = 0.6;
-		ROUGHNESS = clamp(o.g, 0.35, 0.9);
+		ROUGHNESS = clamp(o.g, 0.4, 0.85);
+		SPECULAR = 0.35;
 		METALLIC = 0.0;
 		NORMAL_MAP = texture(relevo, UV).rgb;
 		NORMAL_MAP_DEPTH = 0.35;

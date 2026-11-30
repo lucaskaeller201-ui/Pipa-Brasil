@@ -205,6 +205,8 @@ func _ready() -> void:
 	# nem "V") e mais barato que a de 0.30.3 (medido em test_barriga.gd)
 	modo.world.substeps = 3
 	modo.world.leve = true
+	# D-142: cada pipa num núcleo do processador (no navegador não há núcleos extras)
+	modo.world.paralelo = not OS.has_feature("web") and OS.get_processor_count() > 2
 	modo.world.medir = true   # D-086: detalhe do tempo no canto da tela
 	modo.rabiola_bots = 12    # D-083: rabiola dos bots com metade dos pontos (são vistos de longe)
 	modo.passadas_extras = 4  # D-086: linha firme como na referência (sem barriga nem "V")
@@ -769,16 +771,22 @@ func _process(delta: float) -> void:
 		if fl.line != null and fl.tag == 0 and _linha_com_no(fl, cor):
 			pass
 		elif fl.line != null:
+			# D-142: linha de rival longe (mais de 50 m da câmera até a pipa):
+			# desenha só pelos pontos da física (sem pontos extras de curva)
+			var suave_l := 4 if fl.tag == 0 else (2 if fl.kite.position.distance_squared_to(_camera.global_position) < 2500.0 else 1)
 			var cores_l: Array = Estilos.LINHAS[modo.you_line].get("cores", []) if fl.tag == 0 else []
-			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, 4 if fl.tag == 0 else 2, cores_l if cores_l.size() > 1 and fl.line.max_wear() < 0.3 * fl.line.strength else [])
+			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, suave_l, cores_l if cores_l.size() > 1 and fl.line.max_wear() < 0.3 * fl.line.strength else [])
 		if fl.trailing_line != null:
 			_linhas.call("desenhar_cadeia", _linha_visual(fl.trailing_line.pos), cor, 0.0012)
 		if fl.tail != null and not fl.kite.definition.tail_hidden:
 			# Rabiola: o barbante fininho e as fitinhas coloridas (D-043).
 			var estilo: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
 			# D-133: de volta às fitinhas (o Lucas prefere a rabiola de fitinhas)
-			_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2 if fl.tag == 0 else 1)
-			_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
+			# D-142: de longe (mais de 70 m) o barbante e as fitinhas são menores
+			# que um ponto da tela: não desenha
+			if fl.tag == 0 or fl.kite.position.distance_squared_to(_camera.global_position) < 4900.0:
+				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2 if fl.tag == 0 else 1)
+				_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null:
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform
@@ -1334,7 +1342,9 @@ func _guardar_passo(delta: float) -> void:
 			# D-140: a mão direita enrola a rabiola em volta da pipa, da ponta
 			# da vareta de baixo até a ponta da vareta de cima (voltas cruzando
 			# a frente e as costas); a esquerda segura a pipa
-			v.global_transform = segura
+			# D-142: a pipa fica de costas para o pipeiro (a rabiola é enrolada
+			# por trás, de bico a bico)
+			v.global_transform = segura.rotated_local(Vector3.UP, PI)
 			var rab5: Dictionary = g["rab"]
 			var n5 := (rab5["p"] as PackedVector3Array).size()
 			rab5["voltas"] = clampi(int(floor(smoothstep(0.0, 1.0, t / ENROLAR) * n5)), 0, n5)
@@ -1562,7 +1572,16 @@ func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 		if minf(a.y, b.y) > obs.altura_max:
 			continue
 		# D-137: longe da câmera (mais de 45 m) ninguém vê o desvio de 2 cm
-		if cam.distance_squared_to(a) > 2025.0 and cam.distance_squared_to(b) > 2025.0:
+		# (D-142: 30 m)
+		if cam.distance_squared_to(a) > 900.0 and cam.distance_squared_to(b) > 900.0:
+			continue
+		# D-142: trecho onde não tem nenhum obstáculo (células vazias nas pontas
+		# e no meio): não precisa procurar ponto a ponto
+		var m := (a + b) * 0.5
+		var cel := Obstacles.CELULA
+		if not obs._grade.has(Vector2i(floori(a.x / cel), floori(a.z / cel))) \
+				and not obs._grade.has(Vector2i(floori(b.x / cel), floori(b.z / cel))) \
+				and not obs._grade.has(Vector2i(floori(m.x / cel), floori(m.z / cel))):
 			continue
 		var n := clampi(ceili(a.distance_to(b) / 0.2), 1, 24)
 		for k in range(1, n):
@@ -1920,9 +1939,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		if f2 == 5:
 			# D-140: a direita dá as voltas da rabiola; a esquerda segura a pipa
 			var rab_m: Dictionary = _guardando["rab"]
-			estado = {"modo": "amarrar", "fase": 1.0, "pipa": perto,
-				"pipa_t": inv2 * gv2.global_transform, "corpo": inv2.basis * Basis(Vector3.UP, _corpos[0].rotation.y),
-				"cabresto": inv2 * _ponto_de_enrolar(rab_m, gv2)}
+			estado = {"modo": "enrolar", "pipa": perto, "ponto": inv2 * _ponto_de_enrolar(rab_m, gv2)}
 		elif f2 == 2:
 			estado = {"modo": "amarrar", "fase": 1.0 - clampf(tt / GUARDAR_TIRAR, 0.0, 1.0), "pipa": perto,
 				"pipa_t": inv2 * gv2.global_transform, "corpo": inv2.basis * Basis(Vector3.UP, _corpos[0].rotation.y),

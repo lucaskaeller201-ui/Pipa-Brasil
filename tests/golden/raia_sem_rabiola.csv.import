@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://be2c1isyeoe7b"
+
+[deps]
+
+files=["res://tests/golden/raia_sem_rabiola.x.translation", "res://tests/golden/raia_sem_rabiola.y.translation", "res://tests/golden/raia_sem_rabiola.z.translation", "res://tests/golden/raia_sem_rabiola.tensao.translation", "res://tests/golden/raia_sem_rabiola.linha.translation"]
+
+source_file="res://tests/golden/raia_sem_rabiola.csv"
+dest_files=["res://tests/golden/raia_sem_rabiola.x.translation", "res://tests/golden/raia_sem_rabiola.y.translation", "res://tests/golden/raia_sem_rabiola.z.translation", "res://tests/golden/raia_sem_rabiola.tensao.translation", "res://tests/golden/raia_sem_rabiola.linha.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

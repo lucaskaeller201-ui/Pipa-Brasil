@@ -33,6 +33,17 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-142 — Medição do desempenho com muitos bots, física em vários núcleos, rabiola de costas, relógio (2026-11-30)
+
+- Medido no computador (Godot sem tela, `tools/medir_desempenho.gd`): com 19 bots o quadro custa ~20 ms, e **~62% é a física das pipas** (12,6 ms: forças 3,3 · linha 3,3 · contato entre linhas 2,6 · chão/obstáculos 2,0). Com 6 bots, 4,4 ms de física num quadro de 9,4 ms. Ou seja: cada pipa no ar custa uns 0,6 ms de física por quadro, e no navegador do celular (um núcleo só, sem compilar o GDScript) isso fica algumas vezes maior. Não é o desenho nem o vento: é a quantidade de pontos de linha e rabiola de cada pipa.
+- O que dá para cortar sem mexer na física, cortado:
+  - o desvio de desenho da linha nos obstáculos (`_linha_visual`) era 2,9 ms: agora pula trechos sem obstáculo por perto (células vazias da grade) e só calcula até 30 m da câmera → linhas de 4,1 para 2,4 ms;
+  - linha de rival a mais de 50 m: desenhada só pelos pontos da física; rabiola a mais de 70 m (menor que um ponto da tela): não desenhada;
+  - corpos de rivais longe (D-141).
+- Física em vários núcleos: as contas de cada pipa (forças, linha, chão, obstáculos) não mexem nas outras, então cada pipa pode ir para um núcleo (WorkerThreadPool); o contato entre linhas continua num núcleo só. Resultado idêntico ao de um núcleo (teste `test_paralelo_igual_ao_serial`: diferença 0,000000000 m). Ligado nos aplicativos (Android, Windows) com mais de 2 núcleos; no navegador não há núcleos extras (o modo com threads do Godot não funciona bem no Safari do iPhone).
+- Enrolar a rabiola: a pipa vira de costas para o pipeiro; a mão direita segura a rabiola e sobe e desce de um bico ao outro (dá a volta em cada bico); a esquerda segura a pipa pelo lado. Só pipas com rabiola.
+- Mãos: pele com luz que "embrulha" (mais macia), brilho de pele; braço com manchinhas, tom mais vermelho embaixo e poros (antes era uma cor só). Relógio de prata no pulso esquerdo (pulseira de elos, caixa com aro, mostrador azul-escuro com índices, ponteiros e coroa), com a mesma projeção das mãos.
+
 ### D-141 — Rabiola enrolada na vertical, mãos puxando até a pipa chegar, bots longe mais leves (2026-11-30)
 
 - A rabiola agora é enrolada como na vida real: pelas costas da pipa, sobe até o bico da vareta de cima, dá uma volta nele, desce até o bico da vareta de baixo, dá uma volta, e assim até acabar (cada ida um pouquinho para dentro). Mais rápido: 2,2 s.

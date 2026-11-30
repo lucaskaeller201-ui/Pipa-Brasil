@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://koh5tdfvrrt8"
+
+[deps]
+
+files=["res://tests/golden/sequencia_de_comandos.x.translation", "res://tests/golden/sequencia_de_comandos.y.translation", "res://tests/golden/sequencia_de_comandos.z.translation", "res://tests/golden/sequencia_de_comandos.tensao.translation", "res://tests/golden/sequencia_de_comandos.linha.translation"]
+
+source_file="res://tests/golden/sequencia_de_comandos.csv"
+dest_files=["res://tests/golden/sequencia_de_comandos.x.translation", "res://tests/golden/sequencia_de_comandos.y.translation", "res://tests/golden/sequencia_de_comandos.z.translation", "res://tests/golden/sequencia_de_comandos.tensao.translation", "res://tests/golden/sequencia_de_comandos.linha.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

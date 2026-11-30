@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.42.0 — 2026-11-30
+
+- Enrolar a rabiola: pipa de costas, mão subindo e descendo de bico a bico.
+- Mãos mais realistas e relógio de prata no pulso esquerdo.
+- Desenho das linhas mais leve (de 4,1 para 2,4 ms com 19 bots); física em vários núcleos nos aplicativos.
+
 ## 0.41.2 — 2026-11-30
 
 - Rabiola enrolada na vertical (bico de cima, bico de baixo), mais rápido.
