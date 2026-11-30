@@ -24,16 +24,17 @@ var _fios: Array = []        ## [a, b]
 func montar(qualidade: String) -> void:
 	_rng.seed = 777
 	var leve := qualidade == "leve"
+	var medio := qualidade == "medio"
 	_canteiros.clear()
 	for c in Bairro.canteiros:
 		_canteiros.append(c[0])
-	_flores(leve)
-	_grama(leve)
+	_flores(leve or medio)
+	_grama(leve or medio)
 	for f in Bairro.obstaculos.fios:
 		_fios.append([f[0], f[1]])
-	for b in (2 if leve else 4):
+	for b in (2 if leve else (3 if medio else 4)):
 		_bando(_rng.randi_range(3, 6))
-	var n_borb := 4 if leve else 10
+	var n_borb := 4 if leve else (6 if medio else 10)
 	for k in mini(n_borb, _canteiros.size()):
 		_borboleta(_canteiros[(k * 7) % _canteiros.size()])
 	if not leve:

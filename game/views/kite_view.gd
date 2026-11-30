@@ -44,6 +44,9 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	vela.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(vela)
 	_varetas(def, estilo)
+	_abas.clear()
+	if estilo.has("abas"):
+		_fazer_abas(def, estilo)
 
 	# Varetas e cabresto.
 	var linhas := ImmediateMesh.new()
@@ -167,8 +170,51 @@ func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 	add_child(m)
 
 
+var _abas: Array = []   ## D-134: [pivô, lado] das abas que balançam
+
+
+## D-134: abas triangulares dos lados (Sputnik, Caixão): presas nas pontas da
+## vareta de cima, soltas embaixo; balançam com o vento (mais rápido com a pipa
+## andando) — é o que segura a pipa, como uma rabiola.
+func _fazer_abas(def: KiteDefinition, estilo: Dictionary) -> void:
+	var pts := contorno(def, estilo)
+	var sup: Vector3 = pts[1]
+	var inf: Vector3 = pts[2]
+	var ab: Array = estilo["abas"]
+	var comprimento := (sup.y - inf.y + 0.05) * float(ab[0])
+	var largura := absf(sup.x) * float(ab[1])
+	var cor: Color = (estilo["cores"] as Array)[1]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = cor
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.7
+	for lado in [-1.0, 1.0]:
+		var piv := Node3D.new()
+		piv.position = Vector3(sup.x * lado, sup.y, 0.002)
+		add_child(piv)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_normal(Vector3.BACK)
+		for q in [Vector3.ZERO, Vector3(lado * largura, -comprimento * 0.55, 0.0), Vector3(0.0, -comprimento, 0.0)]:
+			st.add_vertex(q)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piv.add_child(mi)
+		_abas.append([piv, lado])
+
+
 func atualizar(kite: KiteBody) -> void:
 	transform = Transform3D(Basis(kite.rotation), kite.position)
+	if not _abas.is_empty():
+		var t := Time.get_ticks_msec() / 1000.0
+		var vel := kite.velocity.length()
+		for a in _abas:
+			var piv: Node3D = a[0]
+			var lado: float = a[1]
+			var bate := sin(t * (9.0 + vel * 1.5) + lado * 1.3) * (0.25 + clampf(vel * 0.06, 0.0, 0.5))
+			piv.rotation = Vector3(0.35 + bate, 0.0, lado * 0.12 * sin(t * 5.0 + lado))
 
 
 ## Vela no formato do modelo (D-045): bico, caixa e rabeta com as medidas

@@ -17,7 +17,7 @@ const CORRER := 5.2           ## dedo no limite
 const ACELERA := 9.0          ## m/s²
 const FREIA := 14.0           ## m/s² (soltou: para logo, sem deslizar)
 const PASSO_MAX := 0.08       ## m por sub-passo (não atravessa parede)
-const PULO := 5.6             ## m/s para cima: sobe ~0,87 m (passa por cima da mureta de 0,9 m)
+const PULO := 6.9             ## m/s para cima: sobe ~1,3 m (D-133: sobe na mureta e passa por cima)
 
 var mundo: MundoSolido
 var pos := Vector3.ZERO

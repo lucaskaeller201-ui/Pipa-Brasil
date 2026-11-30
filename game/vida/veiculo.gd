@@ -157,7 +157,8 @@ func _animar(dt: float) -> void:
 	_giro_roda += v / param("roda") * dt
 	for r in _rodas:
 		var no: Node3D = r[0]
-		no.rotation = Vector3(-_giro_roda, volante if bool(r[1]) else 0.0, 0.0)
+		var orig: Basis = r[2]
+		no.basis = Basis(Vector3.UP, volante if bool(r[1]) else 0.0) * orig * Basis(Vector3.RIGHT, -_giro_roda)
 	if tipo != CARRO:
 		# deita na curva como de verdade (aceleração lateral / gravidade)
 		var lateral := v * v / param("eixos") * tan(volante)
@@ -165,6 +166,8 @@ func _animar(dt: float) -> void:
 		_corpo.rotation.z = inclina
 	if _pedal != null:
 		_pedal.rotation.x = _giro_roda * 0.55
+	if _volante_no != null:
+		_volante_no.rotation.y = volante * 4.0
 
 
 # ---------------- modelos (peças simples) ----------------
@@ -240,12 +243,109 @@ func _roda(pai: Node3D, c: Vector3, raio: float, largura: float, frente_: bool, 
 	else:
 		# marca no aro para ver a roda girando
 		_caixa(giro, Vector3(largura * 0.42, raio * 0.3, 0.0), Vector3(0.02, raio * 0.2, raio * 0.2), _mat(Color(0.3, 0.3, 0.32)))
-	_rodas.append([giro, frente_])
+	_rodas.append([giro, frente_, Basis.IDENTITY])
+
+
+const CARROS_KENNEY := ["sedan-sports", "race", "hatchback-sports", "sedan", "taxi", "suv", "police", "van"]
+var modelo_carro := -1   ## -1 = escolhe pela cor
+var _cabine: Node3D
+var _volante_no: Node3D
+
+
+## D-133: carro de verdade (Car Kit da Kenney, CC0) quando está no jogo;
+## senão o carro de peças. Rodas do modelo giram e esterçam.
+func _carro_kenney() -> bool:
+	var disp: Array = []
+	for n in CARROS_KENNEY:
+		if ResourceLoader.exists("res://assets/veiculos/%s.glb" % n):
+			disp.append(n)
+	if disp.is_empty():
+		return false
+	var idx := modelo_carro if modelo_carro >= 0 else int(absf(cor.r * 97.0 + cor.g * 31.0 + cor.b * 7.0))
+	var cena := load("res://assets/veiculos/%s.glb" % disp[idx % disp.size()]) as PackedScene
+	if cena == null:
+		return false
+	var m := cena.instantiate() as Node3D
+	var raiz := Node3D.new()
+	_corpo.add_child(raiz)
+	raiz.add_child(m)
+	var caixa := AABB()
+	var primeiro := true
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var vi := mi as MeshInstance3D
+		var a := (m.global_transform.affine_inverse() * vi.global_transform) * vi.get_aabb() if vi.is_inside_tree() else vi.transform * vi.get_aabb()
+		caixa = a if primeiro else caixa.merge(a)
+		primeiro = false
+	var comp := maxf(caixa.size.x, caixa.size.z)
+	var esc := 4.1 / maxf(comp, 0.01)
+	if caixa.size.x > caixa.size.z:
+		raiz.rotation.y = PI * 0.5
+	else:
+		raiz.rotation.y = PI   # o glTF olha para +Z; o carro do jogo, para -Z
+	raiz.scale = Vector3.ONE * esc
+	raiz.position.y = -caixa.position.y * esc
+	for no in m.find_children("*wheel*", "Node3D", true, false):
+		var w := no as Node3D
+		_rodas.append([w, w.name.to_lower().contains("front"), w.basis])
+	for no in m.find_children("*", "MeshInstance3D", true, false):
+		(no as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return true
+
+
+## D-133: por dentro do carro (primeira pessoa): painel, volante que gira e as
+## mãos no volante; a carroceria some para o vidro não atrapalhar a visão.
+func primeira_pessoa(sim: bool) -> void:
+	if tipo != CARRO:
+		return
+	if sim and _cabine == null:
+		_cabine = Node3D.new()
+		add_child(_cabine)
+		var painel := _caixa(_cabine, Vector3(0.0, 0.78, -0.75), Vector3(1.6, 0.22, 0.45), _mat(Color(0.1, 0.1, 0.11), 0.8))
+		painel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_caixa(_cabine, Vector3(0.0, 0.93, -0.9), Vector3(1.6, 0.06, 0.25), _mat(Color(0.13, 0.13, 0.14), 0.7))
+		var mostr := _mat(Color(0.05, 0.25, 0.4), 0.3)
+		mostr.emission_enabled = true
+		mostr.emission = Color(0.1, 0.45, 0.7)
+		_caixa(_cabine, Vector3(0.0, 0.9, -0.72), Vector3(0.25, 0.14, 0.02), mostr)   # central
+		for x in [-0.78, 0.78]:
+			_tubo(_cabine, Vector3(x, 0.9, -0.95), Vector3(x * 0.92, 1.35, -0.3), 0.04, _mat(Color(0.12, 0.12, 0.13), 0.8))   # colunas
+		_volante_no = Node3D.new()
+		_volante_no.position = Vector3(-0.38, 0.95, -0.42)
+		_volante_no.rotation.x = 1.15
+		_cabine.add_child(_volante_no)
+		var aro := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.15
+		t.outer_radius = 0.18
+		t.rings = 20
+		t.ring_segments = 6
+		aro.mesh = t
+		aro.material_override = _mat(Color(0.08, 0.08, 0.09), 0.6)
+		_volante_no.add_child(aro)
+		_caixa(_volante_no, Vector3.ZERO, Vector3(0.3, 0.03, 0.05), _mat(Color(0.1, 0.1, 0.11), 0.6))
+		var pele := _mat(Color(0.78, 0.55, 0.42), 0.7)
+		for a in [-0.75, 0.75]:
+			var mao := MeshInstance3D.new()
+			var cap := CapsuleMesh.new()
+			cap.radius = 0.04
+			cap.height = 0.14
+			mao.mesh = cap
+			mao.material_override = pele
+			mao.position = Vector3(sin(a) * 0.165, 0.0, -cos(a) * 0.165)
+			mao.rotation.y = a
+			_volante_no.add_child(mao)
+	if _cabine != null:
+		_cabine.visible = sim
+	_corpo.visible = not sim
 
 
 func _carro() -> void:
+	if _carro_kenney():
+		return
 	var tinta := _mat(cor, 0.35, 0.3)
 	var vidro := _mat(Color(0.12, 0.16, 0.2, 1.0), 0.1, 0.4)
+	vidro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # D-133: vidro de verdade
+	vidro.albedo_color.a = 0.3
 	var preto := _mat(Color(0.08, 0.08, 0.09), 0.8)
 	var c := _corpo
 	_caixa(c, Vector3(0.0, 0.55, 0.0), Vector3(1.72, 0.55, 3.9), tinta)          # carroceria
@@ -269,45 +369,222 @@ func _carro() -> void:
 		_roda(c, Vector3(x, 0.32, 1.25), 0.32, 0.22, false)
 
 
+# ---------------- D-133: moto e bicicleta mais bonitas (uma malha só) ----------------
+
+var _st: SurfaceTool
+
+
+func _st_ini() -> void:
+	_st = SurfaceTool.new()
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+
+func _st_fim(pai: Node3D, rug := 0.4, metal := 0.35) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = rug
+	m.metallic = metal
+	mi.material_override = m
+	pai.add_child(mi)
+	return mi
+
+
+## triângulo com a normal virada para `fora` (direção para fora da peça)
+func _tri3(a: Vector3, b: Vector3, c: Vector3, cor: Color, fora := Vector3.ZERO) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-14:
+		return
+	n = n.normalized()
+	if fora != Vector3.ZERO and n.dot(fora) < 0.0:
+		n = -n
+		var t := b
+		b = c
+		c = t
+	_st.set_color(cor)
+	_st.set_normal(n)
+	_st.add_vertex(a)
+	_st.add_vertex(b)
+	_st.add_vertex(c)
+
+
+## tubo de a até b (lados facetados), com tampas
+func _s_tubo(a: Vector3, b: Vector3, r: float, cor: Color, lados := 8) -> void:
+	var eixo := (b - a).normalized()
+	var ref := Vector3.UP if absf(eixo.y) < 0.9 else Vector3.RIGHT
+	var u := eixo.cross(ref).normalized()
+	var w := eixo.cross(u).normalized()
+	for k in lados:
+		var a0 := TAU * k / lados
+		var a1 := TAU * (k + 1) / lados
+		var p0 := (u * cos(a0) + w * sin(a0)) * r
+		var p1 := (u * cos(a1) + w * sin(a1)) * r
+		_tri3(a + p0, b + p0, b + p1, cor, p0 + p1)
+		_tri3(a + p0, b + p1, a + p1, cor, p0 + p1)
+		_tri3(b, b + p1, b + p0, cor, eixo)
+		_tri3(a, a + p0, a + p1, cor, -eixo)
+
+
+## elipsoide (tanque, banco, carenagem), girado por `giro`
+func _s_elip(c: Vector3, raios: Vector3, cor: Color, giro := Basis.IDENTITY, anel := 10, fatias := 7) -> void:
+	for j in fatias:
+		var t0 := PI * j / fatias
+		var t1 := PI * (j + 1) / fatias
+		for k in anel:
+			var a0 := TAU * k / anel
+			var a1 := TAU * (k + 1) / anel
+			var q := func(t: float, a: float) -> Vector3:
+				return c + giro * Vector3(sin(t) * cos(a) * raios.x, cos(t) * raios.y, sin(t) * sin(a) * raios.z)
+			var m0: Vector3 = q.call((t0 + t1) * 0.5, (a0 + a1) * 0.5)
+			_tri3(q.call(t0, a0), q.call(t1, a0), q.call(t1, a1), cor, m0 - c)
+			_tri3(q.call(t0, a0), q.call(t1, a1), q.call(t0, a1), cor, m0 - c)
+
+
+func _s_caixa(c: Vector3, t: Vector3, cor: Color) -> void:
+	var h := t * 0.5
+	var v := [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z),
+		Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]
+	for f in [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]]:
+		var centro_f: Vector3 = (v[f[0]] + v[f[1]] + v[f[2]] + v[f[3]]) * 0.25
+		_tri3(c + v[f[0]], c + v[f[1]], c + v[f[2]], cor, centro_f)
+		_tri3(c + v[f[0]], c + v[f[2]], c + v[f[3]], cor, centro_f)
+
+
+## roda bonita: pneu (toro com cravos), aro, raios ou estrela, disco de freio
+func _roda2(pai: Node3D, c: Vector3, raio: float, largura: float, frente_: bool, raios: int, cor_aro: Color) -> void:
+	var piv := Node3D.new()
+	piv.position = c
+	pai.add_child(piv)
+	var giro := Node3D.new()
+	piv.add_child(giro)
+	var guardado := _st
+	_st_ini()
+	var borr := Color(0.05, 0.05, 0.055)
+	var n := 28
+	for k in n:
+		var a0 := TAU * k / n
+		var a1 := TAU * (k + 1) / n
+		for lado in [-1.0, 1.0]:
+			var r_in := raio * 0.8
+			var p0 := Vector3(lado * largura * 0.5, cos(a0), sin(a0))
+			var p1 := Vector3(lado * largura * 0.5, cos(a1), sin(a1))
+			# laterais do pneu
+			_tri3(Vector3(p0.x, p0.y * r_in, p0.z * r_in), Vector3(p0.x, p0.y * raio, p0.z * raio), Vector3(p1.x, p1.y * raio, p1.z * raio), borr, Vector3(lado, 0.0, 0.0))
+			_tri3(Vector3(p0.x, p0.y * r_in, p0.z * r_in), Vector3(p1.x, p1.y * raio, p1.z * raio), Vector3(p1.x, p1.y * r_in, p1.z * r_in), borr, Vector3(lado, 0.0, 0.0))
+		# banda de rodagem (com cravos alternados)
+		var rr := raio * (1.0 if k % 2 == 0 else 0.985)
+		var e0 := Vector3(0.0, cos(a0), sin(a0)) * rr
+		var e1 := Vector3(0.0, cos(a1), sin(a1)) * rr
+		var lx := Vector3(largura * 0.5, 0.0, 0.0)
+		_tri3(e0 - lx, e1 - lx, e1 + lx, borr, e0 + e1)
+		_tri3(e0 - lx, e1 + lx, e0 + lx, borr, e0 + e1)
+	# aro
+	var ar := raio * 0.8
+	for k in n:
+		var a0 := TAU * k / n
+		var a1 := TAU * (k + 1) / n
+		_s_tubo(Vector3(0.0, cos(a0), sin(a0)) * ar, Vector3(0.0, cos(a1), sin(a1)) * ar, largura * 0.22, cor_aro, 5)
+	# raios (bicicleta) ou estrela de 5 (moto) e cubo
+	for k in raios:
+		var a := TAU * k / raios
+		var fim := Vector3(0.0, cos(a), sin(a)) * ar
+		var lado := 0.02 if k % 2 == 0 else -0.02
+		_s_tubo(Vector3(lado, 0.0, 0.0), fim, 0.0035 if raios > 8 else 0.018, cor_aro.lightened(0.2), 4)
+	_s_tubo(Vector3(-largura * 0.5, 0.0, 0.0), Vector3(largura * 0.5, 0.0, 0.0), raio * 0.09, Color(0.75, 0.76, 0.78), 8)
+	if raios <= 8:
+		# disco de freio
+		_s_tubo(Vector3(largura * 0.3, 0.0, 0.0), Vector3(largura * 0.36, 0.0, 0.0), raio * 0.5, Color(0.7, 0.71, 0.73), 14)
+	var mi := _st_fim(giro, 0.45, 0.4)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_st = guardado
+	_rodas.append([giro, frente_, Basis.IDENTITY])
+
+
 func _moto() -> void:
-	var tinta := _mat(cor, 0.3, 0.4)
-	var preto := _mat(Color(0.07, 0.07, 0.08), 0.7)
-	var cromo := _mat(Color(0.78, 0.79, 0.8), 0.2, 0.95)
+	var tinta := cor
+	var preto := Color(0.07, 0.07, 0.08)
+	var cromo := Color(0.82, 0.83, 0.86)
+	var cinza := Color(0.25, 0.26, 0.28)
+	var dourado := Color(0.85, 0.65, 0.2)
 	var c := _corpo
-	_roda(c, Vector3(0.0, 0.31, -0.7), 0.31, 0.11, true)
-	_roda(c, Vector3(0.0, 0.31, 0.7), 0.31, 0.13, false)
-	_tubo(c, Vector3(0.0, 0.31, -0.7), Vector3(0.0, 0.95, -0.52), 0.025, cromo)    # garfo
-	_tubo(c, Vector3(0.0, 0.31, 0.7), Vector3(0.0, 0.5, 0.05), 0.03, preto)        # balança
-	_caixa(c, Vector3(0.0, 0.5, 0.0), Vector3(0.28, 0.32, 0.5), preto)             # motor
-	_caixa(c, Vector3(0.0, 0.78, -0.18), Vector3(0.3, 0.2, 0.5), tinta)            # tanque
-	_caixa(c, Vector3(0.0, 0.8, 0.32), Vector3(0.26, 0.09, 0.6), preto)            # banco
-	_caixa(c, Vector3(0.0, 0.75, 0.6), Vector3(0.24, 0.12, 0.3), tinta)            # rabeta
-	_tubo(c, Vector3(-0.32, 1.0, -0.5), Vector3(0.32, 1.0, -0.5), 0.016, cromo)    # guidão
-	_tubo(c, Vector3(0.12, 0.42, 0.25), Vector3(0.14, 0.45, 0.85), 0.035, cromo)   # escape
-	var farol := _mat(Color(1.0, 0.97, 0.85), 0.2)
-	farol.emission_enabled = true
-	farol.emission = Color(0.5, 0.48, 0.4)
-	_caixa(c, Vector3(0.0, 0.92, -0.62), Vector3(0.14, 0.12, 0.06), farol)
+	_roda2(c, Vector3(0.0, 0.31, -0.7), 0.31, 0.12, true, 5, Color(0.12, 0.12, 0.13))
+	_roda2(c, Vector3(0.0, 0.31, 0.7), 0.31, 0.16, false, 5, Color(0.12, 0.12, 0.13))
+	_st_ini()
+	# garfo invertido dourado, mesa e guidão com manoplas e retrovisores
+	for x in [-0.08, 0.08]:
+		_s_tubo(Vector3(x, 0.31, -0.7), Vector3(x, 0.98, -0.5), 0.028, dourado)
+	_s_caixa(Vector3(0.0, 0.98, -0.5), Vector3(0.22, 0.04, 0.08), cinza)
+	_s_tubo(Vector3(-0.33, 1.02, -0.46), Vector3(0.33, 1.02, -0.46), 0.014, cromo)
+	for x in [-0.33, 0.33]:
+		_s_tubo(Vector3(x * 0.82, 1.02, -0.46), Vector3(x * 1.05, 1.02, -0.46), 0.022, preto)
+		_s_tubo(Vector3(x * 0.75, 1.02, -0.46), Vector3(x * 0.85, 1.2, -0.5), 0.008, preto)
+		_s_elip(Vector3(x * 0.88, 1.22, -0.5), Vector3(0.05, 0.03, 0.02), preto, Basis.IDENTITY, 8, 4)
+	# quadro, motor e escapamento
+	_s_tubo(Vector3(0.0, 0.95, -0.42), Vector3(0.0, 0.6, 0.15), 0.035, cinza)
+	_s_tubo(Vector3(0.0, 0.95, -0.42), Vector3(0.0, 0.42, -0.15), 0.035, cinza)
+	_s_caixa(Vector3(0.0, 0.45, -0.05), Vector3(0.26, 0.28, 0.42), cinza)
+	for k in 4:
+		_s_caixa(Vector3(0.0, 0.62 + k * 0.025, -0.12), Vector3(0.3, 0.012, 0.22), Color(0.4, 0.41, 0.43))   # aletas
+	_s_tubo(Vector3(0.0, 0.31, 0.7), Vector3(0.0, 0.45, 0.1), 0.03, cinza)   # balança
+	_s_tubo(Vector3(0.12, 0.35, -0.1), Vector3(0.15, 0.4, 0.45), 0.032, cromo)
+	_s_tubo(Vector3(0.15, 0.4, 0.45), Vector3(0.17, 0.52, 0.85), 0.055, cromo)
+	_s_tubo(Vector3(0.17, 0.52, 0.85), Vector3(0.175, 0.53, 0.88), 0.04, preto)
+	# tanque, carenagem, banco e rabeta esportiva
+	_s_elip(Vector3(0.0, 0.84, -0.2), Vector3(0.17, 0.12, 0.27), tinta, Basis(Vector3.RIGHT, -0.12))
+	_s_elip(Vector3(0.0, 0.88, -0.56), Vector3(0.16, 0.18, 0.13), tinta, Basis(Vector3.RIGHT, 0.5))
+	_s_elip(Vector3(0.0, 1.03, -0.6), Vector3(0.11, 0.08, 0.03), Color(0.25, 0.35, 0.45), Basis(Vector3.RIGHT, 0.7))   # bolha
+	_s_elip(Vector3(0.0, 0.82, 0.22), Vector3(0.14, 0.05, 0.3), preto)
+	_s_elip(Vector3(0.0, 0.84, 0.58), Vector3(0.1, 0.07, 0.24), tinta, Basis(Vector3.RIGHT, -0.25))
+	_s_elip(Vector3(0.0, 0.76, 0.85), Vector3(0.05, 0.03, 0.03), Color(0.9, 0.08, 0.08))   # lanterna
+	_s_elip(Vector3(0.0, 0.92, -0.69), Vector3(0.07, 0.05, 0.03), Color(1.0, 0.98, 0.85))  # farol
+	# para-lamas
+	_s_elip(Vector3(0.0, 0.6, -0.7), Vector3(0.07, 0.03, 0.2), tinta)
+	_st_fim(c, 0.35, 0.45)
 
 
 func _bicicleta() -> void:
-	var quadro := _mat(cor, 0.35, 0.5)
-	var preto := _mat(Color(0.07, 0.07, 0.08), 0.7)
+	var quadro := cor
+	var preto := Color(0.07, 0.07, 0.08)
+	var cromo := Color(0.8, 0.81, 0.84)
 	var c := _corpo
-	_roda(c, Vector3(0.0, 0.34, -0.52), 0.34, 0.035, true, true)
-	_roda(c, Vector3(0.0, 0.34, 0.52), 0.34, 0.035, false, true)
+	_roda2(c, Vector3(0.0, 0.34, -0.52), 0.34, 0.04, true, 18, Color(0.15, 0.15, 0.17))
+	_roda2(c, Vector3(0.0, 0.34, 0.52), 0.34, 0.04, false, 18, Color(0.15, 0.15, 0.17))
+	_st_ini()
 	var mov := Vector3(0.0, 0.32, 0.02)
-	_tubo(c, mov, Vector3(0.0, 0.88, 0.22), 0.018, quadro)                        # selim
-	_tubo(c, mov, Vector3(0.0, 0.84, -0.4), 0.02, quadro)                         # diagonal
-	_tubo(c, Vector3(0.0, 0.84, 0.18), Vector3(0.0, 0.84, -0.4), 0.018, quadro)    # superior
-	_tubo(c, mov, Vector3(0.0, 0.34, 0.52), 0.014, quadro)                        # baixo de trás
-	_tubo(c, Vector3(0.0, 0.84, 0.2), Vector3(0.0, 0.34, 0.52), 0.012, quadro)
-	_tubo(c, Vector3(0.0, 0.34, -0.52), Vector3(0.0, 1.0, -0.4), 0.016, quadro)    # garfo
-	_tubo(c, Vector3(-0.27, 1.02, -0.4), Vector3(0.27, 1.02, -0.4), 0.012, preto)  # guidão
-	_caixa(c, Vector3(0.0, 0.92, 0.24), Vector3(0.12, 0.05, 0.24), preto)          # selim
+	var canote := Vector3(0.0, 0.86, 0.2)
+	var caixa_dir := Vector3(0.0, 0.88, -0.38)
+	_s_tubo(mov, canote, 0.02, quadro)             # tubo do selim
+	_s_tubo(mov, caixa_dir + Vector3(0.0, -0.06, 0.0), 0.024, quadro)   # diagonal (grosso)
+	_s_tubo(canote + Vector3(0.0, -0.03, 0.0), caixa_dir, 0.02, quadro)   # superior
+	for x in [-0.045, 0.045]:
+		_s_tubo(mov + Vector3(x, 0.0, 0.0), Vector3(x, 0.34, 0.52), 0.011, quadro)    # baixo de trás
+		_s_tubo(canote + Vector3(x, -0.02, 0.0), Vector3(x, 0.34, 0.52), 0.01, quadro)
+		_s_tubo(Vector3(x, 0.34, -0.52), caixa_dir + Vector3(x * 0.3, -0.1, 0.0), 0.012, quadro)   # garfo
+	_s_tubo(caixa_dir + Vector3(0.0, -0.12, 0.0), caixa_dir + Vector3(0.0, 0.1, 0.02), 0.022, quadro)   # caixa de direção
+	_s_tubo(caixa_dir + Vector3(0.0, 0.1, 0.02), Vector3(0.0, 1.03, -0.42), 0.016, cromo)               # avanço
+	_s_tubo(Vector3(-0.3, 1.03, -0.42), Vector3(0.3, 1.03, -0.42), 0.012, preto)                        # guidão reto
+	for x in [-0.3, 0.3]:
+		_s_tubo(Vector3(x * 0.8, 1.03, -0.42), Vector3(x, 1.03, -0.42), 0.017, preto)                   # manoplas
+	_s_tubo(canote, canote + Vector3(0.0, 0.08, 0.02), 0.013, cromo)
+	_s_elip(canote + Vector3(0.0, 0.1, 0.04), Vector3(0.065, 0.025, 0.13), preto)                        # selim
+	_s_tubo(mov + Vector3(-0.05, 0.0, 0.0), mov + Vector3(0.05, 0.0, 0.0), 0.03, cromo)                  # movimento central
+	# coroa e corrente
+	var n := 16
+	for k in n:
+		var a0 := TAU * k / n
+		var a1 := TAU * (k + 1) / n
+		_s_tubo(mov + Vector3(0.06, cos(a0) * 0.1, sin(a0) * 0.1), mov + Vector3(0.06, cos(a1) * 0.1, sin(a1) * 0.1), 0.006, cromo, 4)
+	_s_tubo(mov + Vector3(0.06, 0.1, 0.0), Vector3(0.06, 0.38, 0.52), 0.004, Color(0.3, 0.3, 0.32), 4)
+	_s_tubo(mov + Vector3(0.06, -0.1, 0.0), Vector3(0.06, 0.3, 0.52), 0.004, Color(0.3, 0.3, 0.32), 4)
+	_st_fim(c, 0.3, 0.5)
 	_pedal = Node3D.new()
 	_pedal.position = mov
 	c.add_child(_pedal)
-	_tubo(_pedal, Vector3(-0.13, 0.0, 0.0), Vector3(0.13, 0.0, 0.0), 0.012, preto)
-	_tubo(_pedal, Vector3(-0.13, 0.0, 0.0), Vector3(-0.13, 0.0, 0.17), 0.01, preto)
-	_tubo(_pedal, Vector3(0.13, 0.0, 0.0), Vector3(0.13, 0.0, -0.17), 0.01, preto)
+	_st_ini()
+	_s_tubo(Vector3(-0.13, 0.0, 0.0), Vector3(-0.13, 0.0, 0.17), 0.011, cromo)
+	_s_tubo(Vector3(0.13, 0.0, 0.0), Vector3(0.13, 0.0, -0.17), 0.011, cromo)
+	_s_caixa(Vector3(-0.17, 0.0, 0.17), Vector3(0.09, 0.02, 0.05), preto)
+	_s_caixa(Vector3(0.17, 0.0, -0.17), Vector3(0.09, 0.02, 0.05), preto)
+	_st_fim(_pedal, 0.5, 0.3)

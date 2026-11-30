@@ -81,3 +81,33 @@ try:
 	print(open(os.path.join(T, "coqueiros", "readme.txt"), errors="replace").read()[:1500])
 except Exception as e:
 	print("coqueiros: erro", e)
+
+
+# --- D-133: carros da Kenney (Car Kit, CC0): GLB prontos, com rodas separadas ---
+try:
+	import re, zipfile, io
+	pagina = urllib.request.urlopen(urllib.request.Request("https://kenney.nl/assets/car-kit", headers=UA), timeout=60).read().decode("utf-8", "ignore")
+	links = re.findall(r'href="([^"]+\.zip)"', pagina)
+	print("kenney car-kit links:", links[:3])
+	if links:
+		url = links[0] if links[0].startswith("http") else "https://kenney.nl" + links[0]
+		dados = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=300).read()
+		z = zipfile.ZipFile(io.BytesIO(dados))
+		os.makedirs("assets/veiculos", exist_ok=True)
+		quero = ["sedan-sports", "race", "hatchback-sports", "sedan", "taxi", "suv", "police", "van"]
+		achados = []
+		for nome in z.namelist():
+			base = os.path.basename(nome)
+			if base.lower().endswith(".glb") and os.path.splitext(base)[0] in quero:
+				open(os.path.join("assets/veiculos", base), "wb").write(z.read(nome))
+				achados.append(base)
+			if base.lower() == "colormap.png" and "glb" in nome.lower():
+				os.makedirs("assets/veiculos/Textures", exist_ok=True)
+				open(os.path.join("assets/veiculos/Textures", base), "wb").write(z.read(nome))
+		lic = [n for n in z.namelist() if os.path.basename(n).lower().startswith("license")]
+		if lic:
+			open("assets/veiculos/LICENSE_Kenney.txt", "wb").write(z.read(lic[0]))
+		open("assets/veiculos/CREDITOS.md", "w").write("Carros: Car Kit, Kenney (www.kenney.nl), licença CC0.\n")
+		print("kenney carros:", achados)
+except Exception as e:
+	print("kenney car-kit falhou:", e)

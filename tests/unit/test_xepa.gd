@@ -66,7 +66,12 @@ func test_sem_pipa_agarra_a_linha_e_a_avoada_vira_sua() -> void:
 	var tl := av.trailing_line
 	var mao := tl.pos[0].lerp(av.pilot.hand_position, 0.3)
 	print("      [xepa] ponta solta a %.2f m da mão" % tl.pos[0].distance_to(av.pilot.hand_position))
-	assert_eq(modo.xepar(mao), "pegou")
+	assert_eq(modo.xepar(mao), "segurou", "segura a linha da avoada no alto")
+	assert_true(modo.you() == null, "ainda não é sua (falta o nó)")
+	for i in 120:
+		modo.update(DT)
+	assert_true(av.trailing_line.pos[0].distance_to((modo.players[0]["base"] as Vector3) + Vector3(0.0, 1.15, -0.3)) < 0.05, "a ponta fica na mão")
+	assert_true(modo.amarrar_na_linha(), "deu o nó")
 	assert_true(modo.you() == av, "agora é a sua pipa")
 	assert_true(not av.cut and av.line != null and av.trailing_line == null)
 	assert_eq(av.tag, 0)

@@ -267,11 +267,13 @@ func _montar_cenario() -> void:
 	_trafego = Trafego.new()
 	_trafego.name = "Trafego"
 	_cenario.add_child(_trafego)
-	_trafego.call("montar", _graficos, Bairro.solidos)
+	# D-133: no celular, menos gente e carro (o celular esquentava)
+	var vida := _graficos if not _celular else ("medio" if _graficos == "ultra" else "leve")
+	_trafego.call("montar", vida, Bairro.solidos)
 	_natureza = Natureza.new()
 	_natureza.name = "Natureza"
 	_cenario.add_child(_natureza)
-	_natureza.call("montar", _graficos)
+	_natureza.call("montar", vida)
 
 
 ## D-066: suavização das bordas (antisserrilhado), sombras nítidas e
@@ -285,6 +287,8 @@ func _aplicar_graficos() -> void:
 	# é desenhado numa resolução menor e ampliado — quase não se nota e pesa
 	# bem menos para a placa de vídeo.
 	var celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
+	_celular = celular
+	Bairro.celular = celular
 	# D-083: sombra do sol mais simples no celular (2 faixas, até 70 m; no
 	# Leve, 1 faixa): cada faixa desenha a cena inteira de novo
 	Ambiente.sombra_faixas = 4 if not celular else (2 if _graficos != "leve" else 1)
@@ -589,8 +593,9 @@ func _process(delta: float) -> void:
 		if fl.tail != null and not fl.kite.definition.tail_hidden:
 			# Rabiola: o barbante fininho e as fitinhas coloridas (D-043).
 			var estilo: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
-			# D-123: rabiola de fita acetinada, contínua e molenga (só desenho)
-			_linhas.call("desenhar_rabiola", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0, fl.kite.velocity.length())
+			# D-133: de volta às fitinhas (o Lucas prefere a rabiola de fitinhas)
+			_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2 if fl.tag == 0 else 1)
+			_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null:
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform
@@ -641,7 +646,7 @@ func _process(delta: float) -> void:
 
 func _atualizar_vistas() -> void:
 	for g in modo.take_guardar():
-		_tomar(g[0], bool(g[1]), bool(g[2]))
+		_tomar(g[0], bool(g[1]), bool(g[2]), g.size() > 3 and bool(g[3]))
 	var vivos := {}
 	for f in modo.world.flyers:
 		var fl: Flyer = f
@@ -668,15 +673,11 @@ func _atualizar_vistas() -> void:
 
 
 ## D-106: a vista desta pipa passa para a animação de guardar.
-func _tomar(fl: Flyer, rabiola: bool, sua: bool) -> void:
+func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 	if _tomadas.has(fl) or not _vistas.has(fl):
 		return
 	var v: Node3D = _vistas[fl]
 	_tomadas[fl] = true
-	if not sua:
-		# D-131: lembra o desenho da avoada pega (para amarrar na sua linha)
-		_ultima_avoada_estilo = maxi(0, Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0])))
-		_ultima_avoada_t = 0.0
 	# D-123: a rabiola continua (pega os pontos da física na hora) e a pipa
 	# vem de onde estava, puxada pela linha (sem pular)
 	var rab := {}
@@ -684,7 +685,7 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool) -> void:
 		var est: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
 		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
 			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0}
-	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab})
+	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa})
 
 
 ## D-118: pode andar agora? (não no início, na escolha, na largada nem guardando)
@@ -702,10 +703,13 @@ func _pode_andar() -> bool:
 
 # ---------------- D-127: bicicleta, moto e carro ----------------
 
+var _celular := false
 var _trafego: Node3D
 var _natureza: Node3D
 var _no_veiculo: Node3D
 var _botao_veiculo: Button
+var _botoes_dirigir: Array = []
+var _dirigindo := {"esq": false, "dir": false, "freio": false, "acel": false}
 
 
 func _criar_botao_veiculo(raiz: Control) -> void:
@@ -732,6 +736,38 @@ func _criar_botao_veiculo(raiz: Control) -> void:
 	_botao_veiculo.visible = false
 	_botao_veiculo.pressed.connect(_entrar_ou_sair)
 	raiz.add_child(_botao_veiculo)
+	# D-133: controles de direção na tela (como nos jogos de celular):
+	# ◀ ▶ embaixo à esquerda; freio ▼ e acelerador ▲ embaixo à direita
+	_botoes_dirigir.clear()
+	for e in [["esq", "◀", Control.PRESET_BOTTOM_LEFT, 30.0], ["dir", "▶", Control.PRESET_BOTTOM_LEFT, 160.0],
+			["freio", "▼", Control.PRESET_BOTTOM_RIGHT, -250.0], ["acel", "▲", Control.PRESET_BOTTOM_RIGHT, -130.0]]:
+		var b := Button.new()
+		b.name = "Dirigir_" + String(e[0])
+		b.text = e[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.set_anchors_preset(e[2])
+		b.offset_left = float(e[3])
+		b.offset_right = float(e[3]) + 110.0
+		b.offset_top = -150.0
+		b.offset_bottom = -40.0
+		b.add_theme_font_size_override("font_size", 40)
+		var est := StyleBoxFlat.new()
+		est.bg_color = Color(0.05, 0.08, 0.14, 0.35)
+		est.set_corner_radius_all(55)
+		est.border_color = Color(1, 1, 1, 0.55)
+		est.set_border_width_all(3)
+		b.add_theme_stylebox_override("normal", est)
+		b.add_theme_stylebox_override("hover", est)
+		var est2 := est.duplicate() as StyleBoxFlat
+		est2.bg_color = Color(0.35, 0.85, 1.0, 0.45)
+		b.add_theme_stylebox_override("pressed", est2)
+		b.add_to_group("botao_livre")
+		b.visible = false
+		var chave: String = e[0]
+		b.button_down.connect(func() -> void: _dirigindo[chave] = true)
+		b.button_up.connect(func() -> void: _dirigindo[chave] = false)
+		raiz.add_child(b)
+		_botoes_dirigir.append(b)
 
 
 var _dirigir_arg := ""
@@ -782,6 +818,7 @@ func _sair_do_veiculo() -> void:
 		return
 	v.set("com_jogador", false)
 	v.set("parado_na_rua", true)
+	v.call("primeira_pessoa", false)
 	v.set("v", 0.0)
 	# desce do lado (esquerdo, direito ou atrás), num lugar livre e no chão
 	var fr: Vector3 = v.call("frente")
@@ -816,11 +853,20 @@ func _veiculos(delta: float) -> void:
 			_botao_veiculo.text = "SAIR" if String(_no_veiculo.get("tipo")) == "carro" else "DESCER"
 		elif perto != null:
 			_botao_veiculo.text = "ENTRAR" if String(perto.get("tipo")) == "carro" else "MONTAR"
+	for b in _botoes_dirigir:
+		(b as Button).visible = _no_veiculo != null
 	if _no_veiculo == null:
+		for k in _dirigindo:
+			_dirigindo[k] = false
 		return
 	var j := Vector2.ZERO
 	if _joy != null:
 		j = _joy.valor()
+	# botões de direção (somam com o joystick)
+	var bx := float(_dirigindo["dir"]) - float(_dirigindo["esq"])
+	var by := float(_dirigindo["freio"]) - float(_dirigindo["acel"])
+	if bx != 0.0 or by != 0.0:
+		j = Vector2(clampf(j.x + bx, -1.0, 1.0), clampf(j.y + by, -1.0, 1.0))
 	var kx := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	var ky := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	if kx != 0.0 or ky != 0.0:
@@ -852,8 +898,9 @@ func _camera_veiculo(imediato: bool) -> void:
 	var fr: Vector3 = v.call("frente")
 	var tipo := String(v.get("tipo"))
 	var quer: Transform3D
+	v.call("primeira_pessoa", _primeira_pessoa)
 	if _primeira_pessoa:
-		var olho: Vector3 = (v.call("assento") as Vector3) + Vector3(0.0, 0.7 if tipo == "carro" else 0.75, 0.0) + fr * (0.05 if tipo == "carro" else 0.25)
+		var olho: Vector3 = v.global_transform * Vector3(-0.38, 1.22, 0.12) if tipo == "carro" else (v.call("assento") as Vector3) + Vector3(0.0, 0.75, 0.0) + fr * 0.25
 		quer = Transform3D(Basis.looking_at(fr + Vector3(0.0, -0.08, 0.0), Vector3.UP), olho)
 	else:
 		var dist := 6.0 if tipo == "carro" else 4.2
@@ -1026,7 +1073,7 @@ func _guardar_passo(delta: float) -> void:
 		var dist := o0.origin.distance_to(_guardar_segura(true).origin)
 		_guardando["chegar"] = clampf(dist / 1.8, 0.9, 4.0)
 		_guardando["laje"] = _laje_do_jogador()
-		var quem := "a sua pipa" if bool(_guardando["sua"]) else "a aparada"
+		var quem := "a sua pipa" if bool(_guardando["sua"]) else ("a avoada" if bool(_guardando.get("xepa", false)) else "a aparada")
 		_avisar("Trazendo %s…" % quem)
 	var g := _guardando
 	var v: Node3D = g["v"]
@@ -1051,7 +1098,10 @@ func _guardar_passo(delta: float) -> void:
 				if bool(g["sua"]):
 					_avisar("Desamarrando a linha do cabresto…")
 				else:
-					_avisar("Tirando a rabiola do aparo…" if bool(g["rabiola"]) else "Tirando a linha do aparo…")
+					if bool(g.get("xepa", false)):
+						_avisar("Enrolando a linha da avoada…")
+					else:
+						_avisar("Tirando a rabiola do aparo…" if bool(g["rabiola"]) else "Tirando a linha do aparo…")
 		2:
 			v.global_transform = segura
 			v.rotate_object_local(Vector3.FORWARD, sin(t * 9.0) * 0.05)
@@ -1111,34 +1161,78 @@ func _guardar_passo(delta: float) -> void:
 
 
 var _costas: Array = []   ## D-123: pipas nas costas do pipeiro (até 3 aparecem)
-var _ultima_avoada_estilo := -1
-var _ultima_avoada_t := 99.0
 var _botao_amarrar: Button
+var _no_t := -1.0          ## D-133: animação do nó (s); -1 = parado
+const NO_DURACAO := 2.6
+var _lata: Node3D
 
 
-## D-131: depois de pegar uma avoada, aparece "AMARRAR NA MINHA LINHA": o
-## pipeiro dá o nó da linha da carretilha no cabresto dela (a mesma animação
-## de amarrar da largada, com as mãos) e coloca no alto — ela vira a sua pipa.
-## Usa uma pipa do estoque (não duplica nada).
+## D-133: segurando a ponta da linha de uma avoada que está no alto, aparece
+## AMARRAR NA MINHA LINHA. O pipeiro pega a lata, puxa a ponta da linha dela
+## e dá o nó na linha da avoada (mãos + voltas da linha); no fim a avoada
+## está na linha da sua lata e é a sua pipa (mande linha para subir).
 func _atualizar_amarrar(delta: float) -> void:
-	_ultima_avoada_t += delta
 	if _botao_amarrar == null:
 		return
-	var pode := _ultima_avoada_estilo >= 0 and _ultima_avoada_t < 15.0 and modo.you_on_hand and _lanc_fase == 0 \
-		and not _guardar_ativo() and _guardar_fila.is_empty() and int(modo.players[0]["stock"]) > 0 and _no_veiculo == null \
-		and (_selecao == null or not _selecao.visible)
-	_botao_amarrar.visible = pode
+	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
+	_botao_amarrar.visible = segurando and _no_t < 0.0 and _no_veiculo == null
+	if _no_t >= 0.0:
+		_no_t += delta
+		if not segurando:
+			_fim_do_no()
+		elif _no_t >= NO_DURACAO:
+			_fim_do_no()
+			if modo.amarrar_na_linha():
+				_tremor = 0.2
+				_mostrar_banner("NÓ DADO! A avoada está na sua linha.")
 
 
 func _amarrar_avoada() -> void:
-	if _ultima_avoada_estilo < 0 or int(modo.players[0]["stock"]) <= 0 or not modo.you_on_hand:
+	if (modo.linha_na_mao as Dictionary).is_empty() or _no_t >= 0.0:
 		return
-	modo.players[0]["stock"] = int(modo.players[0]["stock"]) - 1
-	modo.you_style = _ultima_avoada_estilo
-	_ultima_avoada_estilo = -1
+	_no_t = 0.0
 	_botao_amarrar.visible = false
-	_colocar_no_alto_animado()
-	_avisar("Dando o nó da sua linha no cabresto da avoada…")
+	_avisar("Pegando a lata e dando o nó na linha da avoada…")
+	if _lata == null:
+		_lata = _nova_lata()
+		_camera.add_child(_lata)
+	_lata.visible = _primeira_pessoa
+
+
+func _fim_do_no() -> void:
+	_no_t = -1.0
+	if _lata != null:
+		_lata.visible = false
+
+
+## lata de linha (lata de leite com a linha enrolada, como no bairro)
+func _nova_lata() -> Node3D:
+	var n := Node3D.new()
+	var corpo := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.055
+	c.bottom_radius = 0.055
+	c.height = 0.12
+	corpo.mesh = c
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.78, 0.8, 0.83)
+	m.metallic = 0.8
+	m.roughness = 0.3
+	corpo.material_override = m
+	n.add_child(corpo)
+	var linha := MeshInstance3D.new()
+	var c2 := CylinderMesh.new()
+	c2.top_radius = 0.06
+	c2.bottom_radius = 0.06
+	c2.height = 0.08
+	linha.mesh = c2
+	var m2 := StandardMaterial3D.new()
+	m2.albedo_color = Estilos.LINHAS[modo.you_line]["cor"]
+	linha.material_override = m2
+	n.add_child(linha)
+	n.position = Vector3(-0.16, -0.3, -0.42)
+	n.rotation = Vector3(0.3, 0.0, 0.6)
+	return n
 
 
 ## D-123: rabiola de verdade durante a animação (corrente leve com gravidade,
@@ -1220,7 +1314,8 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 		var rab: Dictionary = g.get("rab", {})
 		if not rab.is_empty() and is_instance_valid(g["v"]):
 			_rabiola_passo(rab, _rabiola_ancora(g["v"], g["def"]), minf(delta, 1.0 / 30.0))
-			_linhas.call("desenhar_rabiola", rab["p"], rab["cores"], Time.get_ticks_msec() / 1000.0)
+			_linhas.call("desenhar_cadeia", rab["p"], Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2)
+			_linhas.call("desenhar_fitinhas", rab["p"], rab["cores"], Time.get_ticks_msec() / 1000.0)
 		# a linha puxando a pipa até a mão enquanto ela chega
 		if int(g["fase"]) == 1 and is_instance_valid(g["v"]):
 			var mao := _guardar_segura(true).origin + Vector3(0.0, -0.15, 0.15)
@@ -1235,7 +1330,8 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 		if float(r.get("parada", 0.0)) < 3.0:
 			r["parada"] = float(r.get("parada", 0.0)) + delta
 			_rabiola_passo(r, _rabiola_ancora(d["v"], d["def"]), minf(delta, 1.0 / 30.0))
-		_linhas.call("desenhar_rabiola", r["p"], r["cores"], 0.0)
+		_linhas.call("desenhar_cadeia", r["p"], Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 1)
+		_linhas.call("desenhar_fitinhas", r["p"], r["cores"], 0.0)
 
 
 ## Onde a pipa da animação está agora (para a câmera, as mãos e o boneco).
@@ -1404,7 +1500,10 @@ func _olhos_largada() -> Transform3D:
 	# da câmera; olhando para baixo, aparecem o tronco, as pernas e os pés
 	if _corpo_em_1p() and _corpos[0].has_method("olho"):
 		var cab: Vector3 = _corpos[0].call("olho")
-		olho2 = Vector3(base.x, cab.y + 0.07, base.z) + Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.18
+		# D-133: olhando para baixo o olho vai mais à frente do peito (antes dava
+		# para ver o lado de dentro da camisa)
+		var baixo2 := clampf((-_olhar_pitch - 15.0) / 50.0, 0.0, 1.0)
+		olho2 = Vector3(base.x, cab.y + 0.07 - 0.05 * baixo2, base.z) + Vector3(-sin(yaw), 0.0, -cos(yaw)) * (0.18 + 0.27 * baixo2)
 	return Transform3D(Basis.looking_at(frente, Vector3.UP), olho2)
 
 
@@ -1420,8 +1519,12 @@ func _olhando_os_pes() -> bool:
 func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	if _maos == null:
 		return
-	var mostrar := _primeira_pessoa and not _no_lobby and (modo.you_on_hand or _lanc_fase > 0 or (eu != null and not eu.cut)) \
-		and not (modo.you_on_hand and _olhando_os_pes())
+	# D-133: com a pipa na mão e nada para fazer, os braços ficam no corpo
+	# (antes as mãos apareciam segurando uma linha que não existia)
+	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
+	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut)
+	var mostrar := _primeira_pessoa and not _no_lobby and ocupado and _no_veiculo == null \
+		and not (modo.you_on_hand and _olhando_os_pes() and not ocupado)
 	_maos.visible = mostrar
 	if not mostrar:
 		return
@@ -1473,6 +1576,11 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			estado = {"modo": "erguer" if f2 == 4 else "andar", "fase": solta, "pipa": perto}
 		else:
 			estado = {"modo": "mao"}
+	elif _no_t >= 0.0:
+		# D-133: o nó na linha da avoada (as mãos dão as voltas)
+		var pn := Vector3(0.04, -0.26, -0.45)
+		estado = {"modo": "amarrar", "fase": clampf(_no_t / NO_DURACAO, 0.0, 1.0), "pipa": pn,
+			"pipa_t": Transform3D(Basis.IDENTITY, pn), "corpo": Basis.IDENTITY, "cabresto": pn}
 	elif modo.you_on_hand or eu == null:
 		estado = {"modo": "mao"}
 	else:
@@ -1618,7 +1726,7 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 		_olhar_yaw -= rel.x * 0.25
 		# D-096: arrastar para cima olha para cima (era invertido)
 		# D-121: dá para olhar para baixo até os pés
-		_olhar_pitch = clampf(_olhar_pitch - rel.y * 0.2, -80.0, 75.0)
+		_olhar_pitch = clampf(_olhar_pitch - rel.y * 0.2, -72.0, 75.0)
 		(_dedos[indice] as Dictionary)["ult"] = posicao
 		return
 	_dy_quadro += relativo.y
@@ -2295,7 +2403,8 @@ func _tratar_acontecimentos() -> void:
 					_salvar_estatisticas()
 			"aparada":
 				if int(e["quem"]) == 0:
-					_mostrar_banner("APAROU! A pipa foi para o estoque.")
+					# D-133: pegar avoada na mão (xepa) não é aparar
+					_mostrar_banner("PEGOU A AVOADA! Foi para o estoque." if bool(e.get("xepa", false)) else "APAROU! A pipa foi para o estoque.")
 					_estatisticas["aparadas"] = int(_estatisticas["aparadas"]) + 1
 					_salvar_estatisticas()
 
@@ -2620,7 +2729,7 @@ func _criar_corpo(i: int) -> void:
 	else:
 		corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
 	# D-122: os pipeiros Rocketbox têm poucas peças: fazem sombra (menos no Leve)
-	if i > 0 and (not corpo.has_method("construir_pessoa") or not Pessoa.disponivel() or _graficos == "leve"):
+	if i > 0 and (not corpo.has_method("construir_pessoa") or not Pessoa.disponivel() or _graficos == "leve" or _celular):
 		# D-083: os bonecos dos bots não fazem sombra (cada um tem ~45 peças
 		# e cada faixa de sombra desenharia todas de novo)
 		for m in corpo.find_children("*", "MeshInstance3D", true, false):

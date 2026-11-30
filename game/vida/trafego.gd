@@ -35,6 +35,8 @@ var jogador_veiculo: Node3D
 
 
 var _mundo: MundoSolido
+var _quadro_anim := 0
+var v_ultima := Vector3.ZERO
 
 
 func montar(qualidade: String, mundo: MundoSolido) -> void:
@@ -43,9 +45,10 @@ func montar(qualidade: String, mundo: MundoSolido) -> void:
 	_caminhos = [_laco(1.0, FAIXA), _laco(-1.0, FAIXA)]
 	_calcadas = [_laco(1.0, CALCADA, 2.5), _laco(1.0, -CALCADA, 2.5)]
 	var leve := qualidade == "leve"
-	var n_carros := 3 if leve else 7
-	var n_motos := 1 if leve else 3
-	var n_bikes := 1 if leve else 3
+	var medio := qualidade == "medio"
+	var n_carros := 3 if leve else (4 if medio else 7)
+	var n_motos := 1 if leve else (2 if medio else 3)
+	var n_bikes := 1 if leve else (2 if medio else 3)
 	var lista: Array = []
 	for i in n_carros:
 		lista.append(Veiculo.CARRO)
@@ -63,8 +66,14 @@ func montar(qualidade: String, mundo: MundoSolido) -> void:
 		var sentido := i % 2
 		var cam: Dictionary = _caminhos[sentido]
 		var vdes := 9.0 if tipo == Veiculo.CARRO else (10.5 if tipo == Veiculo.MOTO else 4.5)
-		veiculos.append({"v": v, "sentido": sentido, "s": float(cam["total"]) * float(i) / lista.size(), "vel": 0.0,
-			"vdes": vdes * _rng.randf_range(0.85, 1.1), "pausa": 0.0})
+		var ent := {"v": v, "sentido": sentido, "s": float(cam["total"]) * float(i) / lista.size(), "vel": 0.0,
+			"vdes": vdes * _rng.randf_range(0.85, 1.1), "pausa": 0.0}
+		# D-133: todo veículo do trânsito tem gente dirigindo/pedalando
+		if Pessoa.disponivel():
+			var mods := _modelos_disponiveis()
+			var todos: Array = (mods["homens"] as Array) + (mods["mulheres"] as Array)
+			ent["piloto"] = _pessoa(String(todos[_rng.randi() % todos.size()]))
+		veiculos.append(ent)
 	# estacionados perto da sua laje (para pegar e sair andando)
 	for e in [[Veiculo.BICICLETA, Vector3(7.6, 0.0, -2.5), 0.0, Color(0.1, 0.55, 0.85)],
 			[Veiculo.MOTO, Vector3(-6.8, 0.0, -2.0), PI, Color(0.75, 0.1, 0.1)],
@@ -76,7 +85,7 @@ func montar(qualidade: String, mundo: MundoSolido) -> void:
 		pv.set("rumo", e[2])
 		pv.rotation.y = e[2]
 		estacionados.append(pv)
-	_pedestres(leve, mundo)
+	_pedestres(leve, mundo, medio)
 
 
 ## caminho fechado em volta do anel, deslocado para a direita do sentido
@@ -174,6 +183,27 @@ func _trafego(dt: float) -> void:
 		e["s"] = fposmod(float(e["s"]) + vel * dt, total)
 		var novo: Array = _no_laco(cam, float(e["s"]))
 		v.call("seguir", novo[0], novo[1], vel, dt)
+		if e.has("piloto"):
+			_pilotar(e["piloto"], v, dt)
+
+
+## D-133: a pessoa sentada no veículo (pés nos pedais/pedaleiras, mãos no
+## guidão). No carro aparece pelo vidro. De longe, não anima.
+func _pilotar(c: Node3D, v: Node3D, dt: float) -> void:
+	var cam_pos := camera.global_position if camera != null else Vector3.ZERO
+	var dist := v.global_position.distance_to(cam_pos)
+	c.visible = dist < 80.0
+	if not c.visible:
+		return
+	var assento: Vector3 = v.call("assento")
+	c.global_position = assento - v.global_basis.y * 0.93
+	c.global_rotation = v.global_rotation
+	if dist > 30.0:
+		_quadro_anim += 1
+		if (_quadro_anim + c.get_instance_id()) % 2 == 0:
+			return
+	c.set("montado_pes", v.call("pes"))
+	c.call("atualizar", v.call("guidao"), assento + (v.call("frente") as Vector3) * 20.0, 0.0, dt)
 
 
 # ---------------- pedestres ----------------
@@ -209,11 +239,11 @@ func _pessoa(nome: String, escala := 1.0) -> Node3D:
 	return p
 
 
-func _pedestres(leve: bool, mundo: MundoSolido) -> void:
+func _pedestres(leve: bool, mundo: MundoSolido, medio := false) -> void:
 	if not Pessoa.disponivel():
 		return
 	var mods := _modelos_disponiveis()
-	var grupos := 4 if leve else 9
+	var grupos := 4 if leve else (6 if medio else 9)
 	for g in grupos:
 		var laco := g % 2
 		var cal: Dictionary = _calcadas[laco]
@@ -248,7 +278,7 @@ func _pedestres(leve: bool, mundo: MundoSolido) -> void:
 				cao.set("mundo", mundo)
 				caes.append({"c": cao})
 	# cachorros soltos, descansando ou farejando na frente de casas
-	for k in (2 if leve else 5):
+	for k in (2 if leve else (3 if medio else 5)):
 		var cao: Node3D = Cachorro.new()
 		add_child(cao)
 		cao.call("construir", (k + 2) % 5, _rng.randf_range(0.7, 1.2))
@@ -359,9 +389,20 @@ func _mover_pessoa(p: Node3D, pos: Vector3, dir: Vector3, vel: float, dt: float,
 		var c := _mundo.empurrar(Vector2(pos.x, pos.z), 0.25, 0.0, 0.1, 1.6)
 		pos = Vector3(c.x, 0.0, c.y)
 	p.position = pos
-	var longe := pos.distance_to(cam_pos) > 75.0
+	var dist := pos.distance_to(cam_pos)
+	var longe := dist > 75.0
 	p.visible = not longe
 	if longe:
+		return
+	# D-133: de longe anima um quadro sim, outro não (ninguém percebe; o celular agradece)
+	if dist > 28.0:
+		_quadro_anim += 1
+		if (_quadro_anim + p.get_instance_id()) % 2 == 0:
+			return
+		v_ultima = (pos - antes) / maxf(dt, 1e-4)
+		dt *= 2.0
+		p.call("andar", v_ultima, dt)
+		p.call("atualizar", p.global_transform * Vector3(0.3, 0.95, -0.1), pos + dir * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt)
 		return
 	var v := (pos - antes) / maxf(dt, 1e-4)
 	p.call("andar", v, dt)

@@ -197,6 +197,7 @@ func update(dt: float) -> void:
 			# Fujão: com a linha laçada (dá para ver), descarrega para escapar.
 			if p["profile"] == "fujao" and _lacado(f):
 				f.input.haul_speed = -2.0
+	_mao_na_linha()   # D-133: a ponta da linha da avoada que você segura
 	world.step(dt)
 	_ver_largada()
 	for e in world.combat.take_events():
@@ -806,10 +807,78 @@ func xepar(mao: Vector3) -> String:
 		if eu != null and not eu.cut and eu.line != null and not you_on_hand:
 			_amarrar(av, tl, perto, eu)
 			return "amarrou"
-		if eu == null and you_on_hand and perto < tl.size() - 2:
-			_pegar_pela_linha(av, tl, perto, mao)
-			return "pegou"
+		if eu == null and you_on_hand and perto < tl.size() - 2 and linha_na_mao.is_empty():
+			_segurar_linha(av, tl, perto, mao)
+			return "segurou"
 	return ""
+
+
+# ---------------- D-133: segurar a linha da avoada e amarrar na sua ----------------
+
+## {"av": Flyer} enquanto você segura a ponta da linha de uma avoada no alto.
+var linha_na_mao := {}
+
+
+## Agarrou a linha da avoada: o pedaço de baixo da mão cai solto, o de cima
+## (até a pipa) fica com a ponta presa na sua mão — ela continua no alto,
+## puxando, até você amarrar na sua linha (ou soltar).
+func _segurar_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> void:
+	world.combat.forget(av)
+	var cima := tl.split(idx) if idx > 0 else tl
+	if idx > 0:
+		world.loose_chains.append(tl)
+	cima.pos[0] = mao
+	cima.prev[0] = mao
+	cima.vel[0] = Vector3.ZERO
+	cima.inv_mass[0] = 0.0
+	av.trailing_line = cima
+	av.caught_by = null
+	av.lost = false
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	linha_na_mao = {"av": av}
+	_messages.append("Segurou a linha da avoada! Amarre na sua linha para ela ser sua.")
+
+
+## A ponta segue a mão (chamado a cada passo).
+func _mao_na_linha() -> void:
+	if linha_na_mao.is_empty():
+		return
+	var av: Flyer = linha_na_mao["av"]
+	if not world.flyers.has(av) or av.trailing_line == null or av.captured:
+		linha_na_mao = {}
+		return
+	var mao: Vector3 = (players[0]["base"] as Vector3) + Vector3(0.0, 1.15, -0.3)
+	var tl := av.trailing_line
+	tl.prev[0] = tl.pos[0]
+	tl.pos[0] = mao
+	tl.inv_mass[0] = 0.0
+
+
+## Soltar a linha (sem amarrar): a avoada volta a voar solta.
+func soltar_linha() -> void:
+	if linha_na_mao.is_empty():
+		return
+	var av: Flyer = linha_na_mao["av"]
+	if av.trailing_line != null:
+		av.trailing_line.inv_mass[0] = 1.0 / av.trailing_line.mass_per_particle
+	linha_na_mao = {}
+
+
+## Depois do nó: a linha da avoada passa a ser a da sua carretilha (com os
+## atributos da linha equipada) e a pipa vira a sua.
+func amarrar_na_linha() -> bool:
+	if linha_na_mao.is_empty() or not you_on_hand or you() != null:
+		return false
+	var av: Flyer = linha_na_mao["av"]
+	linha_na_mao = {}
+	if not world.flyers.has(av) or av.trailing_line == null:
+		return false
+	_pegar_pela_linha(av, av.trailing_line, 0, (players[0]["base"] as Vector3) + Vector3(0.0, 1.15, 0.0))
+	apply_line(av, you_line, you_style)
+	_messages.append("Nó dado! A avoada agora está na sua linha.")
+	return true
 
 
 func _xepa(av: Flyer) -> void:
@@ -818,7 +887,7 @@ func _xepa(av: Flyer) -> void:
 	players[0]["catches"] = int(players[0]["catches"]) + 1
 	players[0]["stock"] = int(players[0]["stock"]) + 1
 	screen_events.append({"type": "aparada", "quem": 0, "xepa": true})
-	guardar.append([av, false, false])
+	guardar.append([av, false, false, true])
 	for r in _remocoes.duplicate():
 		if r[0] == av:
 			_remocoes.erase(r)
@@ -865,4 +934,3 @@ func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> 
 	players[0]["respawn"] = -1.0
 	players[0]["chao"] = 0.0
 	you_on_hand = false
-	_messages.append("Pegou a avoada pela linha! Agora ela é sua.")

@@ -57,6 +57,7 @@ static var _muretas_com_vao: Array = []
 static var canteiros: Array = []   ## [centro, tamanho] das muretas com a passagem da escada
 ## D-100: qualidade dos gráficos ("ultra", "alto", "leve"), definida pela partida.
 static var qualidade := "ultra"
+static var celular := false   ## D-133: menos árvores extras no celular
 ## Árvores de verdade (Poly Haven, CC0) em cartões: [nome, altura, largura,
 ## escala no jogo]. Altura e largura vêm do relatório do converter.py.
 const CARTOES := [["island_tree_01", 5.03, 4.82, 1.9], ["tree_small_02", 4.56, 4.29, 2.1], ["jacaranda_tree", 19.47, 24.42, 0.45]]
@@ -436,6 +437,8 @@ static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	var quero := 14 if qualidade == "leve" else (26 if qualidade == "alto" else 40)
+	if celular:
+		quero = mini(quero, 20)
 	var feitas := 0
 	for tent in 500:
 		if feitas >= quero:

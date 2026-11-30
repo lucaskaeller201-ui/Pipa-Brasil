@@ -477,24 +477,33 @@ func test_equipamento_salvo_e_migracao() -> void:
 	raiz.queue_free()
 
 
-## D-131: pegou uma avoada → "amarrar na minha linha": usa uma do estoque,
-## faz a animação do nó (largada) e ela vira a sua pipa. Sem estoque, nada.
+## D-133: segurando a linha de uma avoada no alto aparece AMARRAR NA MINHA
+## LINHA; o nó leva uns segundos (animação) e no fim ela é a sua pipa.
 func test_amarrar_avoada_na_sua_linha() -> void:
 	var cena: PackedScene = load("res://scenes/main/main.tscn")
 	var raiz := cena.instantiate()
 	tree.root.add_child(raiz)
 	raiz.call("_jogar")
 	var modo: FreeMode = raiz.get("modo")
-	modo.players[0]["stock"] = 0
-	raiz.set("_ultima_avoada_estilo", 5)
-	raiz.set("_ultima_avoada_t", 0.0)
 	raiz.call("_process", 1.0 / 60.0)
-	assert_false((raiz.get("_botao_amarrar") as Button).visible, "sem pipa no estoque, não aparece")
-	modo.players[0]["stock"] = 1
+	assert_false((raiz.get("_botao_amarrar") as Button).visible, "sem linha na mão, não aparece")
+	# um bot perde a pipa e a ponta da linha dela passa pela sua mão
+	var av: Flyer = modo.players[1]["flyer"]
+	av.cut_line(1)
+	av.tag = -1
+	modo.players[1]["flyer"] = null
+	modo.players[1]["respawn"] = 99.0
+	var mao: Vector3 = av.trailing_line.pos[0]
+	modo.players[0]["base"] = mao - Vector3(0.0, 1.15, 0.0)
+	assert_eq(modo.xepar(mao), "segurou")
 	raiz.call("_process", 1.0 / 60.0)
-	assert_true((raiz.get("_botao_amarrar") as Button).visible, "aparece depois de pegar a avoada")
+	assert_true((raiz.get("_botao_amarrar") as Button).visible, "segurando a linha: aparece")
 	raiz.call("_amarrar_avoada")
-	assert_eq(int(raiz.get("_lanc_fase")), 1, "começa a dar o nó (animação de amarrar)")
-	assert_eq(int(modo.players[0]["stock"]), 0, "usou a do estoque")
-	assert_eq(modo.you_style, 5, "a pipa é a avoada")
+	var t := 0.0
+	while t < 4.0 and modo.you() == null:
+		raiz.call("_process", 1.0 / 30.0)
+		t += 1.0 / 30.0
+	print("      [nó] amarrou em %.1f s" % t)
+	assert_true(t > 2.0, "teve a animação do nó")
+	assert_true(modo.you() == av, "a avoada é a sua pipa, na sua linha")
 	raiz.queue_free()

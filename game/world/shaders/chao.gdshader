@@ -63,6 +63,10 @@ vec3 na_rua(vec4 r, vec2 p, bool ao_longo_x) {
 	return vec3(asf ? 1.0 : 2.0, eixo, meio);
 }
 
+float prioridade(float t) {
+	return t == 1.0 ? 2.0 : (t == 2.0 ? 1.0 : 0.0);
+}
+
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -75,13 +79,15 @@ void fragment() {
 	terra = mix(terra, vec3(0.22, 0.34, 0.14), smoothstep(0.55, 0.72, ruido(p * 0.045 + vec2(7.0, 3.0))) * 0.85);
 	vec3 cor = terra;
 	float rug = 0.95;
+	// D-133: no cruzamento o asfalto ganha da calçada (antes a calçada de uma
+	// rua atravessava a outra rua num quadrado)
 	vec3 r = na_rua(rua_x1, p, true);
 	vec3 r2 = na_rua(rua_x2, p, true);
-	if (r2.x > r.x) { r = r2; }
+	if (prioridade(r2.x) > prioridade(r.x)) { r = r2; }
 	vec3 r3 = na_rua(rua_z1, p, false);
-	if (r3.x > r.x) { r = r3; }
+	if (prioridade(r3.x) > prioridade(r.x)) { r = r3; }
 	vec3 r4 = na_rua(rua_z2, p, false);
-	if (r4.x > r.x) { r = r4; }
+	if (prioridade(r4.x) > prioridade(r.x)) { r = r4; }
 	if (praia > 0.5 && p.y < calcadao_z) {
 		if (p.y > areia_z) {
 			// calçadão de pedra portuguesa: as ondas pretas e brancas

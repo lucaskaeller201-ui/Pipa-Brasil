@@ -43,7 +43,9 @@ const ESTILOS := [
 		"cores": [VERDE, PRETO, BRANCO, VERDE], "fitas": [VERDE, PRETO], "velocidade": 28, "forca": 35, "rabiola": 0},
 	{"nome": "Jangada", "m": [60, 56, 56, 30, 0, 30], "padrao": "raios",
 		"cores": [Color(1.0, 0.7, 0.85), VERDE, ROSA, Color(1.0, 0.7, 0.85)], "fitas": [Color(1.0, 0.7, 0.85), VERDE], "velocidade": 41, "forca": 143, "rabiola": 0},
-	{"nome": "Sputnik", "m": [60, 58, 52, 20, 25, 15], "padrao": "gt",
+	# D-134: Sputnik de verdade: flechinha (bico comprido, ombros largos, ponta
+	# embaixo), sem rabiola, com duas abas triangulares dos lados que balançam
+	{"nome": "Sputnik", "m": [58, 60, 26, 24, 16, 18], "padrao": "gt", "abas": [0.9, 0.38],
 		"cores": [VERMELHO, AMARELO, Color(1.0, 0.5, 0.08), VERMELHO], "fitas": [VERMELHO, AMARELO], "velocidade": 57, "forca": 120, "rabiola": 0},
 	{"nome": "Tukkal", "m": [60, 64, 40, 22, 18, 20], "padrao": "listras_v",
 		"cores": [Color(0.08, 0.15, 0.55), BRANCO, PRETO, Color(0.08, 0.15, 0.55)], "fitas": [Color(0.08, 0.15, 0.55), BRANCO], "velocidade": 57, "forca": 153, "rabiola": 0},
@@ -73,7 +75,9 @@ const ESTILOS := [
 		"cores": [AMARELO, Color(0.08, 0.15, 0.55), AMARELO, AMARELO], "fitas": [AMARELO, Color(0.08, 0.15, 0.55)], "velocidade": 47, "forca": 133, "rabiola": 0},
 	{"nome": "Baruel", "m": [60, 56, 56, 12, 30, 18], "padrao": "borda",
 		"cores": [AMARELO, Color(0.85, 0.7, 0.05), AMARELO, BRANCO], "fitas": [AMARELO, PRETO], "velocidade": 50, "forca": 133, "rabiola": 10},
-	{"nome": "Caixão", "m": [60, 58, 50, 12, 22, 26], "padrao": "metades",
+	# D-134: Caixão: parecido com o Sputnik (abas dos lados), mas comprido,
+	# bico curto e o corpo descendo quase reto até a base larga
+	{"nome": "Caixão", "m": [82, 52, 40, 12, 48, 22], "padrao": "metades", "abas": [0.75, 0.42],
 		"cores": [PRETO, Color(0.3, 0.3, 0.32), PRETO, BRANCO], "fitas": [PRETO, Color(0.3, 0.3, 0.32)], "velocidade": 38, "forca": 97, "rabiola": 0},
 	{"nome": "Latão 70", "m": [70, 58, 58, 15.8, 39.7, 14.5], "padrao": "grade_larga",
 		"cores": [PRETO, BRANCO, PRETO, BRANCO], "fitas": [PRETO, BRANCO], "velocidade": 50, "forca": 153, "rabiola": 2},
@@ -117,6 +121,19 @@ const ESTILOS := [
 		"cores": [AZUL, AMARELO, VERMELHO, AZUL], "fitas": [AZUL, AMARELO], "velocidade": 44, "forca": 60, "rabiola": 0},
 	{"nome": "Raia Folhão", "m": [60, 58, 58, 28, 0, 32], "padrao": "olho",
 		"cores": [Color(0.9, 0.05, 0.85), PRETO, Color(0.9, 0.05, 0.85), Color(0.9, 0.05, 0.85)], "fitas": [Color(0.9, 0.05, 0.85), PRETO], "velocidade": 60, "forca": 120, "rabiola": 0},
+	# D-134: mais pipas brasileiras (desenhos nossos, inspirados nos tipos)
+	{"nome": "Capucheta", "m": [38, 38, 38, 19, 0, 19], "padrao": "metades",
+		"cores": [AMARELO, AZUL, AMARELO, BRANCO], "fitas": [AMARELO, AZUL], "velocidade": 60, "forca": 52, "rabiola": 5},
+	{"nome": "Cafifa", "m": [62, 52, 52, 30, 0, 32], "padrao": "estrela",
+		"cores": [Color(0.1, 0.55, 0.35), AMARELO, BRANCO, Color(0.1, 0.55, 0.35)], "fitas": [VERDE, AMARELO], "velocidade": 55, "forca": 94, "rabiola": 6},
+	{"nome": "Papagaio", "m": [70, 60, 60, 26, 18, 26], "padrao": "borda",
+		"cores": [AZUL, BRANCO, VERMELHO, AZUL], "fitas": [AZUL, BRANCO], "velocidade": 50, "forca": 120, "rabiola": 8},
+	{"nome": "Pipa Quadrada", "m": [62, 62, 62, 31, 0, 31], "padrao": "raios",
+		"cores": [LILAS, ROXO, BRANCO, LILAS], "fitas": [LILAS, ROXO], "velocidade": 45, "forca": 133, "rabiola": 10},
+	{"nome": "Morcegão", "m": [56, 70, 36, 18, 14, 24], "padrao": "olho", "abas": [0.7, 0.3],
+		"cores": [PRETO, Color(0.35, 0.05, 0.08), BRANCO, PRETO], "fitas": [PRETO, VERMELHO], "velocidade": 57, "forca": 138, "rabiola": 0},
+	{"nome": "Arraia Pintada", "m": [64, 54, 54, 27, 0, 37], "padrao": "listras_v",
+		"cores": [Color(1.0, 0.5, 0.1), BRANCO, PRETO, Color(1.0, 0.5, 0.1)], "fitas": [Color(1.0, 0.5, 0.1), BRANCO], "velocidade": 55, "forca": 81, "rabiola": 6},
 ]
 
 
