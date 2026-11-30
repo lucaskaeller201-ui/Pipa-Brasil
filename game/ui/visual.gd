@@ -159,6 +159,12 @@ static func icone(c: CanvasItem, nome: String, p: Vector2, r: float, cor := BRAN
 			for k in 3:
 				var h := r * (0.6 + 0.45 * k)
 				c.draw_rect(Rect2(p + Vector2(-r * 0.8 + k * r * 0.58, r * 0.75 - h), Vector2(r * 0.42, h)), Color(0.45, 0.75, 1.0))
+		"som":
+			# D-145: alto-falante com as ondinhas
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.8, -r * 0.3), p + Vector2(-r * 0.35, -r * 0.3), p + Vector2(r * 0.15, -r * 0.75),
+				p + Vector2(r * 0.15, r * 0.75), p + Vector2(-r * 0.35, r * 0.3), p + Vector2(-r * 0.8, r * 0.3)]), cor)
+			for k in 2:
+				c.draw_arc(p + Vector2(r * 0.15, 0.0), r * (0.45 + 0.35 * k), -0.8, 0.8, 12, Color(0.45, 0.75, 1.0), r * 0.13, true)
 		"lab":
 			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.2, -r * 0.8), p + Vector2(r * 0.2, -r * 0.8), p + Vector2(r * 0.2, -r * 0.2),
 				p + Vector2(r * 0.7, r * 0.75), p + Vector2(-r * 0.7, r * 0.75), p + Vector2(-r * 0.2, -r * 0.2)]), cor)

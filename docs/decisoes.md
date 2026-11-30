@@ -33,6 +33,15 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-145 — Sons do jogo (2026-11-30)
+
+- Todos os efeitos são feitos por síntese no próprio projeto (`tools/sons/gerar_sons.py`, numpy): domínio público, sem gravação de terceiros. Interface (toque, confirmar, voltar, jogar, abrir ajustes, chave), vento em laço com rajadas, rajada passando, folhas, quatro pássaros (bem-te-vi, sabiá, pardal, rolinha), passos (concreto, grama, telha), pulo e queda, motor de carro e de moto, catraca da bicicleta, porta do carro, ronco do papel da pipa no vento, zunido da linha esticada, linha correndo nos dedos ao puxar, lata girando ao mandar linha, desbicada, pipa pegando a rajada, estalo da linha, corte, lata no chão e papel da pipa.
+- Vozes das conversas na rua: Piper (MIT) com a voz pt_BR "faber" (gravações CC0 da NabuCasa), gerada no CI (`.github/workflows/vozes.yml`) a partir de `tools/sons/vozes/conversas.json` (12 conversas do dia a dia escritas para o jogo). Cada pessoa da conversa ganha um tom e um ritmo de voz.
+- Rodinhas de conversa: duas pessoas paradas na calçada, uma de frente para a outra; quem tem a palavra gesticula (mãos na frente do peito, no ritmo da fala) e a voz sai dela; quem ouve fica com as mãos baixas. Só se ouve chegando perto (até ~11 m); longe, a conversa segue sem tocar.
+- Onde cada som entra (`game/audio/sons.gd` + `_audio` no livre.gd, só tocando, sem mexer na física): o vento acompanha a velocidade do vento e a altura; as folhas, a distância da árvore mais perto; a sua pipa: ronco pelo vento relativo e pela distância, zunido pela tensão, linha nos dedos pela velocidade de puxar, lata pela de mandar; rajada chegando na pipa (vento sobe de repente) toca a rajada e a pipa pegando o vento (mais forte puxando e com a linha esticada); desbicada quando a pipa gira rápido no puxão; estalo quando a tensão sobe de repente; corte quando qualquer pipa por perto é cortada. Veículos até 40 m com motor/catraca no tom da velocidade. Botões da interface ganham som sozinhos.
+- Ajuste "Som" no início: Alto, Médio, Baixo, Desligado (salvo nas preferências).
+- Rabiola: a volta de cima passa por cima do bico (abraça a ponta da vareta).
+
 ### D-144 — Casas de modelo sem rua invisível nem flutuando, relógio no pulso do personagem, ponta da rabiola (2026-11-30)
 
 - Medido nos arquivos dos modelos: a casa_favela_2 vem com rua e terreno (37 × 32 m) e as casas_antigas_2 com a rua e as calçadas. Essas peças ficavam por cima do chão do bairro (a "rua" onde não dava para subir), entravam na conta do centro (a casa ia parar longe da caixa de colisão) e a colisão era uma caixa só do tamanho de tudo (parede invisível nos vãos). Agora: as peças de chão dos modelos ficam escondidas (lista medida, `CHAO_DOS_MODELOS`), o tamanho e o centro vêm do desenho que sobra, o pé da casa vai no chão do bairro, a colisão é uma caixa por parte da casa e nenhuma casa passa da borda do bairro.

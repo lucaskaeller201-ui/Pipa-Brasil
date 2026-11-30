@@ -144,6 +144,7 @@ func _process(delta: float) -> void:
 	var cam_pos := camera.global_position if camera != null else Vector3.ZERO
 	_trafego(delta)
 	_andar_pedestres(delta, cam_pos)
+	_conversar(delta, cam_pos)
 	for c in caes:
 		var d: Dictionary = c
 		(d["c"] as Node3D).call("passo", delta, cam_pos)
@@ -440,6 +441,30 @@ func _pedestres(leve: bool, mundo: MundoSolido, medio := false) -> void:
 				cao.set("dono", adulto)
 				cao.set("mundo", mundo)
 				caes.append({"c": cao})
+	# D-145: rodinhas de conversa: duas pessoas paradas na calçada, uma de
+	# frente para a outra, conversando (as falas só se ouvem chegando perto)
+	_conversas_idx = _ler_conversas()
+	for k in (3 if leve else (4 if medio else 6)):
+		var cal3: Dictionary = _calcadas[k % 2]
+		var lp: Array = _no_laco(cal3, float(cal3["total"]) * (k + 0.61) / 6.3)
+		var centro: Vector3 = lp[0]
+		var ang3 := float(lp[1]) if lp.size() > 1 else 0.0
+		var dir3 := Vector3(-sin(ang3), 0.0, -cos(ang3))
+		var gente: Array = []
+		for j in 2:
+			var lista3: Array = mods["mulheres"] if ((k + j) % 2 == 0 and not (mods["mulheres"] as Array).is_empty()) else mods["homens"]
+			var pe := _pessoa(String(lista3[_rng.randi() % lista3.size()]))
+			pe.position = centro + dir3 * (0.5 if j == 0 else -0.5)
+			pe.set("conversando", 1.0)
+			gente.append(pe)
+		var voz := AudioStreamPlayer3D.new()
+		voz.unit_size = 2.2
+		voz.max_distance = 11.0
+		voz.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		voz.volume_db = -2.0
+		voz.bus = "Master"
+		add_child(voz)
+		rodinhas.append({"gente": gente, "centro": centro, "conv": _rng.randi() % maxi(1, _conversas_idx.size()), "fala": -1, "espera": _rng.randf_range(0.5, 4.0), "voz": voz})
 	# cachorros soltos, descansando ou farejando na frente de casas
 	for k in (2 if leve else (3 if medio else 5)):
 		var cao: Node3D = Cachorro.new()
@@ -451,6 +476,73 @@ func _pedestres(leve: bool, mundo: MundoSolido, medio := false) -> void:
 		cao.set("mundo", mundo)
 		cao.position = pos[0]
 		caes.append({"c": cao})
+
+
+# ---------------- D-145: conversas na rua ----------------
+var rodinhas: Array = []
+var _conversas_idx: Array = []
+const VOZES := "res://assets/sons/vozes/"
+
+
+func _ler_conversas() -> Array:
+	if not FileAccess.file_exists(VOZES + "conversas.json"):
+		return []
+	var txt := FileAccess.get_file_as_string(VOZES + "conversas.json")
+	var dados: Variant = JSON.parse_string(txt)
+	return dados if dados is Array else []
+
+
+## Cada rodinha: quem tem a palavra gesticula e a fala sai da boca dela; entre
+## uma fala e outra, uma pausinha; no fim da conversa, um tempo calados e
+## começam outra. Longe da câmera não toca nada (e só mexe de vez em quando).
+func _conversar(dt: float, cam_pos: Vector3) -> void:
+	for r in rodinhas:
+		var gente: Array = r["gente"]
+		var centro: Vector3 = r["centro"]
+		var dist := centro.distance_to(cam_pos)
+		var a: Node3D = gente[0]
+		var b: Node3D = gente[1]
+		if dist < 45.0:
+			var cada := 1 if dist < 20.0 else 3
+			if (Engine.get_process_frames() + a.get_instance_id()) % cada == 0:
+				for j in 2:
+					var eu: Node3D = gente[j]
+					var outro: Node3D = gente[1 - j]
+					eu.call("andar", Vector3.ZERO, dt * cada)
+					eu.call("atualizar", eu.global_transform * Vector3(0.2, 0.9, -0.1), outro.global_position + Vector3(0.0, 1.55, 0.0), 0.0, dt * cada)
+		var voz: AudioStreamPlayer3D = r["voz"]
+		if _conversas_idx.is_empty():
+			continue
+		var conv: Array = _conversas_idx[int(r["conv"]) % _conversas_idx.size()]
+		if voz.playing:
+			continue
+		# acabou a fala (ou ainda não começou)
+		var i := int(r["fala"])
+		if i >= 0:
+			(gente[int(conv[i]["quem"])] as Node3D).set("falando", 0.0)
+		r["espera"] = float(r["espera"]) - dt
+		if float(r["espera"]) > 0.0:
+			continue
+		i += 1
+		if i >= conv.size():
+			r["fala"] = -1
+			r["conv"] = _rng.randi() % _conversas_idx.size()
+			r["espera"] = _rng.randf_range(4.0, 9.0)
+			continue
+		r["fala"] = i
+		r["espera"] = _rng.randf_range(0.25, 0.7)
+		var quem: Node3D = gente[int(conv[i]["quem"])]
+		quem.set("falando", 1.0)
+		if dist > 14.0:
+			# longe: ninguém ouve; a conversa segue no tempo dela, sem tocar
+			r["espera"] = float(conv[i]["dur"]) + 0.5
+			continue
+		var st: AudioStream = load(VOZES + String(conv[i]["arquivo"]))
+		if st == null:
+			continue
+		voz.stream = st
+		voz.global_position = quem.global_position + Vector3(0.0, 1.6, 0.0)
+		voz.play()
 
 
 func _carrinho() -> Node3D:

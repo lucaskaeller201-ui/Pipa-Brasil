@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.43.0 — 2026-11-30
+
+- Sons: interface, vento, rajadas, folhas, pássaros, passos, veículos, pipa (ronco, linha esticada, puxando, mandando, desbicada, rajada, corte), lata e papel.
+- Conversas em português nas rodinhas da calçada, com gestos, ouvidas só de perto.
+- Ajuste de volume do som no início.
+
 ## 0.42.2 — 2026-11-30
 
 - Casas de modelo sem rua invisível e sem flutuar; colisão por parte da casa.

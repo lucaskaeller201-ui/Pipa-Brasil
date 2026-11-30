@@ -22,6 +22,7 @@ const Trafego := preload("res://game/vida/trafego.gd")
 const Natureza := preload("res://game/vida/natureza.gd")
 const Folhas := preload("res://game/vida/folhas.gd")
 const Veiculo := preload("res://game/vida/veiculo.gd")
+const Sons := preload("res://game/audio/sons.gd")
 const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
@@ -156,7 +157,14 @@ var _rotulo_mao: Label
 var _estatisticas := {"cortes": 0, "aparadas": 0, "perdidas": 0, "melhor_sequencia": 0}
 
 
+var _sons: Node   ## D-145: sons do jogo
+
+
 func _ready() -> void:
+	_sons = Sons.new()
+	_sons.name = "Sons"
+	add_child(_sons)
+	get_tree().node_added.connect(_botao_com_som)
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--auto":
 			_automatico = true
@@ -401,6 +409,186 @@ func _nao_atravessa_veiculo() -> void:
 		_andador.pos = p
 
 
+# ---------------- D-145: sons ----------------
+
+## Todo botão da interface que aparecer ganha um toque suave (jogar, ajustes,
+## voltar e chaves têm o seu); os de segurar (dirigir, pular) não.
+func _botao_com_som(n: Node) -> void:
+	if not (n is BaseButton) or n.has_meta("som"):
+		return
+	n.set_meta("som", true)
+	(n as BaseButton).pressed.connect(_som_do_botao.bind(n))
+
+
+func _som_do_botao(b: Node) -> void:
+	if _sons == null:
+		return
+	var nome := String(b.name).to_lower()
+	var texto := ""
+	if b is Button:
+		texto = (b as Button).text.to_lower()
+	if nome.begins_with("dirigir") or nome.contains("pular") or texto.contains("pular"):
+		return
+	if nome == "jogar" or texto.contains("jogar"):
+		_sons.call("tocar", "ui_jogar", 0.9)
+	elif nome.contains("voltar") or nome.contains("fechar") or texto.contains("voltar") or texto == "x" or texto == "✕":
+		_sons.call("tocar", "ui_voltar", 0.8)
+	elif b is CheckButton or b is CheckBox or (b as BaseButton).toggle_mode:
+		_sons.call("tocar", "ui_alternar", 0.8)
+	elif b.get("icone") == "engrenagem" or nome.contains("ajuste") or nome.contains("config"):
+		_sons.call("tocar", "ui_abrir", 0.9)
+	else:
+		_sons.call("tocar", "ui_toque", 0.8)
+
+
+var _som_passo_m := 0.0
+var _som_no_ar := false
+var _som_vel_y := 0.0
+var _som_vento_liso := -1.0
+var _som_rajada_espera := 0.0
+var _som_desbica_espera := 0.0
+var _som_estalo_espera := 0.0
+var _som_tensao_antes := 0.0
+var _som_passaro_t := 3.0
+var _som_cortadas := {}
+var _som_veiculo_antes: Node3D = null
+
+
+func _audio(delta: float) -> void:
+	if _sons == null or modo == null or _camera == null:
+		return
+	_sons.volume_geral = NIVEIS_SOM[_nivel_som]
+	var cam := _camera.global_position
+	var agora := modo.world.time
+	var ativo := not _no_lobby and not get_tree().paused
+	# vento: mais forte no alto e com a rajada
+	var vento_aqui: float = modo.world.wind.sample(cam + Vector3(0.0, 2.0, 0.0), agora).length()
+	var no_alto := clampf((cam.y - 2.0) / 10.0, 0.0, 1.0)
+	_sons.call("laco", "vento", "vento_loop", (0.12 + 0.05 * vento_aqui + 0.12 * no_alto) * (1.0 if ativo else 0.35), 0.85 + 0.03 * vento_aqui, 2.0, delta)
+	# folhas: perto de árvore, balançando com o vento
+	var perto_arvore := 99.0
+	for b in Bairro.obstaculos.bolas:
+		var c: Vector3 = b[0]
+		var d := Vector2(c.x - cam.x, c.z - cam.z).length() - float(b[1])
+		if d < perto_arvore:
+			perto_arvore = d
+	_sons.call("laco", "folhas", "folhas_loop", clampf(1.0 - perto_arvore / 14.0, 0.0, 1.0) * (0.6 + 0.12 * vento_aqui) * (1.0 if ativo else 0.0), 1.0, 2.0, delta)
+	if not ativo:
+		for k in ["ronco", "zunido", "puxando", "lata"]:
+			_sons.call("laco", k, "pipa_ronco_loop", 0.0, 1.0, 8.0, delta)
+		return
+	# pássaros cantando de vez em quando, num poleiro ou árvore por perto
+	_som_passaro_t -= delta
+	if _som_passaro_t <= 0.0:
+		_som_passaro_t = randf_range(3.0, 9.0)
+		var onde := cam + Vector3(randf_range(-18.0, 18.0), randf_range(3.0, 8.0), randf_range(-18.0, 18.0))
+		_sons.call("tocar_em", "passaro_%d" % (randi() % 4 + 1), onde, 0.5, randf_range(0.93, 1.08), 45.0)
+	# passos (concreto, grama, telha), pulo e queda
+	if _andador != null and _no_veiculo == null:
+		var h := Vector2(_andador.vel.x, _andador.vel.z).length()
+		if _andador.no_chao and h > 0.4:
+			_som_passo_m += h * delta
+			var passo := 1.05 if h > 3.5 else 0.72
+			if _som_passo_m >= passo:
+				_som_passo_m = 0.0
+				var tipo := "grama"
+				var p := _andador.pos
+				if p.y > 0.4:
+					tipo = "concreto"
+					var m := Bairro.solidos
+					if m != null:
+						for i in m.perto(p.x, p.z, 1.0):
+							var sd: Dictionary = m.solidos[i]
+							var mn: Vector3 = sd["mn"]
+							var mx: Vector3 = sd["mx"]
+							if p.x >= mn.x and p.x <= mx.x and p.z >= mn.z and p.z <= mx.z and absf(mx.y - p.y) < 0.6 and int(sd["tipo"]) == MundoSolido.TELHADO:
+								tipo = "telha"
+				elif Bairro._na_rua(p.x, p.z, 1.0, 1.0):
+					tipo = "concreto"
+				var n := 3 if tipo == "telha" else 4
+				_sons.call("tocar", "passo_%s_%d" % [tipo, randi() % n + 1], (0.55 if h > 3.5 else 0.38), randf_range(0.92, 1.08))
+		if not _andador.no_chao and not _som_no_ar and _andador.vel.y > 2.0:
+			_sons.call("tocar", "pulo", 0.5)
+		if _andador.no_chao and _som_no_ar and _som_vel_y < -3.0:
+			_sons.call("tocar", "aterrissar", clampf(-_som_vel_y / 8.0, 0.3, 0.8))
+		_som_no_ar = not _andador.no_chao
+		_som_vel_y = _andador.vel.y
+	# veículos: motor (carro, moto) ou catraca (bicicleta), o seu mais alto
+	if _som_veiculo_antes != _no_veiculo:
+		if (_no_veiculo != null and String(_no_veiculo.get("tipo")) == "carro") or (_som_veiculo_antes != null and is_instance_valid(_som_veiculo_antes) and String(_som_veiculo_antes.get("tipo")) == "carro"):
+			_sons.call("tocar", "porta_carro", 0.7)
+		_som_veiculo_antes = _no_veiculo
+	if _trafego != null and is_instance_valid(_trafego):
+		for vv in _trafego.call("todos_veiculos"):
+			var v: Node3D = vv
+			var dist := v.global_position.distance_to(cam)
+			var tipo_v := String(v.get("tipo"))
+			var vel_v := float(v.get("v"))
+			var meu := v == _no_veiculo
+			var vol := 0.0
+			if dist < 40.0 and v.visible:
+				vol = 1.0 if meu else 0.7
+			if tipo_v == "bicicleta":
+				_sons.call("laco_3d", v, "bicicleta_loop", v, vol * clampf(absf(vel_v) / 4.0, 0.0, 1.0) * 0.6, 0.8 + absf(vel_v) * 0.06, 20.0, delta)
+			else:
+				var base := 0.6 if tipo_v == "carro" else 0.75
+				var tom := base + absf(vel_v) * (0.05 if tipo_v == "carro" else 0.07)
+				_sons.call("laco_3d", v, "motor_carro_loop" if tipo_v == "carro" else "motor_moto_loop", v, vol * (0.45 + 0.04 * absf(vel_v)), tom, 45.0, delta)
+	# a sua pipa: ronco do papel no vento, zunido da linha esticada, linha nos
+	# dedos ao puxar, a lata girando ao mandar; desbicada, rajada e estalo
+	var eu: Flyer = modo.you()
+	_som_rajada_espera -= delta
+	_som_desbica_espera -= delta
+	_som_estalo_espera -= delta
+	if eu != null and not eu.cut:
+		var kp := eu.kite.position
+		var vento_pipa: Vector3 = modo.world.wind.sample(kp, agora)
+		var ar := (vento_pipa - eu.kite.velocity).length()
+		var dist_p := kp.distance_to(cam)
+		var perto := clampf(1.0 - dist_p / 140.0, 0.15, 1.0)
+		var puxa := maxf(eu.input.haul_speed, 0.0)
+		var manda := maxf(-eu.input.haul_speed, 0.0)
+		var tensao := clampf(eu.tension / 45.0, 0.0, 1.5)
+		_sons.call("laco", "ronco", "pipa_ronco_loop", clampf((ar - 4.0) / 12.0, 0.0, 1.0) * 0.55 * perto, 0.75 + ar * 0.03, 6.0, delta)
+		_sons.call("laco", "zunido", "linha_zunido_loop", clampf(tensao, 0.0, 1.0) * clampf(vento_pipa.length() / 9.0, 0.2, 1.0) * 0.22, 0.7 + 0.45 * sqrt(tensao), 4.0, delta)
+		_sons.call("laco", "puxando", "linha_puxando_loop", clampf(puxa / 5.0, 0.0, 1.0) * (0.35 + 0.4 * clampf(tensao, 0.0, 1.0)), 0.85 + puxa * 0.06, 12.0, delta)
+		_sons.call("laco", "lata", "lata_girando_loop", clampf(manda / 3.0, 0.0, 1.0) * 0.5, 0.8 + manda * 0.12, 12.0, delta)
+		# rajada chegando na pipa
+		var vp := vento_pipa.length()
+		if _som_vento_liso < 0.0:
+			_som_vento_liso = vp
+		_som_vento_liso = lerpf(_som_vento_liso, vp, 1.0 - exp(-0.8 * delta))
+		if vp - _som_vento_liso > 1.6 and _som_rajada_espera <= 0.0:
+			_som_rajada_espera = 4.0
+			_sons.call("tocar", "rajada", 0.45)
+			_sons.call("tocar", "pipa_rajada", clampf(0.35 + tensao * 0.4 + puxa * 0.08, 0.3, 0.95), randf_range(0.95, 1.08))
+		# desbicada: a pipa gira rápido (puxão)
+		if eu.kite.angular_velocity.length() > 6.5 and _som_desbica_espera <= 0.0 and puxa > 0.5:
+			_som_desbica_espera = 0.7
+			_sons.call("tocar", "desbicar", 0.35 + 0.4 * perto, randf_range(0.92, 1.1))
+		# a linha estica de repente (rajada pegando ou puxão forte)
+		var dt_tensao := (eu.tension - _som_tensao_antes) / maxf(delta, 1e-3)
+		if dt_tensao > 120.0 and _som_estalo_espera <= 0.0:
+			_som_estalo_espera = 1.5
+			_sons.call("tocar", "linha_estalo", 0.4, randf_range(0.9, 1.15))
+		_som_tensao_antes = eu.tension
+	else:
+		for k in ["ronco", "zunido", "puxando", "lata"]:
+			_sons.call("laco", k, "pipa_ronco_loop", 0.0, 1.0, 8.0, delta)
+	# corte de linha (de qualquer pipa por perto, mais alto se for a sua)
+	for fl in modo.world.flyers:
+		var f: Flyer = fl
+		if f.cut and not _som_cortadas.has(f):
+			_som_cortadas[f] = true
+			var dc := f.kite.position.distance_to(cam)
+			if dc < 160.0:
+				_sons.call("tocar", "linha_corte", clampf(1.0 - dc / 160.0, 0.15, 0.8) * (1.4 if f.tag == 0 else 1.0))
+	if _som_cortadas.size() > 64:
+		for k in _som_cortadas.keys():
+			if not modo.world.flyers.has(k):
+				_som_cortadas.erase(k)
+
+
 ## D-137: objetos pequenos do cenário somem de longe (onde nem se vê) e não
 ## fazem sombra; os médios somem bem longe. Menos desenhos por quadro: o
 ## celular esquenta menos e o jogo fica mais liso.
@@ -521,6 +709,9 @@ func _carregar_preferencias() -> void:
 			_mapa = String(dados["mapa"])
 		if Ambiente.HORAS.has(String((dados as Dictionary).get("hora", ""))):
 			_hora = String(dados["hora"])
+		var ns: Variant = (dados as Dictionary).get("som", null)
+		if (ns is float or ns is int) and int(ns) >= 0 and int(ns) < NIVEIS_SOM.size():
+			_nivel_som = int(ns)
 		if GRAFICOS.has(String((dados as Dictionary).get("graficos", ""))):
 			_graficos = String(dados["graficos"])
 		# D-130: pipa e linha equipadas (arquivos antigos não têm: fica o padrão;
@@ -536,7 +727,7 @@ func _carregar_preferencias() -> void:
 func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos,
+		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -668,6 +859,9 @@ func _process(delta: float) -> void:
 	# D-103: custo de desenho (chamadas, triângulos, objetos) para comparar
 	# versões nas capturas do CI (o FPS de lá não vale: não tem placa de vídeo)
 	_quadros_medidos += 1
+	var t_som := Time.get_ticks_usec()
+	_audio(delta)
+	_medir_tempo("som", t_som)
 	if _folhas != null and is_instance_valid(_folhas):
 		var linhas: Array = []
 		for fl in modo.world.flyers:
@@ -702,7 +896,7 @@ func _process(delta: float) -> void:
 			if no != null and is_instance_valid(no):
 				_tempos[String(no.name).to_lower()] = int(no.get("custo_us"))
 				no.set("custo_us", 0)
-		for k in ["linhas", "bonecos", "vistas", "câmera", "textos", "tela", "folhas", "trafego", "natureza"]:
+		for k in ["linhas", "bonecos", "vistas", "câmera", "textos", "tela", "folhas", "som", "trafego", "natureza"]:
 			det += " · %s %.1f" % [k, int(_tempos.get(k, 0)) / q / 1000.0]
 		_versao.text += "\n" + det
 		_tempos.clear()
@@ -1319,6 +1513,7 @@ func _guardar_passo(delta: float) -> void:
 			v.global_transform = Transform3D(o.basis.orthonormalized().slerp(segura.basis, k), pos)
 			if t >= dur:
 				g["fase"] = 2
+				if _sons != null: _sons.call("tocar", "papel_pipa", 0.6)   # D-145: a pipa chega na mão
 				g["t"] = 0.0
 				if bool(g["sua"]):
 					_avisar("Desamarrando a linha do cabresto…")
@@ -1334,6 +1529,8 @@ func _guardar_passo(delta: float) -> void:
 				# D-140: antes de guardar, enrola a rabiola na pipa
 				g["fase"] = 5
 				g["t"] = 0.0
+				if _sons != null:
+					_sons.call("tocar", "papel_pipa", 0.45, 1.15)
 				_avisar("Enrolando a rabiola na pipa…")
 			elif t >= GUARDAR_TIRAR:
 				g["t"] = 0.0
@@ -1430,6 +1627,8 @@ func _atualizar_amarrar(delta: float) -> void:
 	_botao_amarrar.visible = segurando and _no_t < 0.0 and _no_veiculo == null
 	if _no_t >= 0.0:
 		_no_t += delta
+		if _no_t >= 0.8 and _no_t - delta < 0.8 and _sons != null:
+			_sons.call("tocar_em", "lata_chao", _lata_chao(), 0.8, 1.0, 15.0)   # D-145: a lata no chão
 		_mexer_lata()
 		if not segurando:
 			_fim_do_no()
@@ -3780,6 +3979,9 @@ func _criar_lobby(raiz: Control) -> void:
 	_botao_graficos = BotaoCapsula.new("seletor", "graficos", "Gráficos")
 	_botao_graficos.pressed.connect(_trocar_graficos)
 	linha.add_child(_botao_graficos)
+	_botao_som = BotaoCapsula.new("seletor", "som", "Som")
+	_botao_som.pressed.connect(_trocar_som)
+	linha.add_child(_botao_som)
 	var recorde: Button = BotaoCapsula.new("recorde", "trofeu", "Meu recorde", "%d cortes" % int(_estatisticas["cortes"]))
 	recorde.name = "Recorde"
 	recorde.position = Vector2(56.0, 480.0)
@@ -3811,7 +4013,23 @@ func _criar_lobby(raiz: Control) -> void:
 	_lobby.visible = _no_lobby
 
 
+var _botao_som: Button
+const NIVEIS_SOM := [1.0, 0.6, 0.3, 0.0]
+const NOMES_SOM := ["Alto", "Médio", "Baixo", "Desligado"]
+var _nivel_som := 0
+
+
+func _trocar_som() -> void:
+	_nivel_som = (_nivel_som + 1) % NIVEIS_SOM.size()
+	if _sons != null:
+		_sons.volume_geral = NIVEIS_SOM[_nivel_som]
+	_salvar_preferencias()
+	_atualizar_lobby()
+
+
 func _atualizar_lobby() -> void:
+	if _botao_som != null:
+		_botao_som.set("valor", NOMES_SOM[_nivel_som])
 	_botao_mapa.set("valor", String(Bairro.NOMES_MAPAS[_mapa]))
 	_botao_hora.set("valor", String(Ambiente.HORAS[_hora]["nome"]))
 	_botao_graficos.set("valor", String(NOMES_GRAFICOS[_graficos]).get_slice(" ", 0))

@@ -204,6 +204,11 @@ var _vel_andar := Vector3.ZERO
 var _fase := 0.0
 var _anda := 0.0              ## 0 parado .. 1 andando (suave)
 var sem_linha := false
+## D-145: conversando na rua: 0 = não; > 0 = parado conversando. `falando`
+## (0..1) = está com a palavra (gesticula com as mãos; ouvindo, mexe pouco).
+var conversando := 0.0
+var falando := 0.0
+var _fala_s := 0.0
 var chao_em: Callable
 
 
@@ -385,6 +390,16 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		var parado := mao
 		mao = global_transform * Vector3(0.22, lerpf(0.92, 1.05, corr), bal * -1.0)
 		mao = parado.lerp(mao, _anda)
+	# D-145: conversando: quem fala gesticula (mãos na frente do peito, abrindo,
+	# apontando, mexendo no ritmo da fala); quem ouve fica com as mãos baixas e
+	# às vezes cruza na frente
+	_fala_s = lerpf(_fala_s, falando, 1.0 - exp(-4.0 * delta))
+	if conversando > 0.0:
+		var g1 := sin(_t * 3.1) * 0.5 + sin(_t * 5.3 + 1.0) * 0.5
+		var g2 := sin(_t * 2.6 + 2.0) * 0.5 + sin(_t * 4.4) * 0.5
+		var falando_d := global_transform * Vector3(0.22 + 0.06 * g1, 1.1 + 0.1 * g2, -0.3 - 0.08 * absf(g1))
+		var ouvindo_d := global_transform * Vector3(0.2, 0.9 + 0.02 * sin(_t * 0.8), -0.08)
+		mao = ouvindo_d.lerp(falando_d, _fala_s)
 	if _ossos["ombro_d"] >= 0:
 		falta = _ik(_ossos["ombro_d"], _ossos["cot_d"], _ossos["mao_d"], inv * mao, inv * polo_d)
 	_inclinar = clampf(_inclinar + (0.06 if falta > 0.0 else -0.03) * clampf(absf(falta) * 40.0, 0.05, 1.0), 0.0, 0.5)
@@ -396,6 +411,12 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		var corr2 := clampf((_vel_andar.length() - 1.9) / 3.3, 0.0, 1.0)
 		var bal2 := sin(_fase) * lerpf(0.18, 0.35, corr2)
 		barriga = barriga.lerp(global_transform * Vector3(-0.22, lerpf(0.92, 1.05, corr2), -bal2), _anda)
+	if conversando > 0.0:
+		var h1 := sin(_t * 2.8 + 0.7) * 0.5 + sin(_t * 4.9 + 2.2) * 0.5
+		var h2 := sin(_t * 3.4 + 1.5) * 0.5 + sin(_t * 1.9) * 0.5
+		var falando_e := global_transform * Vector3(-0.22 - 0.06 * h1, 1.05 + 0.09 * h2, -0.28 - 0.07 * absf(h2))
+		var ouvindo_e := global_transform * Vector3(-0.2, 0.9 + 0.02 * sin(_t * 0.9 + 1.0), -0.08)
+		barriga = ouvindo_e.lerp(falando_e, _fala_s * 0.8)
 	var polo_e := global_transform * Vector3(-0.6, 0.7, 0.1)
 	if _ossos["ombro_e"] >= 0:
 		_ik(_ossos["ombro_e"], _ossos["cot_e"], _ossos["mao_e"], inv * barriga, inv * polo_e)
