@@ -93,6 +93,9 @@ def render(caminho, frente=Vector((0, -1, 0)), tam=(512, 768), transparente=Fals
 def personagem(nome):
 	limpar()
 	pasta = os.path.join(T, "rocketbox/Assets/Avatars/Adults", nome)
+	if "/" in nome:   # D-126: caminho completo (mulheres e crianças)
+		pasta = os.path.join(T, "rocketbox", nome)
+		nome = os.path.basename(nome)
 	fbx = os.path.join(pasta, "Export", nome + ".fbx")
 	tex = os.path.join(pasta, "Textures")
 	bpy.ops.import_scene.fbx(filepath=fbx, use_image_search=False, automatic_bone_orientation=False)
@@ -521,7 +524,8 @@ if os.path.exists(os.path.join(T, "sketchfab_creditos.md")):
 	os.makedirs(os.path.join(SAIDA, "sketchfab"), exist_ok=True)
 	shutil.copy(os.path.join(T, "sketchfab_creditos.md"), os.path.join(SAIDA, "sketchfab", "CREDITOS.md"))
 
-for etapa, args in [(personagem, n) for n in ["Male_Adult_01", "Male_Adult_17", "Male_Adult_04", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11", "Male_Adult_20"]] + \
+PEDESTRES = json.load(open(os.path.join(T, "pedestres.json"))) if os.path.exists(os.path.join(T, "pedestres.json")) else []
+for etapa, args in [(personagem, n) for n in ["Male_Adult_01", "Male_Adult_17", "Male_Adult_04", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11", "Male_Adult_20"] + PEDESTRES] + \
 		[(arvore, n) for n in ["island_tree_01", "tree_small_02", "jacaranda_tree"]] + \
 		[(arvore_perto, n) for n in ["island_tree_01", "tree_small_02"]] + [(coqueiros, None), (texturas_arm, None)]:
 	try:

@@ -381,7 +381,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			var ao: Flyer = players[alvo]["flyer"]
 			if ao != null:
 				# pega a mesma altura do alvo (mais ou menos)
-				bot.line_target = clampf(ao.line_length() + _rng.randf_range(-6.0, 8.0), 20.0, 90.0)
+				bot.line_target = clampf(ao.line_length() + _rng.randf_range(-6.0, 8.0), 60.0 if perfil == "alto" else 20.0, 90.0)
 	p["alvo"] = alvo
 
 
@@ -598,6 +598,8 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	d.spin_give_rate_deg *= clampf(v, 0.7, 1.4)
 	d.nose_drag_rate /= clampf(v, 0.6, 1.4)
 	var r := clampf(float(e.get("rabiola", 5)), 1.5, 8.0)
+	if float(e.get("rabiola", 5)) <= 0.0:
+		r = 2.5   # D-125: estabilizador invisível um pouco maior (não aparece nem enrosca)
 	d.tail_length = r
 	d.tail_mass = 0.0015 * r
 	d.tail_segments = clampi(roundi(r * 4.0), 8, 28)

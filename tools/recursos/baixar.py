@@ -36,6 +36,20 @@ for p in PERSONAGENS:
 	pasta = os.path.join(rb, "Assets/Avatars/Adults", p)
 	print(p, sorted(os.listdir(pasta)), sorted(os.listdir(os.path.join(pasta, "Textures"))))
 
+# --- D-126: pedestres variados (mulheres e crianças do Rocketbox, MIT) ---
+# a lista de pastas vem do próprio repositório (sem adivinhar nomes)
+def pastas(rel):
+	r = subprocess.run(["git", "-C", rb, "ls-tree", "-d", "--name-only", "HEAD", rel + "/"], capture_output=True, text=True)
+	return [l.strip() for l in r.stdout.splitlines() if l.strip()]
+adultos = pastas("Assets/Avatars/Adults")
+mulheres = [a for a in adultos if os.path.basename(a).startswith("Female_Adult")]
+criancas = pastas("Assets/Avatars/Children")
+escolhidos = mulheres[:5:1] + criancas[:4]
+print("pedestres escolhidos:", escolhidos)
+if escolhidos:
+	subprocess.run(["git", "-C", rb, "sparse-checkout", "add"] + escolhidos, check=True)
+json.dump(escolhidos, open(os.path.join(T, "pedestres.json"), "w"))
+
 # --- Poly Haven ---
 for nome in ARVORES:
 	arq = json.load(urllib.request.urlopen(urllib.request.Request("https://api.polyhaven.com/files/" + nome, headers=UA), timeout=60))

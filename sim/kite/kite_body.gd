@@ -398,7 +398,7 @@ func integrate(h: float) -> void:
 			# Mandando linha a pipa gira no plano dela, sem capotar: a rabiola
 			# segura a face virada para o vento (sem "furacão").
 			var fora := angular_velocity - nn * angular_velocity.dot(nn)
-			angular_velocity -= fora * (1.0 - exp(-12.0 * h))
+			angular_velocity -= fora * (1.0 - exp(-(30.0 if d.tail_hidden else 12.0) * h))
 		if segura:
 			# Tenteio de verdade (D-042): girando, um lado da pipa murcha (ela
 			# inclina para o lado da curva) e o vento a leva para a frente, para
