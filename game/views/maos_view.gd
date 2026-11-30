@@ -530,10 +530,11 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				var balanco := sin(_fase_passo * TAU) * vel
 				var passo := absf(sin(_fase_passo * TAU)) * vel
 				var pulo := 0.04 if bool(estado.get("no_ar", false)) else 0.0
+				# D-144: um pouco mais altas, para o pulso (e o relógio) aparecer
 				alvo["d"] = Transform3D(_rot(30.0 - 20.0 * balanco, 12.0, -18.0),
-					Vector3(0.2, -0.27 + respira - 0.012 * passo + pulo, -0.4 - 0.07 * balanco))
+					Vector3(0.2, -0.235 + respira - 0.012 * passo + pulo, -0.43 - 0.07 * balanco))
 				alvo["e"] = Transform3D(_rot(30.0 + 20.0 * balanco, -12.0, 18.0),
-					Vector3(-0.2, -0.28 + respira - 0.012 * passo + pulo, -0.4 + 0.07 * balanco))
+					Vector3(-0.2, -0.245 + respira - 0.012 * passo + pulo, -0.43 + 0.07 * balanco))
 				poses["d"] = {"default_pose": 0.55, "grip": 0.45}
 				poses["e"] = {"default_pose": 0.55, "grip": 0.45}
 			_:

@@ -33,6 +33,12 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-144 — Casas de modelo sem rua invisível nem flutuando, relógio no pulso do personagem, ponta da rabiola (2026-11-30)
+
+- Medido nos arquivos dos modelos: a casa_favela_2 vem com rua e terreno (37 × 32 m) e as casas_antigas_2 com a rua e as calçadas. Essas peças ficavam por cima do chão do bairro (a "rua" onde não dava para subir), entravam na conta do centro (a casa ia parar longe da caixa de colisão) e a colisão era uma caixa só do tamanho de tudo (parede invisível nos vãos). Agora: as peças de chão dos modelos ficam escondidas (lista medida, `CHAO_DOS_MODELOS`), o tamanho e o centro vêm do desenho que sobra, o pé da casa vai no chão do bairro, a colisão é uma caixa por parte da casa e nenhuma casa passa da borda do bairro.
+- O relógio de prata não aparecia porque foi posto nas mãos antigas, que ficam escondidas (as mãos que aparecem são as do personagem). Agora ele segue o pulso esquerdo do personagem (osso da mão e do antebraço), com a caixa para as costas da mão; as mãos soltas ficam um pouco mais altas para o pulso aparecer. Conferido numa captura feita na sessão (Godot com renderização por software).
+- Rabiola enrolada: a volta de cima é no bico da vareta (antes ficava abaixo da ponta). Conferido na captura.
+
 ### D-143 — Rivais mais leves, rabiola enrolada na vareta do meio, nó com a cabeça acompanhando (2026-11-30)
 
 - O vídeo do Lucas (19 bots, iPhone) mostrou 11–15 fps com a física em 14–20 ms por passo (2 passos por quadro). Medido no computador, o peso não é a quantidade de pontos da linha (cada pipa tem só uns 10) e sim o trabalho por pipa a cada subpasso: pilotagem, aerodinâmica, 5 passadas na linha (D-086) e o contato.

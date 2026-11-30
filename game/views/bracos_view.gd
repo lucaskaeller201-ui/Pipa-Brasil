@@ -93,6 +93,40 @@ func usar_personagem(i: int) -> void:
 			mi.set_surface_override_material(s, sm)
 			_mats_vm.append(sm)
 	_preparar_maos()
+	# D-144: o relógio de prata vai no pulso esquerdo do personagem (antes ele
+	# foi posto nas mãos antigas, que ficam escondidas: por isso não aparecia)
+	if _pulso == null:
+		_pulso = Node3D.new()
+		_pulso.name = "PulsoEsquerdo"
+		add_child(_pulso)
+		_relogio(_pulso, Vector3.ZERO, Basis.IDENTITY)
+
+
+var _pulso: Node3D   ## D-144: segue o pulso esquerdo (o relógio é filho dele)
+
+
+## D-144: põe o relógio no pulso esquerdo: eixo Y do antebraço (do pulso para
+## o cotovelo), a caixa (-Z) para as costas da mão.
+func _seguir_pulso() -> void:
+	if _pulso == null or _eb == null:
+		return
+	var m := int(_ob.get("mao_l", -1))
+	var c := int(_ob.get("cot_l", -1))
+	if m < 0 or c < 0 or not _quadro_mao.has("l"):
+		_pulso.visible = false
+		return
+	var para_mim := global_transform.affine_inverse() * _eb.global_transform
+	var gm := _glob(m)
+	var mao := para_mim * gm.origin
+	var cot := para_mim * _glob(c).origin
+	var y := (cot - mao).normalized()
+	var palma: Vector3 = (para_mim.basis * gm.basis.orthonormalized() * (_quadro_mao["l"][1] as Vector3)).normalized()
+	var z := (palma - y * palma.dot(y)).normalized()   # -Z: costas da mão
+	var x := y.cross(z).normalized()
+	# o antebraço do personagem é mais grosso que o das mãos antigas: o
+	# relógio fica 30% maior (a pulseira por fora do braço)
+	_pulso.transform = Transform3D(Basis(x, y, z).scaled(Vector3.ONE * 1.12), mao - y * 0.06)   # a pulseira logo atrás da mão
+	_pulso.visible = true
 
 
 func _invisivel() -> StandardMaterial3D:
@@ -299,6 +333,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				var ang := dobra * (0.4 if i == 0 else 1.0)
 				for b in d[0][i]:
 					_eb.set_bone_pose_rotation(b, _rep[b] * Quaternion(d[1], float(d[2]) * ang))
+	_seguir_pulso()
 	_desenhar_linha()
 
 

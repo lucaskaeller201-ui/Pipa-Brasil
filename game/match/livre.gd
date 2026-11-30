@@ -1645,8 +1645,9 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 func _volta_local(rab: Dictionary, i: int, n: int) -> Vector3:
 	var topo: Vector3 = rab.get("topo", rab["sup"])
 	var base: Vector3 = rab.get("base", rab["inf"])
-	var cima := Vector3(0.0, topo.y - 0.015, 0.0)
-	var baixo := Vector3(0.0, base.y + 0.015, 0.0)
+	# D-144: a volta de cima é na ponta da vareta (no bico), não no cabresto
+	var cima := Vector3(0.0, topo.y - 0.004, 0.0)
+	var baixo := Vector3(0.0, base.y + 0.004, 0.0)
 	var comp := float(rab["seg"]) * float(n - 1)
 	var idas := clampf(round(comp / maxf(0.2, cima.distance_to(baixo) + 0.06)), 2.0, 16.0)
 	var u := float(i) / maxf(1.0, float(n - 1)) * idas
@@ -1660,7 +1661,7 @@ func _volta_local(rab: Dictionary, i: int, n: int) -> Vector3:
 	if f > 1.0 - VOLTA:
 		var a := (f - (1.0 - VOLTA)) / VOLTA * TAU
 		var sinal := 1.0 if para == cima else -1.0
-		return para + lado + Vector3(0.0, 0.012 * sin(a) * sinal, -0.012 * cos(a))
+		return para + lado + Vector3(0.0, 0.018 * sin(a) * sinal, -0.014 * cos(a))
 	return de.lerp(para, f / (1.0 - VOLTA)) + lado + Vector3(0.0, 0.0, -0.012)
 
 

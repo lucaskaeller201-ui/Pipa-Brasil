@@ -950,8 +950,15 @@ static func _casa_real(pai: Node3D, base: Vector3, andares: int, rng: RandomNumb
 		if not ResourceLoader.exists(arq):
 			return false
 		_cenas_casas[nome] = load(arq)
-	var m: Array = _medidas_casas[nome]
-	var tam := Vector3(float(m[0]), float(m[1]), float(m[2]))
+	# D-144: as medidas saem do próprio desenho (sem o chão e a rua que vêm
+	# junto em alguns modelos: eram a "rua" que não dava para subir e
+	# empurravam a casa para longe da caixa de colisão)
+	var casa := (_cenas_casas[nome] as PackedScene).instantiate() as Node3D
+	var partes := _partes_da_casa(casa, nome)
+	var vis: AABB = partes["caixa"]
+	# alguns modelos foram feitos numa encosta (a casa fica abaixo do zero do
+	# modelo): o pé da casa vai no chão do bairro, sem ficar enterrada nem no ar
+	var tam := Vector3(vis.size.x, maxf(vis.size.y, 0.5), vis.size.z)
 	# escala: a casa fica com a altura de andares × 3 m (as fileiras de casas
 	# antigas ficam do tamanho delas: 2 andares)
 	var pisos := minf(float(andares), float(escolha[1]))
@@ -961,25 +968,75 @@ static func _casa_real(pai: Node3D, base: Vector3, andares: int, rng: RandomNumb
 	var t := tam * esc
 	if int(round(giro / (PI * 0.5))) % 2 == 1:
 		t = Vector3(t.z, t.y, t.x)
-	# não pode pegar rua nem laje de pipeiro (as fileiras são grandes)
+	# não pode pegar rua nem laje de pipeiro (as fileiras são grandes), nem
+	# passar da borda do bairro (lá fora o chão acaba e a casa ficava no ar)
 	if _na_rua(base.x, base.z, t.x, t.z) or not _lote_livre(base.x, base.z, t.x, t.z, 1.0):
+		casa.free()
+		return false
+	if base.x - t.x * 0.5 < -104.0 or base.x + t.x * 0.5 > 112.0 or base.z - t.z * 0.5 < -122.0 or base.z + t.z * 0.5 > 72.0:
+		casa.free()
 		return false
 	for l in LAJES:
 		var lv: Vector3 = l
 		if absf(base.x - lv.x) < t.x * 0.5 + 6.0 and absf(base.z - lv.z) < t.z * 0.5 + 6.0:
+			casa.free()
 			return false
-	var casa := (_cenas_casas[nome] as PackedScene).instantiate() as Node3D
-	# D-137: o desenho da casa fica centrado na caixa de colisão (antes a
-	# casa podia ficar deslocada: parede invisível de um lado e casa na rua)
-	var meio := _meio_do_desenho(casa)
+	var meio := vis.get_center()
 	var bas := Basis(Vector3.UP, giro).scaled(Vector3.ONE * esc)
-	casa.transform = Transform3D(bas, base - bas * Vector3(meio.x, 0.0, meio.z))
+	casa.transform = Transform3D(bas, base - bas * Vector3(meio.x, vis.position.y, meio.z))
 	pai.add_child(casa)
 	for mi in casa.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	# física: uma caixa no tamanho da casa (girada de 90° troca largura e fundo)
-	obstaculos.add_caixa(base + Vector3(0.0, t.y * 0.5, 0.0), t + Vector3(0.2, 0.0, 0.2), 0.55)
+	# física: uma caixa para cada parte de verdade da casa (antes era uma caixa
+	# do tamanho de tudo, e os vãos e a calçada do modelo viravam parede)
+	var feitas := 0
+	for bb in partes["partes"]:
+		var w: AABB = casa.transform * (bb as AABB)
+		var fundo := maxf(w.position.y, base.y)
+		var topo := w.end.y
+		if topo < base.y + 0.4 or maxf(w.size.x, w.size.z) < 0.8:
+			continue
+		obstaculos.add_caixa(Vector3(w.get_center().x, (fundo + topo) * 0.5, w.get_center().z), Vector3(w.size.x, topo - fundo, w.size.z), 0.55)
+		feitas += 1
+	if feitas == 0:
+		obstaculos.add_caixa(base + Vector3(0.0, t.y * 0.5, 0.0), t + Vector3(0.2, 0.0, 0.2), 0.55)
 	return true
+
+
+## D-144: separa o que é casa do que é chão/rua no modelo: peça baixinha e
+## larga perto do chão (rua, calçada, terreno) fica escondida. Devolve a caixa
+## de tudo que sobra e a caixa de cada parte (no espaço do modelo).
+## Peças de chão/rua que vêm nos modelos (medido nos arquivos: a rua e o
+## terreno da casa_favela_2, a rua e as calçadas das casas_antigas_2).
+const CHAO_DOS_MODELOS := {"casa_favela_2": ["Cubo"], "casas_antigas_2": ["Object_2", "Object_3", "Object_5", "Object_6", "Object_7"]}
+
+
+static func _partes_da_casa(casa: Node3D, nome := "") -> Dictionary:
+	var caixa := AABB()
+	var primeiro := true
+	var partes: Array = []
+	for mi in casa.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var tr := Transform3D.IDENTITY
+		var n: Node = m
+		while n != null and n != casa:
+			if n is Node3D:
+				tr = (n as Node3D).transform * tr
+			n = n.get_parent()
+		var bb := tr * m.mesh.get_aabb()
+		var eh_chao := false
+		for pre in CHAO_DOS_MODELOS.get(nome, []):
+			if String(m.name) == String(pre) or (String(pre) == "Cubo" and String(m.name).begins_with("Cubo")):
+				eh_chao = true
+		if eh_chao:
+			m.visible = false   # chão/rua/calçada do modelo: o bairro já tem
+			continue
+		caixa = bb if primeiro else caixa.merge(bb)
+		primeiro = false
+		partes.append(bb)
+	return {"caixa": caixa, "partes": partes}
 
 
 ## D-111: árvores de perto de verdade (Poly Haven, CC0): tronco reduzido +

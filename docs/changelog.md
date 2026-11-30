@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.42.2 — 2026-11-30
+
+- Casas de modelo sem rua invisível e sem flutuar; colisão por parte da casa.
+- Relógio de prata no pulso esquerdo (agora aparece).
+- Rabiola enrolada até o bico de cima da vareta.
+
 ## 0.42.1 — 2026-11-30
 
 - Rivais mais leves (linha com menos pontos e menos passadas; a sua pipa não muda).
