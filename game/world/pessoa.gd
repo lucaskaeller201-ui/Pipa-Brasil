@@ -211,7 +211,15 @@ func andar(vel: Vector3, delta: float) -> void:
 	_fase = fmod(_fase + v * delta / meia * PI, TAU)
 
 
+## D-121: primeira pessoa olhando os pés: a cabeça (e o boné) somem, para o
+## olho não ficar dentro dela.
+var sem_cabeca := false
+
+
 func _pernas() -> void:
+	var cab := int(_ossos.get("cabeca", -1))
+	if cab >= 0:
+		_esq.set_bone_pose_scale(cab, Vector3.ONE * (0.001 if sem_cabeca else 1.0))
 	if _ossos.get("coxa_d", -1) < 0 or _ossos.get("coxa_e", -1) < 0:
 		return
 	var inv := _esq.global_transform.affine_inverse()

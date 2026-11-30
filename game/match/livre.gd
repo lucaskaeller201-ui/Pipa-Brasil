@@ -826,6 +826,8 @@ var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro 
 
 
 func _posicionar_camera(imediato: bool) -> void:
+	if not _corpos.is_empty():
+		_corpos[0].set("sem_cabeca", false)   # (só a primeira pessoa olhando os pés esconde)
 	if _no_lobby:
 		# Página inicial: a câmera passeia devagar em volta das lajes.
 		# D-095: atrás do pipeiro, na laje, olhando o morro (e o Cristo), com
@@ -848,6 +850,7 @@ func _posicionar_camera(imediato: bool) -> void:
 		# (amarrando), anda até a beira (com o balanço do passo) e ergue.
 		# D-121: olhando para baixo aparece o próprio corpo (pernas e pés)
 		_corpos[0].visible = _olhando_os_pes()
+		_corpos[0].set("sem_cabeca", _olhando_os_pes())
 		var olhos_q := _olhos_largada()
 		if imediato:
 			_camera.global_transform = olhos_q
@@ -862,7 +865,10 @@ func _posicionar_camera(imediato: bool) -> void:
 		# dedo gira); dá para ver as pipas no céu, as lajes e o morro.
 		_corpos[0].visible = true
 		var yaw := deg_to_rad(_olhar_yaw)
-		var pit := deg_to_rad(_olhar_pitch)
+		# D-121: andando, a câmera abaixa o olhar para o corpo inteiro aparecer
+		var andando := _andador != null and _andador.rapidez() > 0.3
+		_foco_andar = move_toward(_foco_andar, 1.0 if andando else 0.0, (0.05 if andando else 0.012))
+		var pit := deg_to_rad(lerpf(_olhar_pitch, minf(_olhar_pitch, -8.0), smoothstep(0.0, 1.0, _foco_andar)))
 		var frente := Vector3(-sin(yaw) * cos(pit), sin(pit), -cos(yaw) * cos(pit))
 		var ombro := base + Vector3(0.0, 1.6, 0.0)
 		var plano := Vector3(-sin(yaw), 0.0, -cos(yaw))
@@ -950,7 +956,7 @@ func _olhos_largada() -> Transform3D:
 	# D-121: olhando para baixo, o olho vai um pouco para a frente do rosto
 	# (como quem inclina a cabeça): vê as pernas e os pés, não a cabeça por dentro
 	var baixo := clampf((-_olhar_pitch - 20.0) / 40.0, 0.0, 1.0)
-	olho2 += Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.2 * baixo
+	olho2 += Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.32 * baixo + Vector3(0.0, -0.06 * baixo, 0.0)
 	return Transform3D(Basis.looking_at(frente, Vector3.UP), olho2)
 
 
