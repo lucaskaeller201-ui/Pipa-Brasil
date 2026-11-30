@@ -187,14 +187,14 @@ func test_sobe_nas_lajes_e_telhados_das_casas_pela_escada() -> void:
 	var falhas: Array = []
 	for d in escadas:
 		var e: Dictionary = d
-		var xm := (float(e["x0"]) + float(e["x1"])) * 0.5
-		var a := Andador.new(m, Vector3(xm, 0.0, float(e["zp"]) - 0.6))
-		var dentro := _andar(a, Vector2(0.0, 1.0), float(e["h"]) * 1.5 / 1.9 + 3.0)
-		dentro += _andar(a, Vector2(-1.0, 0.0), 2.0)
+		var a := Andador.new(m, e["pe"])
+		var dentro := _andar(a, e["subir"], float(e["h"]) * 1.6 / 1.9 + 3.0)
+		dentro += _andar(a, e["entrar"], 2.0)
 		var h: float = e["h"]
-		if dentro == 0 and a.pos.y >= h - 0.05 and a.pos.x < float(e["x0"]) - 0.2:
+		var entrou: bool = (a.pos.x < float(e["borda"]) - 0.2) if int(e["eixo"]) == 2 else (a.pos.z < float(e["borda"]) - 0.2)
+		if dentro == 0 and a.pos.y >= h - 0.05 and entrou:
 			subiu += 1
 		else:
-			falhas.append("%s h=%.1f dentro=%d" % [a.pos, h, dentro])
+			falhas.append("%s h=%.1f eixo=%d dentro=%d" % [a.pos, h, int(e["eixo"]), dentro])
 	print("      [escadas das casas] subiu em %d de %d %s" % [subiu, escadas.size(), str(falhas.slice(0, 3))])
 	assert_eq(subiu, escadas.size(), "subiu em todas")
