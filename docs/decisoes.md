@@ -33,6 +33,36 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-136 — Árvores com volume, balanço e folhas que caem (2026-11-30)
+
+- Árvore de foto sem a malha do tronco ganha tronco de verdade (casca); dentro da copa entram bolas de folhagem 3D (3 no computador, 1 no celular), então de cima ou de perto a árvore não parece papel.
+- A copa balança mais (galho) e as folhas tremem por cima.
+- Quando a linha de uma pipa raspa na copa (as "bolas" de obstáculo que já seguravam a linha), caem 2 a 4 folhas que giram, balançam no ar e ficam 25 s no chão ou no telhado (`game/vida/folhas.gd`, um MultiMesh só). Só visual: a física da linha não mudou. Teste: `test_linha_na_copa_solta_folhas_que_caem`.
+
+### D-135 — Noite com postes acesos (2026-11-30)
+
+- Nova hora "Noite" (botão da hora no início): lua azulada fraca, céu escuro, brilho (glow) ligado.
+- Postes com luminária acesa nas calçadas de todas as ruas, alternando os lados e sem poste no meio do cruzamento. Postes, luminárias e poças de luz no chão são três desenhos só; a poça é somada à cor do chão (barata). No computador, as 10 luzes mais perto da sua laje iluminam de verdade; no celular, só as poças (para não esquentar).
+- Teste: `test_noite_tem_postes_acesos`. Captura nova "noite".
+
+### D-134 — Sputnik e Caixão com abas, mais pipas brasileiras (2026-11-30)
+
+- Sputnik: flechinha (bico comprido, ombros largos, ponta embaixo), sem rabiola, com duas abas triangulares presas nas pontas da vareta de cima que balançam com o vento (mais rápido quanto mais a pipa anda). Caixão: o mesmo jeito, mas comprido e com o corpo descendo quase reto.
+- As abas são desenho; o que segura a pipa na física continua sendo o estabilizador escondido das pipas sem rabiola (D-125), sem mexer na física.
+- Seis pipas novas: Capucheta, Cafifa, Papagaio, Pipa Quadrada, Morcegão (com abas) e Arraia Pintada (desenhos nossos).
+
+### D-133 — Rodada de correções do teste do Lucas (2026-11-30)
+
+- Pegar avoada da rua: aviso "PEGOU A AVOADA!" (não "aparou"). O botão Amarrar não aparece mais depois de pegar a avoada; só quando você segura a linha de uma avoada ainda no ar. Ao amarrar, o pipeiro pega a lata, e em 2,6 s dá o nó na linha da avoada (aviso "NÓ DADO!").
+- Mãos: sem pipa no alto e sem fazer nada, os braços ficam soltos (não aparece mais a mão segurando linha).
+- Pulo mais alto (6,9 m/s, ~2,4 m de pulo) para subir na mureta e passar por cima.
+- Primeira pessoa olhando para baixo: o olho vai para a frente do peito conforme inclina, e o limite é 72° — não se vê mais o lado de dentro da camisa.
+- Rabiola volta a ser de fitinhas.
+- Bicicletas e motos do trânsito com piloto. Moto e bicicleta novas, mais esportivas (pneu com cravos, aro, raios, disco de freio, tanque, carenagem, banco, escapamento; quadro, coroa e corrente na bicicleta), cada uma num desenho só.
+- Carros: modelos esportivos do Kenney Car Kit (CC0), baixados pelo CI; vidro transparente; na primeira pessoa, painel, colunas e volante com as mãos. Botões na tela para acelerar, frear e virar.
+- Cruzamentos: o asfalto ganha da calçada (antes a calçada de uma rua atravessava a outra num quadrado).
+- Celular mais leve: bots sem sombra, menos trânsito e natureza, no máximo 20 árvores extras; veículos longe se mexem um quadro sim, outro não.
+
 ### D-132 — Sem rosto na primeira pessoa, com sombra inteira (2026-11-30)
 
 - A captura olhando para baixo mostrou o rosto do pipeiro na frente da câmera. Agora, em primeira pessoa, as partes da cabeça (cabeça, cabelo, olhos, cílios, dentes, língua) e o boné recebem um material que só desenha no passe de sombra (`IN_SHADOW_PASS`): a câmera não vê o rosto, e a sombra no chão continua com a cabeça. O olho fica 18 cm à frente do osso da cabeça.

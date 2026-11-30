@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.39.0 — 2026-11-30
+
+- Noite com postes acesos e poças de luz nas ruas.
+- Sputnik e Caixão com abas que balançam; seis pipas brasileiras novas.
+- Árvores com tronco e volume, balançando; a linha raspando na copa derruba folhas.
+- Moto e bicicleta novas e mais bonitas, com piloto no trânsito; carros esportivos com vidro transparente, painel e volante; botões de acelerar, frear e virar.
+- Pegar avoada diz "PEGOU A AVOADA!"; amarrar só segurando a linha de avoada no ar (com a lata e o nó).
+- Pulo mais alto, braços soltos sem pipa, sem ver dentro do corpo olhando para baixo, rabiola de fitinhas, cruzamentos sem calçada atravessando, mais leve no celular.
+
 ## 0.38.1 — 2026-11-30
 
 - Primeira pessoa sem o rosto na frente da câmera (a sombra continua inteira).

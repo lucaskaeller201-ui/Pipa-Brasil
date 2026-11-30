@@ -973,14 +973,36 @@ static func _arvore_real(pai: Node3D, base: Vector3, rng: RandomNumberGenerator)
 	var alt := float(info.get("altura", 5.0))
 	var f := rng.randf_range(6.0, 8.5) / maxf(alt, 0.5)
 	var giro := Basis(Vector3.UP, rng.randf() * TAU)
+	var c: Array = info.get("centro", [0.0, alt * 0.6, 0.0])
+	var centro := base + giro * (Vector3(float(c[0]), float(c[1]), float(c[2])) * f)
+	var lado := float(info.get("lado", alt)) * f
+	_materiais_arvore()
 	if p["malha"] != null:
 		var tr := MeshInstance3D.new()
 		tr.mesh = p["malha"]
 		tr.transform = Transform3D(giro.scaled(Vector3.ONE * f), base)
 		pai.add_child(tr)
-	var c: Array = info.get("centro", [0.0, alt * 0.6, 0.0])
-	var centro := base + giro * (Vector3(float(c[0]), float(c[1]), float(c[2])) * f)
-	var lado := float(info.get("lado", alt)) * f
+	else:
+		# D-136: sem a malha do tronco, um tronco de verdade (antes ficava só a copa)
+		var alto_tronco := maxf(centro.y - base.y, 2.0)
+		var tronco := _cilindro(pai, base, 0.22, 0.12, alto_tronco, Color(0.33, 0.24, 0.17), 9)
+		tronco.material_override = _mat_tronco
+	# D-136: miolo de folhagem de verdade (3D) dentro da copa: de cima, de perto
+	# ou de lado a árvore tem volume e não parece um papel
+	var mat_f: ShaderMaterial = _mat_folha[rng.randi() % _mat_folha.size()]
+	for k in (1 if celular else 3):
+		var ang := TAU * k / 3.0 + rng.randf()
+		var miolo := MeshInstance3D.new()
+		var bm := SphereMesh.new()
+		bm.radius = lado * 0.2
+		bm.height = lado * 0.3
+		bm.radial_segments = 10
+		bm.rings = 5
+		miolo.mesh = bm
+		miolo.material_override = mat_f
+		miolo.position = centro + Vector3(sin(ang) * lado * 0.12, -lado * 0.08 + k * lado * 0.05, cos(ang) * lado * 0.12)
+		miolo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(miolo)
 	var copa := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -1789,3 +1811,132 @@ static func _fechar_detalhes(raiz: Node3D) -> void:
 	raiz.add_child(v)
 	_det = null
 	_vid = null
+
+
+# ---------------- D-135: postes acesos à noite ----------------
+
+## Postes com luminária acesa nas calçadas de todas as ruas, com a poça de luz
+## no chão (barata: um desenho só, somado à cor do chão). No computador, as
+## luzes perto da laje do jogador também iluminam de verdade (OmniLight3D).
+static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> void:
+	var raiz := Node3D.new()
+	raiz.name = "LuzesDaNoite"
+	pai.add_child(raiz)
+	var praia := _ruas == RUAS_PRAIA
+	var lim := Rect2(-104.0, -120.0, 214.0, 190.0) if not praia else Rect2(-104.0, -34.0, 214.0, 104.0)
+	var lugares: Array = []   # [base, direção para o meio da rua]
+	for k in _ruas.size():
+		var r: Vector4 = _ruas[k]
+		var ao_longo_x := r.x < -500.0
+		if ao_longo_x:
+			var x := lim.position.x
+			var lado := 0
+			while x < lim.end.x:
+				# rua da frente já tem postes do lado das casas (z = 25): luz do outro lado
+				var z := (r.w + 1.0) if (k == 0 or lado % 2 == 1) else (r.z - 1.0)
+				var dz := -1.0 if z > r.w else 1.0
+				if lim.has_point(Vector2(x, z)):
+					lugares.append([Vector3(x + 10.0, 0.0, z), Vector3(0.0, 0.0, dz)])
+				x += 26.0
+				lado += 1
+		else:
+			var z0 := maxf(r.z, lim.position.y)
+			var z1 := minf(r.w, lim.end.y)
+			var z := z0 + 6.0
+			var lado := 0
+			while z < z1:
+				var x := (r.x - 1.0) if lado % 2 == 0 else (r.y + 1.0)
+				var dx := 1.0 if x < r.x else -1.0
+				# não põe poste no meio do cruzamento
+				var no_cruzamento := false
+				for o in _ruas:
+					var ov: Vector4 = o
+					if ov.x < -500.0 and z > ov.z - 3.0 and z < ov.w + 3.0:
+						no_cruzamento = true
+				if not no_cruzamento:
+					lugares.append([Vector3(x, 0.0, z), Vector3(dx, 0.0, 0.0)])
+				z += 24.0
+				lado += 1
+	var st_poste := SurfaceTool.new()
+	st_poste.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_lamp := SurfaceTool.new()
+	st_lamp.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_poca := SurfaceTool.new()
+	st_poca.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var perto: Array = []
+	for l in lugares:
+		var base: Vector3 = l[0]
+		var dir: Vector3 = l[1]
+		var cabeca := base + Vector3(0.0, 6.2, 0.0) + dir * 1.4
+		_prisma(st_poste, base, base + Vector3(0.0, 6.4, 0.0), 0.07)
+		_prisma(st_poste, base + Vector3(0.0, 6.35, 0.0), cabeca + Vector3(0.0, 0.12, 0.0), 0.045)
+		_prisma(st_lamp, cabeca + Vector3(0.0, 0.08, 0.0), cabeca - Vector3(0.0, 0.06, 0.0), 0.2)
+		obstaculos.add_haste(base, base + Vector3(0.0, 6.4, 0.0), 0.1, 0.4)
+		var chao := Vector3(cabeca.x, 0.035, cabeca.z)
+		var rp := 7.5
+		var n := 18
+		for i in n:
+			var a0 := TAU * i / n
+			var a1 := TAU * (i + 1) / n
+			st_poca.set_uv(Vector2(0.0, 0.0))
+			st_poca.add_vertex(chao)
+			st_poca.set_uv(Vector2(1.0, 0.0))
+			st_poca.add_vertex(chao + Vector3(cos(a1), 0.0, sin(a1)) * rp)
+			st_poca.set_uv(Vector2(1.0, 0.0))
+			st_poca.add_vertex(chao + Vector3(cos(a0), 0.0, sin(a0)) * rp)
+		perto.append(cabeca)
+	var mp := StandardMaterial3D.new()
+	mp.albedo_color = Color(0.35, 0.36, 0.38)
+	mp.roughness = 0.6
+	mp.metallic = 0.4
+	mp.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi_p := MeshInstance3D.new()
+	st_poste.generate_normals()
+	mi_p.mesh = st_poste.commit()
+	mi_p.material_override = mp
+	raiz.add_child(mi_p)
+	var ml := StandardMaterial3D.new()
+	ml.albedo_color = Color(1.0, 0.85, 0.55)
+	ml.emission_enabled = true
+	ml.emission = Color(1.0, 0.78, 0.45)
+	ml.emission_energy_multiplier = 6.0
+	ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mi_l := MeshInstance3D.new()
+	mi_l.mesh = st_lamp.commit()
+	mi_l.material_override = ml
+	mi_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(mi_l)
+	var poca := ShaderMaterial.new()
+	poca.shader = load("res://game/world/shaders/poca_luz.gdshader")
+	var mi_c := MeshInstance3D.new()
+	mi_c.mesh = st_poca.commit()
+	mi_c.material_override = poca
+	mi_c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(mi_c)
+	# luzes de verdade nas mais perto do jogador (só no computador)
+	perto.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(centro) < b.distance_squared_to(centro))
+	for i in mini(luzes_reais, perto.size()):
+		var luz := OmniLight3D.new()
+		luz.position = (perto[i] as Vector3) - Vector3(0.0, 0.3, 0.0)
+		luz.light_color = Color(1.0, 0.8, 0.52)
+		luz.light_energy = 2.2
+		luz.omni_range = 13.0
+		luz.omni_attenuation = 1.4
+		luz.shadow_enabled = false
+		raiz.add_child(luz)
+
+
+## Prisma de 6 lados de a até b (poste, braço, luminária).
+static func _prisma(st: SurfaceTool, a: Vector3, b: Vector3, r: float) -> void:
+	var eixo := (b - a).normalized()
+	var ref := Vector3.UP if absf(eixo.y) < 0.9 else Vector3.RIGHT
+	var u := eixo.cross(ref).normalized() * r
+	var w := eixo.cross(u.normalized()).normalized() * r
+	for k in 6:
+		var a0 := TAU * k / 6.0
+		var a1 := TAU * (k + 1) / 6.0
+		var p0 := u * cos(a0) + w * sin(a0)
+		var p1 := u * cos(a1) + w * sin(a1)
+		# ordem dos cantos no sentido que o Godot considera "frente" (horário)
+		for q in [a + p0, b + p0, b + p1, a + p0, b + p1, a + p1, b, b + p1, b + p0, a, a + p0, a + p1]:
+			st.add_vertex(q)

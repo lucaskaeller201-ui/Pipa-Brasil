@@ -22,7 +22,10 @@ void vertex() {
 	float lado = mod(floor(rel / (TAU / 8.0) + 0.5), 8.0);
 	vec2 q = vec2(UV.x - 0.5, 0.5 - UV.y);
 	// vento: o alto balança, o pé fica
-	float vento = sin(TIME * 1.3 + centro.x * 0.37 + centro.z * 0.21) * 0.025 * max(q.y + 0.5, 0.0);
+	// D-136: balanço mais visível (galho) e um tremido das folhas por cima
+	float alto = max(q.y + 0.5, 0.0);
+	float vento = (sin(TIME * 1.3 + centro.x * 0.37 + centro.z * 0.21) * 0.045
+		+ sin(TIME * 4.7 + q.x * 9.0 + q.y * 7.0 + centro.x) * 0.008) * alto * alto;
 	VERTEX = centro + (direita * (q.x + vento) + vec3(0.0, 1.0, 0.0) * q.y) * esc;
 	NORMAL = dir;
 	float col = mod(lado, 4.0);

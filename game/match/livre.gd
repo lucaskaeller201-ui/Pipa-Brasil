@@ -20,6 +20,7 @@ const Boneco := preload("res://game/world/boneco.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
 const Trafego := preload("res://game/vida/trafego.gd")
 const Natureza := preload("res://game/vida/natureza.gd")
+const Folhas := preload("res://game/vida/folhas.gd")
 const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
@@ -274,6 +275,13 @@ func _montar_cenario() -> void:
 	_natureza.name = "Natureza"
 	_cenario.add_child(_natureza)
 	_natureza.call("montar", vida)
+	_folhas = Folhas.new()
+	_folhas.name = "Folhas"
+	_folhas.set("mundo", Bairro.solidos)
+	_cenario.add_child(_folhas)
+	# D-135: à noite os postes acendem (luz de verdade só no computador)
+	if _hora == "noite":
+		Bairro.luzes_da_noite(_cenario, Vector3.ZERO, 0 if _celular else 10)
 
 
 ## D-066: suavização das bordas (antisserrilhado), sombras nítidas e
@@ -499,6 +507,12 @@ func _process(delta: float) -> void:
 	# D-103: custo de desenho (chamadas, triângulos, objetos) para comparar
 	# versões nas capturas do CI (o FPS de lá não vale: não tem placa de vídeo)
 	_quadros_medidos += 1
+	if _folhas != null and is_instance_valid(_folhas):
+		var linhas: Array = []
+		for fl in modo.world.flyers:
+			if fl.line != null:
+				linhas.append([fl.line.pos, fl.line.prev])
+		_folhas.call("passo", delta, linhas, Bairro.obstaculos.bolas)
 	if _automatico and _quadros_medidos % 100 == 0 and _quadros_medidos <= 300:
 		print("DESENHO quadro=%d chamadas=%d triangulos=%d objetos=%d memoria_video_mb=%.0f" % [_quadros_medidos,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
@@ -706,6 +720,7 @@ func _pode_andar() -> bool:
 var _celular := false
 var _trafego: Node3D
 var _natureza: Node3D
+var _folhas: Node3D   ## D-136: folhas que caem quando a linha raspa na copa
 var _no_veiculo: Node3D
 var _botao_veiculo: Button
 var _botoes_dirigir: Array = []
@@ -739,15 +754,15 @@ func _criar_botao_veiculo(raiz: Control) -> void:
 	# D-133: controles de direção na tela (como nos jogos de celular):
 	# ◀ ▶ embaixo à esquerda; freio ▼ e acelerador ▲ embaixo à direita
 	_botoes_dirigir.clear()
-	for e in [["esq", "◀", Control.PRESET_BOTTOM_LEFT, 30.0], ["dir", "▶", Control.PRESET_BOTTOM_LEFT, 160.0],
+	for bd in [["esq", "◀", Control.PRESET_BOTTOM_LEFT, 30.0], ["dir", "▶", Control.PRESET_BOTTOM_LEFT, 160.0],
 			["freio", "▼", Control.PRESET_BOTTOM_RIGHT, -250.0], ["acel", "▲", Control.PRESET_BOTTOM_RIGHT, -130.0]]:
 		var b := Button.new()
-		b.name = "Dirigir_" + String(e[0])
-		b.text = e[1]
+		b.name = "Dirigir_" + String(bd[0])
+		b.text = bd[1]
 		b.focus_mode = Control.FOCUS_NONE
-		b.set_anchors_preset(e[2])
-		b.offset_left = float(e[3])
-		b.offset_right = float(e[3]) + 110.0
+		b.set_anchors_preset(bd[2])
+		b.offset_left = float(bd[3])
+		b.offset_right = float(bd[3]) + 110.0
 		b.offset_top = -150.0
 		b.offset_bottom = -40.0
 		b.add_theme_font_size_override("font_size", 40)
@@ -763,7 +778,7 @@ func _criar_botao_veiculo(raiz: Control) -> void:
 		b.add_theme_stylebox_override("pressed", est2)
 		b.add_to_group("botao_livre")
 		b.visible = false
-		var chave: String = e[0]
+		var chave: String = bd[0]
 		b.button_down.connect(func() -> void: _dirigindo[chave] = true)
 		b.button_up.connect(func() -> void: _dirigindo[chave] = false)
 		raiz.add_child(b)

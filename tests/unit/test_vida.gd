@@ -175,3 +175,45 @@ func test_natureza_flores_grama_e_bichos() -> void:
 	for p in n.get("_passaros"):
 		assert_true(((p as Dictionary)["n"] as Node3D).position.is_finite())
 	n.queue_free()
+
+
+## D-136: a linha raspando na copa solta folhas, que caem até o chão.
+func test_linha_na_copa_solta_folhas_que_caem() -> void:
+	var m := _mundo()
+	var Folhas: GDScript = load("res://game/vida/folhas.gd")
+	var f: Node3D = Folhas.new()
+	_raiz.add_child(f)
+	f.set("mundo", m)
+	var bolas := [[Vector3(200.0, 6.0, 200.0), 2.0, 0.12]]
+	var pos := PackedVector3Array()
+	var prev := PackedVector3Array()
+	for i in 10:
+		pos.append(Vector3(199.0 + i * 0.2, 6.0, 200.0))
+		prev.append(Vector3(199.0 + i * 0.2, 5.95, 200.0))
+	for k in 20:
+		f.call("passo", DT, [[pos, prev]], bolas)
+	assert_true(int(f.call("quantas")) >= 2, "soltou folhas")
+	var longe := [[PackedVector3Array([Vector3(0, 50, 0), Vector3(0, 51, 0)]), PackedVector3Array([Vector3(0, 49, 0), Vector3(0, 50, 0)])]]
+	for k in 900:
+		f.call("passo", DT, longe, bolas)
+	var todas_no_chao := true
+	for fo in f.get("_folhas"):
+		if not bool(fo[6]) or (fo[0] as Vector3).y > 0.5:
+			todas_no_chao = false
+	assert_true(todas_no_chao, "as folhas caíram e pararam no chão")
+	f.queue_free()
+
+
+## D-135: à noite os postes acendem em todas as ruas (com poça de luz).
+func test_noite_tem_postes_acesos() -> void:
+	_mundo()
+	var no := Node3D.new()
+	_raiz.add_child(no)
+	Bairro.luzes_da_noite(no, Vector3.ZERO, 4)
+	var luzes := no.find_children("*", "OmniLight3D", true, false)
+	assert_eq(luzes.size(), 4, "luzes de verdade perto do jogador")
+	var malhas := no.find_children("*", "MeshInstance3D", true, false)
+	assert_eq(malhas.size(), 3, "postes, luminárias e poças num desenho só cada")
+	var lamp: MeshInstance3D = malhas[1]
+	assert_true(lamp.mesh.get_faces().size() > 12 * 3 * 20, "pelo menos 20 postes")
+	no.queue_free()

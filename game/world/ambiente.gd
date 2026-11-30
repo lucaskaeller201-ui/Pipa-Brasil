@@ -14,8 +14,12 @@ const HORAS := {
 	"por_do_sol": {"nome": "Pôr do sol", "topo": Color(0.13, 0.24, 0.52), "horizonte": Color(1.0, 0.58, 0.28),
 		"baixo": Color(0.32, 0.22, 0.16), "nuvens": 0.5, "sol_cor": Color(1.0, 0.74, 0.42), "sol_forca": 1.4,
 		"sol_rot": Vector3(-14.0, 60.0, 0.0), "nevoa": Color(0.95, 0.66, 0.45), "nevoa_d": 0.0035, "ambiente": 0.9},
+	# D-135: noite com lua e os postes acesos (Bairro.luzes_da_noite)
+	"noite": {"nome": "Noite", "topo": Color(0.01, 0.02, 0.06), "horizonte": Color(0.08, 0.1, 0.2),
+		"baixo": Color(0.03, 0.03, 0.05), "nuvens": 0.25, "sol_cor": Color(0.55, 0.65, 0.95), "sol_forca": 0.22,
+		"sol_rot": Vector3(-48.0, 120.0, 0.0), "nevoa": Color(0.05, 0.06, 0.12), "nevoa_d": 0.004, "ambiente": 0.35, "brilho": true},
 }
-const ORDEM_HORAS := ["manha", "meio_dia", "por_do_sol"]
+const ORDEM_HORAS := ["manha", "meio_dia", "por_do_sol", "noite"]
 
 
 static func criar_por_do_sol(pai: Node3D, com_marcos := true) -> void:
@@ -75,7 +79,7 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	var ceu := Sky.new()
 	ceu.sky_material = ceu_material
 	# D-075: céu de foto real, quando a foto da hora existir (baixada pelo CI)
-	var foto := _ceu_foto(hora)
+	var foto := _ceu_foto(hora) if hora != "noite" else {}
 	if not foto.is_empty():
 		ceu.sky_material = foto["material"]
 		h = h.duplicate()
@@ -103,7 +107,13 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	env.tonemap_exposure = 0.95 if foto.is_empty() else 0.85
 	if hora == "meio_dia":
 		env.tonemap_exposure -= 0.07   # D-122: meio-dia sem estourar as pipas no céu claro
-	env.tonemap_white = 6.0           # D-122: o branco só satura bem mais alto (céu não chapa)
+	env.tonemap_white = 6.0
+	if hora == "noite":
+		env.tonemap_exposure = 1.15
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.32, 0.38, 0.6)
+		env.glow_intensity = 0.9
+		env.glow_bloom = 0.05           # D-122: o branco só satura bem mais alto (céu não chapa)
 	# Névoa leve: a cidade some no horizonte (profundidade).
 	env.fog_enabled = true
 	env.fog_light_color = h["nevoa"]

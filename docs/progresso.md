@@ -1,6 +1,23 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.38.1: rua viva, veículos, natureza, bots de 1 a 19, guardar a pipa, primeira pessoa com corpo — D-122 a D-130).
+Atualizado em 2026-11-30 (versão 0.39.0: correções do teste do Lucas, noite, árvores, pipas com abas — D-133 a D-136).
+
+## Correções do teste do Lucas (0.39.0, D-133 a D-136)
+
+| Item | Situação |
+| --- | --- |
+| Celular mais leve (menos esquentar) | Feito (D-133), aguardando teste do Lucas |
+| Piloto nas bicicletas e motos do trânsito; moto e bicicleta novas | Feito (D-133) |
+| Botões de dirigir, vidro transparente, carros esportivos (Kenney CC0) | Feito (D-133) |
+| "Pegou a avoada" e amarrar só segurando a linha no ar, com lata e nó | Feito (D-133) |
+| Não ver dentro do corpo olhando para baixo | Feito (D-133), aguardando teste do Lucas |
+| Calçada atravessando a rua no cruzamento | Feito (D-133) |
+| Pulo mais alto (mureta) | Feito (D-133) |
+| Árvores com volume, balanço e folhas caindo com a linha | Feito (D-136) |
+| Noite com postes acesos | Feito (D-135) |
+| Rabiola de fitinhas | Feito (D-133) |
+| Sputnik e Caixão com abas; mais pipas brasileiras | Feito (D-134) |
+| Braços soltos sem pipa no alto | Feito (D-133) |
 
 ## Grande atualização de imersão (0.38.0, D-122 a D-130)
 
