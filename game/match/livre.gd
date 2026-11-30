@@ -178,6 +178,10 @@ func _ready() -> void:
 		elif arg.begins_with("--andar="):
 			var pp := arg.substr(8).split(",")
 			_andar_arg = Vector2(float(pp[0]), float(pp[1]))   # D-118: captura andando
+		elif arg.begins_with("--dirigir="):
+			_dirigir_arg = arg.substr(10)   # D-127: captura dirigindo
+		elif arg == "--escolha-linha":
+			_escolha_linha_arg = true
 		elif arg == "--pes":
 			_olhar_pitch = -55.0   # D-121: captura olhando os pés
 		elif arg == "--guardar":
@@ -185,7 +189,7 @@ func _ready() -> void:
 		elif arg == "--vitrine-maos":
 			_vitrine_maos = true   # D-089: captura das mãos em cada movimento
 	ThemeDB.fallback_font = Visual.fonte(600)   # D-094: Baloo 2 em toda a interface
-	if _largada_arg or _andar_arg != Vector2.ZERO:
+	if _largada_arg or _andar_arg != Vector2.ZERO or _dirigir_arg != "" or _escolha_linha_arg:
 		_automatico = false   # a captura passa --auto; a largada é sua, pelos olhos
 	_conferir_versao_nova()
 	modo = FreeMode.new(BOTS, _semente, _automatico)
@@ -211,7 +215,7 @@ func _ready() -> void:
 		_mapa = _mapa_arg
 	if Ambiente.HORAS.has(_hora_arg):
 		_hora = _hora_arg
-	_no_lobby = (not _automatico or _inicio_arg) and not _largada_arg and _andar_arg == Vector2.ZERO
+	_no_lobby = (not _automatico or _inicio_arg) and not _largada_arg and _andar_arg == Vector2.ZERO and _dirigir_arg == "" and not _escolha_linha_arg
 	_aplicar_graficos()
 	_montar_cenario()
 	for i in modo.players.size():
@@ -239,6 +243,11 @@ func _ready() -> void:
 	_posicionar_camera(true)
 	if _escolha_arg:
 		_abrir_pipas()   # captura da tela de escolha
+	if _escolha_linha_arg:
+		_abrir_pipas()
+		_escolheu_pipa(modo.you_style)   # captura da escolha da linha (carretilhas)
+	if _dirigir_arg != "":
+		call_deferred("_capturar_dirigindo")
 
 
 ## Céu, chão, casas e enfeites do mapa e da hora escolhidos (D-063).
@@ -718,6 +727,25 @@ func _criar_botao_veiculo(raiz: Control) -> void:
 	_botao_veiculo.visible = false
 	_botao_veiculo.pressed.connect(_entrar_ou_sair)
 	raiz.add_child(_botao_veiculo)
+
+
+var _dirigir_arg := ""
+var _escolha_linha_arg := false
+
+
+func _capturar_dirigindo() -> void:
+	if _trafego == null:
+		return
+	for v in _trafego.get("estacionados"):
+		if String((v as Node3D).get("tipo")) == _dirigir_arg:
+			if _andador == null:
+				_andador = Andador.new(Bairro.solidos, modo.players[0]["base"])
+			var p: Vector3 = (v as Node3D).position + Vector3(1.0, 0.0, 0.0)
+			p.y = Bairro.solidos.chao(p.x, p.z, 0.5)
+			_andador.teleportar(p)
+			modo.players[0]["base"] = p
+			_entrar_ou_sair()
+			break
 
 
 func _veiculo_perto() -> Node3D:
