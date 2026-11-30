@@ -356,7 +356,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	p["humor"] = humor
 	p["humor_t"] = _rng.randf_range(5.0, 9.0) if perfil == "doido" else _rng.randf_range(10.0, 22.0)
 	p["mira_livre"] = _rng.randf_range(-45.0, 45.0)
-	var faixa := Vector2(65.0, 85.0) if perfil == "alto" else Vector2(25.0, 60.0)
+	var faixa := Vector2(65.0, 88.0) if perfil == "alto" else Vector2(25.0, 60.0)
 	if humor == "defesa":
 		faixa = Vector2(faixa.y, faixa.y + 15.0)
 	bot.line_target = _rng.randf_range(faixa.x, faixa.y)
@@ -412,7 +412,7 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 			if _rng.randf() < 0.07:
 				return   # erro: demorou para reagir
 			var v := -3.0
-			if perfil == "tecnico" or perfil == "alto":
+			if perfil == "tecnico":
 				v = 3.0 if _rng.randf() < 0.6 else -3.0   # puxadas secas
 			elif perfil == "fujao":
 				v = -3.5   # descarrega para escapar
