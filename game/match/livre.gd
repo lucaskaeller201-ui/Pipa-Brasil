@@ -176,12 +176,14 @@ func _ready() -> void:
 		elif arg.begins_with("--andar="):
 			var pp := arg.substr(8).split(",")
 			_andar_arg = Vector2(float(pp[0]), float(pp[1]))   # D-118: captura andando
+		elif arg == "--pes":
+			_olhar_pitch = -55.0   # D-121: captura olhando os pés
 		elif arg == "--guardar":
 			_guardar_arg = 1       # D-106: captura da animação de guardar
 		elif arg == "--vitrine-maos":
 			_vitrine_maos = true   # D-089: captura das mãos em cada movimento
 	ThemeDB.fallback_font = Visual.fonte(600)   # D-094: Baloo 2 em toda a interface
-	if _largada_arg:
+	if _largada_arg or _andar_arg != Vector2.ZERO:
 		_automatico = false   # a captura passa --auto; a largada é sua, pelos olhos
 	_conferir_versao_nova()
 	modo = FreeMode.new(BOTS, _semente, _automatico)

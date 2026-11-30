@@ -1,5 +1,16 @@
 # Histórico de alterações
 
+## 0.37.0 — 2026-11-29
+
+- Botão PULAR: pule a mureta e desça da laje; volte pela escada.
+- Escadas por fora em muitas casas do bairro: suba nas lajes e nos telhados.
+- Mini mapa tipo GTA com o ícone da sua casa (some com a pipa no alto).
+- Olhe para baixo e veja os seus pés andando (primeira pessoa).
+- Joystick e pulo somem quando a pipa está no alto.
+- Corrigido: a câmera dava meia-volta sozinha ao usar dois dedos.
+- Visão mais aberta (FOV maior).
+- Pipas sem rabiola não mostram mais um pedaço de rabiola.
+
 ## 0.36.2 — 2026-11-29
 
 - Terceira pessoa andando: a câmera desce para trás do pipeiro e mostra o corpo inteiro; parado, volta a seguir a pipa.

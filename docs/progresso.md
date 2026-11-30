@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.36.2: andar pelo mapa com joystick e colisão real, escadas, xepa, tela nova de escolha — D-118 a D-120).
+Atualizado em 2026-11-29 (versão 0.37.0: pulo, mini mapa, escadas nas casas, olhar os pés — D-121).
 
 ## Movimentação livre (0.36.0, D-118 e D-119)
 
@@ -11,9 +11,9 @@ Atualizado em 2026-11-29 (versão 0.36.2: andar pelo mapa com joystick e colisã
 | Escadas das lajes | Feito (D-118) |
 | Pernas andando (terceira pessoa) | Feito (D-118) |
 | Xepa, amarrar avoada, pegar avoada pela linha | Feito (D-119), aguardando teste do Lucas |
-| Ver os pés em primeira pessoa | Pendente |
-| Animação própria de subir escada | Pendente (hoje usa a passada normal) |
-| Telhados e lajes vizinhas acessíveis | Pendente (só a sua laje tem escada para a rua; telhados são sólidos) |
+| Ver os pés em primeira pessoa | Feito (D-121) |
+| Passada de escada (joelho alto, pé no degrau) | Feito (D-121) |
+| Pulo, mini mapa, escadas nas casas (lajes e telhados) | Feito (D-121), aguardando teste do Lucas |
 | Nova tela de escolha de pipa e linha | Feito (D-120), aguardando teste do Lucas |
 
 ## Evolução gráfica (0.33.0, D-098 a D-103)

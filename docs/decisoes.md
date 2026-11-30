@@ -33,6 +33,21 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-121 — Pulo, mini mapa, escadas nas casas, olhar os pés e correções do andar (2026-11-29)
+
+- **Pedido do Lucas (teste no iPhone):** FOV mais aberto; joystick some com a pipa no alto; câmera dava meia-volta sozinha com dois dedos; não conseguia sair da laje (quer pular, mas voltar pela escada); mini mapa tipo GTA com o ícone da casa (some com a pipa no alto); pipa de 0 m de rabiola ainda mostrava rabiola; olhar os pés; subir nos telhados e nas lajes de outras casas por escada.
+- **Decisões:**
+  - Joystick, botão PULAR e mini mapa só aparecem sem pipa no alto (`_pode_andar`). Com a pipa no alto os dedos são só da pipa; o joystick que estava ativo é solto.
+  - Meia-volta da câmera: o arrasto do dedo da direita agora é medido pela posição do próprio dedo (no navegador o `relative` às vezes vinha do outro dedo) e limitado por quadro; os eventos de "mouse" que o navegador do celular manda junto com o toque são ignorados.
+  - FOV: primeira pessoa com a pipa na mão 76° (era 66°), terceira pessoa 72° (era 62°), terceira pessoa voando 58° (era 50°).
+  - Pulo: 5,6 m/s para cima (~0,87 m), só do chão. Passa por cima da mureta de 0,9 m: dá para pular da laje para a rua. A volta é pela escada.
+  - Mini mapa no canto de cima à esquerda: gira com a câmera, ruas, casas, telhados, escadas em ciano, a sua casa com ícone (presa na borda se estiver longe) e uma seta para onde o corpo olha. Fundo verde.
+  - Escadas por fora em 2 de cada 3 casas de até 3 andares (lajes e telhados): rampa de 35°, patamar e corrimão. Nos telhados a escada chega pelo beiral. Só ficam as que não pegam rua, laje de pipeiro, casa vizinha, poste, árvore, outra escada nem a borda do mapa. Sem sorteio novo: o resto do bairro sai igual, e a linha da pipa continua batendo nas mesmas muretas.
+  - Olhar os pés: na primeira pessoa sem pipa no alto, o dedo olha até 80° para baixo; olhando para baixo aparece o corpo (pernas andando) e o olho vai um pouco à frente do rosto.
+  - Subir e descer escada: joelho mais alto e o pé pisa no degrau.
+  - Pipa "sem rabiola" (0 m): a física continua com o estabilizador curto (sem ele a pipa do Rio cai), mas ele não é desenhado e não enrosca em linha nenhuma (`KiteDefinition.tail_hidden`, `Flyer.chains`).
+- **Testes:** pulo da mureta até a rua; subir em todas as casas com escada e entrar na laje ou no telhado; joystick e pulo somem com a pipa no alto; pipa sem rabiola não enrosca.
+
 ### D-120 — Tela nova de escolha da pipa e da linha (2026-11-29)
 
 - **Pedido do Lucas (anexo):** tema escuro grafite azulado, destaque ciano, detalhes amarelos; prévia grande e grade; atributos em barras; botões EQUIPAR PIPA e EQUIPAR LINHA; layout que se ajusta; animações leves. Sem mudar física, valores, nomes nem a lógica de equipar.

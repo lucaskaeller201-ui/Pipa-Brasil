@@ -287,7 +287,7 @@ jobs:
         run: |
           mkdir -p capturas
           # Modo livre (cena principal), celular deitado: um bot pilota a sua pipa.
-          for vista in primeira maos bracos andar andar3 largada guardar terceira praia inicio escolha; do
+          for vista in primeira maos bracos andar andar3 pes largada guardar terceira praia inicio escolha; do
             mkdir -p "quadros_$vista"
             extra=""
             if [ "$vista" = terceira ]; then extra="--terceira"; fi
@@ -300,6 +300,7 @@ jobs:
             if [ "$vista" = bracos ]; then extra="--vitrine-maos --maos-xr"; fi
             if [ "$vista" = andar ]; then extra="--andar=0.25,-0.7"; fi
             if [ "$vista" = andar3 ]; then extra="--terceira --andar=0.9,0.3"; fi
+            if [ "$vista" = pes ]; then extra="--andar=0.0,-0.45 --pes"; fi
             timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . \
               --rendering-method gl_compatibility --resolution 1280x720 \
               --fixed-fps 15 --quit-after 330 --write-movie "quadros_$vista/q.png" \
@@ -309,6 +310,7 @@ jobs:
             # mãos (D-089): parado, puxando, mandando, desbicando, amarrando, erguendo
             if [ "$vista" = maos ] || [ "$vista" = bracos ]; then quadros="00000045 00000090 00000105 00000150 00000165 00000182 00000190 00000260 00000320"; fi
             if [ "$vista" = largada ]; then quadros="00000010 00000025 00000035 00000048 00000060 00000075 00000110 00000200"; fi
+            if [ "$vista" = pes ]; then quadros="00000060 00000120"; fi
             if [ "$vista" = andar ] || [ "$vista" = andar3 ]; then quadros="00000030 00000060 00000061 00000062 00000063 00000120 00000200 00000300"; fi
             if [ "$vista" = guardar ]; then quadros="00000040 00000050 00000060 00000075 00000090 00000100 00000110 00000125 00000140 00000160 00000220"; fi
             for n in $quadros; do
