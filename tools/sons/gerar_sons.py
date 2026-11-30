@@ -85,6 +85,36 @@ def salvar(nome, x, estereo=False, pico=0.9):
     print("ok", nome, round(len(x) / SR, 2), "s")
 
 
+# ---------------- pipa: papel tremulando e rabiola ----------------
+def tremulado(n, f_min, f_max, forca=1.0, acelera=False):
+    """papel/seda batendo no vento: um trem de batidinhas curtas de ruído
+    agudo (1,5–3,8 kHz), com ritmo irregular entre f_min e f_max por segundo"""
+    y = np.zeros(n)
+    base = bp(ruido(n), 1500, 3800, 2)
+    k = 0
+    while k < n:
+        frac = k / n
+        f = f_min + (f_max - f_min) * (frac if acelera else rng.random())
+        m = int(SR * rng.uniform(0.018, 0.045))
+        if k + m > n:
+            break
+        a = forca * rng.uniform(0.45, 1.0)
+        y[k:k + m] += base[k:k + m] * env(m, 0.0015, m / SR / 3.0) * a
+        k += int(SR / f * rng.uniform(0.8, 1.2))
+    return y
+
+
+def rabiola(n, por_segundo):
+    """estalinhos secos do plástico da rabiola (30–80 ms, queda brusca)"""
+    y = np.zeros(n)
+    for _ in range(int(por_segundo * n / SR)):
+        m = int(SR * rng.uniform(0.03, 0.08))
+        k = int(rng.integers(0, max(1, n - m)))
+        burst = bp(ruido(m), 2000, 6500, 2) * env(m, 0.0005, rng.uniform(0.006, 0.014))
+        y[k:k + m] += burst * rng.uniform(0.3, 0.8)
+    return y
+
+
 # ---------------- interface (moderno, suave) ----------------
 def sino(f, d, brilho=0.25):
     t = t_(d)
@@ -135,7 +165,7 @@ def ambiente():
     rajadas = 0.55 + 0.25 * np.sin(2 * np.pi * t / 7.0) + 0.2 * np.sin(2 * np.pi * t / 2.9 + 1.3)
     canais = []
     for k in range(2):
-        x = lp(marrom(n) * 0.7 + rosa(n) * 0.02, 500 + 150 * k)
+        x = lp(marrom(n) * 0.7 + rosa(n) * 0.02, 500 + 150 * k) + 0.05 * bp(ruido(n), 1200, 5000)
         canais.append(x * rajadas)
     v = np.stack([laco(c, 0.6) for c in canais], 1)
     salvar("vento_loop", v)
@@ -249,19 +279,25 @@ def veiculos():
 
 # ---------------- pipa e linha ----------------
 def pipa():
-    # ronco da pipa: o papel/seda vibrando no vento (brrrr), emendável
-    d = 3.0
-    t = t_(d)
-    f0 = 70.0
-    vib = signal.sawtooth(2 * np.pi * f0 * t) * (0.5 + 0.5 * np.sin(2 * np.pi * 9 * t) ** 2)
-    papel = bp(ruido(len(t)), 300, 2500) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * f0 * 0.5 * t)))
-    ronco = lp(vib * 0.35 + papel * 0.6, 3000)
-    salvar("pipa_ronco_loop", ronco, pico=0.6)
-    # zunido da linha esticada (corda vibrando com o vento)
-    f0 = 220.0
-    zum = sum((1 / k) * np.sin(2 * np.pi * f0 * k * t * (1 + 0.003 * np.sin(2 * np.pi * 5 * t))) for k in range(1, 7))
-    zum = zum * (0.7 + 0.3 * np.sin(2 * np.pi * t / 1.5)) + 0.2 * bp(ruido(len(t)), 1500, 5000)
-    salvar("linha_zunido_loop", lp(zum, 4000), pico=0.4)
+    # D-146: nada de onda contínua grave (soava como motor). A pipa no vento é
+    # papel/seda tremulando: batidinhas rápidas de ruído agudo (1,5–4 kHz), um
+    # chiado de ar por cima e os estalinhos da rabiola de plástico.
+    d = 4.0
+    n = int((d + 0.4) * SR)
+    ronco = tremulado(n, 9.0, 14.0, forca=1.0) + 0.09 * bp(ruido(n), 2500, 7000) + rabiola(n, 3.0)
+    salvar("pipa_ronco_loop", laco(hp(ronco, 900, 4), 0.4), pico=0.6)
+    # zunido da linha esticada: assobio fino do vento na linha (sem grave)
+    n = int((d + 0.4) * SR)
+    t = np.arange(n) / SR
+    oscila = 1.0 + 0.04 * np.sin(2 * np.pi * t / 1.7) + 0.02 * np.sin(2 * np.pi * t / 0.53)
+    zum = np.zeros(n)
+    for fc, a in [(1150, 1.0), (2320, 0.5), (3480, 0.22)]:
+        for k in range(0, n, 1024):
+            f = fc * oscila[k]
+            seg = bp(ruido(min(1024 + 3000, n - k + 3000)), f * 0.985, f * 1.015, 2)[3000:]
+            zum[k:k + len(seg)] += a * seg[:n - k]
+    zum = zum * (0.75 + 0.25 * np.sin(2 * np.pi * t / 1.3) ** 2) + 0.08 * bp(ruido(n), 3000, 7000)
+    salvar("linha_zunido_loop", laco(hp(zum, 700, 4), 0.4), pico=0.35)
     # linha correndo nos dedos ao puxar (zzzz áspero)
     d = 2.0
     t = t_(d)
@@ -281,19 +317,29 @@ def pipa():
     y = np.zeros(n)
     x = ruido(n)
     for i in range(0, n, 512):
-        f = 2400 - 1800 * (i / n)
+        f = 3600 - 2200 * (i / n)
         y[i:i + 512] = bp(x[max(0, i - 2048):i + 512], f * 0.6, f * 1.5)[-len(y[i:i + 512]):]
     y = y * np.sin(np.pi * tt / tt[-1]) ** 1.2
-    estalo = bp(ruido(n), 1500, 6000) * env(n, 0.001, 0.015) * 1.5
-    salvar("desbicar", y + estalo, pico=0.7)
-    # rajada na pipa: a pipa "pega" a rajada: ronco que sobe e a linha estica
-    n = int(1.6 * SR)
+    estalo = bp(ruido(n), 1800, 7000) * env(n, 0.0007, 0.012) * 1.8
+    salvar("desbicar", hp(y + estalo + 0.5 * rabiola(n, 10.0), 900, 4), pico=0.7)
+    # rajada na pipa: "fiuuu" do ar subindo e o papel batendo cada vez mais
+    # rápido e forte, com dois estalos secos quando a pipa estica no vento
+    n = int(1.8 * SR)
     tt = np.arange(n) / SR
-    f = 55 + 60 * np.sin(np.pi * tt / tt[-1]) ** 2
-    fase = 2 * np.pi * np.cumsum(f) / SR
-    brrr = signal.sawtooth(fase) * 0.3 + bp(ruido(n), 250, 2200) * 0.7
-    brrr = lp(brrr, 3500) * np.sin(np.pi * tt / tt[-1]) ** 1.3
-    salvar("pipa_rajada", brrr, pico=0.7)
+    cresc = np.sin(np.pi * np.minimum(tt / 1.6, 1.0)) ** 1.2
+    fiu = np.zeros(n)
+    x = ruido(n + 4096)
+    for i in range(0, n, 512):
+        f = 1000 + 2600 * np.sin(np.pi * min(i / (0.75 * n), 1.0)) ** 1.5
+        fiu[i:i + 512] = bp(x[i:i + 512 + 4096], f * 0.7, f * 1.4)[-len(fiu[i:i + 512]):]
+    batida = tremulado(n, 10.0, 24.0, forca=1.0, acelera=True)
+    estalos = np.zeros(n)
+    for c in (0.42, 0.63):
+        k = int(c * SR)
+        m = int(0.05 * SR)
+        estalos[k:k + m] += hp(ruido(m), 1800, 4) * env(m, 0.0007, 0.009) * 0.7
+    brrr = (0.55 * fiu + 0.8 * batida) * cresc + estalos
+    salvar("pipa_rajada", hp(brrr, 800, 4), pico=0.75)
     # estalo da linha esticando de repente
     n = int(0.25 * SR)
     tt = np.arange(n) / SR

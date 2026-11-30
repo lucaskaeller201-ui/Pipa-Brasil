@@ -549,7 +549,7 @@ func _audio(delta: float) -> void:
 		var puxa := maxf(eu.input.haul_speed, 0.0)
 		var manda := maxf(-eu.input.haul_speed, 0.0)
 		var tensao := clampf(eu.tension / 45.0, 0.0, 1.5)
-		_sons.call("laco", "ronco", "pipa_ronco_loop", clampf((ar - 4.0) / 12.0, 0.0, 1.0) * 0.55 * perto, 0.75 + ar * 0.03, 6.0, delta)
+		_sons.call("laco", "ronco", "pipa_ronco_loop", clampf((ar - 4.0) / 12.0, 0.0, 1.0) * 0.75 * perto, 0.75 + ar * 0.03, 6.0, delta)
 		_sons.call("laco", "zunido", "linha_zunido_loop", clampf(tensao, 0.0, 1.0) * clampf(vento_pipa.length() / 9.0, 0.2, 1.0) * 0.22, 0.7 + 0.45 * sqrt(tensao), 4.0, delta)
 		_sons.call("laco", "puxando", "linha_puxando_loop", clampf(puxa / 5.0, 0.0, 1.0) * (0.35 + 0.4 * clampf(tensao, 0.0, 1.0)), 0.85 + puxa * 0.06, 12.0, delta)
 		_sons.call("laco", "lata", "lata_girando_loop", clampf(manda / 3.0, 0.0, 1.0) * 0.5, 0.8 + manda * 0.12, 12.0, delta)

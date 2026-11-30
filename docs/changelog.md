@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.43.1 — 2026-11-30
+
+- Som da pipa refeito: papel tremulando e rabiola (não parece mais motor); rajada com "fiuuu" e batidas acelerando.
+- Saíram os dois modelos de casa que ficavam com partes no ar.
+- Relógio nas costas do pulso.
+
 ## 0.43.0 — 2026-11-30
 
 - Sons: interface, vento, rajadas, folhas, pássaros, passos, veículos, pipa (ronco, linha esticada, puxando, mandando, desbicada, rajada, corte), lata e papel.

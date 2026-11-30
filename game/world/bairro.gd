@@ -922,7 +922,10 @@ static func _materiais_arvore() -> void:
 ## de folhagem furadas por ruído (parece um monte de folhas), balançando.
 ## D-114: casas do Sketchfab. Cada uma: [arquivo, andares que ela tem]. As
 ## medidas (largura, altura, fundo) vêm de assets/sketchfab/medidas.json.
-const CASAS_REAIS := [["casa_favela_1", 3.0], ["casa_favela_2", 3.0], ["favela_modular", 2.0], ["casas_antigas_1", 2.0], ["casas_antigas_2", 2.0]]
+## D-146: a "favela_modular" é um kit de blocos soltos (montado para encosta:
+## no chão reto ficava bloco no ar) e as "casas_antigas_1" vêm em cima de uma
+## rua em rampa (sem ela, metade das casas fica no ar). Saíram do sorteio.
+const CASAS_REAIS := [["casa_favela_1", 3.0], ["casa_favela_2", 3.0], ["casas_antigas_2", 2.0]]
 const FRACAO_CASAS_REAIS := 0.55
 static var _medidas_casas := {}
 static var _cenas_casas := {}

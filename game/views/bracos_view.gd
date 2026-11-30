@@ -121,7 +121,9 @@ func _seguir_pulso() -> void:
 	var cot := para_mim * _glob(c).origin
 	var y := (cot - mao).normalized()
 	var palma: Vector3 = (para_mim.basis * gm.basis.orthonormalized() * (_quadro_mao["l"][1] as Vector3)).normalized()
-	var z := (palma - y * palma.dot(y)).normalized()   # -Z: costas da mão
+	# D-146: a caixa (-Z) vai para as costas da mão: -Z = contra a palma (antes
+	# estava do lado da palma, por baixo do pulso)
+	var z := (palma - y * palma.dot(y)).normalized() * -1.0
 	var x := y.cross(z).normalized()
 	# o antebraço do personagem é mais grosso que o das mãos antigas: o
 	# relógio fica 30% maior (a pulseira por fora do braço)
