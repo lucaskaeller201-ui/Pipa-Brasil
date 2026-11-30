@@ -11,7 +11,13 @@ const ALTURA_LAJE := 6.0
 ## Lajes de onde se solta pipa (a primeira é a sua). O vento sopra para -Z.
 const LAJES := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(-16.0, 0.0, -2.0),
 	Vector3(30.0, 0.0, 6.0), Vector3(-30.0, 0.0, 8.0), Vector3(8.0, 0.0, 18.0),
-	Vector3(-8.0, 0.0, 20.0), Vector3(44.0, 0.0, -6.0)]
+	Vector3(-8.0, 0.0, 20.0), Vector3(44.0, 0.0, -6.0),
+	# D-124: até 19 bots — mais lajes de pipeiro pelo bairro (fora das ruas e
+	# sem encostar umas nas outras, com a escada de cada uma livre)
+	Vector3(-44.0, 0.0, -4.0), Vector3(22.0, 0.0, 20.0), Vector3(-22.0, 0.0, 20.0),
+	Vector3(44.0, 0.0, 14.0), Vector3(-44.0, 0.0, 16.0), Vector3(30.0, 0.0, -20.0),
+	Vector3(-30.0, 0.0, -20.0), Vector3(84.0, 0.0, 4.0), Vector3(-78.0, 0.0, 4.0),
+	Vector3(84.0, 0.0, 20.0), Vector3(-78.0, 0.0, 20.0), Vector3(98.0, 0.0, -10.0)]
 const CORES_LAJE := [Color(0.93, 0.78, 0.55), Color(0.55, 0.70, 0.80), Color(0.85, 0.45, 0.35),
 	Color(0.70, 0.80, 0.55), Color(0.95, 0.92, 0.85), Color(0.80, 0.62, 0.75),
 	Color(0.62, 0.58, 0.55), Color(0.93, 0.78, 0.55)]
@@ -120,7 +126,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_muretas_com_vao.clear()
 	for i in mini(lajes, LAJES.size()):
 		var antes := obstaculos.caixas.size()
-		_laje(raiz, LAJES[i], CORES_LAJE[i], rng, i == 0)
+		_laje(raiz, LAJES[i], CORES_LAJE[i % CORES_LAJE.size()], rng, i == 0)
 		for k in range(antes, obstaculos.caixas.size()):
 			_caixas_das_lajes[k] = true
 	# Casas em quadras, fora das ruas e do espaço das lajes.

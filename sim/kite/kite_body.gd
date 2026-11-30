@@ -391,7 +391,10 @@ func integrate(h: float) -> void:
 		_spin_controlado = spin_mode != SpinMode.SPIN_FREE or segura or girando
 		_spin_teto = deg_to_rad(d.spin_give_rate_deg) if spin_mode == SpinMode.SPIN_FREE and not segura and not girando else -1.0
 		_spin_alvo = novo
-		if spin_mode == SpinMode.SPIN_GIVE or spin_mode == SpinMode.SPIN_KICK or girando:
+		if spin_mode == SpinMode.SPIN_GIVE or spin_mode == SpinMode.SPIN_KICK or girando or d.tail_hidden:
+			# D-125: pipa sem rabiola — o estabilizador curto não segura a face
+			# no vento sozinho; sem isto ela capotava sem parar ("furacão").
+			# Só para as pipas sem rabiola (tail_hidden); as outras não mudam.
 			# Mandando linha a pipa gira no plano dela, sem capotar: a rabiola
 			# segura a face virada para o vento (sem "furacão").
 			var fora := angular_velocity - nn * angular_velocity.dot(nn)

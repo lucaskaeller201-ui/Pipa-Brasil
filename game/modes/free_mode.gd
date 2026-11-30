@@ -10,6 +10,8 @@ extends RefCounted
 const Bairro := preload("res://game/world/bairro.gd")
 
 const APELIDOS := ["Tião do Morro", "Biel Rabiola", "Nando Carretilha", "Dudu Desbica",
+	"Neném do Beco", "Marquinho Cerca-Lourenço", "Cabeça de Linha", "Juninho Laje Alta", "Paulinho Manda-Busca",
+	"Rafa Tenteio", "Sombra do Morro", "Léo Carrapeta", "Vavá do Varal", "Toninho Relô",
 	"Kiko da Esquina", "Lelo Relo", "Zé da Laje"]
 const LINHA_INICIAL := 20.0
 const PIPA_NOVA_APOS := 3.0      ## s depois do corte
@@ -53,7 +55,10 @@ var _you_bot := false
 ## Jeitos de jogar dos bots (Prompt 2 do Lucas): "alto" fica lá em cima
 ## esperando; "cacador" vai atrás da sua pipa; "fujao" foge do relô dando
 ## linha; "equilibrado" troca de alvo de tempos em tempos.
-const PERFIS := ["cacador", "alto", "equilibrado", "fujao", "cacador", "alto", "equilibrado"]
+const PERFIS := ["cacador", "alto", "equilibrado", "fujao", "doido", "cacador", "tecnico", "equilibrado", "doido", "fujao"]
+## D-124: limites de bots na partida (o jogo começa com BOTS_INICIAL).
+const BOTS_MIN := 1
+const BOTS_MAX := 19
 
 
 ## n_bots rivais; se `you_bot`, um bot também pilota a sua pipa (testes, capturas).
@@ -69,25 +74,65 @@ func _init(n_bots := 3, seed_ := 1, you_bot := false) -> void:
 		var tmp = nomes[i]
 		nomes[i] = nomes[j]
 		nomes[j] = tmp
+	_nomes = nomes
 	var total := mini(n_bots + 1, Bairro.LAJES.size())
 	for i in total:
-		var p := {
-			"name": "Você" if i == 0 else String(nomes[i - 1]),
-			"base": (Bairro.LAJES[i] as Vector3) + Vector3(0.0, Bairro.ALTURA_LAJE, 0.0),
-			"flyer": null, "bot": null, "cuts": 0, "catches": 0, "losses": 0, "respawn": -1.0, "stock": 0,
-			"streak": 0, "profile": "jogador" if i == 0 else String(PERFIS[(i - 1) % PERFIS.size()]),
-			"style": 0 if i == 0 else (i * 7 + seed_) % 48,
-		}
-		if i > 0 or you_bot:
-			var niveis := [BotDifficulty.Level.NORMAL, BotDifficulty.Level.DIFICIL, BotDifficulty.Level.FACIL]
-			var nivel: BotDifficulty.Level = BotDifficulty.Level.DIFICIL if i == 0 else niveis[i % 3]
-			var bot := BotPilot.new(BotDifficulty.create(nivel), seed_ * 31 + i)
-			bot.line_target = _rng.randf_range(30.0, 55.0)
-			if p["profile"] == "alto":
-				bot.line_target = _rng.randf_range(65.0, 85.0)
-			p["bot"] = bot
-		players.append(p)
+		_novo_jogador(i, seed_)
 		_lancar(i)
+
+
+var _nomes: Array = []
+
+
+func _novo_jogador(i: int, seed_ := 1) -> void:
+	var p := {
+		"name": "Você" if i == 0 else String(_nomes[(i - 1) % _nomes.size()]),
+		"base": (Bairro.LAJES[i] as Vector3) + Vector3(0.0, Bairro.ALTURA_LAJE, 0.0),
+		"flyer": null, "bot": null, "cuts": 0, "catches": 0, "losses": 0, "respawn": -1.0, "stock": 0,
+		"streak": 0, "profile": "jogador" if i == 0 else String(PERFIS[(i - 1) % PERFIS.size()]),
+		"style": 0 if i == 0 else (i * 7 + seed_) % 48,
+	}
+	if i > 0 or _you_bot:
+		var niveis := [BotDifficulty.Level.NORMAL, BotDifficulty.Level.DIFICIL, BotDifficulty.Level.FACIL]
+		var nivel: BotDifficulty.Level = BotDifficulty.Level.DIFICIL if i == 0 else niveis[i % 3]
+		var bot := BotPilot.new(BotDifficulty.create(nivel), seed_ * 31 + i)
+		bot.line_target = _rng.randf_range(30.0, 55.0)
+		if p["profile"] == "alto":
+			bot.line_target = _rng.randf_range(65.0, 85.0)
+		p["bot"] = bot
+	players.append(p)
+
+
+## D-124: quantos bots estão na partida.
+func bot_count() -> int:
+	return players.size() - 1
+
+
+## D-124: entra mais um bot, na laje dele (que já existe no bairro), e coloca
+## a pipa no alto da mão, como os outros. Não reinicia a partida.
+func add_bot() -> bool:
+	if bot_count() >= BOTS_MAX or players.size() >= Bairro.LAJES.size():
+		return false
+	var i := players.size()
+	_novo_jogador(i, i * 13 + 7)
+	_relancar(i)
+	_messages.append("%s chegou na laje dele." % String(players[i]["name"]))
+	return true
+
+
+## D-124: o último bot sai (a pipa dele sai do céu junto; nada fica sem dono).
+func remove_bot() -> bool:
+	if bot_count() <= BOTS_MIN:
+		return false
+	var p: Dictionary = players.pop_back()
+	var f: Flyer = p["flyer"]
+	if f != null:
+		if f.cut:
+			f.tag = -1
+		else:
+			world.remove_flyer(f)
+	_messages.append("%s desceu da laje." % String(p["name"]))
+	return true
 
 
 ## Pipa nova para um bot: da mão, subindo (jogo), ou já no alto (testes).
@@ -133,12 +178,15 @@ func update(dt: float) -> void:
 				p["respawn"] = 2.0
 			continue
 		if bot != null and f != null and not f.cut:
+			_humor_do_bot(i, p, f, bot, dt)
 			bot.target_azimuth = _mira(i)
 			bot.update(f, t)
+			_atitude_do_bot(i, p, f, dt)
 			# Todo pipeiro tenteia: toques de vez em quando, cada um para um lado.
 			# (só com a pipa já no alto: subindo, ele cuida de dar linha)
-			if p["profile"] != "alto" and f.input.haul_speed <= 0.1 and f.input.pull < 0.05 and f.line_length() > bot.line_target - 5.0 \
-					and absf(f.nose_angle_deg()) < 25.0 and _rng.randf() < dt / 1.2:
+			var ritmo := 0.6 if p["profile"] == "doido" else (2.2 if p["profile"] == "alto" else 1.2)
+			if f.input.haul_speed <= 0.1 and f.input.pull < 0.05 and f.line_length() > bot.line_target - 5.0 \
+					and absf(f.nose_angle_deg()) < 25.0 and _rng.randf() < dt / ritmo:
 				var lado := -float(p.get("ultimo_lado", 1.0))
 				p["ultimo_lado"] = lado
 				f.input.kick_side = lado
@@ -253,20 +301,135 @@ func your_relo() -> Dictionary:
 
 
 func _mira(i: int) -> float:
-	var me: Flyer = players[i]["flyer"]
-	var perfil := String(players[i]["profile"])
-	if perfil == "alto":
-		return 0.0
-	var alvo_i := (i + 1 + int(world.time / 25.0)) % players.size()
-	if perfil == "cacador":
-		alvo_i = 0
-	if alvo_i == i:
-		alvo_i = (alvo_i + 1) % players.size()
+	var p: Dictionary = players[i]
+	var me: Flyer = p["flyer"]
+	var humor := String(p.get("humor", "ataque"))
+	if humor == "reposiciona" or p["profile"] == "alto" and humor != "ataque":
+		return float(p.get("mira_livre", 0.0))
+	var alvo_i := int(p.get("alvo", -1))
+	if alvo_i < 0 or alvo_i >= players.size() or alvo_i == i:
+		return float(p.get("mira_livre", 0.0))
 	var outro: Flyer = players[alvo_i]["flyer"]
 	if outro == null or outro.cut:
-		return 0.0
+		return float(p.get("mira_livre", 0.0))
 	var d := outro.kite.position - me.hand_position
 	return clampf(rad_to_deg(atan2(d.x, -d.z)), -50.0, 50.0)
+
+
+## D-124: o "humor" de cada bot muda de tempos em tempos, conforme o jeito
+## dele: ataque (vai atrás de uma pipa), reposiciona (sobe, desce, vai para
+## outro lado do céu) ou defesa (sobe e se afasta). Escolhe um alvo de
+## verdade (a pipa mais perto, ou você, ou alguém ao acaso). Nada de física
+## nova: só muda para onde ele mira e quanta linha quer.
+func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) -> void:
+	p["humor_t"] = float(p.get("humor_t", 0.0)) - dt
+	var perfil := String(p["profile"])
+	# parado demais? (quase não saiu do lugar em 8 s) -> muda tudo
+	p["parado_t"] = float(p.get("parado_t", 0.0)) + dt
+	if float(p["parado_t"]) > 8.0:
+		var ant: Vector3 = p.get("parado_pos", f.kite.position)
+		p["parado_pos"] = f.kite.position
+		p["parado_t"] = 0.0
+		if ant.distance_to(f.kite.position) < 3.0:
+			p["humor_t"] = 0.0
+	if float(p["humor_t"]) > 0.0 and not _alvo_sumiu(p):
+		return
+	var pesos := {"ataque": 0.5, "reposiciona": 0.3, "defesa": 0.2}
+	match perfil:
+		"cacador":
+			pesos = {"ataque": 0.75, "reposiciona": 0.2, "defesa": 0.05}
+		"fujao":
+			pesos = {"ataque": 0.2, "reposiciona": 0.35, "defesa": 0.45}
+		"alto":
+			pesos = {"ataque": 0.3, "reposiciona": 0.5, "defesa": 0.2}
+		"tecnico":
+			pesos = {"ataque": 0.55, "reposiciona": 0.35, "defesa": 0.1}
+		"doido":
+			pesos = {"ataque": 0.45, "reposiciona": 0.45, "defesa": 0.1}
+	var r := _rng.randf()
+	var humor := "ataque"
+	for k in pesos:
+		r -= float(pesos[k])
+		if r <= 0.0:
+			humor = k
+			break
+	p["humor"] = humor
+	p["humor_t"] = _rng.randf_range(5.0, 9.0) if perfil == "doido" else _rng.randf_range(10.0, 22.0)
+	p["mira_livre"] = _rng.randf_range(-45.0, 45.0)
+	var faixa := Vector2(65.0, 85.0) if perfil == "alto" else Vector2(25.0, 60.0)
+	if humor == "defesa":
+		faixa = Vector2(faixa.y, faixa.y + 15.0)
+	bot.line_target = _rng.randf_range(faixa.x, faixa.y)
+	# alvo: o caçador prefere você; os outros, a pipa mais perto (ou ao acaso)
+	var alvo := -1
+	if humor == "ataque":
+		if perfil == "cacador" and players[0]["flyer"] != null and _rng.randf() < 0.6:
+			alvo = 0
+		elif perfil == "doido":
+			alvo = _rng.randi_range(0, players.size() - 1)
+		else:
+			var melhor := INF
+			for k in players.size():
+				var o: Flyer = players[k]["flyer"]
+				if k == i or o == null or o.cut:
+					continue
+				var d := o.kite.position.distance_to(f.kite.position) * _rng.randf_range(0.8, 1.25)
+				if d < melhor:
+					melhor = d
+					alvo = k
+		if alvo >= 0 and alvo != i:
+			var ao: Flyer = players[alvo]["flyer"]
+			if ao != null:
+				# pega a mesma altura do alvo (mais ou menos)
+				bot.line_target = clampf(ao.line_length() + _rng.randf_range(-6.0, 8.0), 20.0, 90.0)
+	p["alvo"] = alvo
+
+
+func _alvo_sumiu(p: Dictionary) -> bool:
+	var a := int(p.get("alvo", -1))
+	if String(p.get("humor", "")) != "ataque" or a < 0:
+		return false
+	if a >= players.size():
+		return true
+	var o: Flyer = players[a]["flyer"]
+	return o == null or o.cut
+
+
+## D-124: o que o bot faz por cima do piloto básico, com os MESMOS comandos
+## do jogador: perto da pipa-alvo, manda linha ou dá puxadas (relô); laçado,
+## reage (cada perfil do seu jeito); de vez em quando erra (tenteio para o
+## lado errado, demora para reagir).
+func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
+	var perfil := String(p["profile"])
+	var rajada := float(p.get("rajada", 0.0))
+	if rajada > 0.0:
+		p["rajada"] = rajada - dt
+		f.input.haul_speed = float(p.get("rajada_v", -2.5))
+		return
+	if _lacado(f):
+		# sendo atacado / no relô: não fica parado
+		if _rng.randf() < dt / 0.4:
+			if _rng.randf() < 0.07:
+				return   # erro: demorou para reagir
+			var v := -3.0
+			if perfil == "tecnico" or perfil == "alto":
+				v = 3.0 if _rng.randf() < 0.6 else -3.0   # puxadas secas
+			elif perfil == "fujao":
+				v = -3.5   # descarrega para escapar
+			p["rajada"] = _rng.randf_range(0.8, 2.2)
+			p["rajada_v"] = v
+		return
+	var alvo := int(p.get("alvo", -1))
+	if String(p.get("humor", "")) != "ataque" or alvo < 0 or alvo >= players.size():
+		return
+	var o: Flyer = players[alvo]["flyer"]
+	if o == null or o.cut:
+		return
+	var d := o.kite.position.distance_to(f.kite.position)
+	if d < 14.0 and _rng.randf() < dt / 1.5:
+		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
+		p["rajada"] = _rng.randf_range(1.0, 2.6)
+		p["rajada_v"] = 2.5 if perfil == "tecnico" and _rng.randf() < 0.5 else -2.5
 
 
 ## Coloca a sua pipa no alto com a pipa e a linha escolhidas.
@@ -439,6 +602,12 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	d.tail_mass = 0.0015 * r
 	d.tail_segments = clampi(roundi(r * 4.0), 8, 28)
 	d.tail_hidden = float(e.get("rabiola", 5)) <= 0.0   # D-121: "sem rabiola" não mostra rabiola
+	if d.tail_hidden:
+		# D-125 (física autorizada só para estas): sem rabiola ela gira e
+		# vira com vontade, mas não vira furacão — giro mandando linha um pouco
+		# menor e, solta, o giro morre mais rápido
+		d.spin_give_rate_deg *= 0.7
+		d.spin_release_drag *= 2.2
 	return d
 
 

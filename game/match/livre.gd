@@ -37,7 +37,7 @@ const Logo := preload("res://game/ui/logo.gd")
 @export var velocidade_giro_mandando_linha := 360.0
 @export var forca_puxada := 6.0
 
-const BOTS := 5   ## festival: 5 rivais com jeitos diferentes de jogar
+const BOTS := 9   ## D-124: começa com 9 rivais (5 de antes + 4); de 1 a 19 pelos botões
 const ARQUIVO_ESTATISTICAS := "user://estatisticas.json"
 const LINHA_POR_TELA := 2.5     ## m de linha por altura de tela deslizada
 const DESCARREGAR := 2.5        ## m/s de linha saindo com a tecla S/↑
@@ -213,24 +213,7 @@ func _ready() -> void:
 	_aplicar_graficos()
 	_montar_cenario()
 	for i in modo.players.size():
-		# D-099: personagens Rocketbox quando estão no jogo; senão o Boneco
-		var corpo: Node3D = Pessoa.new() if Pessoa.disponivel() and not _boneco_antigo else Boneco.new()
-		add_child(corpo)
-		if corpo.has_method("construir_pessoa"):
-			# D-112: boné medido na cabeça (no GLB) em 2 de cada 3 pipeiros
-			corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
-		else:
-			corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
-		# D-122: os pipeiros Rocketbox têm poucas peças: fazem sombra (menos no Leve)
-		if i > 0 and (not corpo.has_method("construir_pessoa") or not Pessoa.disponivel() or _graficos == "leve"):
-			# D-083: os bonecos dos bots não fazem sombra (cada um tem ~45 peças
-			# e cada faixa de sombra desenharia todas de novo)
-			for m in corpo.find_children("*", "MeshInstance3D", true, false):
-				(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# D-073: no lugar do pipeiro da física (antes ficava 25 cm atrás e o
-		# braço não alcançava a mão: parecia que a linha soltava da mão)
-		corpo.position = modo.players[i]["base"] as Vector3
-		_corpos.append(corpo)
+		_criar_corpo(i)
 	_linhas = LinesView.new()
 	_linhas.name = "Linhas"
 	add_child(_linhas)
@@ -266,7 +249,7 @@ func _montar_cenario() -> void:
 	add_child(_cenario)
 	move_child(_cenario, 0)
 	Ambiente.criar(_cenario, _hora, _mapa)
-	Bairro.criar(_cenario, modo.players.size(), 7, _mapa)
+	Bairro.criar(_cenario, Bairro.LAJES.size(), 7, _mapa)   # D-124: todas as lajes (bots entram e saem)
 	modo.world.obstacles = Bairro.obstaculos   # D-079: a linha e a pipa não atravessam
 
 
@@ -563,7 +546,7 @@ func _process(delta: float) -> void:
 		var fl: Flyer = f
 		if _tomadas.has(fl):
 			continue   # D-106: está sendo guardada (a animação desenha o nó)
-		var cor: Color = CORES[fl.tag] if fl.tag >= 0 else Color(0.85, 0.85, 0.85)
+		var cor: Color = CORES[fl.tag % CORES.size()] if fl.tag >= 0 else Color(0.85, 0.85, 0.85)
 		if fl.tag == 0:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
 		if fl.line != null:
@@ -1629,7 +1612,7 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 		var nome := ""
 		var cor := Color(0.9, 0.9, 0.9)
 		if fl.tag >= 0:
-			cor = CORES[fl.tag]
+			cor = CORES[fl.tag % CORES.size()]
 			nome = String(modo.players[fl.tag]["name"]) if fl.tag > 0 else ""
 		elif fl.cut and not fl.captured and not fl.lost:
 			nome = "avoada!"
@@ -1783,13 +1766,14 @@ func _criar_interface() -> void:
 	# D-094: botões redondos com ícone — câmera, ajustes, pausa (o Lab fica na pausa)
 	var cantos := HBoxContainer.new()
 	cantos.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	cantos.offset_left = -260.0
+	cantos.offset_left = -470.0
 	cantos.offset_right = -20.0
 	cantos.offset_top = 14.0
 	cantos.alignment = BoxContainer.ALIGNMENT_END
 	cantos.add_theme_constant_override("separation", 14)
 	raiz.add_child(cantos)
 	_cantos = cantos
+	_criar_controle_bots(cantos)
 	var cam: Button = BotaoRedondo.new("camera")
 	cam.name = "Camera"
 	cantos.add_child(cam)
@@ -1939,7 +1923,7 @@ func _aplicar_giro() -> void:
 	modo.your_spin_rate = velocidade_giro_mandando_linha
 	var eu := modo.you()
 	if eu != null:
-		eu.kite.definition.spin_give_rate_deg = velocidade_giro_mandando_linha
+		eu.kite.definition.spin_give_rate_deg = velocidade_giro_mandando_linha * (0.7 if eu.kite.definition.tail_hidden else 1.0)
 
 
 func _ao_ajustar(v: float, qual: String, rotulo: Label, nome: String) -> void:
@@ -2229,6 +2213,116 @@ func _botao_capsula(pai: Control, texto: String, cor: Color) -> Button:
 	b.add_to_group("botao_livre")
 	pai.add_child(b)
 	return b
+
+
+## D-124: − BOT · quantidade · + BOT, pequeno, ao lado dos botões de cima.
+var _bots_rotulo: Label
+var _bot_menos: Button
+var _bot_mais: Button
+
+
+func _criar_controle_bots(pai: Control) -> void:
+	var pilula := PanelContainer.new()
+	pilula.name = "Bots"
+	var est := StyleBoxFlat.new()
+	est.bg_color = Color(0.06, 0.09, 0.16, 0.72)
+	est.set_corner_radius_all(22)
+	est.border_color = Color(0.35, 0.85, 1.0, 0.35)
+	est.set_border_width_all(1)
+	est.set_content_margin_all(4)
+	pilula.add_theme_stylebox_override("panel", est)
+	pilula.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pilula.add_to_group("botao_livre")
+	pai.add_child(pilula)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 4)
+	pilula.add_child(linha)
+	var faz := func(texto: String) -> Button:
+		var b := Button.new()
+		b.text = texto
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(40.0, 40.0)
+		b.add_theme_font_size_override("font_size", 20)
+		var e := StyleBoxFlat.new()
+		e.bg_color = Color(1, 1, 1, 0.08)
+		e.set_corner_radius_all(20)
+		b.add_theme_stylebox_override("normal", e)
+		b.add_theme_stylebox_override("hover", e)
+		var e2 := e.duplicate() as StyleBoxFlat
+		e2.bg_color = Color(0.35, 0.85, 1.0, 0.45)
+		b.add_theme_stylebox_override("pressed", e2)
+		b.add_theme_stylebox_override("disabled", e)
+		b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.25))
+		b.add_to_group("botao_livre")
+		return b
+	_bot_menos = faz.call("−")
+	_bot_menos.name = "MenosBot"
+	linha.add_child(_bot_menos)
+	_bots_rotulo = Label.new()
+	_bots_rotulo.custom_minimum_size = Vector2(64.0, 0.0)
+	_bots_rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bots_rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bots_rotulo.add_theme_font_size_override("font_size", 14)
+	_bots_rotulo.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
+	linha.add_child(_bots_rotulo)
+	_bot_mais = faz.call("+")
+	_bot_mais.name = "MaisBot"
+	linha.add_child(_bot_mais)
+	_bot_menos.pressed.connect(_menos_bot)
+	_bot_mais.pressed.connect(_mais_bot)
+	_atualizar_controle_bots()
+
+
+func _atualizar_controle_bots() -> void:
+	if _bots_rotulo == null:
+		return
+	var n := modo.bot_count()
+	_bots_rotulo.text = "%d BOT%s" % [n, "S" if n != 1 else ""]
+	_bot_menos.disabled = n <= FreeMode.BOTS_MIN
+	_bot_mais.disabled = n >= FreeMode.BOTS_MAX or modo.players.size() >= Bairro.LAJES.size()
+
+
+func _mais_bot() -> void:
+	if modo.add_bot():
+		_sincronizar_corpos()
+	_atualizar_controle_bots()
+
+
+func _menos_bot() -> void:
+	if modo.remove_bot():
+		_sincronizar_corpos()
+	_atualizar_controle_bots()
+
+
+func _criar_corpo(i: int) -> void:
+	# D-099: personagens Rocketbox quando estão no jogo; senão o Boneco
+	var corpo: Node3D = Pessoa.new() if Pessoa.disponivel() and not _boneco_antigo else Boneco.new()
+	add_child(corpo)
+	if corpo.has_method("construir_pessoa"):
+		# D-112: boné medido na cabeça (no GLB) em 2 de cada 3 pipeiros
+		corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
+	else:
+		corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
+	# D-122: os pipeiros Rocketbox têm poucas peças: fazem sombra (menos no Leve)
+	if i > 0 and (not corpo.has_method("construir_pessoa") or not Pessoa.disponivel() or _graficos == "leve"):
+		# D-083: os bonecos dos bots não fazem sombra (cada um tem ~45 peças
+		# e cada faixa de sombra desenharia todas de novo)
+		for m in corpo.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# D-073: no lugar do pipeiro da física (antes ficava 25 cm atrás e o
+	# braço não alcançava a mão: parecia que a linha soltava da mão)
+	corpo.position = modo.players[i]["base"] as Vector3
+	_corpos.append(corpo)
+
+
+## D-124: um corpo por participante (entra bot: corpo novo na laje dele;
+## sai bot: o corpo some).
+func _sincronizar_corpos() -> void:
+	while _corpos.size() > modo.players.size():
+		var c: Node = _corpos.pop_back()
+		c.queue_free()
+	while _corpos.size() < modo.players.size():
+		_criar_corpo(_corpos.size())
 
 
 func _pausar() -> void:
