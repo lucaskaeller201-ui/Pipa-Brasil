@@ -33,6 +33,13 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-138 — Cabeça na bicicleta, setas de dirigir, mais verde e mais medição (2026-11-30)
+
+- Primeira pessoa na bicicleta e na moto: o olho é o da cabeça do pipeiro, e a cabeça fica escondida da câmera (como andando); antes ela tampava a visão.
+- Botões de dirigir com setas desenhadas (a fonte do celular não tinha ◀ ▶ ▲ ▼ e aparecia um quadradinho).
+- Mais grama (também em manchas nos terrenos), mais flores (também moitinhas de flor do mato) e mais árvores (até 32 no celular). Grama e flores são um desenho só cada (MultiMesh).
+- Desempenho: as folhas que caem procuram a copa numa grade (antes comparavam cada ponto de linha com todas as árvores) e só perto da câmera; o mini mapa consulta menos sólidos; a linha de desempenho mostra também o tempo da tela (nomes, mapa) e das folhas, para achar o que ainda pesa na "lógica".
+
 ### D-137 — Segunda rodada do teste do Lucas: mais liso, mãos soltas, trânsito de passagem (2026-11-30)
 
 - Desempenho (o vídeo mostrou 3 passos de física de 11 ms num quadro e mais de 2.000 desenhos):

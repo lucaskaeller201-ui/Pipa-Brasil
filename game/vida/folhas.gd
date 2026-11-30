@@ -37,7 +37,31 @@ func _ready() -> void:
 
 
 ## `linhas`: lista de PackedVector3Array (pos) e (prev) das linhas no ar.
-func passo(dt: float, linhas: Array, bolas: Array) -> void:
+var _grade := {}          ## D-138: célula de 8 m -> índices das copas (rápido)
+var _bolas_n := -1
+
+
+func _celula(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
+
+
+func _montar_grade(bolas: Array) -> void:
+	_grade.clear()
+	_bolas_n = bolas.size()
+	for b in bolas.size():
+		var c: Vector3 = bolas[b][0]
+		var r: float = bolas[b][1]
+		for x in range(floori((c.x - r) / 8.0), floori((c.x + r) / 8.0) + 1):
+			for z in range(floori((c.z - r) / 8.0), floori((c.z + r) / 8.0) + 1):
+				var k := Vector2i(x, z)
+				if not _grade.has(k):
+					_grade[k] = []
+				(_grade[k] as Array).append(b)
+
+
+func passo(dt: float, linhas: Array, bolas: Array, cam := Vector3(INF, 0.0, INF)) -> void:
+	if bolas.size() != _bolas_n:
+		_montar_grade(bolas)
 	_t += dt
 	for k in _espera.keys():
 		_espera[k] = float(_espera[k]) - dt
@@ -52,8 +76,9 @@ func passo(dt: float, linhas: Array, bolas: Array) -> void:
 			while i < pos.size():
 				var p := pos[i]
 				var mexeu := (p - prev[i]).length() if i < prev.size() else 0.0
-				if mexeu > 0.001:
-					for b in bolas.size():
+				var perto_cam := cam.x == INF or p.distance_squared_to(cam) < 3600.0
+				if mexeu > 0.001 and perto_cam and _grade.has(_celula(p)):
+					for b in _grade[_celula(p)]:
 						var bola: Array = bolas[b]
 						var c: Vector3 = bola[0]
 						var r: float = bola[1]

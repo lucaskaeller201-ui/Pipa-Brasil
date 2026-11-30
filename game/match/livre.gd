@@ -550,7 +550,9 @@ func _process(delta: float) -> void:
 		for fl in modo.world.flyers:
 			if fl.line != null:
 				linhas.append([fl.line.pos, fl.line.prev])
-		_folhas.call("passo", delta, linhas, Bairro.obstaculos.bolas)
+		var t_f := Time.get_ticks_usec()
+		_folhas.call("passo", delta, linhas, Bairro.obstaculos.bolas, _camera.global_position)
+		_medir_tempo("folhas", t_f)
 	if _automatico and _quadros_medidos % 100 == 0 and _quadros_medidos <= 300:
 		print("DESENHO quadro=%d chamadas=%d triangulos=%d objetos=%d memoria_video_mb=%.0f" % [_quadros_medidos,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
@@ -576,7 +578,7 @@ func _process(delta: float) -> void:
 			if no != null and is_instance_valid(no):
 				_tempos[String(no.name).to_lower()] = int(no.get("custo_us"))
 				no.set("custo_us", 0)
-		for k in ["linhas", "bonecos", "vistas", "câmera", "textos", "trafego", "natureza"]:
+		for k in ["linhas", "bonecos", "vistas", "câmera", "textos", "tela", "folhas", "trafego", "natureza"]:
 			det += " · %s %.1f" % [k, int(_tempos.get(k, 0)) / q / 1000.0]
 		_versao.text += "\n" + det
 		_tempos.clear()
@@ -800,7 +802,16 @@ func _criar_botao_veiculo(raiz: Control) -> void:
 			["freio", "▼", Control.PRESET_BOTTOM_RIGHT, -250.0], ["acel", "▲", Control.PRESET_BOTTOM_RIGHT, -130.0]]:
 		var b := Button.new()
 		b.name = "Dirigir_" + String(bd[0])
-		b.text = bd[1]
+		# D-138: seta desenhada (a fonte do celular não tem ◀ ▶ ▲ ▼: aparecia um quadradinho)
+		b.text = ""
+		var seta := Polygon2D.new()
+		var pontas := {"esq": [Vector2(30, 55), Vector2(75, 28), Vector2(75, 82)],
+			"dir": [Vector2(80, 55), Vector2(35, 28), Vector2(35, 82)],
+			"acel": [Vector2(55, 28), Vector2(28, 78), Vector2(82, 78)],
+			"freio": [Vector2(55, 82), Vector2(28, 32), Vector2(82, 32)]}
+		seta.polygon = PackedVector2Array(pontas[String(bd[0])])
+		seta.color = Color(1, 1, 1, 0.9)
+		b.add_child(seta)
 		b.focus_mode = Control.FOCUS_NONE
 		b.set_anchors_preset(bd[2])
 		b.offset_left = float(bd[3])
@@ -958,6 +969,10 @@ func _camera_veiculo(imediato: bool) -> void:
 	v.call("primeira_pessoa", _primeira_pessoa)
 	if _primeira_pessoa:
 		var olho: Vector3 = v.global_transform * Vector3(-0.38, 1.22, 0.12) if tipo == "carro" else (v.call("assento") as Vector3) + Vector3(0.0, 0.75, 0.0) + fr * 0.25
+		# D-138: na bicicleta e na moto, o olho é o da cabeça do pipeiro (que é
+		# escondida da câmera, como andando): a cabeça não tampa mais a visão
+		if tipo != "carro" and not _corpos.is_empty() and _corpos[0].has_method("olho"):
+			olho = (_corpos[0].call("olho") as Vector3) + Vector3(0.0, 0.07, 0.0) + fr * 0.2
 		quer = Transform3D(Basis.looking_at(fr + Vector3(0.0, -0.08, 0.0), Vector3.UP), olho)
 	else:
 		var dist := 6.0 if tipo == "carro" else 4.2
@@ -970,6 +985,8 @@ func _camera_veiculo(imediato: bool) -> void:
 	_camera.v_offset = 0.0
 	if not _corpos.is_empty():
 		_corpos[0].set("sem_cabeca", false)
+		if _corpos[0].has_method("esconder_cabeca"):
+			_corpos[0].call("esconder_cabeca", _primeira_pessoa)
 
 
 ## D-129: o corpo passando pelo varal: as roupas cedem e depois balançam.
@@ -1945,6 +1962,12 @@ func _avisar(texto: String) -> void:
 
 ## Desenha a carretilha, a seta do bico da sua pipa e os nomes/setas dos rivais.
 func _desenhar_sobreposicao() -> void:
+	var t_hud := Time.get_ticks_usec()
+	_desenhar_sobreposicao_tudo()
+	_medir_tempo("tela", t_hud)
+
+
+func _desenhar_sobreposicao_tudo() -> void:
 	var c := _sobreposicao
 	var tela := c.get_viewport_rect().size
 	var fonte := ThemeDB.fallback_font
@@ -2024,7 +2047,7 @@ func _desenhar_mini_mapa(c: Control) -> void:
 			continue
 		c.draw_line(a0 + d * t0, a0 + d * t1, Color(0.32, 0.33, 0.36, 0.95), maxf(2.0, larg * k * 0.9))
 	var m := Bairro.solidos
-	for i in m.perto(p.x, p.z, MAPA_METROS * 1.45):
+	for i in m.perto(p.x, p.z, MAPA_METROS * 1.05):
 		var sd: Dictionary = m.solidos[i]
 		var mx3: Vector3 = sd["mx"]
 		if mx3.y < 2.5 or int(sd["tipo"]) == MundoSolido.CILINDRO:

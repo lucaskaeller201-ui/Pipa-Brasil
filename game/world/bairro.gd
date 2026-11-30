@@ -441,9 +441,9 @@ static func _escada_casa(d: Dictionary) -> void:
 static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	var quero := 14 if qualidade == "leve" else (26 if qualidade == "alto" else 40)
+	var quero := 22 if qualidade == "leve" else (36 if qualidade == "alto" else 55)   # D-138: mais árvores
 	if celular:
-		quero = mini(quero, 20)
+		quero = mini(quero, 32)
 	var feitas := 0
 	for tent in 500:
 		if feitas >= quero:

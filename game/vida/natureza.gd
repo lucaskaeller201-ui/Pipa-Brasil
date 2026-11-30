@@ -100,8 +100,16 @@ func _mm(malha: Mesh, cores: bool, mat: Material, n: int) -> MultiMeshInstance3D
 
 
 func _flores(leve: bool) -> void:
-	var por_canteiro := 14 if leve else 34
+	var por_canteiro := 24 if leve else 50   # D-138: mais flores
 	var lista: Array = []
+	# D-138: flores do mato espalhadas nos terrenos (em moitinhas de 3 a 7)
+	for k in (90 if leve else 200):
+		var c0 := Vector3(_rng.randf_range(-100.0, 108.0), 0.0, _rng.randf_range(-118.0, 68.0))
+		if Bairro._na_rua(c0.x, c0.z, 1.0, 1.0) or (Bairro.solidos != null and Bairro.solidos.dentro_de_algo(c0, 0.6, 0.3)):
+			continue
+		var cor_m: Color = CORES_FLOR[_rng.randi() % CORES_FLOR.size()]
+		for j in _rng.randi_range(3, 7):
+			lista.append([c0 + Vector3(_rng.randf_range(-0.6, 0.6), 0.0, _rng.randf_range(-0.6, 0.6)), cor_m, _rng.randf_range(0.14, 0.3)])
 	for c in Bairro.canteiros:
 		var centro: Vector3 = c[0]
 		var tam: Vector2 = c[1]
@@ -133,7 +141,17 @@ func _flores(leve: bool) -> void:
 
 func _grama(leve: bool) -> void:
 	var pontos: Array = []
-	var por_rua := 120 if leve else 380
+	var por_rua := 220 if leve else 480   # D-138: mais grama
+	# D-138: tufos de grama nos terrenos (fora da rua e das casas), em manchas
+	for k in (260 if leve else 600):
+		var c0 := Vector3(_rng.randf_range(-100.0, 108.0), 0.0, _rng.randf_range(-118.0, 68.0))
+		if Bairro._na_rua(c0.x, c0.z, 1.0, 1.0):
+			continue
+		for j in _rng.randi_range(3, 8):
+			var q := c0 + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.5, 1.5))
+			if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(q, 0.15, 0.3):
+				continue
+			pontos.append(q)
 	for r in Bairro._ruas:
 		var rv: Vector4 = r
 		var ao_longo_x := rv.x < -500.0

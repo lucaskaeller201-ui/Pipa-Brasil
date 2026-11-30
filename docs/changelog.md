@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.40.1 — 2026-11-30
+
+- Na bicicleta e na moto em primeira pessoa a cabeça não tampa mais a visão.
+- Setas dos botões de dirigir aparecem no celular.
+- Mais grama, flores e árvores; mais leve (folhas, mini mapa).
+
 ## 0.40.0 — 2026-11-30
 
 - Mais liso no celular: física sem acumular passos, 6 rivais no começo, menos coisas desenhadas de longe.
