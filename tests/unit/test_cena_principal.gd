@@ -509,7 +509,7 @@ func test_amarrar_avoada_na_sua_linha() -> void:
 	assert_true((raiz.get("_botao_amarrar") as Button).visible, "segurando a linha: aparece")
 	raiz.call("_amarrar_avoada")
 	var t := 0.0
-	while t < 4.0 and not (modo.linha_na_mao as Dictionary).is_empty():
+	while t < 6.0 and not (modo.linha_na_mao as Dictionary).is_empty():
 		raiz.call("_process", 1.0 / 30.0)
 		t += 1.0 / 30.0
 	print("      [nó] amarrou em %.1f s" % t)

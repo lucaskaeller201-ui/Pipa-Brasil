@@ -232,3 +232,19 @@ func test_noite_tem_postes_acesos() -> void:
 	var lamp: MeshInstance3D = malhas[1]
 	assert_true(lamp.mesh.get_faces().size() > 12 * 3 * 20, "pelo menos 20 postes")
 	no.queue_free()
+
+
+## D-139: nenhum tronco (árvore, coqueiro, poste) em cima do asfalto.
+func test_nada_plantado_no_asfalto() -> void:
+	_mundo()
+	var ruins := 0
+	for h in Bairro.obstaculos.hastes:
+		var a: Vector3 = h[0]
+		if a.y > 0.5:
+			continue
+		for r in Bairro._ruas:
+			var rv: Vector4 = r
+			if a.x > rv.x + 0.5 and a.x < rv.y - 0.5 and a.z > rv.z + 0.5 and a.z < rv.w - 0.5:
+				ruins += 1
+				print("      [asfalto] tronco em %s" % a)
+	assert_eq(ruins, 0, "nada plantado no meio da rua")

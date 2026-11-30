@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-30 (versão 0.40.1: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
+Atualizado em 2026-11-30 (versão 0.41.0: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
 
 ## Segunda rodada do teste do Lucas (0.40.0, D-137)
 
@@ -15,7 +15,12 @@ Atualizado em 2026-11-30 (versão 0.40.1: mais liso, mãos soltas, segurar avoad
 | Trânsito natural, mais gente, carros e pássaros | Feito (D-137) |
 | Cabeça tampando a visão na bicicleta | Feito (D-138) |
 | Mais grama, flores e árvores | Feito (D-138) |
-| FPS (47 → mais) | Em andamento (D-138: medir "tela" e "folhas") |
+| FPS (47 → mais) | Em andamento (D-139: resolução dinâmica, sombra 55 m) |
+| Cabine do carro e mãos no volante | Feito (D-139), aguardando teste do Lucas |
+| Câmera da moto | Feito (D-139) |
+| Linha da avoada com limite, nó com a lata e duas cores | Feito (D-139) |
+| Mini mapa moderno | Feito (D-139) |
+| Árvore no meio da rua | Feito (D-139) |
 
 ## Correções do teste do Lucas (0.39.0, D-133 a D-136)
 

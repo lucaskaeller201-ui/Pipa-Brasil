@@ -166,8 +166,8 @@ func _animar(dt: float) -> void:
 		_corpo.rotation.z = inclina
 	if _pedal != null:
 		_pedal.rotation.x = _giro_roda * 0.55
-	if _volante_no != null:
-		_volante_no.rotation.y = volante * 4.0
+	if _volante_gira != null:
+		_volante_gira.rotation.y = volante * 4.0
 
 
 # ---------------- modelos (peças simples) ----------------
@@ -250,6 +250,7 @@ const CARROS_KENNEY := ["sedan-sports", "race", "hatchback-sports", "sedan", "ta
 var modelo_carro := -1   ## -1 = escolhe pela cor
 var _cabine: Node3D
 var _volante_no: Node3D
+var _volante_gira: Node3D   ## D-139: gira no eixo da coluna (o pai é inclinado)
 
 
 ## D-133: carro de verdade (Car Kit da Kenney, CC0) quando está no jogo;
@@ -300,43 +301,124 @@ func primeira_pessoa(sim: bool) -> void:
 	if sim and _cabine == null:
 		_cabine = Node3D.new()
 		add_child(_cabine)
-		var painel := _caixa(_cabine, Vector3(0.0, 0.78, -0.75), Vector3(1.6, 0.22, 0.45), _mat(Color(0.1, 0.1, 0.11), 0.8))
-		painel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_caixa(_cabine, Vector3(0.0, 0.93, -0.9), Vector3(1.6, 0.06, 0.25), _mat(Color(0.13, 0.13, 0.14), 0.7))
-		var mostr := _mat(Color(0.05, 0.25, 0.4), 0.3)
-		mostr.emission_enabled = true
-		mostr.emission = Color(0.1, 0.45, 0.7)
-		_caixa(_cabine, Vector3(0.0, 0.9, -0.72), Vector3(0.25, 0.14, 0.02), mostr)   # central
-		for x in [-0.78, 0.78]:
-			_tubo(_cabine, Vector3(x, 0.9, -0.95), Vector3(x * 0.92, 1.35, -0.3), 0.04, _mat(Color(0.12, 0.12, 0.13), 0.8))   # colunas
-		_volante_no = Node3D.new()
-		_volante_no.position = Vector3(-0.38, 0.95, -0.42)
-		_volante_no.rotation.x = 1.15
-		_cabine.add_child(_volante_no)
-		var aro := MeshInstance3D.new()
-		var t := TorusMesh.new()
-		t.inner_radius = 0.15
-		t.outer_radius = 0.18
-		t.rings = 20
-		t.ring_segments = 6
-		aro.mesh = t
-		aro.material_override = _mat(Color(0.08, 0.08, 0.09), 0.6)
-		_volante_no.add_child(aro)
-		_caixa(_volante_no, Vector3.ZERO, Vector3(0.3, 0.03, 0.05), _mat(Color(0.1, 0.1, 0.11), 0.6))
-		var pele := _mat(Color(0.78, 0.55, 0.42), 0.7)
-		for a in [-0.75, 0.75]:
-			var mao := MeshInstance3D.new()
-			var cap := CapsuleMesh.new()
-			cap.radius = 0.04
-			cap.height = 0.14
-			mao.mesh = cap
-			mao.material_override = pele
-			mao.position = Vector3(sin(a) * 0.165, 0.0, -cos(a) * 0.165)
-			mao.rotation.y = a
-			_volante_no.add_child(mao)
+		_montar_cabine()
 	if _cabine != null:
 		_cabine.visible = sim
 	_corpo.visible = not sim
+
+
+## D-139: cabine de verdade (antes eram caixas): capô na cor do carro, painel
+## curvo, cluster com dois mostradores acesos, tela central, colunas finas, teto,
+## portas com o vidro aberto, retrovisor e volante de três raios que gira. As
+## mãos no volante são as mãos da primeira pessoa (livre.gd, modo "volante").
+func _montar_cabine() -> void:
+	var guardado := _st
+	var escuro := Color(0.09, 0.09, 0.1)
+	var plast := Color(0.16, 0.16, 0.17)
+	# capô (na frente do para-brisa, abaulado no meio)
+	_st_ini()
+	var nx := 10
+	var nz := 6
+	for iz in nz:
+		for ix in nx:
+			var q := func(a: int, b: int) -> Vector3:
+				var x := lerpf(-0.86, 0.86, float(a) / nx)
+				var t := float(b) / nz
+				var z := lerpf(-1.02, -2.25, t)
+				var y := lerpf(0.97, 0.86, t) + 0.05 * cos(x * 1.8) - 0.04 * t * t
+				return Vector3(x, y, z)
+			var c := cor.darkened(0.05 * (iz % 2))
+			_tri3(q.call(ix, iz), q.call(ix + 1, iz), q.call(ix + 1, iz + 1), c, Vector3.UP)
+			_tri3(q.call(ix, iz), q.call(ix + 1, iz + 1), q.call(ix, iz + 1), c, Vector3.UP)
+	_st_fim(_cabine, 0.25, 0.45).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# painel: perfil (z, y) puxado ao longo do x, com o tampo curvo
+	_st_ini()
+	var perfil := [Vector2(-0.46, 0.62), Vector2(-0.47, 0.8), Vector2(-0.52, 0.9), Vector2(-0.62, 0.95), Vector2(-0.82, 0.98), Vector2(-1.02, 0.97)]
+	var nseg := 16
+	for k in nseg:
+		var x0 := lerpf(-0.84, 0.84, float(k) / nseg)
+		var x1 := lerpf(-0.84, 0.84, float(k + 1) / nseg)
+		for j in perfil.size() - 1:
+			var a: Vector2 = perfil[j]
+			var b: Vector2 = perfil[j + 1]
+			var cy0 := 0.02 * cos(x0 * 2.0)
+			var cy1 := 0.02 * cos(x1 * 2.0)
+			var c := plast if j >= 3 else escuro
+			_tri3(Vector3(x0, a.y + cy0, a.x), Vector3(x1, a.y + cy1, a.x), Vector3(x1, b.y + cy1, b.x), c, Vector3(0.0, 1.0, 1.0))
+			_tri3(Vector3(x0, a.y + cy0, a.x), Vector3(x1, b.y + cy1, b.x), Vector3(x0, b.y + cy0, b.x), c, Vector3(0.0, 1.0, 1.0))
+	# capelinha do cluster atrás do volante
+	_s_elip(Vector3(-0.38, 0.95, -0.6), Vector3(0.22, 0.06, 0.1), escuro)
+	# console central, saídas de ar, colunas, teto e portas
+	_s_caixa(Vector3(0.0, 0.5, -0.25), Vector3(0.22, 0.25, 0.6), escuro)
+	for x in [-0.62, -0.15, 0.15, 0.62]:
+		_s_caixa(Vector3(x, 0.86, -0.5), Vector3(0.12, 0.04, 0.02), Color(0.04, 0.04, 0.045))
+	for lado in [-1.0, 1.0]:
+		_s_tubo(Vector3(0.8 * lado, 0.97, -1.0), Vector3(0.72 * lado, 1.47, -0.22), 0.035, escuro)
+		_s_tubo(Vector3(0.72 * lado, 1.47, -0.22), Vector3(0.72 * lado, 1.47, 0.6), 0.03, escuro)
+		# porta: painel embaixo e a moldura do vidro
+		_s_caixa(Vector3(0.86 * lado, 0.72, -0.15), Vector3(0.05, 0.5, 1.2), plast)
+		_s_caixa(Vector3(0.83 * lado, 0.98, -0.15), Vector3(0.1, 0.04, 1.2), escuro)
+		_s_caixa(Vector3(0.82 * lado, 0.88, 0.05), Vector3(0.06, 0.04, 0.35), Color(0.3, 0.3, 0.32))   # puxador
+	_s_tubo(Vector3(-0.72, 1.47, -0.22), Vector3(0.72, 1.47, -0.22), 0.04, escuro)
+	_s_caixa(Vector3(0.0, 1.4, -0.3), Vector3(0.24, 0.07, 0.02), escuro)   # retrovisor
+	_s_caixa(Vector3(0.0, 1.43, -0.27), Vector3(0.03, 0.06, 0.03), escuro)
+	_st_fim(_cabine, 0.7, 0.05).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# mostradores e tela (acesos)
+	var luz := StandardMaterial3D.new()
+	luz.vertex_color_use_as_albedo = true
+	luz.emission_enabled = true
+	luz.emission = Color(0.25, 0.6, 0.9)
+	luz.emission_energy_multiplier = 0.6
+	_st_ini()
+	for x in [-0.47, -0.29]:
+		var c0 := Vector3(x, 0.92, -0.555)
+		for k in 20:
+			var a0 := TAU * k / 20.0
+			var a1 := TAU * (k + 1) / 20.0
+			var r0 := Vector3(cos(a0), sin(a0), 0.0)
+			var r1 := Vector3(cos(a1), sin(a1), 0.0)
+			_tri3(c0, c0 + r0 * 0.055, c0 + r1 * 0.055, Color(0.02, 0.03, 0.05), Vector3.BACK)
+			_tri3(c0 + r0 * 0.05 + Vector3(0, 0, 0.001), c0 + r0 * 0.058 + Vector3(0, 0, 0.001), c0 + r1 * 0.058 + Vector3(0, 0, 0.001), Color(0.5, 0.85, 1.0), Vector3.BACK)
+		_tri3(c0 + Vector3(0, 0, 0.002), c0 + Vector3(0.04, 0.025, 0.002), c0 + Vector3(0.004, -0.004, 0.002), Color(1.0, 0.35, 0.1), Vector3.BACK)
+	_s_caixa(Vector3(0.0, 0.93, -0.58), Vector3(0.26, 0.15, 0.015), Color(0.06, 0.25, 0.4))
+	var mi := _st_fim(_cabine, 0.3, 0.0)
+	mi.material_override = luz
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# volante: aro de couro, três raios e o miolo; gira no eixo da coluna
+	_volante_no = Node3D.new()
+	_volante_no.position = Vector3(-0.38, 0.97, -0.42)
+	_volante_no.rotation.x = 1.15
+	_cabine.add_child(_volante_no)
+	_volante_gira = Node3D.new()
+	_volante_no.add_child(_volante_gira)
+	_st_ini()
+	var n := 32
+	for k in n:
+		var a0 := TAU * k / n
+		var a1 := TAU * (k + 1) / n
+		_s_tubo(Vector3(sin(a0) * 0.18, 0.0, -cos(a0) * 0.18), Vector3(sin(a1) * 0.18, 0.0, -cos(a1) * 0.18), 0.022, Color(0.07, 0.07, 0.075), 8)
+	for a in [PI * 0.5, -PI * 0.5, PI]:
+		_s_tubo(Vector3.ZERO, Vector3(sin(a) * 0.17, -0.01, -cos(a) * 0.17), 0.014, Color(0.2, 0.2, 0.21), 6)
+	_s_tubo(Vector3(0.0, -0.03, 0.0), Vector3(0.0, 0.02, 0.0), 0.06, Color(0.12, 0.12, 0.13), 14)
+	_s_tubo(Vector3(0.0, 0.021, 0.0), Vector3(0.0, 0.026, 0.0), 0.022, Color(0.75, 0.76, 0.8), 10)
+	_st_fim(_volante_gira, 0.55, 0.1).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_st_ini()
+	_s_tubo(Vector3(0.0, -0.03, 0.0), Vector3(0.0, -0.35, 0.0), 0.035, escuro, 8)   # coluna
+	_st_fim(_volante_no, 0.55, 0.1).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_st = guardado
+
+
+## D-139: onde as mãos seguram o volante (no mundo): 10 e 2 horas, girando
+## junto com ele.
+func pegada_volante() -> Array:
+	if _volante_gira == null:
+		return []
+	var out: Array = []
+	for a in [-0.95, 0.95]:
+		out.append(_volante_gira.global_transform * Vector3(sin(a) * 0.18, 0.0, -cos(a) * 0.18))
+	out.append(_volante_gira.global_transform.origin)
+	out.append(-volante * 4.0)
+	return out
 
 
 func _carro() -> void:

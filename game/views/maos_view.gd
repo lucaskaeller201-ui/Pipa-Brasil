@@ -190,7 +190,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	var poses := {}
 	var flick := 0.0
 	_mao_frente = "d"
-	_sem_linha = modo == "solto"
+	_sem_linha = modo == "solto" or modo == "no_linha" or modo == "volante"
 	_rapido = false
 	_bracada = false
 	var lado_toque: float = estado.get("lado", 1.0)
@@ -306,6 +306,55 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				alvo["d"] = Transform3D(_rot(70.0, 10.0, -35.0 + 40.0 * abre), pipa + Vector3(0.17 + 0.1 * abre, -0.08, 0.06))
 				poses["d"] = {"grip": 1.0 - abre, "default_pose": abre}
 				poses["e"] = {"grip": 1.0 - abre, "default_pose": abre}
+			"volante":
+				# D-139: as duas mãos no volante (10 e 2 horas), girando com ele
+				var giro: float = estado.get("giro", 0.0)
+				var gira := Basis(Vector3.BACK, giro)
+				var pd_v: Vector3 = estado.get("d", Vector3(0.15, -0.25, -0.5))
+				var pe_v: Vector3 = estado.get("e", Vector3(-0.15, -0.25, -0.5))
+				alvo["d"] = Transform3D(gira * _rot(50.0, 25.0, -60.0), pd_v + gira * Vector3(0.03, -0.05, 0.06))
+				alvo["e"] = Transform3D(gira * _rot(50.0, -25.0, 60.0), pe_v + gira * Vector3(-0.03, -0.05, 0.06))
+				poses["d"] = {"grip": 1.0}
+				poses["e"] = {"grip": 1.0}
+				_rapido = true
+			"no_linha":
+				# D-139: dando o nó: a esquerda segura a linha da avoada (que vai
+				# para a pipa), a direita leva a lata ao chão, pega a ponta da sua
+				# linha, as duas dão as voltas juntas e no fim puxam para apertar
+				var t: float = estado.get("t", 0.0)
+				var dur: float = estado.get("dur", 4.4)
+				var lata: Vector3 = estado.get("lata", Vector3(0.12, -0.9, -0.5))
+				var centro := Vector3(0.0, -0.19, -0.37)
+				var e_pos := Vector3(-0.1, -0.15, -0.42)
+				var d_pos := Vector3(0.16, -0.24, -0.42)
+				var pd := {"grip": 1.0}
+				var pe := {"pinch_tight": 1.0}
+				var lata_mao := lata + Vector3(0.0, 0.1, 0.0)
+				if t < 0.8:
+					d_pos = d_pos.lerp(lata_mao, smoothstep(0.0, 0.8, t))
+				elif t < 1.4:
+					d_pos = lata_mao + Vector3(0.0, sin((t - 0.8) / 0.6 * PI) * 0.04, 0.0)
+					pd = {"pinch_tight": 1.0}
+				elif t < 2.0:
+					d_pos = lata_mao.lerp(centro + Vector3(0.04, 0.0, 0.0), smoothstep(1.4, 2.0, t))
+					pd = {"pinch_tight": 1.0}
+					e_pos = e_pos.lerp(centro + Vector3(-0.04, 0.0, 0.0), smoothstep(1.4, 2.0, t))
+				elif t < dur - 0.6:
+					var w := (t - 2.0) * TAU * 1.6
+					d_pos = centro + Vector3(0.035 + cos(w) * 0.03, sin(w) * 0.03, 0.0)
+					e_pos = centro + Vector3(-0.035 - cos(w) * 0.012, -sin(w) * 0.012, 0.0)
+					var aperta := 0.5 + 0.5 * sin(w)
+					pd = {"pinch_tight": aperta, "pinch_large": 1.0 - aperta}
+				else:
+					var k := smoothstep(dur - 0.6, dur - 0.2, t)
+					d_pos = centro + Vector3(0.035 + 0.09 * k, -0.04 * k, 0.0)
+					e_pos = centro + Vector3(-0.035 - 0.06 * k, 0.05 * k, 0.0)
+					pd = {"grip": 1.0}
+				alvo["d"] = Transform3D(_rot(15.0, 20.0, -35.0), d_pos)
+				alvo["e"] = Transform3D(_rot(15.0, -20.0, 35.0), e_pos)
+				poses["d"] = pd
+				poses["e"] = pe
+				_mao_frente = "e"
 			"solto":
 				# D-137: mãos soltas, sem linha: andando, balançam como os braços
 				# de quem anda (uma vai, a outra vem) e sobem e descem com o passo;
@@ -368,6 +417,8 @@ func ponto_mao(lado := "d") -> Vector3:
 ## frente, passando de uma para a outra aos poucos quando elas se cruzam (antes
 ## pulava de mão: a linha parecia dar trancos).
 func ponto_saida() -> Vector3:
+	if _mao_frente == "e" and not _bracada:
+		return ponto_mao("e")
 	var pd := ponto_mao("d")
 	if not _bracada:
 		return pd

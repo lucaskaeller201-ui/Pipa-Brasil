@@ -828,7 +828,9 @@ var linha_na_mao := {}
 ## mesma). A linha ainda é a da avoada até você dar o nó na sua (AMARRAR).
 func _segurar_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> void:
 	_pegar_pela_linha(av, tl, idx, mao)
-	linha_na_mao = {"av": av}
+	# D-139: dá para mandar linha só até acabar a linha da avoada; para mandar
+	# mais, tem que dar o nó na sua
+	linha_na_mao = {"av": av, "max": av.line.rest_total()}
 	_messages.append("Segurou a linha da avoada! Comande a pipa e amarre na sua linha.")
 
 
@@ -839,6 +841,10 @@ func _mao_na_linha() -> void:
 	var av: Flyer = linha_na_mao["av"]
 	if not world.flyers.has(av) or you() != av or av.cut or av.line == null:
 		linha_na_mao = {}
+		return
+	# D-139: acabou a linha da avoada: não dá mais linha (só puxar) até o nó
+	if av.input.haul_speed < 0.0 and av.line.rest_total() >= float(linha_na_mao.get("max", INF)) - 0.05:
+		av.input.haul_speed = 0.0
 
 
 ## Soltar a linha (sem amarrar): para de contar como "segurando" (a pipa
@@ -856,9 +862,22 @@ func amarrar_na_linha() -> bool:
 	linha_na_mao = {}
 	if not world.flyers.has(av) or you() != av or av.line == null:
 		return false
+	no_da_linha = {"av": av, "m": av.line.rest_total()}
 	apply_line(av, you_line, you_style)
 	_messages.append("Nó dado! A avoada agora está na sua linha.")
 	return true
+
+
+## D-139: onde fica o nó (metros de linha contados da pipa) na sua linha, depois
+## de amarrar uma avoada: dali até a pipa é a linha dela, dali até a mão a sua.
+var no_da_linha := {}
+
+
+## Quanto de linha dá para ter na mão segurando a avoada sem nó (INF = sem limite).
+func limite_de_linha() -> float:
+	if linha_na_mao.is_empty():
+		return INF
+	return float(linha_na_mao.get("max", INF))
 
 
 func _xepa(av: Flyer) -> void:

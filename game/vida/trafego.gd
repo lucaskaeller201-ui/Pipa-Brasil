@@ -355,7 +355,7 @@ func _trafego(dt: float) -> void:
 func _pilotar(c: Node3D, v: Node3D, dt: float) -> void:
 	var cam_pos := camera.global_position if camera != null else Vector3.ZERO
 	var dist := v.global_position.distance_to(cam_pos)
-	c.visible = dist < 80.0
+	c.visible = dist < 60.0   # D-139: de longe nem se vê quem está pilotando
 	if not c.visible:
 		return
 	var assento: Vector3 = v.call("assento")

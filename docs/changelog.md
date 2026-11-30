@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.41.0 — 2026-11-30
+
+- Carro por dentro de verdade: painel com mostradores, tela, volante que gira com as mãos nele.
+- Moto e bicicleta: câmera de trás sem ficar para trás ao acelerar.
+- Linha da avoada: manda só até acabar a linha dela; nó com a lata no chão; duas cores e o nozinho na linha.
+- Mini mapa novo, moderno.
+- Sem árvore no meio da rua; resolução que se ajusta sozinha no celular.
+
 ## 0.40.1 — 2026-11-30
 
 - Na bicicleta e na moto em primeira pessoa a cabeça não tampa mais a visão.

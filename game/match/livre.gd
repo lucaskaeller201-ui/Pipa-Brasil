@@ -290,6 +290,83 @@ func _montar_cenario() -> void:
 		Bairro.luzes_da_noite(_cenario, Vector3.ZERO, 0 if _celular else 10)
 
 
+var _cor_de := {}   ## D-139: Flyer -> cor da linha do dono (a avoada mantém a cor)
+var _no_bolinha: MeshInstance3D
+
+
+## D-139: a sua linha com a avoada: segurando sem nó, a linha é toda da cor da
+## avoada; depois do nó, da mão até o nó é a sua linha e do nó até a pipa a da
+## avoada, com um nozinho no meio. Retorna false se não é o caso.
+func _linha_com_no(fl: Flyer, cor_sua: Color) -> bool:
+	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
+	var nd: Dictionary = modo.no_da_linha
+	var com_no: bool = not nd.is_empty() and nd.get("av") == fl and not fl.cut
+	if _no_bolinha != null:
+		_no_bolinha.visible = false
+	if _no_t >= 1.4 and _lata != null and _maos != null and _maos.visible:
+		# D-139: a ponta da SUA linha, da lata no chão até a mão direita
+		var mao_d: Vector3 = _camera.global_transform * (_maos.call("ponto_mao", "d") as Vector3)
+		var topo_lata := _lata.global_position + Vector3(0.0, 0.06, 0.0)
+		var meio := topo_lata.lerp(mao_d, 0.5) + Vector3(0.0, -0.05, 0.0)
+		_linhas.call("desenhar_cadeia", PackedVector3Array([topo_lata, meio, mao_d]), Estilos.LINHAS[modo.you_line]["cor"], 0.0012, 1.0, 2)
+	if not segurando and not com_no:
+		return false
+	var cor_av: Color = _cor_de.get(fl, Color(0.85, 0.85, 0.85))
+	if segurando or _no_t >= 0.0:
+		_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos)), cor_av, 0.0012, 1.0, 4)
+		return true
+	var m := float(nd["m"])
+	var k := 0
+	var soma := 0.0
+	for i in range(fl.line.rest.size() - 1, -1, -1):
+		soma += fl.line.rest[i]
+		if soma >= m:
+			k = i
+			break
+	k = clampi(k, 1, fl.line.pos.size() - 2)
+	var sua := fl.line.pos.slice(0, k + 1)
+	var dela := fl.line.pos.slice(k)
+	var desgaste := clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)
+	_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(sua) if sua.size() >= 3 else sua), cor_sua.lerp(Color(1.0, 0.1, 0.05), desgaste), 0.0012, 1.0, 4)
+	_linhas.call("desenhar_cadeia", _linha_visual(dela), cor_av, 0.0012, 1.0, 4)
+	if _no_bolinha == null:
+		_no_bolinha = MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.012
+		esf.height = 0.03
+		esf.radial_segments = 8
+		esf.rings = 4
+		_no_bolinha.mesh = esf
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = cor_av.lerp(cor_sua, 0.5).darkened(0.3)
+		_no_bolinha.material_override = mt
+		add_child(_no_bolinha)
+	_no_bolinha.position = fl.line.pos[k]
+	_no_bolinha.visible = true
+	return true
+
+
+var _escala_base := -1.0
+
+
+## D-139: no celular, a resolução do 3D se ajusta sozinha: caindo de 40 fps,
+## desenha com um pouco menos de pontos (quase não se nota); passando de 55,
+## volta para a do modo gráfico escolhido. Menos trabalho para a placa de vídeo.
+func _resolucao_dinamica() -> void:
+	if not _celular or _automatico:
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	if _escala_base < 0.0:
+		_escala_base = vp.scaling_3d_scale
+	var fps := Engine.get_frames_per_second()
+	if fps < 40.0 and vp.scaling_3d_scale > maxf(0.45, _escala_base - 0.25):
+		vp.scaling_3d_scale -= 0.05
+	elif fps > 55.0 and vp.scaling_3d_scale < _escala_base:
+		vp.scaling_3d_scale = minf(_escala_base, vp.scaling_3d_scale + 0.05)
+
+
 ## D-137: objetos pequenos do cenário somem de longe (onde nem se vê) e não
 ## fazem sombra; os médios somem bem longe. Menos desenhos por quadro: o
 ## celular esquenta menos e o jogo fica mais liso.
@@ -322,6 +399,7 @@ func _otimizar_desenho(raiz: Node) -> void:
 ## texturas nítidas de longe. É isso que tira o "pixelado"/serrilhado.
 func _aplicar_graficos() -> void:
 	Bairro.qualidade = _graficos   # D-100: quantas árvores e detalhes no cenário
+	_escala_base = -1.0
 	var vp := get_viewport()
 	if vp == null:
 		return
@@ -339,6 +417,7 @@ func _aplicar_graficos() -> void:
 	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
 	Engine.max_physics_steps_per_frame = 2 if celular else 3
 	if celular:
+		Engine.max_fps = 60   # D-139: tela de 120 Hz não esquenta à toa
 		match _graficos:
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_2X
@@ -498,6 +577,14 @@ func _ler_comandos(eu: Flyer, delta: float) -> void:
 		e.haul_speed = v
 		return
 	e.haul_speed = clampf(v, -DAR_LINHA_MAX, forca_puxada)
+	# D-139: segurando a linha da avoada (sem nó), só manda linha até acabar a
+	# linha dela; depois só puxar (ou dar o nó na sua para mandar mais)
+	var limite: float = modo.limite_de_linha()
+	if e.haul_speed < 0.0 and eu.line != null and eu.line.rest_total() >= limite - 0.05:
+		e.haul_speed = 0.0
+		_embalo = 0.0
+		if Time.get_ticks_msec() / 1000.0 > _aviso_ate:
+			_avisar("A linha da avoada acabou! Toque AMARRAR para dar o nó na sua linha e mandar mais.")
 
 
 var _versao: Label
@@ -563,6 +650,7 @@ func _process(delta: float) -> void:
 	_fps_t += delta
 	if _versao != null and _fps_t > 0.5:
 		_fps_t = 0.0
+		_resolucao_dinamica()
 		# D-083: e onde vai o tempo de cada quadro, para achar o que trava
 		var fis := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		var logica := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
@@ -636,6 +724,8 @@ func _process(delta: float) -> void:
 	_linhas.set("camera_position", _camera.global_position)
 	_linhas.set("min_width_per_meter", 2.0 * 2.0 * tan(deg_to_rad(_camera.fov * 0.5)) / altura)
 	_linhas.call("limpar")
+	if _no_bolinha != null:
+		_no_bolinha.visible = false
 	for f in modo.world.flyers:
 		var fl: Flyer = f
 		if _tomadas.has(fl):
@@ -643,7 +733,13 @@ func _process(delta: float) -> void:
 		var cor: Color = CORES[fl.tag % CORES.size()] if fl.tag >= 0 else Color(0.85, 0.85, 0.85)
 		if fl.tag == 0:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
-		if fl.line != null:
+		elif fl.tag > 0:
+			_cor_de[fl] = cor   # D-139: a avoada continua com a cor da linha do dono
+		elif _cor_de.has(fl):
+			cor = _cor_de[fl]
+		if fl.line != null and fl.tag == 0 and _linha_com_no(fl, cor):
+			pass
+		elif fl.line != null:
 			var cores_l: Array = Estilos.LINHAS[modo.you_line].get("cores", []) if fl.tag == 0 else []
 			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, 4 if fl.tag == 0 else 2, cores_l if cores_l.size() > 1 and fl.line.max_wear() < 0.3 * fl.line.strength else [])
 		if fl.trailing_line != null:
@@ -725,6 +821,7 @@ func _atualizar_vistas() -> void:
 				(_vistas[fl] as Node).queue_free()
 			_vistas.erase(fl)
 			_estilo_de.erase(fl)
+			_cor_de.erase(fl)
 	for fl in _tomadas.keys():
 		if not vivos.has(fl):
 			_tomadas.erase(fl)
@@ -975,11 +1072,18 @@ func _camera_veiculo(imediato: bool) -> void:
 			olho = (_corpos[0].call("olho") as Vector3) + Vector3(0.0, 0.07, 0.0) + fr * 0.2
 		quer = Transform3D(Basis.looking_at(fr + Vector3(0.0, -0.08, 0.0), Vector3.UP), olho)
 	else:
-		var dist := 6.0 if tipo == "carro" else 4.2
-		var olho2 := v.global_position - fr * dist + Vector3(0.0, 2.3 if tipo == "carro" else 1.9, 0.0)
-		var alvo := v.global_position + fr * 3.0 + Vector3(0.0, 1.0, 0.0)
+		# D-139: um pouco mais longe e mais alto na moto/bicicleta (o pipeiro não
+		# tampa a rua) e a câmera anda junto (só a direção é suavizada: antes ela
+		# ficava para trás ao acelerar e o corpo enchia a tela)
+		var dist := 6.0 if tipo == "carro" else 5.2
+		var olho2 := v.global_position - fr * dist + Vector3(0.0, 2.3 if tipo == "carro" else 2.25, 0.0)
+		var alvo := v.global_position + fr * 4.0 + Vector3(0.0, 1.1, 0.0)
 		quer = Transform3D(Basis.looking_at(alvo - olho2, Vector3.UP), olho2)
-	_camera.global_transform = quer if imediato else _camera.global_transform.interpolate_with(quer, 0.25)
+	if imediato:
+		_camera.global_transform = quer
+	else:
+		var gb := _camera.global_basis.orthonormalized().slerp(quer.basis.orthonormalized(), 0.25)
+		_camera.global_transform = Transform3D(gb, quer.origin)
 	_camera.fov = lerpf(_camera.fov, 70.0, 0.2)
 	_camera.h_offset = 0.0
 	_camera.v_offset = 0.0
@@ -1237,7 +1341,7 @@ func _guardar_passo(delta: float) -> void:
 var _costas: Array = []   ## D-123: pipas nas costas do pipeiro (até 3 aparecem)
 var _botao_amarrar: Button
 var _no_t := -1.0          ## D-133: animação do nó (s); -1 = parado
-const NO_DURACAO := 2.6
+const NO_DURACAO := 4.4   ## D-139: põe a lata no chão, pega as pontas, dá o nó, aperta
 var _lata: Node3D
 
 
@@ -1252,6 +1356,7 @@ func _atualizar_amarrar(delta: float) -> void:
 	_botao_amarrar.visible = segurando and _no_t < 0.0 and _no_veiculo == null
 	if _no_t >= 0.0:
 		_no_t += delta
+		_mexer_lata()
 		if not segurando:
 			_fim_do_no()
 		elif _no_t >= NO_DURACAO:
@@ -1269,8 +1374,44 @@ func _amarrar_avoada() -> void:
 	_avisar("Pegando a lata e dando o nó na linha da avoada…")
 	if _lata == null:
 		_lata = _nova_lata()
-		_camera.add_child(_lata)
-	_lata.visible = _primeira_pessoa
+		add_child(_lata)
+	_lata.visible = true
+	_mexer_lata()
+
+
+## D-139: a lata sai da mão, vai para o chão na frente do pipeiro (enquanto ele
+## dá o nó) e volta para a mão no fim.
+func _lata_mao() -> Vector3:
+	if _primeira_pessoa and _maos != null and _maos.visible:
+		return _camera.global_transform * (_maos.call("ponto_mao", "d") as Vector3) + Vector3(0.0, -0.08, 0.0)
+	var base: Vector3 = modo.players[0]["base"]
+	var fr := _frente_plana()
+	return base + Vector3(0.0, 0.95, 0.0) + fr * 0.3 + Vector3(-fr.z, 0.0, fr.x) * 0.25
+
+
+func _frente_plana() -> Vector3:
+	var f3 := -_camera.global_basis.z
+	var fr := Vector3(f3.x, 0.0, f3.z)
+	return fr.normalized() if fr.length() > 0.01 else Vector3.FORWARD
+
+
+func _lata_chao() -> Vector3:
+	var base: Vector3 = modo.players[0]["base"]
+	var fr := _frente_plana()
+	return base + fr * 0.5 + Vector3(-fr.z, 0.0, fr.x) * 0.12 + Vector3(0.0, 0.06, 0.0)
+
+
+func _mexer_lata() -> void:
+	if _lata == null:
+		return
+	var t := _no_t
+	var p := _lata_chao()
+	if t < 0.8:
+		p = _lata_mao().lerp(p, smoothstep(0.0, 0.8, t))
+	elif t > NO_DURACAO - 0.4:
+		p = p.lerp(_lata_mao(), smoothstep(NO_DURACAO - 0.4, NO_DURACAO, t))
+	_lata.global_position = p
+	_lata.rotation = Vector3.ZERO
 
 
 func _fim_do_no() -> void:
@@ -1603,12 +1744,20 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut)
 	# D-137: sem nada nas mãos, elas aparecem soltas (balançando ao andar),
 	# sem linha; olhando para os pés, vale o corpo (não as mãos da tela)
-	var mostrar := _primeira_pessoa and not _no_lobby and _no_veiculo == null \
+	# D-139: no carro, em primeira pessoa, as mãos ficam no volante
+	var no_carro := _no_veiculo != null and String(_no_veiculo.get("tipo")) == "carro"
+	var mostrar := _primeira_pessoa and not _no_lobby and (_no_veiculo == null or no_carro) \
 		and not (_olhando_os_pes() and not ocupado)
 	_maos.visible = mostrar
 	if not mostrar:
 		return
 	var estado := {"modo": "voo"}
+	if no_carro:
+		var pg: Array = _no_veiculo.call("pegada_volante")
+		if pg.size() >= 4:
+			var inv_c := _camera.global_transform.affine_inverse()
+			_maos.call("atualizar", _camera, {"modo": "volante", "e": inv_c * (pg[0] as Vector3), "d": inv_c * (pg[1] as Vector3), "giro": float(pg[3])}, delta)
+		return
 	if _vitrine_maos:
 		# captura: parado, puxando, mandando, desbicando, amarrando, erguendo
 		var t := modo.world.time
@@ -1657,10 +1806,10 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		else:
 			estado = {"modo": "mao"}
 	elif _no_t >= 0.0:
-		# D-133: o nó na linha da avoada (as mãos dão as voltas)
-		var pn := Vector3(0.04, -0.26, -0.45)
-		estado = {"modo": "amarrar", "fase": clampf(_no_t / NO_DURACAO, 0.0, 1.0), "pipa": pn,
-			"pipa_t": Transform3D(Basis.IDENTITY, pn), "corpo": Basis.IDENTITY, "cabresto": pn}
+		# D-139: o nó: a lata vai para o chão, a mão direita pega a ponta da sua
+		# linha, as duas mãos dão as voltas e apertam
+		var lata_cam := _camera.global_transform.affine_inverse() * (_lata.global_position if _lata != null else _lata_chao())
+		estado = {"modo": "no_linha", "t": _no_t, "dur": NO_DURACAO, "lata": lata_cam}
 	elif not ocupado:
 		var v := 0.0
 		if _andador != null:
@@ -1993,51 +2142,37 @@ const MAPA_METROS := 45.0
 
 
 func _desenhar_mini_mapa(c: Control) -> void:
+	# D-139: mini mapa moderno (estilo app de mapa): fundo escuro translúcido,
+	# ruas claras com faixa no meio, casas com contorno, cone de visão, norte,
+	# as lajes dos rivais com a cor deles e a sua casa
 	var p := _andador.pos
 	var f3 := -_camera.global_basis.z
 	var fw := Vector2(f3.x, f3.z)
 	fw = fw.normalized() if fw.length() > 0.01 else Vector2(0, -1)
 	var rt := Vector2(-fw.y, fw.x)
 	var k := MAPA_RAIO / MAPA_METROS
-	var circulo := PackedVector2Array()
-	for i in 32:
-		circulo.append(MAPA_CENTRO + Vector2.from_angle(TAU * i / 32.0) * MAPA_RAIO)
-	c.draw_colored_polygon(circulo, Color(0.2, 0.42, 0.2, 0.88))
-	var tela_de := func(x: float, z: float) -> Vector2:
-		var d := Vector2(x - p.x, z - p.z)
-		return MAPA_CENTRO + Vector2(d.dot(rt), -d.dot(fw)) * k
-	# D-131: sem recorte de polígono (o recorte gerava polígonos inválidos e o
-	# motor reclamava a cada quadro, pesando o jogo): casas como quadriláteros
-	# convexos com os cantos trazidos para dentro do círculo; ruas como faixas.
-	var desenhar_ret := func(mn: Vector2, mx: Vector2, cor: Color) -> void:
-		var centro: Vector2 = tela_de.call((mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5)
-		if centro.distance_to(MAPA_CENTRO) > MAPA_RAIO - 2.0:
-			return
-		var pol := PackedVector2Array()
-		for q in [Vector2(mn.x, mn.y), Vector2(mx.x, mn.y), Vector2(mx.x, mx.y), Vector2(mn.x, mx.y)]:
-			var t: Vector2 = tela_de.call(q.x, q.y)
-			var d := t - MAPA_CENTRO
-			if d.length() > MAPA_RAIO - 1.0:
-				t = MAPA_CENTRO + d.normalized() * (MAPA_RAIO - 1.0)
-			pol.append(t)
-		var area := 0.0
-		for kk in 4:
-			area += pol[kk].cross(pol[(kk + 1) % 4])
-		if absf(area) > 4.0:
-			c.draw_colored_polygon(pol, cor)
+	var C := MAPA_CENTRO
+	var R := MAPA_RAIO
+	# sombra e fundo
+	c.draw_circle(C + Vector2(0.0, 3.0), R + 5.0, Color(0.0, 0.0, 0.0, 0.28))
+	c.draw_circle(C, R + 3.0, Color(0.05, 0.07, 0.1, 0.92))
+	c.draw_circle(C, R, Color(0.11, 0.15, 0.19, 0.9))
+	c.draw_arc(C, 20.0 * k, 0.0, TAU, 48, Color(1, 1, 1, 0.06), 1.0, true)   # 20 m
+	# ruas: faixa clara, borda (calçada) e a faixa amarela tracejada no meio
 	for r in Bairro._ruas:
 		var rv: Vector4 = r
 		var ao_x := rv.x < -500.0
 		var meio := (rv.z + rv.w) * 0.5 if ao_x else (rv.x + rv.y) * 0.5
 		var larg := (rv.w - rv.z) if ao_x else (rv.y - rv.x)
-		var a0: Vector2 = tela_de.call(p.x - 80.0, meio) if ao_x else tela_de.call(meio, p.z - 80.0)
-		var a1: Vector2 = tela_de.call(p.x + 80.0, meio) if ao_x else tela_de.call(meio, p.z + 80.0)
-		# trecho dentro do círculo (interseção reta-círculo)
+		var w0 := Vector2(p.x - 80.0, meio) if ao_x else Vector2(meio, p.z - 80.0)
+		var w1 := Vector2(p.x + 80.0, meio) if ao_x else Vector2(meio, p.z + 80.0)
+		var a0 := C + Vector2((w0 - Vector2(p.x, p.z)).dot(rt), -(w0 - Vector2(p.x, p.z)).dot(fw)) * k
+		var a1 := C + Vector2((w1 - Vector2(p.x, p.z)).dot(rt), -(w1 - Vector2(p.x, p.z)).dot(fw)) * k
 		var d := a1 - a0
-		var f := a0 - MAPA_CENTRO
+		var f := a0 - C
 		var aa := d.dot(d)
 		var bb := 2.0 * f.dot(d)
-		var cc := f.dot(f) - (MAPA_RAIO - 1.0) * (MAPA_RAIO - 1.0)
+		var cc := f.dot(f) - (R - 1.0) * (R - 1.0)
 		var disc := bb * bb - 4.0 * aa * cc
 		if disc <= 0.0 or aa < 1e-6:
 			continue
@@ -2045,7 +2180,17 @@ func _desenhar_mini_mapa(c: Control) -> void:
 		var t1 := clampf((-bb + sqrt(disc)) / (2.0 * aa), 0.0, 1.0)
 		if t1 - t0 < 1e-3:
 			continue
-		c.draw_line(a0 + d * t0, a0 + d * t1, Color(0.32, 0.33, 0.36, 0.95), maxf(2.0, larg * k * 0.9))
+		var s0 := a0 + d * t0
+		var s1 := a0 + d * t1
+		c.draw_line(s0, s1, Color(0.52, 0.56, 0.62, 0.55), maxf(3.0, (larg + 3.2) * k))   # calçadas
+		c.draw_line(s0, s1, Color(0.27, 0.3, 0.35, 1.0), maxf(2.0, larg * k * 0.92))
+		var comp := s0.distance_to(s1)
+		var dir := (s1 - s0) / maxf(comp, 1e-3)
+		var x := 0.0
+		while x < comp:
+			c.draw_line(s0 + dir * x, s0 + dir * minf(x + 4.0, comp), Color(1.0, 0.82, 0.25, 0.75), 1.2)
+			x += 9.0
+	# casas e escadas, com contorno
 	var m := Bairro.solidos
 	for i in m.perto(p.x, p.z, MAPA_METROS * 1.05):
 		var sd: Dictionary = m.solidos[i]
@@ -2053,24 +2198,67 @@ func _desenhar_mini_mapa(c: Control) -> void:
 		if mx3.y < 2.5 or int(sd["tipo"]) == MundoSolido.CILINDRO:
 			continue
 		var mn3: Vector3 = sd["mn"]
-		var cor := Color(0.95, 0.62, 0.45) if int(sd["tipo"]) == MundoSolido.TELHADO else Color(0.78, 0.76, 0.7)
-		if int(sd["tipo"]) == MundoSolido.RAMPA:
-			cor = Color(0.4, 0.85, 1.0)   # escadas em ciano: por onde se sobe
-		desenhar_ret.call(Vector2(mn3.x, mn3.z), Vector2(mx3.x, mx3.z), cor)
-	c.draw_arc(MAPA_CENTRO, MAPA_RAIO, 0.0, TAU, 48, Color(1, 1, 1, 0.75), 3.0, true)
-	# a sua casa (ícone), presa na borda se estiver longe
+		var centro := Vector2((mn3.x + mx3.x) * 0.5, (mn3.z + mx3.z) * 0.5) - Vector2(p.x, p.z)
+		var cs := C + Vector2(centro.dot(rt), -centro.dot(fw)) * k
+		if cs.distance_to(C) > R - 3.0:
+			continue
+		var pol := PackedVector2Array()
+		for q in [Vector2(mn3.x, mn3.z), Vector2(mx3.x, mn3.z), Vector2(mx3.x, mx3.z), Vector2(mn3.x, mx3.z)]:
+			var dq: Vector2 = (q as Vector2) - Vector2(p.x, p.z)
+			var t := C + Vector2(dq.dot(rt), -dq.dot(fw)) * k
+			var dd := t - C
+			if dd.length() > R - 1.5:
+				t = C + dd.normalized() * (R - 1.5)
+			pol.append(t)
+		var area := 0.0
+		for kk in 4:
+			area += pol[kk].cross(pol[(kk + 1) % 4])
+		if absf(area) < 4.0:
+			continue
+		var tipo := int(sd["tipo"])
+		var cor := Color(0.3, 0.34, 0.42) if tipo != MundoSolido.TELHADO else Color(0.42, 0.33, 0.32)
+		if tipo == MundoSolido.RAMPA:
+			cor = Color(0.25, 0.75, 0.95)
+		c.draw_colored_polygon(pol, cor)
+		pol.append(pol[0])
+		c.draw_polyline(pol, Color(0.62, 0.68, 0.78, 0.55) if tipo != MundoSolido.RAMPA else Color(0.7, 0.95, 1.0, 0.8), 1.0, true)
+	# lajes dos rivais (a cor de cada um)
+	for i in range(1, modo.players.size()):
+		var b: Vector3 = modo.players[i]["base"]
+		var db := Vector2(b.x - p.x, b.z - p.z)
+		var pb := C + Vector2(db.dot(rt), -db.dot(fw)) * k
+		if pb.distance_to(C) < R - 5.0:
+			c.draw_circle(pb, 4.5, Color(0.05, 0.07, 0.1, 0.9))
+			c.draw_circle(pb, 3.2, CORES[i % CORES.size()])
+	# borda: anel e o norte
+	c.draw_arc(C, R + 1.0, 0.0, TAU, 64, Color(1, 1, 1, 0.85), 2.0, true)
+	var norte := Vector2(0.0, -1.0)
+	var pn := C + Vector2(norte.dot(rt), -norte.dot(fw)).normalized() * (R + 1.0)
+	c.draw_circle(pn, 9.0, Color(0.85, 0.2, 0.22))
+	c.draw_string(ThemeDB.fallback_font, pn + Vector2(-4.5, 5.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	# a sua casa (ícone num alfinete), presa na borda se estiver longe
 	var casa: Vector3 = Bairro.LAJES[0]
-	var pc: Vector2 = tela_de.call(casa.x, casa.z)
-	if pc.distance_to(MAPA_CENTRO) > MAPA_RAIO - 10.0:
-		pc = MAPA_CENTRO + (pc - MAPA_CENTRO).normalized() * (MAPA_RAIO - 10.0)
-	c.draw_circle(pc, 11.0, Color(0.05, 0.08, 0.12, 0.9))
-	c.draw_colored_polygon(PackedVector2Array([pc + Vector2(-6, 0), pc + Vector2(6, 0), pc + Vector2(6, 6), pc + Vector2(-6, 6)]), Color(1.0, 0.84, 0.22))
-	c.draw_colored_polygon(PackedVector2Array([pc + Vector2(-8, 0), pc + Vector2(0, -8), pc + Vector2(8, 0)]), Color(1.0, 0.84, 0.22))
-	# você: seta para onde o corpo está virado
+	var dc := Vector2(casa.x - p.x, casa.z - p.z)
+	var pc := C + Vector2(dc.dot(rt), -dc.dot(fw)) * k
+	if pc.distance_to(C) > R - 11.0:
+		pc = C + (pc - C).normalized() * (R - 11.0)
+	c.draw_circle(pc, 10.0, Color(1.0, 0.78, 0.2))
+	c.draw_circle(pc, 8.0, Color(0.08, 0.1, 0.14))
+	c.draw_colored_polygon(PackedVector2Array([pc + Vector2(-4.5, 0.5), pc + Vector2(4.5, 0.5), pc + Vector2(4.5, 5.0), pc + Vector2(-4.5, 5.0)]), Color(1.0, 0.84, 0.22))
+	c.draw_colored_polygon(PackedVector2Array([pc + Vector2(-6.0, 1.0), pc + Vector2(0.0, -5.5), pc + Vector2(6.0, 1.0)]), Color(1.0, 0.84, 0.22))
+	# você: cone de visão (a câmera olha sempre para cima no mapa) e a seta
+	var cone := PackedVector2Array([C])
+	for kk in 9:
+		cone.append(C + Vector2.from_angle(-PI * 0.5 - 0.5 + kk * 0.125) * 34.0)
+	c.draw_colored_polygon(cone, Color(0.35, 0.8, 1.0, 0.16))
 	var olha := Vector2(-sin(_andador.rumo), -cos(_andador.rumo))
-	var dir := Vector2(olha.dot(rt), -olha.dot(fw)).normalized()
-	var lado := Vector2(-dir.y, dir.x)
-	c.draw_colored_polygon(PackedVector2Array([MAPA_CENTRO + dir * 10.0, MAPA_CENTRO - dir * 6.0 + lado * 7.0, MAPA_CENTRO - dir * 3.0, MAPA_CENTRO - dir * 6.0 - lado * 7.0]), Color(0.3, 0.9, 1.0))
+	var dir_v := Vector2(olha.dot(rt), -olha.dot(fw)).normalized()
+	var lado := Vector2(-dir_v.y, dir_v.x)
+	c.draw_circle(C, 9.0, Color(0.35, 0.8, 1.0, 0.25))
+	var seta := PackedVector2Array([C + dir_v * 9.0, C - dir_v * 6.0 + lado * 6.5, C - dir_v * 3.0, C - dir_v * 6.0 - lado * 6.5])
+	c.draw_colored_polygon(seta, Color(1, 1, 1))
+	seta.append(seta[0])
+	c.draw_polyline(seta, Color(0.1, 0.55, 0.9), 1.5, true)
 
 
 func _desenhar_carretilha(c: Control, tela: Vector2) -> void:

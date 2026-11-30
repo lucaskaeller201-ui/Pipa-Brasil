@@ -75,6 +75,14 @@ func test_sem_pipa_agarra_a_linha_e_a_avoada_vira_sua() -> void:
 		modo.update(DT)
 	av.input.clear()
 	assert_true(av.line.pos[0].distance_to(av.hand_position) < 0.05, "a ponta fica na mão")
+	# D-139: mandando linha, para quando acaba a linha da avoada
+	var maximo := float(modo.linha_na_mao["max"])
+	for i in 600:
+		av.input.haul_speed = -4.0
+		modo.update(DT)
+	av.input.clear()
+	print("      [xepa] linha da avoada: %.1f m (máximo %.1f m)" % [av.line.rest_total(), maximo])
+	assert_true(av.line.rest_total() <= maximo + 0.3, "não manda mais linha do que a avoada tinha")
 	assert_true(modo.amarrar_na_linha(), "deu o nó")
 	assert_true(modo.you() == av, "agora é a sua pipa")
 	assert_true(not av.cut and av.line != null and av.trailing_line == null)

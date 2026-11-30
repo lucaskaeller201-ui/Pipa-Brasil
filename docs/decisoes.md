@@ -33,6 +33,15 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-139 — Cabine do carro, linha da avoada com nó, mini mapa moderno (2026-11-30)
+
+- Carro por dentro: capô na cor do carro, painel curvo, cluster com dois mostradores acesos e tela central, saídas de ar, colunas finas, teto, portas, retrovisor e volante de três raios girando no eixo da coluna. As mãos no volante são as mãos da primeira pessoa (mesmas da pipa), em 10 e 2 horas, girando com ele.
+- Moto e bicicleta (terceira pessoa): câmera mais longe e mais alta, e anda junto com o veículo (só a direção é suavizada); antes ficava para trás ao acelerar e o corpo tampava a tela.
+- Segurando a linha de uma avoada: dá para mandar linha só até acabar a linha dela (filtro de comando, a física é a mesma); aí aparece o aviso para dar o nó. O nó (4,4 s): a lata vai da mão para o chão, a mão direita pega a ponta da sua linha, as duas mãos dão as voltas e puxam para apertar; a lata volta para a mão. Depois do nó, a linha tem duas cores: da mão até o nó a sua, do nó até a pipa a da avoada (a cor do dono dela), com um nozinho no meio.
+- Árvores da calçada não nascem no asfalto de outra rua (perto dos cruzamentos). Teste: `test_nada_plantado_no_asfalto`.
+- Mini mapa moderno: fundo escuro translúcido com sombra, ruas com calçada e faixa amarela tracejada, casas com contorno, escadas em ciano, lajes dos rivais com a cor de cada um, norte (N), alfinete da sua casa e cone de visão.
+- Desempenho no celular: resolução do 3D ajusta sozinha (cai até 0,25 abaixo da do modo gráfico se o FPS passar de 40 para baixo; volta acima de 55), no máximo 60 quadros por segundo, sombra até 55 m, piloto do trânsito só aparece até 60 m.
+
 ### D-138 — Cabeça na bicicleta, setas de dirigir, mais verde e mais medição (2026-11-30)
 
 - Primeira pessoa na bicicleta e na moto: o olho é o da cabeça do pipeiro, e a cabeça fica escondida da câmera (como andando); antes ela tampava a visão.

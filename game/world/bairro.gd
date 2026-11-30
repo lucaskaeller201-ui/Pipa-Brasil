@@ -177,6 +177,15 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 			continue   # na praia, da avenida para o mar só o que é da orla
 		if not _lote_livre(pos.x, pos.z, 1.0, 1.0, 1.2):
 			continue   # D-137: árvore não nasce dentro de casa
+		# D-139: nem no asfalto de outra rua (perto dos cruzamentos a calçada de
+		# uma rua cai no meio da outra)
+		var no_asfalto := false
+		for r2 in _ruas:
+			var rr2: Vector4 = r2
+			if pos.x > rr2.x - 1.0 and pos.x < rr2.y + 1.0 and pos.z > rr2.z - 1.0 and pos.z < rr2.w + 1.0:
+				no_asfalto = true
+		if no_asfalto:
+			continue
 		if rng.randf() < 0.35:
 			_coqueiro(raiz, pos, rng)
 		else:
