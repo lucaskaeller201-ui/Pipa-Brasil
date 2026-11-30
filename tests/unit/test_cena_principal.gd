@@ -1,6 +1,7 @@
 extends "res://tests/test_case.gd"
 
 const Estilos := preload("res://game/views/estilos_pipa.gd")
+const Bairro := preload("res://game/world/bairro.gd")
 ## Testes de fumaça: a partida (cena principal) e o laboratório de voo abrem,
 ## montam o que deveriam e as pipas voam usando o núcleo físico.
 
@@ -383,4 +384,60 @@ func test_joystick_some_com_a_pipa_no_alto() -> void:
 	raiz.call("_toque", 5, Vector2(100, 500), true)
 	assert_false(bool((raiz.get("_joy") as Object).get("ativo")), "joystick não aparece")
 	raiz.call("_toque", 5, Vector2(100, 500), false)
+	raiz.queue_free()
+
+
+## D-123: guardar a pipa recolhida: na laje, o pipeiro vai até o canto e põe
+## a pipa no piso da laje (dentro dela, sem flutuar), com a rabiola
+## continuando; na rua, a pipa vai para as costas (sem canto de laje).
+func _guardar_em(base: Vector3) -> Node:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	var modo: FreeMode = raiz.get("modo")
+	modo.launch_you(5, 2, true)
+	modo.players[0]["base"] = base
+	modo.you().pilot.base = base
+	for i in 3:
+		raiz.call("_process", 1.0 / 60.0)
+	modo.call("_recolher")
+	var t := 0.0
+	raiz.call("_process", 1.0 / 60.0)
+	while t < 20.0 and (bool(raiz.call("_guardar_ativo")) or not (raiz.get("_guardar_fila") as Array).is_empty()):
+		raiz.call("_process", 1.0 / 30.0)
+		t += 1.0 / 30.0
+	print("      [guardar] em %s: %.1f s" % [base, t])
+	return raiz
+
+
+func test_guardar_na_laje_vai_ao_canto_e_poe_no_piso() -> void:
+	var laje: Vector3 = Bairro.LAJES[0]
+	var raiz := _guardar_em(laje + Vector3(-2.5, Bairro.ALTURA_LAJE, 1.5))
+	var pilha: Array = raiz.get("_pilha")
+	assert_eq(pilha.size(), 1, "uma pipa no canto")
+	var v: Node3D = pilha[0]["v"]
+	var p := v.global_position
+	print("      [guardar] pipa no canto em %s" % p)
+	assert_true(absf(p.x - laje.x) < 3.8 and absf(p.z - laje.z) < 3.8, "dentro da laje")
+	assert_near(p.y, laje.y + Bairro.ALTURA_LAJE + 0.04, 0.12, "no piso (sem flutuar)")
+	var modo: FreeMode = raiz.get("modo")
+	var eu: Vector3 = modo.players[0]["base"]
+	assert_true(Vector2(eu.x - p.x, eu.z - p.z).length() < 1.6, "o pipeiro foi até o canto")
+	var rab: Dictionary = pilha[0]["rab"]
+	if not rab.is_empty():
+		for q in (rab["p"] as PackedVector3Array):
+			assert_true(q.y > laje.y + Bairro.ALTURA_LAJE - 0.05, "a rabiola fica no piso")
+	assert_eq((raiz.get("_costas") as Array).size(), 0)
+	raiz.queue_free()
+
+
+func test_guardar_na_rua_vai_para_as_costas() -> void:
+	var raiz := _guardar_em(Vector3(2.0, 0.0, 30.0))
+	assert_eq((raiz.get("_pilha") as Array).size(), 0, "na rua não usa o canto da laje")
+	var costas: Array = raiz.get("_costas")
+	assert_eq(costas.size(), 1, "foi para as costas")
+	var modo: FreeMode = raiz.get("modo")
+	var eu: Vector3 = modo.players[0]["base"]
+	assert_true((costas[0] as Node3D).global_position.distance_to(eu + Vector3(0, 1.2, 0)) < 0.8, "presa nas costas")
 	raiz.queue_free()

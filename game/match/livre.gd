@@ -567,14 +567,14 @@ func _process(delta: float) -> void:
 		if fl.tag == 0:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
 		if fl.line != null:
-			_linhas.call("desenhar_cadeia", _linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos, cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, 4 if fl.tag == 0 else 2)
+			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, 4 if fl.tag == 0 else 2)
 		if fl.trailing_line != null:
-			_linhas.call("desenhar_cadeia", fl.trailing_line.pos, cor, 0.0012)
+			_linhas.call("desenhar_cadeia", _linha_visual(fl.trailing_line.pos), cor, 0.0012)
 		if fl.tail != null and not fl.kite.definition.tail_hidden:
 			# Rabiola: o barbante fininho e as fitinhas coloridas (D-043).
 			var estilo: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
-			_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2 if fl.tag == 0 else 1)
-			_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
+			# D-123: rabiola de fita acetinada, contínua e molenga (só desenho)
+			_linhas.call("desenhar_rabiola", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0, fl.kite.velocity.length())
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null:
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform
@@ -604,6 +604,7 @@ func _process(delta: float) -> void:
 			pts2.append(pts2[pts2.size() - 1] + Vector3(0.0, -0.25 * resta, 0.0))
 			var cor2: Color = Estilos.LINHAS[modo.you_line]["cor"] if bool(_guardando["sua"]) else (Color(0.95, 0.95, 0.95) if bool(_guardando["rabiola"]) else Color(0.85, 0.85, 0.85))
 			_linhas.call("desenhar_cadeia", pts2, cor2, 0.003 if bool(_guardando["rabiola"]) else 0.0012, 1.0, 1)
+	_desenhar_rabiolas_guardadas(delta)
 	tq = _medir_tempo("linhas", tq)
 	var eu := modo.you()
 	_tratar_acontecimentos()
@@ -656,7 +657,14 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool) -> void:
 		return
 	var v: Node3D = _vistas[fl]
 	_tomadas[fl] = true
-	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform})
+	# D-123: a rabiola continua (pega os pontos da física na hora) e a pipa
+	# vem de onde estava, puxada pela linha (sem pular)
+	var rab := {}
+	if fl.tail != null and not fl.kite.definition.tail_hidden and fl.tail.size() >= 2:
+		var est: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
+		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
+			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0}
+	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab})
 
 
 ## D-118: pode andar agora? (não no início, na escolha, na largada nem guardando)
@@ -712,6 +720,8 @@ func _andar(delta: float) -> void:
 	frente = frente.normalized() if frente.length() > 0.01 else Vector3.FORWARD
 	var direita := Vector3(-frente.z, 0.0, frente.x)
 	var dir := direita * j.x + frente * (-j.y)
+	if _andar_forcado != Vector2.ZERO:
+		dir = Vector3(_andar_forcado.x, 0.0, _andar_forcado.y)   # D-123: indo ao canto da laje
 	_andador.passo(Vector2(dir.x, dir.z), delta)
 	var nova := _andador.pos
 	modo.players[0]["base"] = nova
@@ -734,19 +744,47 @@ func _andar(delta: float) -> void:
 
 
 ## Onde a pipa fica segura na frente do pipeiro (como na largada).
+var _guardar_dir := Vector3.FORWARD   ## D-123: para onde o pipeiro olha guardando
+var _andar_forcado := Vector2.ZERO     ## D-123: o andador anda sozinho (indo ao canto)
+
+
 func _guardar_segura(na_mao: bool) -> Transform3D:
 	var base: Vector3 = modo.players[0]["base"]
-	var b := Basis.IDENTITY   # de frente para o vento (-Z), como na largada
+	var b := Basis.looking_at(_guardar_dir, Vector3.UP)
 	var pos := base + b * (Vector3(0.0, 1.15, -0.45) if na_mao else Vector3(-0.45, 1.05, -0.35))
 	return Transform3D(b * Basis(Vector3.RIGHT, -0.55), pos)
 
 
-## Lugar da k-ésima pipa guardada: deitada no canto da sua laje.
-func _guardar_canto(k: int) -> Transform3D:
-	var base: Vector3 = modo.players[0]["base"]
+## D-123: em qual laje de pipeiro o jogador está pisando (índice em
+## Bairro._escadas), ou -1 (rua, calçada, laje ou telhado de outra casa).
+## Não é só a altura: tem que estar dentro da pegada da laje e no piso dela.
+func _laje_do_jogador() -> int:
+	var p: Vector3 = modo.players[0]["base"]
+	var bases: Array = Bairro._escadas
+	for k in bases.size():
+		var b: Vector3 = bases[k]
+		if absf(p.x - b.x) < 3.9 and absf(p.z - b.z) < 3.9 and absf(p.y - (b.y + Bairro.ALTURA_LAJE)) < 0.3:
+			return k
+	return -1
+
+
+## Lugar da k-ésima pipa guardada: deitada no canto da laje em que está,
+## no piso de verdade (altura medida no mundo sólido).
+func _guardar_canto(k: int, laje: int) -> Transform3D:
+	var b: Vector3 = Bairro._escadas[laje]
 	var giro := Basis(Vector3.UP, 0.35 * float(k % 5) - 0.6)
-	var pos := base + Vector3(3.0 + 0.06 * float(k % 3), 0.04 + 0.03 * float(k), -2.3 + 0.05 * float(k % 2))
-	return Transform3D(giro * Basis(Vector3.RIGHT, -PI * 0.5), pos)
+	var x := b.x + 3.0 + 0.06 * float(k % 3)
+	var z := b.z - 2.3 + 0.05 * float(k % 2)
+	var piso := Bairro.solidos.chao(x, z, b.y + Bairro.ALTURA_LAJE + 0.5) if Bairro.solidos != null else b.y + Bairro.ALTURA_LAJE
+	return Transform3D(giro * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, piso + 0.04 + 0.03 * float(k), z))
+
+
+## D-123: fora da laje de pipeiro a pipa vai para as costas do pipeiro
+## (estoque nas costas), presa no corpo.
+func _guardar_costas(k: int) -> Transform3D:
+	var c: Node3D = _corpos[0]
+	var t := c.global_transform
+	return t * Transform3D(Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.UP, PI), Vector3(0.0, 1.22 + 0.02 * float(k), 0.2 + 0.025 * float(k)))
 
 
 func _guardar_ativo() -> bool:
@@ -760,26 +798,36 @@ func _guardar_passo(delta: float) -> void:
 		_guardando = _guardar_fila.pop_front()
 		_guardando["t"] = 0.0
 		_guardando["fase"] = 1
-		# com a sua pipa na mão, o pipeiro usa as duas mãos (animação inteira)
-		# D-107: sempre com as mãos — com a sua pipa no alto, ele para, segura
-		# a linha parada e guarda a aparada (os comandos esperam)
 		_guardando["na_mao"] = true
+		var base0: Vector3 = modo.players[0]["base"]
+		var o0: Transform3D = _guardando["origem"]
+		var d0 := o0.origin - base0
+		d0.y = 0.0
+		_guardar_dir = d0.normalized() if d0.length() > 0.3 else Vector3.FORWARD
+		# chega puxada pela linha, na velocidade de quem recolhe (não pula)
+		var dist := o0.origin.distance_to(_guardar_segura(true).origin)
+		_guardando["chegar"] = clampf(dist / 1.8, 0.9, 4.0)
+		_guardando["laje"] = _laje_do_jogador()
 		var quem := "a sua pipa" if bool(_guardando["sua"]) else "a aparada"
-		_avisar("Pegando %s…" % quem)
+		_avisar("Trazendo %s…" % quem)
 	var g := _guardando
 	var v: Node3D = g["v"]
 	if not is_instance_valid(v):
 		_guardando = {}
+		_andar_forcado = Vector2.ZERO
 		return
 	g["t"] = float(g["t"]) + delta
 	var t: float = g["t"]
 	var segura := _guardar_segura(bool(g["na_mao"]))
 	match int(g["fase"]):
 		1:
-			var k := smoothstep(0.0, 1.0, t / GUARDAR_CHEGAR)
+			var dur: float = g["chegar"]
+			var k := smoothstep(0.0, 1.0, t / dur)
 			var o: Transform3D = g["origem"]
-			v.global_transform = Transform3D(o.basis.orthonormalized().slerp(segura.basis, k), o.origin.lerp(segura.origin, k))
-			if t >= GUARDAR_CHEGAR:
+			# vem descendo pela linha: um pouco de barriga no meio do caminho
+			var pos := o.origin.lerp(segura.origin, k) + Vector3(0.0, -0.4 * sin(k * PI) * minf(1.0, o.origin.distance_to(segura.origin) / 6.0), 0.0)
+			v.global_transform = Transform3D(o.basis.orthonormalized().slerp(segura.basis, k), pos)
+			if t >= dur:
 				g["fase"] = 2
 				g["t"] = 0.0
 				if bool(g["sua"]):
@@ -790,27 +838,158 @@ func _guardar_passo(delta: float) -> void:
 			v.global_transform = segura
 			v.rotate_object_local(Vector3.FORWARD, sin(t * 9.0) * 0.05)
 			if t >= GUARDAR_TIRAR:
-				g["fase"] = 3
+				g["t"] = 0.0
+				g["slot"] = _pilha.size() if int(g["laje"]) >= 0 else _costas.size()
+				if int(g["laje"]) >= 0:
+					g["fase"] = 3
+					_avisar("Levando para o canto da laje…")
+				else:
+					g["fase"] = 4
+					g["de"] = v.global_transform
+					_avisar("Guardando nas costas…")
+		3:
+			# anda até perto do canto (o andador anda de verdade, com colisão)
+			v.global_transform = segura
+			var alvo := _guardar_canto(int(g["slot"]), int(g["laje"])).origin
+			var base: Vector3 = modo.players[0]["base"]
+			var falta := Vector2(alvo.x - base.x, alvo.z - base.z)
+			var chegou := falta.length() < 0.75 or t > 8.0
+			if not chegou:
+				var dir2 := falta.normalized()
+				_guardar_dir = _guardar_dir.slerp(Vector3(dir2.x, 0.0, dir2.y), minf(1.0, delta * 6.0)).normalized()
+				_andar_forcado = dir2 * 0.42
+			else:
+				_andar_forcado = Vector2.ZERO
+				g["fase"] = 4
 				g["t"] = 0.0
 				g["de"] = v.global_transform
-				g["slot"] = _pilha.size()
-				_avisar("Guardando no canto da laje…")
-		3:
+				_avisar("Pondo no chão…")
+		4:
 			var k := smoothstep(0.0, 1.0, t / GUARDAR_POR)
 			var de: Transform3D = g["de"]
-			var para := _guardar_canto(int(g["slot"]))
-			var pos := de.origin.lerp(para.origin, k) + Vector3(0.0, 0.35 * sin(k * PI), 0.0)
+			var para := _guardar_canto(int(g["slot"]), int(g["laje"])) if int(g["laje"]) >= 0 else _guardar_costas(int(g["slot"]))
+			var pos := de.origin.lerp(para.origin, k) + Vector3(0.0, 0.12 * sin(k * PI), 0.0)
 			v.global_transform = Transform3D(de.basis.orthonormalized().slerp(para.basis, k), pos)
+			var rab: Dictionary = g.get("rab", {})
+			if not rab.is_empty():
+				rab["enrola"] = k
 			if t >= GUARDAR_POR:
 				v.global_transform = para
-				_pilha.append(v)
-				while _pilha.size() > PILHA_MAX:
-					var velha: Node3D = _pilha.pop_front()
-					if is_instance_valid(velha):
-						velha.queue_free()
+				if int(g["laje"]) >= 0:
+					_pilha.append({"v": v, "rab": rab, "def": g["def"]})
+					while _pilha.size() > PILHA_MAX:
+						var velha: Dictionary = _pilha.pop_front()
+						if is_instance_valid(velha["v"]):
+							(velha["v"] as Node).queue_free()
+				else:
+					_costas.append(v)
+					while _costas.size() > 3:
+						var vc: Node3D = _costas.pop_front()
+						if is_instance_valid(vc):
+							vc.queue_free()
 				_guardando = {}
 				if _guardar_fila.is_empty():
-					_avisar("Guardada no canto da laje! Estoque: %d" % int(modo.players[0]["stock"]))
+					_avisar(("Guardada no canto da laje! Estoque: %d" if int(g["laje"]) >= 0 else "Guardada nas costas! Estoque: %d") % int(modo.players[0]["stock"]))
+
+
+var _costas: Array = []   ## D-123: pipas nas costas do pipeiro (até 3 aparecem)
+
+
+## D-123: rabiola de verdade durante a animação (corrente leve com gravidade,
+## presa na pipa, pisa no chão medido no mundo sólido) e enrolando ao guardar.
+func _rabiola_passo(rab: Dictionary, ancora: Vector3, dt: float) -> void:
+	var p: PackedVector3Array = rab["p"]
+	var q: PackedVector3Array = rab["q"]
+	var n := p.size()
+	var seg := float(rab["seg"]) * (1.0 - 0.85 * float(rab.get("enrola", 0.0)))
+	var g := Vector3(0.0, -9.8, 0.0) * dt * dt
+	var vento := Vector3(0.6, 0.0, 0.2) * dt * dt
+	for i in range(1, n):
+		var atual := p[i]
+		p[i] += (p[i] - q[i]) * 0.96 + g + vento
+		q[i] = atual
+	for _it in 4:
+		p[0] = ancora
+		for i in n - 1:
+			var d := p[i + 1] - p[i]
+			var l := d.length()
+			if l < 1e-6:
+				continue
+			var corr := d * ((l - seg) / l)
+			if i == 0:
+				p[i + 1] -= corr
+			else:
+				p[i] += corr * 0.5
+				p[i + 1] -= corr * 0.5
+	if Bairro.solidos != null:
+		for i in range(1, n):
+			var ch := Bairro.solidos.chao(p[i].x, p[i].z, p[i].y + 0.25)
+			if p[i].y < ch + 0.01:
+				p[i].y = ch + 0.01
+				q[i] = q[i].lerp(p[i], 0.5)   # atrito no chão
+	rab["p"] = p
+	rab["q"] = q
+
+
+## D-123: a linha desenhada não atravessa telhado, parede nem mureta. A
+## física da linha só tem pontos a cada ~1,25 m: entre dois pontos o traço
+## reto cortava a quina do telhado. Aqui o desenho ganha pontos extras
+## empurrados para fora das mesmas formas que seguram a linha na física
+## (Obstacles). Só o desenho muda; a física continua a mesma.
+func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
+	var obs: Obstacles = modo.world.obstacles
+	if obs == null or obs.vazio() or pts.size() < 2:
+		return pts
+	var saida := PackedVector3Array()
+	var mexeu := false
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		saida.append(a)
+		if minf(a.y, b.y) > obs.altura_max:
+			continue
+		var n := clampi(ceili(a.distance_to(b) / 0.2), 1, 24)
+		for k in range(1, n):
+			var p := a.lerp(b, float(k) / n)
+			var c := obs.contato(p)
+			if not c.is_empty():
+				saida.append(p + (c[0] as Vector3) * (float(c[1]) + 0.02))
+				mexeu = true
+	saida.append(pts[pts.size() - 1])
+	return saida if mexeu else pts
+
+
+## D-123: ponta da rabiola na pipa.
+func _rabiola_ancora(v: Node3D, def: KiteDefinition) -> Vector3:
+	return v.global_transform * def.tail_attach
+
+
+func _desenhar_rabiolas_guardadas(delta: float) -> void:
+	# as pipas nas costas andam junto com o pipeiro
+	for k in _costas.size():
+		if is_instance_valid(_costas[k]) and not _corpos.is_empty():
+			(_costas[k] as Node3D).global_transform = _guardar_costas(k)
+	if _guardar_ativo():
+		var g := _guardando
+		var rab: Dictionary = g.get("rab", {})
+		if not rab.is_empty() and is_instance_valid(g["v"]):
+			_rabiola_passo(rab, _rabiola_ancora(g["v"], g["def"]), minf(delta, 1.0 / 30.0))
+			_linhas.call("desenhar_rabiola", rab["p"], rab["cores"], Time.get_ticks_msec() / 1000.0)
+		# a linha puxando a pipa até a mão enquanto ela chega
+		if int(g["fase"]) == 1 and is_instance_valid(g["v"]):
+			var mao := _guardar_segura(true).origin + Vector3(0.0, -0.15, 0.15)
+			var cab := (g["v"] as Node3D).global_transform * (g["def"] as KiteDefinition).tow_point
+			var cor: Color = Estilos.LINHAS[modo.you_line]["cor"] if bool(g["sua"]) else Color(0.85, 0.85, 0.85)
+			_linhas.call("desenhar_cadeia", _linha_visual(PackedVector3Array([mao, mao.lerp(cab, 0.5) + Vector3(0.0, -0.08 * mao.distance_to(cab) / 3.0, 0.0), cab])), cor, 0.0012, 1.0, 4)
+	for item in _pilha:
+		var d: Dictionary = item
+		var r: Dictionary = d["rab"]
+		if r.is_empty() or not is_instance_valid(d["v"]):
+			continue
+		if float(r.get("parada", 0.0)) < 3.0:
+			r["parada"] = float(r.get("parada", 0.0)) + delta
+			_rabiola_passo(r, _rabiola_ancora(d["v"], d["def"]), minf(delta, 1.0 / 30.0))
+		_linhas.call("desenhar_rabiola", r["p"], r["cores"], 0.0)
 
 
 ## Onde a pipa da animação está agora (para a câmera, as mãos e o boneco).
@@ -1037,8 +1216,8 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 				"cabresto": inv2 * (gv2.global_transform * (_guardando["def"] as KiteDefinition).tow_point)}
 		elif perto.length() < 1.1:
 			# segurando pelos lados; no fim da fase 3 solta no chão
-			var solta := clampf(tt / GUARDAR_POR, 0.0, 0.999) if f2 == 3 else 0.0
-			estado = {"modo": "erguer" if f2 == 3 else "andar", "fase": solta, "pipa": perto}
+			var solta := clampf(tt / GUARDAR_POR, 0.0, 0.999) if f2 == 4 else 0.0
+			estado = {"modo": "erguer" if f2 == 4 else "andar", "fase": solta, "pipa": perto}
 		else:
 			estado = {"modo": "mao"}
 	elif modo.you_on_hand or eu == null:
@@ -1718,7 +1897,9 @@ func _animar_bonecos(delta: float) -> void:
 			corpo.position = base
 		if i == 0 and _guardar_ativo() and bool(_guardando["na_mao"]):
 			var gp := _guardar_ponto()
-			corpo.call("atualizar", gp, gp + Vector3(0.0, -0.3, -0.6), 0.0, delta)
+			corpo.call("atualizar", gp, gp + _guardar_dir * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, delta)
+			if _andador != null:
+				corpo.call("andar", _andador.vel, delta)
 			continue
 		if fl == null or fl.cut or fl.line == null:
 			var olha := base + Vector3(0.0, 10.0, -20.0)
@@ -2482,7 +2663,7 @@ const PILHA_MAX := 12
 var _guardar_fila: Array = []     ## [{v, def, rabiola, sua, origem}]
 var _guardando := {}              ## a da vez (+ "t", "fase", "na_mao")
 var _tomadas := {}                ## Flyer -> true: a vista é da animação
-var _pilha: Array = []            ## vistas já guardadas no canto
+var _pilha: Array = []            ## [{v, rab}] já guardadas no canto (D-123: com a rabiola enrolada)
 var _lanc_fase := 0         ## 0 parado · 1 amarrando · 2 indo para a beira · 3 erguendo · 4 subindo
 var _lanc_t := 0.0
 var _pipa_mao: Node3D

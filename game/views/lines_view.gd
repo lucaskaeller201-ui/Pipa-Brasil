@@ -163,6 +163,55 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float) -
 			k += 1
 
 
+## D-123: rabiola de fita acetinada — uma fita contínua e lisa (curva suave),
+## que torce devagar (o brilho do cetim aparece e some nas torções),
+## ondula ao longo do comprimento (mais com a pipa rápida) e troca de cor em
+## faixas. Só desenho: os pontos são os da física.
+func desenhar_rabiola(pontos: PackedVector3Array, cores: Array, tempo: float, rapidez := 0.0) -> void:
+	if pontos.size() < 2 or cores.is_empty():
+		return
+	var p := suavizar(pontos, 4)
+	_marcar()
+	var n := p.size()
+	var largura := 0.028
+	var acum := 0.0
+	var onda := clampf(0.015 + rapidez * 0.004, 0.015, 0.06)
+	var anterior_a := Vector3.ZERO
+	var anterior_b := Vector3.ZERO
+	var anterior_c := Color.WHITE
+	for i in n:
+		var dir := p[mini(i + 1, n - 1)] - p[maxi(i - 1, 0)]
+		if dir.length_squared() < 1e-12:
+			dir = Vector3.DOWN
+		dir = dir.normalized()
+		if i > 0:
+			acum += p[i].distance_to(p[i - 1])
+		var para_camera := (camera_position - p[i])
+		var lado := dir.cross(para_camera)
+		if lado.length_squared() < 1e-10:
+			lado = dir.cross(Vector3.UP)
+		lado = lado.normalized()
+		var normal := lado.cross(dir).normalized()
+		# torção e onda que correm pela fita
+		var fase := acum * 3.2 - tempo * 4.5
+		var torcao := cos(fase * 0.7)
+		var desloca := lado * sin(fase) * onda * minf(1.0, acum)
+		var meia := 0.5 * maxf(largura * absf(torcao) + 0.004, min_width_per_meter * para_camera.length())
+		var eixo := (lado * torcao + normal * sin(fase * 0.7) * 0.4).normalized()
+		var centro := p[i] + desloca
+		var base: Color = cores[int(acum / 0.3) % cores.size()]
+		var brilho := clampf(absf(torcao), 0.0, 1.0)
+		var cor := base.lerp(Color(1, 1, 1, base.a), 0.28 * brilho * brilho).darkened(0.18 * (1.0 - brilho))
+		var a := centro - eixo * meia
+		var b2 := centro + eixo * meia
+		if i > 0:
+			_tri(anterior_a, anterior_b, b2, anterior_c)
+			_tri(anterior_a, b2, a, cor)
+		anterior_a = a
+		anterior_b = b2
+		anterior_c = cor
+
+
 ## Desenha várias setas (origem, vetor) numa única superfície.
 func desenhar_setas(setas: Array, cores: Array) -> void:
 	if setas.is_empty():
