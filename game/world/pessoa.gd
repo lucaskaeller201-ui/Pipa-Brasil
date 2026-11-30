@@ -211,6 +211,31 @@ func andar(vel: Vector3, delta: float) -> void:
 	_fase = fmod(_fase + v * delta / meia * PI, TAU)
 
 
+## D-122: ponto dos olhos (osso da cabeça) no mundo, para a câmera de
+## primeira pessoa ficar presa ao corpo de verdade.
+func olho() -> Vector3:
+	var cab := int(_ossos.get("cabeca", -1))
+	if _esq == null or cab < 0:
+		return global_position + Vector3(0.0, 1.62, 0.0)
+	return _esq.global_transform * _esq.get_bone_global_pose(cab).origin
+
+
+var _malhas: Array = []
+var _so_sombra := false
+
+
+## D-122: na primeira pessoa voando, o corpo não aparece, mas a sombra sim
+## (com a pose de verdade: braços puxando, desbicando...).
+func so_sombra(sim: bool) -> void:
+	if sim == _so_sombra and not _malhas.is_empty():
+		return
+	_so_sombra = sim
+	if _malhas.is_empty() and _modelo != null:
+		_malhas = _modelo.find_children("*", "MeshInstance3D", true, false)
+	for m in _malhas:
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sim else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
 ## D-121: primeira pessoa olhando os pés: a cabeça (e o boné) somem, para o
 ## olho não ficar dentro dela.
 var sem_cabeca := false

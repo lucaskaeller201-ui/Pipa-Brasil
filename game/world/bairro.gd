@@ -267,20 +267,13 @@ static func _escada(base: Vector3, cor: Color) -> void:
 		var z_k := zp + corrida * (k + 0.5)
 		# degrau maciço até o chão (o vão de baixo fica fechado)
 		_st_caixa(_det, base + Vector3(xm, topo_k * 0.5, z_k), Vector3(largura, topo_k, corrida + 0.01), concreto if k % 2 == 0 else concreto.darkened(0.05))
-	_st_caixa(_det, base + Vector3((4.05 + x1) * 0.5, h * 0.5, (zt + 4.1) * 0.5), Vector3(x1 - 4.05, h, 4.1 - zt), cor.darkened(0.08))
-	# corrimão de ferro: pilares e barra
-	var ferro := Color(0.18, 0.18, 0.2)
-	for k in range(0, degraus + 1, 4):
-		_st_caixa(_det, base + Vector3(x1 + 0.05, espelho * k + 0.5, zp + corrida * k), Vector3(0.05, 1.0, 0.05), ferro)
-	var partes := 24
-	for k in partes:
-		var t0 := float(k) / partes
-		var t1 := float(k + 1) / partes
-		var za := lerpf(zp, zt, t0)
-		var zb := lerpf(zp, zt, t1)
-		_st_caixa(_det, base + Vector3(x1 + 0.05, h * (t0 + t1) * 0.5 + 1.0, (za + zb) * 0.5), Vector3(0.05, 0.05 + absf(zb - za) * 0.7, absf(zb - za) + 0.02), ferro)
-	_st_caixa(_det, base + Vector3(x1 + 0.05, h + 1.0, (zt + 4.1) * 0.5), Vector3(0.05, 0.05, 4.1 - zt), ferro)
-	_st_caixa(_det, base + Vector3(xm, h + 1.0, 4.15), Vector3(largura, 0.05, 0.05), ferro)
+		# D-122: quina do degrau com acabamento (pingadeira um pouco mais clara)
+		_st_caixa(_det, base + Vector3(xm, topo_k - 0.012, zp + corrida * k + 0.01), Vector3(largura + 0.02, 0.03, 0.05), concreto.lightened(0.12))
+	_st_caixa(_det, base + Vector3((4.12 + x1) * 0.5, h * 0.5 - 0.01, (zt + 4.1) * 0.5), Vector3(x1 - 4.12, h - 0.02, 4.1 - zt), cor.darkened(0.08))
+	# D-122: corrimão de tubo redondo (antes: blocos quadrados)
+	_corrimao(_det, base + Vector3(x1 + 0.05, 0.0, zp), base + Vector3(x1 + 0.05, h, zt), base + Vector3(x1 + 0.05, h, 4.1), 8)
+	_st_tubo(_det, base + Vector3(x1 + 0.05, h + 0.95, 4.12), base + Vector3(x0 - 0.1, h + 0.95, 4.12), 0.03, Color(0.16, 0.16, 0.18), 10)
+	_st_tubo(_det, base + Vector3(x1 + 0.05, h + 0.48, 4.12), base + Vector3(x0 - 0.1, h + 0.48, 4.12), 0.018, Color(0.16, 0.16, 0.18))
 
 
 ## D-121: escada por fora de uma casa. eixo 2: encostada na parede +x,
@@ -403,34 +396,25 @@ static func _escada_casa(d: Dictionary) -> void:
 		var c := Vector3(meio.x, topo_k * 0.5, rmn.z + u) if eixo == 2 else Vector3(rmn.x + u, topo_k * 0.5, meio.z)
 		var tam := Vector3(rmx.x - rmn.x, topo_k, corrida + 0.01) if eixo == 2 else Vector3(corrida + 0.01, topo_k, rmx.z - rmn.z)
 		_st_caixa(_det, c, tam, concreto if k % 2 == 0 else concreto.darkened(0.05))
+		var q := Vector3(meio.x, topo_k - 0.012, rmn.z + corrida * k + 0.01) if eixo == 2 else Vector3(rmn.x + corrida * k + 0.01, topo_k - 0.012, meio.z)
+		var tq := Vector3(rmx.x - rmn.x + 0.02, 0.03, 0.05) if eixo == 2 else Vector3(0.05, 0.03, rmx.z - rmn.z + 0.02)
+		_st_caixa(_det, q, tq, concreto.lightened(0.12))
 	var cx: Array = d["caixas"]
 	_st_caixa(_det, cx[0][0], cx[0][1], (d["cor"] as Color).darkened(0.1))   # patamar
-	# corrimão de ferro por fora: pilares e barra inclinada
-	var ferro := Color(0.18, 0.18, 0.2)
-	var fora := (rmx.x + 0.05) if eixo == 2 else (rmx.z + 0.05)
-	for k in range(0, degraus + 1, 4):
-		var u := corrida * k
-		var pc := Vector3(fora, espelho * k + 0.5, rmn.z + u) if eixo == 2 else Vector3(rmn.x + u, espelho * k + 0.5, fora)
-		_st_caixa(_det, pc, Vector3(0.05, 1.0, 0.05), ferro)
-	var partes := maxi(6, degraus / 2)
-	for k in partes:
-		var t0 := float(k) / partes
-		var t1 := float(k + 1) / partes
-		var ua := comprimento * t0
-		var ub := comprimento * t1
-		var y := h * (t0 + t1) * 0.5 + 1.0
-		var dy := 0.05 + (ub - ua) * 0.7
-		if eixo == 2:
-			_st_caixa(_det, Vector3(fora, y, rmn.z + (ua + ub) * 0.5), Vector3(0.05, dy, ub - ua + 0.02), ferro)
-		else:
-			_st_caixa(_det, Vector3(rmn.x + (ua + ub) * 0.5, y, fora), Vector3(ub - ua + 0.02, dy, 0.05), ferro)
+	# D-122: corrimão de tubo redondo por fora, contínuo até o fim do patamar
 	var pt: Vector3 = cx[0][0]
 	var tp: Vector3 = cx[0][1]
+	var ferro := Color(0.16, 0.16, 0.18)
 	if eixo == 2:
-		_st_caixa(_det, Vector3(fora, h + 1.0, pt.z), Vector3(0.05, 0.05, tp.z), ferro)
+		var fora := rmx.x + 0.05
+		var fim := pt.z + tp.z * 0.5
+		_corrimao(_det, Vector3(fora, 0.0, rmn.z), Vector3(fora, h, rmx.z), Vector3(fora, h, fim), maxi(3, degraus / 4))
+		_st_tubo(_det, Vector3(fora, h + 0.95, fim + 0.05), Vector3(rmn.x, h + 0.95, fim + 0.05), 0.03, ferro, 10)
 	else:
-		_st_caixa(_det, Vector3(pt.x, h + 1.0, fora), Vector3(tp.x, 0.05, 0.05), ferro)
-	_st_caixa(_det, (cx[2][0] as Vector3) + Vector3(0.0, 0.5, 0.0), Vector3((cx[2][1] as Vector3).x, 0.05, (cx[2][1] as Vector3).z), ferro)
+		var fora := rmx.z + 0.05
+		var fim := pt.x + tp.x * 0.5
+		_corrimao(_det, Vector3(rmn.x, 0.0, fora), Vector3(rmx.x, h, fora), Vector3(fim, h, fora), maxi(3, degraus / 4))
+		_st_tubo(_det, Vector3(fim + 0.05, h + 0.95, fora), Vector3(fim + 0.05, h + 0.95, rmn.z), 0.03, ferro, 10)
 
 
 static func _perto_de_laje(x: float, z: float, lajes: int) -> bool:
@@ -1410,6 +1394,61 @@ static func _st_caixa(st: SurfaceTool, c: Vector3, t: Vector3, cor: Color) -> vo
 			st.add_vertex(c + (f[i] as Vector3))
 
 
+## D-122: tubo redondo (corrimão de ferro) de a até b, com tampas.
+static func _st_tubo(st: SurfaceTool, a: Vector3, b: Vector3, raio: float, cor: Color, lados := 8) -> void:
+	if st == null or a.distance_to(b) < 1e-4:
+		return
+	var eixo := (b - a).normalized()
+	var ref := Vector3.UP if absf(eixo.y) < 0.9 else Vector3.RIGHT
+	var u := eixo.cross(ref).normalized()
+	var v := eixo.cross(u).normalized()
+	st.set_color(cor)
+	var tri := func(p0: Vector3, p1: Vector3, p2: Vector3, n0: Vector3, n1: Vector3, n2: Vector3, nf: Vector3) -> void:
+		if (p1 - p0).cross(p2 - p0).dot(nf) < 0.0:
+			var tp := p1
+			p1 = p2
+			p2 = tp
+			var tn := n1
+			n1 = n2
+			n2 = tn
+		st.set_normal(n0)
+		st.add_vertex(p0)
+		st.set_normal(n1)
+		st.add_vertex(p1)
+		st.set_normal(n2)
+		st.add_vertex(p2)
+	for k in lados:
+		var a0 := TAU * k / lados
+		var a1 := TAU * (k + 1) / lados
+		var n0 := u * cos(a0) + v * sin(a0)
+		var n1 := u * cos(a1) + v * sin(a1)
+		var nm := (n0 + n1).normalized()
+		tri.call(a + n0 * raio, b + n0 * raio, b + n1 * raio, n0, n0, n1, nm)
+		tri.call(a + n0 * raio, b + n1 * raio, a + n1 * raio, n0, n1, n1, nm)
+		tri.call(b, b + n0 * raio, b + n1 * raio, eixo, eixo, eixo, eixo)
+		tri.call(a, a + n1 * raio, a + n0 * raio, -eixo, -eixo, -eixo, -eixo)
+
+
+## D-122: corrimão de verdade numa escada: pilares redondos, barra de mão
+## contínua (tubo) acompanhando a inclinação, barra do meio e curva no alto
+## até o patamar. pe/topo = pontos da quina dos degraus (no lado de fora).
+static func _corrimao(st: SurfaceTool, pe: Vector3, topo: Vector3, fim_patamar: Vector3, pilares: int) -> void:
+	var ferro := Color(0.16, 0.16, 0.18)
+	var alto := Vector3(0.0, 0.95, 0.0)
+	var meio := Vector3(0.0, 0.48, 0.0)
+	for k in pilares + 1:
+		var p := pe.lerp(topo, float(k) / pilares)
+		_st_tubo(st, p, p + alto, 0.022, ferro)
+	_st_tubo(st, pe + alto, topo + alto, 0.03, ferro, 10)
+	_st_tubo(st, pe + meio, topo + meio, 0.018, ferro)
+	# no patamar: a barra continua reta até a parede, com o último pilar
+	_st_tubo(st, topo + alto, fim_patamar + alto, 0.03, ferro, 10)
+	_st_tubo(st, topo + meio, fim_patamar + meio, 0.018, ferro)
+	_st_tubo(st, fim_patamar, fim_patamar + alto, 0.022, ferro)
+	# ponta de baixo: a barra desce até o chão (acabamento, sem ponta solta)
+	_st_tubo(st, pe + alto, pe + alto + (pe - topo).normalized() * 0.12 - Vector3(0.0, 0.1, 0.0), 0.03, ferro, 10)
+
+
 ## Caixa presa numa parede: u = ao longo da parede, y = altura, d = para fora.
 ## tu, ty, td = tamanho nessas direções.
 static func _na_parede(st: SurfaceTool, parede: Dictionary, u: float, y: float, d: float, tu: float, ty: float, td: float, cor: Color) -> void:
@@ -1496,7 +1535,10 @@ static func _fachada(base: Vector3, tamanho: Vector3, tijolo: bool, frente: floa
 				_st_caixa(_det, base + Vector3(sx * tamanho.x, tamanho.y * 0.5, sz * tamanho.z), Vector3(0.26, tamanho.y, 0.26), COR_CONCRETO)
 	if laje:
 		# beiral: a borda da laje sobrando um pouco para fora
-		_st_caixa(_det, base + Vector3(0.0, tamanho.y - 0.08, 0.0), Vector3(tamanho.x + 0.3, 0.16, tamanho.z + 0.3), COR_CONCRETO)
+		# D-122: o alto do beiral ficava EXATAMENTE na altura do alto da casa:
+		# duas faces no mesmo plano (z-fighting) — a laje "piscava" ao mexer a
+		# câmera. Agora a laje de concreto fica 3 cm acima e cobre o alto todo.
+		_st_caixa(_det, base + Vector3(0.0, tamanho.y - 0.065, 0.0), Vector3(tamanho.x + 0.3, 0.19, tamanho.z + 0.3), COR_CONCRETO)
 
 
 static func _janela(p: Dictionary, u: float, y0: float, caixilho: Color, grade: bool, rng: RandomNumberGenerator) -> void:

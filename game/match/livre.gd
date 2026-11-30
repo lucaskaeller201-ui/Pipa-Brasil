@@ -221,7 +221,8 @@ func _ready() -> void:
 			corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
 		else:
 			corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
-		if i > 0:
+		# D-122: os pipeiros Rocketbox têm poucas peças: fazem sombra (menos no Leve)
+		if i > 0 and (not corpo.has_method("construir_pessoa") or not Pessoa.disponivel() or _graficos == "leve"):
 			# D-083: os bonecos dos bots não fazem sombra (cada um tem ~45 peças
 			# e cada faixa de sombra desenharia todas de novo)
 			for m in corpo.find_children("*", "MeshInstance3D", true, false):
@@ -825,16 +826,26 @@ var _botao_pular: Button
 var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro andando
 
 
+## D-122: o corpo do jogador inteiro (1), só a sombra (2).
+func _corpo_jogador(como: int) -> void:
+	if _corpos.is_empty():
+		return
+	var c: Node3D = _corpos[0]
+	if c.has_method("so_sombra"):
+		c.visible = true
+		c.call("so_sombra", como == 2)
+	else:
+		c.visible = como == 1
+
+
 func _posicionar_camera(imediato: bool) -> void:
-	if not _corpos.is_empty():
-		_corpos[0].set("sem_cabeca", false)   # (só a primeira pessoa olhando os pés esconde)
 	if _no_lobby:
 		# Página inicial: a câmera passeia devagar em volta das lajes.
 		# D-095: atrás do pipeiro, na laje, olhando o morro (e o Cristo), com
 		# um balanço lento — como na imagem de referência
 		var t := Time.get_ticks_msec() / 1000.0
 		var base_l: Vector3 = modo.players[0]["base"]
-		_corpos[0].visible = true
+		_corpo_jogador(1)
 		var olho2 := base_l + Vector3(1.6 + sin(t * 0.13) * 0.5, 2.1 + sin(t * 0.21) * 0.15, 3.9)
 		var alvo_l := base_l + Vector3(-3.0 + sin(t * 0.09) * 2.0, 9.0, -60.0)
 		_camera.global_transform = Transform3D(Basis.looking_at(alvo_l - olho2, Vector3.UP), olho2)
@@ -848,11 +859,14 @@ func _posicionar_camera(imediato: bool) -> void:
 		# D-089: primeira pessoa com a pipa na mão — pelos olhos do pipeiro.
 		# Escolhendo: o dedo olha em volta. Na largada: olha a pipa nas mãos
 		# (amarrando), anda até a beira (com o balanço do passo) e ergue.
-		# D-121: olhando para baixo aparece o próprio corpo (pernas e pés)
-		_corpos[0].visible = _olhando_os_pes()
-		_corpos[0].set("sem_cabeca", _olhando_os_pes())
+		# D-122: andando pela laje/rua o corpo aparece (olhando para baixo: tronco,
+		# pernas e pés; a cabeça fica atrás da câmera). Na largada e guardando,
+		# as mãos de primeira pessoa fazem o trabalho e o corpo vira só sombra.
+		_corpo_jogador(1 if _corpo_em_1p() else 2)
 		var olhos_q := _olhos_largada()
-		if imediato:
+		# D-122: andando, a câmera não pode ficar atrasada (atrasada, o corpo
+		# passava à frente dela e aparecia de costas)
+		if imediato or _corpo_em_1p():
 			_camera.global_transform = olhos_q
 		else:
 			_camera.global_transform = _camera.global_transform.interpolate_with(olhos_q, 0.3)
@@ -863,7 +877,7 @@ func _posicionar_camera(imediato: bool) -> void:
 	if modo.you_on_hand:
 		# D-077: pipa na mão — câmera atrás do pipeiro, olhando em volta (o
 		# dedo gira); dá para ver as pipas no céu, as lajes e o morro.
-		_corpos[0].visible = true
+		_corpo_jogador(1)
 		var yaw := deg_to_rad(_olhar_yaw)
 		# D-121: andando, a câmera abaixa o olhar para o corpo inteiro aparecer
 		var andando := _andador != null and _andador.rapidez() > 0.3
@@ -883,7 +897,7 @@ func _posicionar_camera(imediato: bool) -> void:
 	var olho := base + Pilot.SHOULDER + Vector3(0.0, 0.2, 0.15)
 	if not _primeira_pessoa:
 		olho = base + Pilot.SHOULDER + Vector3(1.5, 1.5, 6.5)
-	_corpos[0].visible = not _primeira_pessoa
+	_corpo_jogador(2 if _primeira_pessoa else 1)   # D-122: voando em 1ª pessoa, a sombra continua
 	var mira := eu.kite.position if eu != null else olho + Vector3(0.0, 14.0, -22.0)
 	var alvo := mira - olho
 	var dist := alvo.length()
@@ -953,15 +967,21 @@ func _olhos_largada() -> Transform3D:
 	var pit := deg_to_rad(_olhar_pitch)
 	var frente := Vector3(-sin(yaw) * cos(pit), sin(pit), -cos(yaw) * cos(pit))
 	var olho2 := base + Vector3(0.0, 1.62, 0.0)
-	# D-121: olhando para baixo, o olho vai um pouco para a frente do rosto
-	# (como quem inclina a cabeça): vê as pernas e os pés, não a cabeça por dentro
-	var baixo := clampf((-_olhar_pitch - 20.0) / 40.0, 0.0, 1.0)
-	olho2 += Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.32 * baixo + Vector3(0.0, -0.06 * baixo, 0.0)
+	# D-122: o olho sai do osso da cabeça do próprio corpo (que olha para onde a
+	# câmera olha) e fica logo à frente do rosto: a cabeça e o boné ficam atrás
+	# da câmera; olhando para baixo, aparecem o tronco, as pernas e os pés
+	if _corpo_em_1p() and _corpos[0].has_method("olho"):
+		var cab: Vector3 = _corpos[0].call("olho")
+		olho2 = Vector3(base.x, cab.y + 0.07, base.z) + Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.24
 	return Transform3D(Basis.looking_at(frente, Vector3.UP), olho2)
 
 
+func _corpo_em_1p() -> bool:
+	return _primeira_pessoa and modo.you_on_hand and _lanc_fase == 0 and not _guardar_ativo()
+
+
 func _olhando_os_pes() -> bool:
-	return _primeira_pessoa and _olhar_pitch < -30.0 and _lanc_fase == 0 and not _guardar_ativo()
+	return _corpo_em_1p() and _olhar_pitch < -25.0
 
 
 ## D-089: atualiza as mãos com o que a física está fazendo (ou com a fase da largada).
@@ -1704,7 +1724,14 @@ func _animar_bonecos(delta: float) -> void:
 			var olha := base + Vector3(0.0, 10.0, -20.0)
 			if i == 0 and _andador != null and _andador.rapidez() > 0.2:
 				olha = base + Vector3(_andador.vel.x, 0.0, _andador.vel.z).normalized() * 20.0 + Vector3(0.0, 1.6, 0.0)
+			if i == 0 and _corpo_em_1p():
+				# D-122: em primeira pessoa o corpo olha para onde a câmera olha
+				# (andando de lado, as pernas andam de lado)
+				var yw := deg_to_rad(_olhar_yaw)
+				olha = base + Vector3(-sin(yw), 0.0, -cos(yw)) * 20.0 + Vector3(0.0, 1.6, 0.0)
 			corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4) if i == 0 else base + Vector3(0.3, 1.0, -0.4), olha, 0.0, delta)
+			if i == 0 and _corpo_em_1p():
+				corpo.rotation.y = deg_to_rad(_olhar_yaw)   # sem atraso: a cabeça nunca entra na frente
 			continue
 		var puxando := 1.0 if fl.input.haul_speed > 0.1 or fl.input.pull > 0.05 or fl.pilot.is_pulling(modo.world.time) else 0.0
 		corpo.call("atualizar", fl.hand_position, fl.kite.position, puxando, delta)

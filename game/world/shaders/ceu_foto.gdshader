@@ -17,6 +17,14 @@ void sky() {
 	float el = asin(clamp(d.y, -1.0, 1.0));
 	float v = 0.5 - el / PI;
 	vec3 c = texture(foto, vec2(u, clamp(v, 0.0, 0.5))).rgb * energia;
+	// D-122: o sol da foto vale milhares (HDR); multiplicado, estourava o céu
+	// em volta e a luz do céu nas superfícies (meio-dia "lavado"). Os
+	// brilhos fortes são comprimidos devagar (o disco do sol continua o mais
+	// claro, mas as nuvens perto dele não viram branco chapado).
+	float m = max(c.r, max(c.g, c.b));
+	if (m > 1.6) {
+		c *= (1.6 + log(m / 1.6) * 0.5) / m;
+	}
 	// abaixo do horizonte: a foto "inventa" um chão espelhado; usamos a cor
 	// do horizonte esmaecendo para a cor da névoa (o chão do jogo cobre)
 	if (d.y < 0.0) {

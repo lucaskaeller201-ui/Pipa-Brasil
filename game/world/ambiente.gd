@@ -99,6 +99,9 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	env.ambient_light_energy = float(h["ambiente"])
 	env.ambient_light_sky_contribution = 0.7 if foto.is_empty() else 0.55
 	env.tonemap_exposure = 0.95 if foto.is_empty() else 0.85
+	if hora == "meio_dia":
+		env.tonemap_exposure -= 0.07   # D-122: meio-dia sem estourar as pipas no céu claro
+	env.tonemap_white = 6.0           # D-122: o branco só satura bem mais alto (céu não chapa)
 	# Névoa leve: a cidade some no horizonte (profundidade).
 	env.fog_enabled = true
 	env.fog_light_color = h["nevoa"]
