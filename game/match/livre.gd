@@ -209,6 +209,8 @@ func _ready() -> void:
 	modo.world.paralelo = not OS.has_feature("web") and OS.get_processor_count() > 2
 	modo.world.medir = true   # D-086: detalhe do tempo no canto da tela
 	modo.rabiola_bots = 12    # D-083: rabiola dos bots com metade dos pontos (são vistos de longe)
+	modo.segmento_bots = 2.5  # D-143: linha dos bots com metade dos pontos (física de cada rival pela metade)
+	modo.passadas_bots = 1   # D-143: rivais com 1 passada extra (a sua continua com 4)
 	modo.passadas_extras = 4  # D-086: linha firme como na referência (sem barriga nem "V")
 	for p in modo.players:
 		if p["flyer"] != null:
@@ -878,7 +880,7 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 		var cc: Array = KiteView.contorno(fl.kite.definition, est)
 		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
 			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
-			"sup": cc[1], "inf": cc[2], "voltas": 0}
+			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0}
 	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa})
 
 
@@ -1289,7 +1291,7 @@ func _guardar_passo(delta: float) -> void:
 		_guardar_dir = d0.normalized() if d0.length() > 0.3 else Vector3.FORWARD
 		# chega puxada pela linha, na velocidade de quem recolhe (não pula)
 		var dist := o0.origin.distance_to(_guardar_segura(true).origin)
-		_guardando["chegar"] = clampf(dist / 1.8, 0.9, 4.0)
+		_guardando["chegar"] = clampf(dist / 3.2, 0.6, 2.4)   # D-143: vem mais rápido
 		_guardando["laje"] = _laje_do_jogador()
 		var quem := "a sua pipa" if bool(_guardando["sua"]) else ("a avoada" if bool(_guardando.get("xepa", false)) else "a aparada")
 		_avisar("Trazendo %s…" % quem)
@@ -1636,30 +1638,30 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 		_linhas.call("desenhar_fitinhas", r["p"], r["cores"], 0.0)
 
 
-## D-141: ponto i (de n) da rabiola enrolada, no espaço da pipa: pelas costas
-## da pipa, ela sobe até o bico da vareta de cima, dá uma volta nele, desce até
-## o bico da vareta de baixo, dá uma volta, e assim até acabar (enrolada na
-## vertical, cada ida um pouquinho mais para dentro).
+## D-143: ponto i (de n) da rabiola enrolada, no espaço da pipa — como se faz
+## de verdade (fotos do Lucas): pelas costas, ao longo da vareta do meio, do
+## bico de cima ao bico de baixo e de volta, dando a volta em cada bico; as
+## idas ficam lado a lado, juntinhas da vareta, e as fitinhas ficam penduradas.
 func _volta_local(rab: Dictionary, i: int, n: int) -> Vector3:
-	var sup: Vector3 = rab["sup"]
-	var inf: Vector3 = rab["inf"]
-	var cima := Vector3(absf(sup.x), sup.y, 0.0)
-	var baixo := Vector3(absf(inf.x), inf.y, 0.0)
+	var topo: Vector3 = rab.get("topo", rab["sup"])
+	var base: Vector3 = rab.get("base", rab["inf"])
+	var cima := Vector3(0.0, topo.y - 0.015, 0.0)
+	var baixo := Vector3(0.0, base.y + 0.015, 0.0)
 	var comp := float(rab["seg"]) * float(n - 1)
-	var idas := clampf(round(comp / maxf(0.2, cima.distance_to(baixo) + 0.08)), 2.0, 14.0)
+	var idas := clampf(round(comp / maxf(0.2, cima.distance_to(baixo) + 0.06)), 2.0, 16.0)
 	var u := float(i) / maxf(1.0, float(n - 1)) * idas
 	var ida := minf(floorf(u), idas - 1.0)
 	var f := u - ida
-	var dentro := Vector3(-0.006 * ida, 0.0, 0.0)
+	# cada ida um pouquinho para um lado da vareta (feixe junto da vareta)
+	var lado := Vector3((fmod(ida, 4.0) - 1.5) * 0.004, 0.0, 0.0)
 	var de := baixo if int(ida) % 2 == 0 else cima
 	var para := cima if int(ida) % 2 == 0 else baixo
-	const VOLTA := 0.18   # pedaço da ida que é a volta no bico
+	const VOLTA := 0.14   # pedaço da ida que é a volta no bico
 	if f > 1.0 - VOLTA:
-		# a volta em torno do bico (passa pela frente e volta pelas costas)
 		var a := (f - (1.0 - VOLTA)) / VOLTA * TAU
-		return para + dentro + Vector3(0.0, 0.016 * sin(a) * (1.0 if para == cima else -1.0), -0.012 * cos(a))
-	var k := f / (1.0 - VOLTA)
-	return de.lerp(para, k) + dentro + Vector3(0.0, 0.0, -0.012)
+		var sinal := 1.0 if para == cima else -1.0
+		return para + lado + Vector3(0.0, 0.012 * sin(a) * sinal, -0.012 * cos(a))
+	return de.lerp(para, f / (1.0 - VOLTA)) + lado + Vector3(0.0, 0.0, -0.012)
 
 
 ## Onde a mão está enrolando agora (no mundo): a próxima volta, um pouco à frente.
@@ -1813,6 +1815,14 @@ func _posicionar_camera(imediato: bool) -> void:
 			var f := smoothstep(0.0, 1.0, _foco_andar)
 			olho = olho.lerp(base + tras * 4.3 + lado * 0.7 + Vector3(0.0, 2.4, 0.0), f)
 			inclinacao = lerpf(inclinacao, -12.0, f)
+	# D-143: dando o nó, a cabeça acompanha o que as mãos fazem: olha para o
+	# chão quando a lata desce e a mão pega a ponta da sua linha, depois para
+	# as mãos dando as voltas e, no fim, volta para a pipa (sem zoom)
+	if _no_t >= 0.0 and _primeira_pessoa:
+		var olhar_baixo := -62.0 if _no_t < 1.5 else -38.0
+		var k_no := smoothstep(0.0, 0.5, _no_t) * (1.0 - smoothstep(NO_DURACAO - 0.5, NO_DURACAO, _no_t))
+		inclinacao = lerpf(inclinacao, olhar_baixo, k_no)
+		fov = lerpf(fov, 72.0, k_no)
 	var desejada := Transform3D(Basis.from_euler(Vector3(deg_to_rad(inclinacao), guinada, 0.0)), olho)
 	if imediato:
 		_camera.global_transform = desejada
@@ -2711,8 +2721,8 @@ func _animar_bonecos(delta: float) -> void:
 		var dt_b := delta
 		if i > 0 and _camera != null:
 			var dcam := corpo.global_position.distance_to(_camera.global_position)
-			corpo.visible = dcam < 120.0
-			if dcam > 120.0:
+			corpo.visible = dcam < 75.0   # D-143: lá longe o boneco é um risquinho
+			if dcam > 75.0:
 				continue
 			if dcam > 45.0:
 				if (Engine.get_process_frames() + i) % 3 != 0:

@@ -58,5 +58,11 @@ func _process(delta: float) -> bool:
 		for f in raiz.get("modo").world.flyers:
 			vivos += 1
 		print("pipas no ar: ", vivos)
+		var np := 0
+		var nt := 0
+		for f in raiz.get("modo").world.flyers:
+			if f.line != null: np += f.line.pos.size()
+			if f.tail != null: nt += f.tail.pos.size()
+		print("  pontos de linha %d, de rabiola %d" % [np, nt])
 		return true
 	return false

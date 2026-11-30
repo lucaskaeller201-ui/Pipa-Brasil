@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.42.1 — 2026-11-30
+
+- Rivais mais leves (linha com menos pontos e menos passadas; a sua pipa não muda).
+- Rabiola enrolada na vareta do meio, de bico a bico, como de verdade.
+- No nó, a cabeça olha para a lata e para as mãos.
+- Pipa vem mais rápido para a mão.
+
 ## 0.42.0 — 2026-11-30
 
 - Enrolar a rabiola: pipa de costas, mão subindo e descendo de bico a bico.

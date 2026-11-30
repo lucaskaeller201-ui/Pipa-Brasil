@@ -304,7 +304,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	_escala = 1.0
 	# D-140: no nó a câmera está com o zoom da pipa no alto: as mãos usam o
 	# mesmo campo de visão próprio do voo (antes ficavam fora da tela)
-	if modo == "voo" or modo == "no_linha" or modo == "recolher":
+	if modo == "voo" or modo == "recolher" or (modo == "no_linha" and cam.fov < 50.0):
 		_escala = tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(FOV_MAOS) * 0.5)
 	for mat in [_material, _material_braco, _linha_mat]:
 		mat.set_shader_parameter("escala_vm", _escala)
@@ -450,7 +450,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				var tr: float = estado.get("t", 0.0)
 				for lado in ["d", "e"]:
 					var sx := 1.0 if lado == "d" else -1.0
-					var fase_m := fposmod(tr * 2.2 + (0.0 if lado == "d" else 0.5), 1.0)
+					var fase_m := fposmod(tr * 3.0 + (0.0 if lado == "d" else 0.5), 1.0)
 					var frente := Vector3(0.03 * sx, -0.08, -0.56)
 					var tras := Vector3(0.13 * sx, -0.3, -0.3)
 					var pos_m: Vector3
@@ -482,8 +482,12 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				var t: float = estado.get("t", 0.0)
 				var dur: float = estado.get("dur", 4.4)
 				var lata: Vector3 = estado.get("lata", Vector3(0.12, -0.9, -0.5))
-				# a lata fica embaixo, fora da tela: a mão desce até a borda de baixo
-				lata = Vector3(clampf(lata.x, 0.05, 0.22), -0.34, -0.42)
+				# D-143: com a cabeça olhando para o chão a lata aparece: a mão vai
+				# até ela de verdade; se ainda estiver fora da tela, até a borda
+				if lata.z > -0.15:
+					lata = Vector3(clampf(lata.x, 0.05, 0.22), -0.34, -0.42)
+				elif lata.length() > 0.8:
+					lata = lata.normalized() * 0.8   # o braço estica até onde alcança
 				var centro := Vector3(0.0, -0.19, -0.37)
 				var e_pos := Vector3(-0.1, -0.15, -0.42)
 				var d_pos := Vector3(0.16, -0.24, -0.42)

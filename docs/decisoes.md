@@ -33,6 +33,14 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-143 — Rivais mais leves, rabiola enrolada na vareta do meio, nó com a cabeça acompanhando (2026-11-30)
+
+- O vídeo do Lucas (19 bots, iPhone) mostrou 11–15 fps com a física em 14–20 ms por passo (2 passos por quadro). Medido no computador, o peso não é a quantidade de pontos da linha (cada pipa tem só uns 10) e sim o trabalho por pipa a cada subpasso: pilotagem, aerodinâmica, 5 passadas na linha (D-086) e o contato.
+- Rivais mais leves (só deles; a sua pipa e a sua linha não mudam; o vento e a mecânica são os mesmos): linha em pedaços de 2,5 m (antes 1,25 m) e 1 passada extra na linha (antes 4, que servem para a linha ficar firme de perto). Física com 19 bots de 12,1 para 9,0 ms por quadro no computador. Corpo de rival some depois de 75 m.
+- Rabiola enrolada como nas fotos do Lucas: pelas costas, ao longo da vareta do meio, do bico de cima ao bico de baixo e de volta, dando a volta em cada bico; as idas ficam juntinhas da vareta e as fitinhas penduradas.
+- Nó: a cabeça acompanha o que as mãos fazem — olha para o chão enquanto a lata desce e a mão pega a ponta da sua linha, depois para as mãos dando as voltas, e no fim volta para a pipa (sem o zoom da pipa durante o nó). A mão vai até a lata de verdade quando ela aparece na tela.
+- Recolher até a mão mais rápido (3,2 m/s, antes 1,8) e as mãos puxando mais rápido.
+
 ### D-142 — Medição do desempenho com muitos bots, física em vários núcleos, rabiola de costas, relógio (2026-11-30)
 
 - Medido no computador (Godot sem tela, `tools/medir_desempenho.gd`): com 19 bots o quadro custa ~20 ms, e **~62% é a física das pipas** (12,6 ms: forças 3,3 · linha 3,3 · contato entre linhas 2,6 · chão/obstáculos 2,0). Com 6 bots, 4,4 ms de física num quadro de 9,4 ms. Ou seja: cada pipa no ar custa uns 0,6 ms de física por quadro, e no navegador do celular (um núcleo só, sem compilar o GDScript) isso fica algumas vezes maior. Não é o desenho nem o vento: é a quantidade de pontos de linha e rabiola de cada pipa.

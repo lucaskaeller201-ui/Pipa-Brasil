@@ -470,6 +470,14 @@ var subir_motivo := ""
 var largada_da_mao := false
 ## D-083: pontos da rabiola dos bots no jogo (0 = o da pipa; o jogo usa 12)
 var rabiola_bots := 0
+## D-143: comprimento dos pedaços da linha dos rivais (0 = o mesmo da sua,
+## 1,25 m). Com 2,5 m a linha deles tem metade dos pontos: o vento, a pipa, o
+## contato e o corte são os mesmos, só com menos pontos na linha (como a
+## rabiola deles, D-083). A sua linha não muda.
+var segmento_bots := 0.0
+## D-143: passadas extras da linha dos rivais (-1 = as mesmas da sua). As
+## passadas a mais deixam a linha firme de perto (D-086); de longe não se vê.
+var passadas_bots := -1
 ## D-085: passadas extras nas linhas (o jogo usa 2, com 2 subpassos)
 var passadas_extras := 0
 
@@ -658,6 +666,10 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		def.tail_segments = rabiola_bots
 	var f := world.add_flyer(def, p["base"], comprimento, elevacao, 0.0, true, tensao)
 	f.extra_sweeps = passadas_extras
+	if i > 0 and segmento_bots > 0.0:
+		f.line.rest_length = maxf(f.line.rest_length, segmento_bots)
+	if i > 0 and passadas_bots >= 0:
+		f.extra_sweeps = passadas_bots
 	if i == 0:
 		apply_line(f, you_line, you_style)
 	f.tag = i
