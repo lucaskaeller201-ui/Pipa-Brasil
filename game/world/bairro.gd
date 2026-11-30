@@ -295,7 +295,7 @@ static func _escada(base: Vector3, cor: Color) -> void:
 static func _escadas_das_casas(lajes: int) -> void:
 	for c in _candidatas_escada:
 		var d: Dictionary = c
-		var mn := Vector2(float(d["x0"]) - 0.05, float(d["zp"]) - 0.3)
+		var mn := Vector2(float(d["x0"]) - 0.05, float(d["zp"]) - 1.2)
 		var mx := Vector2(float(d["x1"]) + 0.3, float(d["zt"]) + 0.3)
 		var ok := true
 		for r in _ruas:
@@ -318,6 +318,13 @@ static func _escadas_das_casas(lajes: int) -> void:
 				if cmn.x >= b.x - t.x * 0.5 - 0.6 and cmx.x <= b.x + t.x * 0.5 + 0.6 and cmn.z >= b.z - t.z * 0.5 - 0.6 and cmx.z <= b.z + t.z * 0.5 + 0.6:
 					continue
 				if cmx.x > mn.x and cmn.x < mx.x and cmx.z > mn.y and cmn.z < mx.y:
+					ok = false
+					break
+		if ok:
+			for hh in obstaculos.hastes:
+				var ha: Vector3 = hh[0]
+				var hr: float = float(hh[2]) + 0.35
+				if ha.x + hr > mn.x and ha.x - hr < mx.x and ha.z + hr > mn.y and ha.z - hr < mx.y:
 					ok = false
 					break
 		if not ok:
@@ -416,7 +423,7 @@ static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijo
 		var x0 := base.x + tamanho.x * 0.5 + 0.15
 		var zt := base.z + tamanho.z * 0.5 - 0.1
 		var zl := zt - 1.0
-		esc_cand = {"h": h, "x0": x0, "x1": x0 + 1.1, "zt": zt, "zl": zl, "zp": zl - h * 1.19, "base": base, "tam": tamanho, "cor": cor}
+		esc_cand = {"h": h, "x0": x0, "x1": x0 + 1.1, "zt": zt, "zl": zl, "zp": zl - h * 1.45, "base": base, "tam": tamanho, "cor": cor}
 		_candidatas_escada.append(esc_cand)
 	# D-065: parte das casas com telhado de telha de barro (menos "caixote")
 	if com_telhado:
