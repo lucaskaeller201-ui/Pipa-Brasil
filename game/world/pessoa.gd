@@ -226,6 +226,54 @@ func olho() -> Vector3:
 	return _esq.global_transform * _esq.get_bone_global_pose(cab).origin
 
 
+## D-132: em primeira pessoa, a cabeça, o cabelo, os olhos e o boné do
+## próprio pipeiro não aparecem para a câmera, mas continuam fazendo sombra
+## (shader que só desenha no passe de sombra). Assim dá para olhar o corpo e
+## ver a própria sombra inteira, sem o rosto entrar na tela.
+const PARTES_CABECA := ["head", "hair", "eye", "lash", "teeth", "tongue", "opacity"]
+static var _mat_so_sombra: ShaderMaterial
+var _cabeca_escondida := false
+var _cabeca_orig: Array = []   ## [MeshInstance3D, superfície (-1 = override), material original]
+
+
+func esconder_cabeca(sim: bool) -> void:
+	if sim == _cabeca_escondida or _modelo == null:
+		return
+	_cabeca_escondida = sim
+	if _mat_so_sombra == null:
+		_mat_so_sombra = ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode cull_disabled;\nvoid fragment() {\n\tif (!IN_SHADOW_PASS) { discard; }\n\tALBEDO = vec3(0.4);\n}\n"
+		_mat_so_sombra.shader = sh
+	if not sim:
+		for e in _cabeca_orig:
+			var mi0: MeshInstance3D = e[0]
+			if not is_instance_valid(mi0):
+				continue
+			if int(e[1]) < 0:
+				mi0.material_override = e[2]
+			else:
+				mi0.set_surface_override_material(int(e[1]), e[2])
+		_cabeca_orig.clear()
+		return
+	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		if mi.name.to_lower().begins_with("bone_cap"):
+			_cabeca_orig.append([mi, -1, mi.material_override])
+			mi.material_override = _mat_so_sombra
+			continue
+		for k in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(k)
+			var nome := (m.resource_name if m != null else "").to_lower()
+			for parte in PARTES_CABECA:
+				if nome.contains(parte):
+					_cabeca_orig.append([mi, k, mi.get_surface_override_material(k)])
+					mi.set_surface_override_material(k, _mat_so_sombra)
+					break
+
+
 var _malhas: Array = []
 var _so_sombra := false
 

@@ -33,6 +33,12 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-132 — Sem rosto na primeira pessoa, com sombra inteira (2026-11-30)
+
+- A captura olhando para baixo mostrou o rosto do pipeiro na frente da câmera. Agora, em primeira pessoa, as partes da cabeça (cabeça, cabelo, olhos, cílios, dentes, língua) e o boné recebem um material que só desenha no passe de sombra (`IN_SHADOW_PASS`): a câmera não vê o rosto, e a sombra no chão continua com a cabeça. O olho fica 18 cm à frente do osso da cabeça.
+- A carretilha desenhada no canto só aparece com a pipa no alto (não andando, nem dirigindo).
+- Nomes de vitrine das linhas novas sem a descrição das cores (as cores aparecem embaixo do nome na prévia).
+
 ### D-131 — Amarrar a avoada na sua linha e céu do pôr do sol (2026-11-30)
 
 - Depois de pegar uma avoada (xepa, aparada), aparece por 15 s o botão AMARRAR NA MINHA LINHA: usa uma pipa do estoque (não duplica), o pipeiro dá o nó da linha da carretilha no cabresto dela (a animação de amarrar da largada, com as mãos e as voltas da linha) e coloca no alto; ela vira a sua pipa, com a sua linha. Funciona na laje e na rua.

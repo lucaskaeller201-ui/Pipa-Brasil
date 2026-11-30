@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-29 (versão 0.38.0: rua viva, veículos, natureza, bots de 1 a 19, guardar a pipa, primeira pessoa com corpo — D-122 a D-130).
+Atualizado em 2026-11-29 (versão 0.38.1: rua viva, veículos, natureza, bots de 1 a 19, guardar a pipa, primeira pessoa com corpo — D-122 a D-130).
 
 ## Grande atualização de imersão (0.38.0, D-122 a D-130)
 

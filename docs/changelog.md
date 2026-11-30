@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.38.1 — 2026-11-30
+
+- Primeira pessoa sem o rosto na frente da câmera (a sombra continua inteira).
+
 ## 0.38.0 — 2026-11-30
 
 - Bicicleta, moto e carro: monte, pedale, pilote, dirija, dê ré e desça.

@@ -1264,6 +1264,8 @@ func _corpo_jogador(como: int) -> void:
 
 
 func _posicionar_camera(imediato: bool) -> void:
+	if not _corpos.is_empty() and _corpos[0].has_method("esconder_cabeca"):
+		_corpos[0].call("esconder_cabeca", false)   # só a primeira pessoa esconde (abaixo)
 	if _no_veiculo != null and not _no_lobby:
 		_camera_veiculo(imediato)
 		return
@@ -1291,6 +1293,8 @@ func _posicionar_camera(imediato: bool) -> void:
 		# pernas e pés; a cabeça fica atrás da câmera). Na largada e guardando,
 		# as mãos de primeira pessoa fazem o trabalho e o corpo vira só sombra.
 		_corpo_jogador(1 if _corpo_em_1p() else 2)
+		if _corpos[0].has_method("esconder_cabeca"):
+			_corpos[0].call("esconder_cabeca", true)   # D-132: sem rosto na frente; a sombra continua com cabeça
 		var olhos_q := _olhos_largada()
 		# D-122: andando, a câmera não pode ficar atrasada (atrasada, o corpo
 		# passava à frente dela e aparecia de costas)
@@ -1400,7 +1404,7 @@ func _olhos_largada() -> Transform3D:
 	# da câmera; olhando para baixo, aparecem o tronco, as pernas e os pés
 	if _corpo_em_1p() and _corpos[0].has_method("olho"):
 		var cab: Vector3 = _corpos[0].call("olho")
-		olho2 = Vector3(base.x, cab.y + 0.07, base.z) + Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.24
+		olho2 = Vector3(base.x, cab.y + 0.07, base.z) + Vector3(-sin(yaw), 0.0, -cos(yaw)) * 0.18
 	return Transform3D(Basis.looking_at(frente, Vector3.UP), olho2)
 
 
@@ -1771,7 +1775,8 @@ func _desenhar_sobreposicao() -> void:
 	# Carretilha no canto de baixo à esquerda (gira com a linha) — só na 3ª
 	# pessoa; na 1ª, as mãos mostram a linha (D-089).
 	# (D-118: some enquanto o joystick está no mesmo canto)
-	if not _primeira_pessoa and (_joy == null or float(_joy.get("_alfa")) <= 0.01):
+	var voando := modo.you() != null and not modo.you().cut and _no_veiculo == null
+	if not _primeira_pessoa and voando and (_joy == null or float(_joy.get("_alfa")) <= 0.01):
 		_desenhar_carretilha(c, tela)
 	_desenhar_relo_e_vento(c, tela)
 	if _pode_andar() and _andador != null:
@@ -3015,7 +3020,7 @@ func _marcar_sem_toque(i: int) -> void:
 		_sel_nome.text = String(l.get("vitrine", l["nome"])).to_upper()
 		var peso := float(l["peso"])
 		var nc := (l.get("cores", [l["cor"]]) as Array).size()
-		_sel_sub.text = "%s · %s · peso %s" % [["Carretilha Compacta", "Carretilha Catraca Sport", "Carretilha Manivela Clássica", "Carretilha Titanium", "Carretilha Raiada"][int(l.get("carretilha", 0))],
+		_sel_sub.text = ("%s · " % String(l["desc_cores"]) if l.has("desc_cores") else "") + "%s · %s · peso %s" % [["Carretilha Compacta", "Carretilha Catraca Sport", "Carretilha Manivela Clássica", "Carretilha Titanium", "Carretilha Raiada"][int(l.get("carretilha", 0))],
 			"1 cor" if nc == 1 else "%d cores" % nc, "leve" if peso < 0.9 else ("pesada" if peso > 1.2 else "médio")]
 		# a carretilha gira devagar na vitrine
 		var tw_g := create_tween().set_loops(3)
