@@ -1595,6 +1595,8 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 		# a linha puxando a pipa até a mão enquanto ela chega
 		if int(g["fase"]) == 1 and is_instance_valid(g["v"]):
 			var mao := _guardar_segura(true).origin + Vector3(0.0, -0.15, 0.15)
+			if _primeira_pessoa and _maos != null and _maos.visible:
+				mao = _maos.call("ponto_linha_no_mundo", _camera, 1.5)
 			var cab := (g["v"] as Node3D).global_transform * (g["def"] as KiteDefinition).tow_point
 			var cor: Color = Estilos.LINHAS[modo.you_line]["cor"] if bool(g["sua"]) else Color(0.85, 0.85, 0.85)
 			_linhas.call("desenhar_cadeia", _linha_visual(PackedVector3Array([mao, mao.lerp(cab, 0.5) + Vector3(0.0, -0.08 * mao.distance_to(cab) / 3.0, 0.0), cab])), cor, 0.0012, 1.0, 4)
@@ -1615,25 +1617,37 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 		_linhas.call("desenhar_fitinhas", r["p"], r["cores"], 0.0)
 
 
-## D-140: ponto i (de n) da rabiola enrolada, no espaço da pipa: as voltas
-## cruzam a frente e as costas da pipa, subindo da ponta da vareta de baixo
-## até a ponta da vareta de cima (a largura acompanha o contorno da pipa).
+## D-141: ponto i (de n) da rabiola enrolada, no espaço da pipa: pelas costas
+## da pipa, ela sobe até o bico da vareta de cima, dá uma volta nele, desce até
+## o bico da vareta de baixo, dá uma volta, e assim até acabar (enrolada na
+## vertical, cada ida um pouquinho mais para dentro).
 func _volta_local(rab: Dictionary, i: int, n: int) -> Vector3:
 	var sup: Vector3 = rab["sup"]
 	var inf: Vector3 = rab["inf"]
-	var u := float(i) / maxf(1.0, float(n - 1))
-	var voltas := clampf(float(n) / 5.0, 3.0, 9.0)
-	var ang := u * voltas * TAU
-	var y := lerpf(inf.y, sup.y, u)
-	var meia := lerpf(absf(inf.x), absf(sup.x), u) * 0.98
-	return Vector3(meia * cos(ang), y, 0.014 * signf(sin(ang) + 1e-4))
+	var cima := Vector3(absf(sup.x), sup.y, 0.0)
+	var baixo := Vector3(absf(inf.x), inf.y, 0.0)
+	var comp := float(rab["seg"]) * float(n - 1)
+	var idas := clampf(round(comp / maxf(0.2, cima.distance_to(baixo) + 0.08)), 2.0, 14.0)
+	var u := float(i) / maxf(1.0, float(n - 1)) * idas
+	var ida := minf(floorf(u), idas - 1.0)
+	var f := u - ida
+	var dentro := Vector3(-0.006 * ida, 0.0, 0.0)
+	var de := baixo if int(ida) % 2 == 0 else cima
+	var para := cima if int(ida) % 2 == 0 else baixo
+	const VOLTA := 0.18   # pedaço da ida que é a volta no bico
+	if f > 1.0 - VOLTA:
+		# a volta em torno do bico (passa pela frente e volta pelas costas)
+		var a := (f - (1.0 - VOLTA)) / VOLTA * TAU
+		return para + dentro + Vector3(0.0, 0.016 * sin(a) * (1.0 if para == cima else -1.0), -0.012 * cos(a))
+	var k := f / (1.0 - VOLTA)
+	return de.lerp(para, k) + dentro + Vector3(0.0, 0.0, -0.012)
 
 
 ## Onde a mão está enrolando agora (no mundo): a próxima volta, um pouco à frente.
 func _ponto_de_enrolar(rab: Dictionary, v: Node3D) -> Vector3:
 	var n := (rab["p"] as PackedVector3Array).size()
 	var i := clampi(int(rab.get("voltas", 0)), 0, n - 1)
-	return v.global_transform * (_volta_local(rab, i, n) + Vector3(0.0, 0.0, 0.035))
+	return v.global_transform * (_volta_local(rab, i, n) + Vector3(0.0, 0.0, -0.03))
 
 
 ## D-140: a rabiola com as voltas já dadas presas na pipa; o resto pende da
@@ -1913,6 +1927,10 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			estado = {"modo": "amarrar", "fase": 1.0 - clampf(tt / GUARDAR_TIRAR, 0.0, 1.0), "pipa": perto,
 				"pipa_t": inv2 * gv2.global_transform, "corpo": inv2.basis * Basis(Vector3.UP, _corpos[0].rotation.y),
 				"cabresto": inv2 * (gv2.global_transform * (_guardando["def"] as KiteDefinition).tow_point)}
+		elif f2 == 1:
+			# D-141: a pipa vindo: as mãos continuam puxando a linha (mão sobre
+			# mão) até ela chegar
+			estado = {"modo": "recolher", "t": tt}
 		elif perto.length() < 1.1:
 			# segurando pelos lados; no fim da fase 3 solta no chão
 			var solta := clampf(tt / GUARDAR_POR, 0.0, 0.999) if f2 == 4 else 0.0
@@ -2671,6 +2689,18 @@ func _botao(pai: Control, texto: String) -> Button:
 func _animar_bonecos(delta: float) -> void:
 	for i in mini(_corpos.size(), modo.players.size()):
 		var corpo: Node3D = _corpos[i]
+		# D-141: rivais longe da câmera: o corpo anima 1 quadro em 3 (e some
+		# bem longe, onde nem se enxerga) — menos trabalho com muitos bots
+		var dt_b := delta
+		if i > 0 and _camera != null:
+			var dcam := corpo.global_position.distance_to(_camera.global_position)
+			corpo.visible = dcam < 120.0
+			if dcam > 120.0:
+				continue
+			if dcam > 45.0:
+				if (Engine.get_process_frames() + i) % 3 != 0:
+					continue
+				dt_b = delta * 3.0
 		var fl: Flyer = modo.players[i]["flyer"]
 		var base: Vector3 = modo.players[i]["base"]
 		if i == 0 and _no_veiculo != null:
@@ -2678,7 +2708,7 @@ func _animar_bonecos(delta: float) -> void:
 		if i == 0 and _lanc_fase >= 1 and _lanc_fase <= 3:
 			var pose := _pose_largada()
 			corpo.position = pose["corpo"]
-			corpo.call("atualizar", pose["mao"], (pose["corpo"] as Vector3) + Vector3(0.0, 8.0, -20.0), 0.0, delta)
+			corpo.call("atualizar", pose["mao"], (pose["corpo"] as Vector3) + Vector3(0.0, 8.0, -20.0), 0.0, dt_b)
 			if _pipa_mao != null:
 				_pipa_mao.global_position = pose["pipa"]
 				_pipa_mao.global_rotation = Vector3(0.0, corpo.rotation.y, 0.0)
@@ -2699,9 +2729,9 @@ func _animar_bonecos(delta: float) -> void:
 			corpo.position = base
 		if i == 0 and _guardar_ativo() and bool(_guardando["na_mao"]):
 			var gp := _guardar_ponto()
-			corpo.call("atualizar", gp, gp + _guardar_dir * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, delta)
+			corpo.call("atualizar", gp, gp + _guardar_dir * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, dt_b)
 			if _andador != null:
-				corpo.call("andar", _andador.vel, delta)
+				corpo.call("andar", _andador.vel, dt_b)
 			continue
 		if fl == null or fl.cut or fl.line == null:
 			var olha := base + Vector3(0.0, 10.0, -20.0)
@@ -2712,12 +2742,12 @@ func _animar_bonecos(delta: float) -> void:
 				# (andando de lado, as pernas andam de lado)
 				var yw := deg_to_rad(_olhar_yaw)
 				olha = base + Vector3(-sin(yw), 0.0, -cos(yw)) * 20.0 + Vector3(0.0, 1.6, 0.0)
-			corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4) if i == 0 else base + Vector3(0.3, 1.0, -0.4), olha, 0.0, delta)
+			corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4) if i == 0 else base + Vector3(0.3, 1.0, -0.4), olha, 0.0, dt_b)
 			if i == 0 and _corpo_em_1p():
 				corpo.rotation.y = deg_to_rad(_olhar_yaw)   # sem atraso: a cabeça nunca entra na frente
 			continue
 		var puxando := 1.0 if fl.input.haul_speed > 0.1 or fl.input.pull > 0.05 or fl.pilot.is_pulling(modo.world.time) else 0.0
-		corpo.call("atualizar", fl.hand_position, fl.kite.position, puxando, delta)
+		corpo.call("atualizar", fl.hand_position, fl.kite.position, puxando, dt_b)
 
 
 func _boneco(cor: Color) -> MeshInstance3D:
@@ -3581,7 +3611,7 @@ const LARGADA_ERGUER := 0.5
 ## D-106: pipa chegando na mão → tirar a linha ou a rabiola → canto da laje.
 const GUARDAR_CHEGAR := 0.8
 const GUARDAR_TIRAR := 1.4
-const ENROLAR := 3.6   ## D-140: s para enrolar a rabiola na pipa
+const ENROLAR := 2.2   ## D-141: s para enrolar a rabiola na pipa (mais rápido)
 const GUARDAR_POR := 1.0
 const PILHA_MAX := 12
 var _guardar_fila: Array = []     ## [{v, def, rabiola, sua, origem}]

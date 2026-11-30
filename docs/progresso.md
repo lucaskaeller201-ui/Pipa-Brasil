@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-30 (versão 0.41.1: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
+Atualizado em 2026-11-30 (versão 0.41.2: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
 
 ## Segunda rodada do teste do Lucas (0.40.0, D-137)
 
@@ -25,6 +25,9 @@ Atualizado em 2026-11-30 (versão 0.41.1: mais liso, mãos soltas, segurar avoad
 | Enrolar a rabiola na pipa ao guardar | Feito (D-140) |
 | Atravessar carros | Feito (D-140) |
 | Sombras que somem andando | Feito (D-140) |
+| Rabiola enrolada na vertical, mais rápido | Feito (D-141) |
+| Mãos puxando enquanto a pipa vem | Feito (D-141) |
+| FPS com muitos bots | Em andamento (D-141: corpos longe mais leves; a física de cada pipa é o limite) |
 
 ## Correções do teste do Lucas (0.39.0, D-133 a D-136)
 

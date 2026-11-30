@@ -185,7 +185,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	_escala = 1.0
 	# D-140: no nó a câmera está com o zoom da pipa no alto: as mãos usam o
 	# mesmo campo de visão próprio do voo (antes ficavam fora da tela)
-	if modo == "voo" or modo == "no_linha":
+	if modo == "voo" or modo == "no_linha" or modo == "recolher":
 		_escala = tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(FOV_MAOS) * 0.5)
 	for mat in [_material, _material_braco, _linha_mat]:
 		mat.set_shader_parameter("escala_vm", _escala)
@@ -310,6 +310,27 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				alvo["d"] = Transform3D(_rot(70.0, 10.0, -35.0 + 40.0 * abre), pipa + Vector3(0.17 + 0.1 * abre, -0.08, 0.06))
 				poses["d"] = {"grip": 1.0 - abre, "default_pose": abre}
 				poses["e"] = {"grip": 1.0 - abre, "default_pose": abre}
+			"recolher":
+				# D-141: puxando a linha mão sobre mão: uma mão vai lá na frente,
+				# fecha na linha e puxa para trás e para baixo enquanto a outra
+				# volta por cima para pegar de novo
+				var tr: float = estado.get("t", 0.0)
+				for lado in ["d", "e"]:
+					var sx := 1.0 if lado == "d" else -1.0
+					var fase_m := fposmod(tr * 2.2 + (0.0 if lado == "d" else 0.5), 1.0)
+					var frente := Vector3(0.03 * sx, -0.08, -0.56)
+					var tras := Vector3(0.13 * sx, -0.3, -0.3)
+					var pos_m: Vector3
+					if fase_m < 0.5:
+						pos_m = frente.lerp(tras, smoothstep(0.0, 0.5, fase_m))
+						poses[lado] = {"grip": 1.0}
+					else:
+						var k := smoothstep(0.5, 1.0, fase_m)
+						pos_m = tras.lerp(frente, k) + Vector3(0.04 * sx, 0.07 * sin(k * PI), 0.0)
+						poses[lado] = {"default_pose": 1.0}
+					alvo[lado] = Transform3D(_rot(40.0, 10.0 * sx, -30.0 * sx), pos_m)
+				_bracada = true
+				_rapido = true
 			"volante":
 				# D-139: as duas mãos no volante (10 e 2 horas), girando com ele
 				var giro: float = estado.get("giro", 0.0)

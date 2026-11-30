@@ -33,6 +33,12 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-141 — Rabiola enrolada na vertical, mãos puxando até a pipa chegar, bots longe mais leves (2026-11-30)
+
+- A rabiola agora é enrolada como na vida real: pelas costas da pipa, sobe até o bico da vareta de cima, dá uma volta nele, desce até o bico da vareta de baixo, dá uma volta, e assim até acabar (cada ida um pouquinho para dentro). Mais rápido: 2,2 s.
+- Recolhendo, enquanto a pipa vem chegando, as mãos continuam puxando a linha mão sobre mão (uma vai na frente, fecha na linha e puxa; a outra volta por cima) e a linha sai da mão da frente; antes a mão parava e a pipa vinha sozinha.
+- Rivais longe da câmera: corpo anima 1 quadro em 3 depois de 45 m e some depois de 120 m (lá nem se enxerga). A física das pipas de todos continua igual — com muitos rivais ela é o que mais pesa no celular (cada pipa com linha e rabiola tem centenas de pontos calculados 240 vezes por segundo).
+
 ### D-140 — Nó visível, rabiola enrolada na pipa, sem atravessar carro, sombras (2026-11-30)
 
 - O nó não aparecia porque, com a pipa no alto, a câmera está com zoom e as mãos (posição fixa na tela) ficavam fora da imagem. No nó as mãos usam o mesmo campo de visão próprio do voo; a linha entre as mãos aparece (da esquerda, que segura a da avoada, à direita, que desce até a lata no chão) só depois de pegar a ponta da sua.

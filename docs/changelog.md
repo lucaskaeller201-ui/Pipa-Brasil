@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.41.2 — 2026-11-30
+
+- Rabiola enrolada na vertical (bico de cima, bico de baixo), mais rápido.
+- Mãos continuam puxando a linha enquanto a pipa vem.
+- Rivais longe mais leves para o celular.
+
 ## 0.41.1 — 2026-11-30
 
 - Animação do nó aparece com a pipa no alto (lata no chão, mãos dando as voltas, as duas linhas).
