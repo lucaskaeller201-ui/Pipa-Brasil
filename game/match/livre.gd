@@ -71,6 +71,7 @@ var _botao_alto: Button
 var _banner_ini := 0.0
 var _largada_arg := false
 var _guardar_arg := 0       ## D-106: captura: 1 põe uma aparada na linha, 2 recolhe, 3 feito
+var _estilo_av_arg := -1    ## D-145: captura: modelo da aparada (índice em ESTILOS)
 var _linhas: MeshInstance3D
 var _vistas := {}               # Flyer -> KiteView
 var _estilo_de := {}            # Flyer -> estilo (desenho e fitinhas)
@@ -186,6 +187,8 @@ func _ready() -> void:
 			_escolha_linha_arg = true
 		elif arg == "--pes":
 			_olhar_pitch = -55.0   # D-121: captura olhando os pés
+		elif arg.begins_with("--estilo-aparada="):
+			_estilo_av_arg = arg.trim_prefix("--estilo-aparada=").to_int()
 		elif arg == "--guardar":
 			_guardar_arg = 1       # D-106: captura da animação de guardar
 		elif arg == "--vitrine-maos":
@@ -714,6 +717,8 @@ func _process(delta: float) -> void:
 		av_g.cut = true
 		av_g.tag = -1
 		av_g.caught_by = eu_g
+		if _estilo_av_arg >= 0:
+			_estilo_de[av_g] = Estilos.ESTILOS[_estilo_av_arg % Estilos.ESTILOS.size()]
 		modo.world.combat.links.append({"avoada": av_g, "catcher": eu_g, "chain": av_g.line if av_g.line != null else eu_g.line, "idx": 1, "cchain": eu_g.line, "m": 1.0, "captured": false, "forca": 1.0})
 		_guardar_arg = 2
 	elif _guardar_arg == 2 and modo.world.time > 3.0:
@@ -1646,7 +1651,7 @@ func _volta_local(rab: Dictionary, i: int, n: int) -> Vector3:
 	var topo: Vector3 = rab.get("topo", rab["sup"])
 	var base: Vector3 = rab.get("base", rab["inf"])
 	# D-144: a volta de cima é na ponta da vareta (no bico), não no cabresto
-	var cima := Vector3(0.0, topo.y - 0.004, 0.0)
+	var cima := Vector3(0.0, topo.y + 0.012, 0.0)   # D-145: por cima do bico (a volta abraça a ponta da vareta)
 	var baixo := Vector3(0.0, base.y + 0.004, 0.0)
 	var comp := float(rab["seg"]) * float(n - 1)
 	var idas := clampf(round(comp / maxf(0.2, cima.distance_to(baixo) + 0.06)), 2.0, 16.0)

@@ -1,0 +1,47 @@
+# D-145: gera as vozes das conversas na rua (Piper, voz pt_BR faber) e guarda
+# em assets/sons/vozes. Roda quando os textos ou o gerador mudam.
+
+name: Vozes
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/sons/vozes/**
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vozes
+  cancel-in-progress: true
+
+jobs:
+  vozes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Piper e a voz pt_BR
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q piper-tts
+          curl -fsSL --retry 3 -o pt_BR-faber-medium.onnx "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx"
+          curl -fsSL --retry 3 -o pt_BR-faber-medium.onnx.json "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json"
+      - name: Gerar as falas
+        run: python3 tools/sons/vozes/gerar_vozes.py pt_BR-faber-medium.onnx
+      - name: Guardar no repositório e rodar o CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add assets/sons/vozes
+          if git diff --cached --quiet; then echo "Nada mudou."; else
+            git commit -q -m "Vozes das conversas (Piper, pt_BR faber)"
+            git pull -q --rebase origin main
+            git push -q origin HEAD:main
+            gh workflow run ci.yml --ref main
+          fi
