@@ -349,12 +349,21 @@ func _carregar_preferencias() -> void:
 			_hora = String(dados["hora"])
 		if GRAFICOS.has(String((dados as Dictionary).get("graficos", ""))):
 			_graficos = String(dados["graficos"])
+		# D-130: pipa e linha equipadas (arquivos antigos não têm: fica o padrão;
+		# índice fora da lista é ignorado — as linhas antigas mantêm a posição)
+		var pp: Variant = (dados as Dictionary).get("pipa", null)
+		if (pp is float or pp is int) and int(pp) >= 0 and int(pp) < Estilos.ESTILOS.size():
+			modo.you_style = int(pp)
+		var ll: Variant = (dados as Dictionary).get("linha", null)
+		if (ll is float or ll is int) and int(ll) >= 0 and int(ll) < Estilos.LINHAS.size():
+			modo.you_line = int(ll)
 
 
 func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos}))
+		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos,
+			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
 ## Avança o jogo (também usado pelos testes).
@@ -529,6 +538,7 @@ func _process(delta: float) -> void:
 	var tq := Time.get_ticks_usec()
 	_ver_toque_pendente()
 	_andar(delta)
+	_roupas(delta)
 	_animar_bonecos(delta)
 	tq = _medir_tempo("bonecos", tq)
 	if _no_lobby and _titulo_pipa != null:
@@ -562,7 +572,8 @@ func _process(delta: float) -> void:
 		if fl.tag == 0:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
 		if fl.line != null:
-			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, 4 if fl.tag == 0 else 2)
+			var cores_l: Array = Estilos.LINHAS[modo.you_line].get("cores", []) if fl.tag == 0 else []
+			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, 4 if fl.tag == 0 else 2, cores_l if cores_l.size() > 1 and fl.line.max_wear() < 0.3 * fl.line.strength else [])
 		if fl.trailing_line != null:
 			_linhas.call("desenhar_cadeia", _linha_visual(fl.trailing_line.pos), cor, 0.0012)
 		if fl.tail != null and not fl.kite.definition.tail_hidden:
@@ -822,6 +833,31 @@ func _camera_veiculo(imediato: bool) -> void:
 	_camera.v_offset = 0.0
 	if not _corpos.is_empty():
 		_corpos[0].set("sem_cabeca", false)
+
+
+## D-129: o corpo passando pelo varal: as roupas cedem e depois balançam.
+var _contato_roupa := 99.0
+var _ponto_roupa := Vector3(9999, 0, 9999)
+
+
+func _roupas(delta: float) -> void:
+	if Bairro.mat_roupa == null or _andador == null:
+		return
+	var p := _andador.pos
+	_contato_roupa += delta
+	for vr in Bairro.varais:
+		var a: Vector3 = vr[0]
+		var b: Vector3 = vr[1]
+		if p.y > a.y + 0.2 or p.y + Andador.ALTURA < a.y - 1.3:
+			continue
+		var q := Geometry3D.get_closest_point_to_segment(Vector3(p.x, a.y, p.z), a, b)
+		if Vector2(q.x - p.x, q.z - p.z).length() < 0.55 and _andador.rapidez() > 0.2:
+			if _contato_roupa > 0.35:
+				_contato_roupa = 0.0
+			_ponto_roupa = q
+	Bairro.mat_roupa.set_shader_parameter("jogador", p)
+	Bairro.mat_roupa.set_shader_parameter("contato", _ponto_roupa)
+	Bairro.mat_roupa.set_shader_parameter("desde_contato", _contato_roupa)
 
 
 func _pular() -> void:
@@ -2816,8 +2852,10 @@ func _abrir_linhas() -> void:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.set("grossura", float(l["grossura"]))
 		c.set("cor", l["cor"])
+		c.set("cores", l.get("cores", []))
+		c.set("modelo", int(l.get("carretilha", 0)))
 		caixa.add_child(c)
-		_linha_info(caixa, String(l["nome"]), true)
+		_linha_info(caixa, String(l.get("vitrine", l["nome"])), true)
 		_linha_info(caixa, "Resistência %d%%" % roundi(float(l["resistencia"]) * 100.0))
 		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
@@ -2869,9 +2907,16 @@ func _marcar_sem_toque(i: int) -> void:
 		grande = Carretel.new()
 		grande.set("grossura", float(l["grossura"]))
 		grande.set("cor", l["cor"])
-		_sel_nome.text = String(l["nome"]).to_upper()
+		grande.set("cores", l.get("cores", []))
+		grande.set("modelo", int(l.get("carretilha", 0)))
+		_sel_nome.text = String(l.get("vitrine", l["nome"])).to_upper()
 		var peso := float(l["peso"])
-		_sel_sub.text = "Peso " + ("leve" if peso < 0.9 else ("pesada" if peso > 1.2 else "médio"))
+		var nc := (l.get("cores", [l["cor"]]) as Array).size()
+		_sel_sub.text = "%s · %s · peso %s" % [["Carretilha Compacta", "Carretilha Catraca Sport", "Carretilha Manivela Clássica", "Carretilha Titanium", "Carretilha Raiada"][int(l.get("carretilha", 0))],
+			"1 cor" if nc == 1 else "%d cores" % nc, "leve" if peso < 0.9 else ("pesada" if peso > 1.2 else "médio")]
+		# a carretilha gira devagar na vitrine
+		var tw_g := create_tween().set_loops(3)
+		tw_g.tween_property(grande, "giro", TAU, 2.4).from(0.0)
 		_barra("Resistência", float(l["resistencia"]) / 1.3, "%d%%" % roundi(float(l["resistencia"]) * 100.0))
 		_barra("Peso", peso / 1.5, "%.2f" % peso)
 	grande.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2907,6 +2952,7 @@ func _escolheu_linha(i: int) -> void:
 		return   # D-078: o dedo estava rolando a lista, não escolhendo
 	modo.you_line = i
 	_selecao.visible = false
+	_salvar_preferencias()   # D-130: o equipamento fica guardado
 	_colocar_no_alto_animado()
 
 

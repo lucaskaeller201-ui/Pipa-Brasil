@@ -441,3 +441,37 @@ func test_guardar_na_rua_vai_para_as_costas() -> void:
 	var eu: Vector3 = modo.players[0]["base"]
 	assert_true((costas[0] as Node3D).global_position.distance_to(eu + Vector3(0, 1.2, 0)) < 0.8, "presa nas costas")
 	raiz.queue_free()
+
+
+## D-130: equipamento guardado: arquivo antigo (sem pipa/linha) não quebra;
+## o novo guarda a pipa e a linha; índice inválido é ignorado.
+func test_equipamento_salvo_e_migracao() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	var arq := "user://preferencias.json"
+	var antes := FileAccess.get_file_as_string(arq) if FileAccess.file_exists(arq) else ""
+	var modo: FreeMode = raiz.get("modo")
+	var f := FileAccess.open(arq, FileAccess.WRITE)
+	f.store_string('{"mapa": "bairro", "hora": "por_do_sol", "graficos": "ultra"}')
+	f.close()
+	var linha0 := modo.you_line
+	raiz.call("_carregar_preferencias")
+	assert_eq(modo.you_line, linha0, "arquivo antigo: fica como estava")
+	modo.you_style = 9
+	modo.you_line = 16
+	raiz.call("_salvar_preferencias")
+	modo.you_style = 0
+	modo.you_line = 0
+	raiz.call("_carregar_preferencias")
+	assert_eq(modo.you_style, 9, "pipa guardada")
+	assert_eq(modo.you_line, 16, "linha guardada (nova, de 3 cores)")
+	f = FileAccess.open(arq, FileAccess.WRITE)
+	f.store_string('{"pipa": 999, "linha": -3}')
+	f.close()
+	raiz.call("_carregar_preferencias")
+	assert_eq(modo.you_line, 16, "índice inválido ignorado")
+	f = FileAccess.open(arq, FileAccess.WRITE)
+	f.store_string(antes)
+	f.close()
+	raiz.queue_free()

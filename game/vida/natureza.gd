@@ -197,7 +197,7 @@ func _bicho(corpo_cor: Color, corpo_tam: Vector3) -> Node3D:
 
 func _bando(n: int) -> void:
 	var centro := Vector3(_rng.randf_range(-60.0, 60.0), _rng.randf_range(18.0, 32.0), _rng.randf_range(-60.0, 20.0))
-	var cor := [Color(0.12, 0.12, 0.13), Color(0.45, 0.35, 0.25), Color(0.3, 0.3, 0.33)][_rng.randi() % 3]
+	var cor: Color = [Color(0.12, 0.12, 0.13), Color(0.45, 0.35, 0.25), Color(0.3, 0.3, 0.33)][_rng.randi() % 3]
 	var vel := Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)).normalized() * 7.0
 	for k in n:
 		var b := _bicho(cor, Vector3(0.035, 0.0, 0.16))

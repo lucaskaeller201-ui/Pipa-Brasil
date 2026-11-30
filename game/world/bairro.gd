@@ -124,6 +124,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_escadas.clear()
 	_candidatas_escada.clear()
 	canteiros.clear()
+	varais.clear()
 	_escadas_casas.clear()
 	_caixas_sem_andar.clear()
 	_muretas_com_vao.clear()
@@ -710,19 +711,127 @@ static func _antena(pai: Node3D, base: Vector3) -> void:
 	_caixa(pai, base + Vector3(0.0, 1.9, 0.0), Vector3(0.9, 0.04, 0.04), Color(0.7, 0.7, 0.7), 0.4)
 
 
+## D-129: varal com roupa de verdade (camiseta, camisa, calça, bermuda,
+## short, cueca, meia, toalha): formato, dobras e cores; balança com o vento
+## e cede quando o pipeiro passa (shader roupa.gdshader). Uma malha por varal.
+## (Os sorteios são os mesmos de antes: o resto do bairro não muda.)
+static var mat_roupa: ShaderMaterial
+static var varais: Array = []   ## [ponta a, ponta b] do fio (para o contato)
+
+
 static func _varal(pai: Node3D, base: Vector3, largura: float, rng: RandomNumberGenerator) -> void:
 	var a := base + Vector3(-largura * 0.5, 0.0, 0.0)
 	var b := base + Vector3(largura * 0.5, 0.0, 0.0)
 	_caixa(pai, a + Vector3(0.0, 0.9, 0.0), Vector3(0.05, 1.8, 0.05), Color(0.6, 0.6, 0.6), 0.5)
 	_caixa(pai, b + Vector3(0.0, 0.9, 0.0), Vector3(0.05, 1.8, 0.05), Color(0.6, 0.6, 0.6), 0.5)
 	_caixa(pai, base + Vector3(0.0, 1.75, 0.0), Vector3(largura, 0.015, 0.015), Color(0.9, 0.9, 0.9), 0.5)
-	var cores := [Color(0.9, 0.2, 0.2), Color(0.2, 0.4, 0.9), Color(1.0, 1.0, 1.0), Color(1.0, 0.8, 0.1), Color(0.2, 0.7, 0.3)]
+	varais.append([a + Vector3(0.0, 1.75, 0.0), b + Vector3(0.0, 1.75, 0.0)])
+	var cores := [Color(0.9, 0.2, 0.2), Color(0.2, 0.4, 0.9), Color(1.0, 1.0, 1.0), Color(1.0, 0.8, 0.1), Color(0.2, 0.7, 0.3),
+		Color(0.12, 0.12, 0.14), Color(0.55, 0.7, 0.9), Color(0.95, 0.55, 0.7), Color(0.35, 0.3, 0.55)]
+	if mat_roupa == null:
+		mat_roupa = ShaderMaterial.new()
+		mat_roupa.shader = load("res://game/world/shaders/roupa.gdshader")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var passo := 0.07 if qualidade == "leve" else 0.04
 	var x := -largura * 0.5 + 0.4
+	var k := 0
 	while x < largura * 0.5 - 0.4:
 		var w := rng.randf_range(0.35, 0.7)
 		var h := rng.randf_range(0.4, 0.75)
-		_caixa(pai, base + Vector3(x + w * 0.5, 1.75 - h * 0.5, 0.0), Vector3(w, h, 0.02), cores[rng.randi() % cores.size()], 0.9)
+		var cor: Color = cores[rng.randi() % 5]
+		var tipo := int(absf(base.x * 7.0 + base.z * 13.0 + x * 31.0 + k * 5.0)) % 8
+		cor = cores[(int(absf(base.x * 3.0 + x * 17.0)) + k) % cores.size()] if tipo != 7 else cor
+		_peca_roupa(st, base + Vector3(x + w * 0.5, 1.75, 0.0), w, h, tipo, cor, passo)
 		x += w + rng.randf_range(0.1, 0.5)
+		k += 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat_roupa
+	pai.add_child(mi)
+
+
+## contorno da peça (x de -0.5 a 0.5 da largura, y de 0 no fio até -1 embaixo)
+static func _contorno_roupa(tipo: int) -> PackedVector2Array:
+	match tipo:
+		0, 1:   # camiseta / camisa (mangas)
+			return PackedVector2Array([Vector2(-0.18, 0.0), Vector2(-0.5, -0.06), Vector2(-0.5, -0.3), Vector2(-0.3, -0.3), Vector2(-0.3, -1.0),
+				Vector2(0.3, -1.0), Vector2(0.3, -0.3), Vector2(0.5, -0.3), Vector2(0.5, -0.06), Vector2(0.18, 0.0), Vector2(0.08, -0.08), Vector2(-0.08, -0.08)])
+		2:   # calça (duas pernas compridas)
+			return PackedVector2Array([Vector2(-0.4, 0.0), Vector2(0.4, 0.0), Vector2(0.44, -1.0), Vector2(0.08, -1.0), Vector2(0.0, -0.3),
+				Vector2(-0.08, -1.0), Vector2(-0.44, -1.0)])
+		3:   # bermuda
+			return PackedVector2Array([Vector2(-0.45, 0.0), Vector2(0.45, 0.0), Vector2(0.5, -0.75), Vector2(0.06, -0.75), Vector2(0.0, -0.45),
+				Vector2(-0.06, -0.75), Vector2(-0.5, -0.75)])
+		4:   # cueca
+			return PackedVector2Array([Vector2(-0.5, 0.0), Vector2(0.5, 0.0), Vector2(0.45, -0.35), Vector2(0.12, -0.6), Vector2(-0.12, -0.6), Vector2(-0.45, -0.35)])
+		5:   # meias (par)
+			return PackedVector2Array([Vector2(-0.45, 0.0), Vector2(-0.15, 0.0), Vector2(-0.15, -0.7), Vector2(-0.02, -0.85), Vector2(-0.05, -1.0),
+				Vector2(-0.4, -0.95), Vector2(-0.45, -0.7)])
+		6:   # short (curto)
+			return PackedVector2Array([Vector2(-0.48, 0.0), Vector2(0.48, 0.0), Vector2(0.5, -0.55), Vector2(0.08, -0.55), Vector2(0.0, -0.35),
+				Vector2(-0.08, -0.55), Vector2(-0.5, -0.55)])
+	# toalha
+	return PackedVector2Array([Vector2(-0.5, 0.0), Vector2(0.5, 0.0), Vector2(0.5, -1.0), Vector2(-0.5, -1.0)])
+
+
+static func _peca_roupa(st: SurfaceTool, topo: Vector3, w: float, h: float, tipo: int, cor: Color, passo: float) -> void:
+	var cont := _contorno_roupa(tipo)
+	var largura := w
+	var altura := h
+	if tipo == 2:
+		altura = h * 1.6   # calça é comprida
+	elif tipo == 4 or tipo == 5:
+		largura = w * 0.55
+		altura = h * 0.55
+	var nx := maxi(2, ceili(largura / passo))
+	var ny := maxi(2, ceili(altura / passo))
+	var detalhe := cor.darkened(0.25)
+	for j in ny:
+		for i in nx:
+			var u0 := float(i) / nx
+			var u1 := float(i + 1) / nx
+			var v0 := float(j) / ny
+			var v1 := float(j + 1) / ny
+			var centro := Vector2(lerpf(-0.5, 0.5, (u0 + u1) * 0.5), -(v0 + v1) * 0.5)
+			if not Geometry2D.is_point_in_polygon(centro, cont):
+				continue
+			var cs := []
+			for q in [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]:
+				var px := lerpf(-0.5, 0.5, float(q[0])) * largura
+				var py := -float(q[1]) * altura
+				# dobras verticais do tecido pendurado (mais fundas embaixo)
+				var dob := sin(float(q[0]) * TAU * 3.0 + tipo) * 0.5 + 0.5
+				var pz := (dob - 0.5) * 0.035 * (0.3 + float(q[1]))
+				var c := cor
+				# barra, gola e costura um pouco mais escuras; o fundo da dobra também
+				if float(q[1]) < 0.05 or (tipo <= 1 and absf(float(q[0]) - 0.5) < 0.012 and tipo == 1):
+					c = detalhe
+				c.a = dob
+				cs.append([topo + Vector3(px, py, pz), Vector2(float(q[0]), float(q[1])), c])
+			for idx in [0, 1, 2, 0, 2, 3]:
+				var vtx: Array = cs[idx]
+				st.set_color(vtx[2])
+				st.set_uv(vtx[1])
+				st.set_normal(Vector3(0.0, 0.0, 1.0))
+				st.add_vertex(vtx[0])
+	# pregadores
+	for sx in [-0.38, 0.38]:
+		_st_caixa_cor(st, topo + Vector3(sx * largura, -0.015, 0.0), Vector3(0.02, 0.05, 0.025), Color(0.95, 0.75, 0.2))
+
+
+static func _st_caixa_cor(st: SurfaceTool, c: Vector3, t: Vector3, cor: Color) -> void:
+	var h := t * 0.5
+	for f in [[Vector3.BACK, [Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]],
+			[Vector3.FORWARD, [Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z)]]]:
+		var vs: Array = f[1]
+		for idx in [0, 1, 2, 0, 2, 3]:
+			var cc := cor
+			cc.a = 1.0
+			st.set_color(cc)
+			st.set_uv(Vector2(0.5, 0.0))
+			st.set_normal(f[0])
+			st.add_vertex(c + (vs[idx] as Vector3))
 
 
 static var _mat_folha: Array = []

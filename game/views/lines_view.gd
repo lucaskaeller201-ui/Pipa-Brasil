@@ -70,7 +70,7 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, cor: Color) -> void:
 
 ## Desenha a cadeia como fita. `largura` é a largura real (m); a fita nunca fica
 ## mais fina que `min_width_per_meter` × distância até a câmera.
-func desenhar_cadeia(pontos: PackedVector3Array, cor: Color, largura := 0.0006, minimo := 1.0, suave := 4) -> void:
+func desenhar_cadeia(pontos: PackedVector3Array, cor: Color, largura := 0.0006, minimo := 1.0, suave := 4, cores: Array = []) -> void:
 	if pontos.size() < 2:
 		return
 	# D-073: curva suave passando pelos pontos da física (Catmull-Rom) e fita
@@ -83,6 +83,7 @@ func desenhar_cadeia(pontos: PackedVector3Array, cor: Color, largura := 0.0006, 
 	for i in p.size():
 		var dir := p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]
 		lados[i] = _lado(p[i], dir if dir.length_squared() > 1e-12 else Vector3.UP, largura, minimo)
+	var acum := 0.0
 	for i in p.size() - 1:
 		var a := p[i]
 		var b := p[i + 1]
@@ -90,8 +91,13 @@ func desenhar_cadeia(pontos: PackedVector3Array, cor: Color, largura := 0.0006, 
 			continue
 		var la := lados[i]
 		var lb := lados[i + 1]
-		_tri(a - la, a + la, b + lb, cor)
-		_tri(a - la, b + lb, b - lb, cor)
+		var cs := cor
+		if not cores.is_empty():
+			# D-130: linha de 2 ou 3 cores, em trechos alternados de ~40 cm
+			cs = cores[int(acum / 0.4) % cores.size()]
+			acum += a.distance_to(b)
+		_tri(a - la, a + la, b + lb, cs)
+		_tri(a - la, b + lb, b - lb, cs)
 
 
 ## Pontos intermediários numa curva Catmull-Rom (passa por todos os pontos).
