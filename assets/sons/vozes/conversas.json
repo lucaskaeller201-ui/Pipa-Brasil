@@ -1,0 +1,314 @@
+[
+ [
+  {
+   "arquivo": "c00_00.ogg",
+   "quem": 0,
+   "dur": 1.96,
+   "texto": "E aí, tudo bem com você?"
+  },
+  {
+   "arquivo": "c00_01.ogg",
+   "quem": 1,
+   "dur": 3.31,
+   "texto": "Tudo tranquilo, graças a Deus. E a família?"
+  },
+  {
+   "arquivo": "c00_02.ogg",
+   "quem": 0,
+   "dur": 2.96,
+   "texto": "Tá todo mundo bem. A mãe mandou um abraço."
+  },
+  {
+   "arquivo": "c00_03.ogg",
+   "quem": 1,
+   "dur": 1.75,
+   "texto": "Manda outro pra ela, viu?"
+  }
+ ],
+ [
+  {
+   "arquivo": "c01_00.ogg",
+   "quem": 0,
+   "dur": 2.28,
+   "texto": "Você viu o preço do pão hoje na padaria?"
+  },
+  {
+   "arquivo": "c01_01.ogg",
+   "quem": 1,
+   "dur": 3.11,
+   "texto": "Vi sim, subiu de novo. Tá difícil."
+  },
+  {
+   "arquivo": "c01_02.ogg",
+   "quem": 0,
+   "dur": 2.53,
+   "texto": "Daqui a pouco vou ter que fazer pão em casa."
+  },
+  {
+   "arquivo": "c01_03.ogg",
+   "quem": 1,
+   "dur": 1.95,
+   "texto": "Eu já tô pensando nisso também."
+  }
+ ],
+ [
+  {
+   "arquivo": "c02_00.ogg",
+   "quem": 0,
+   "dur": 1.72,
+   "texto": "Hoje o vento tá bom, hein?"
+  },
+  {
+   "arquivo": "c02_01.ogg",
+   "quem": 1,
+   "dur": 3.09,
+   "texto": "Tá ótimo. A molecada tá toda na laje."
+  },
+  {
+   "arquivo": "c02_02.ogg",
+   "quem": 0,
+   "dur": 2.97,
+   "texto": "No meu tempo a gente ficava o dia inteiro soltando pipa."
+  },
+  {
+   "arquivo": "c02_03.ogg",
+   "quem": 1,
+   "dur": 2.32,
+   "texto": "E a mãe gritando pra entrar pra almoçar."
+  }
+ ],
+ [
+  {
+   "arquivo": "c03_00.ogg",
+   "quem": 0,
+   "dur": 1.75,
+   "texto": "Vai ter jogo hoje à noite?"
+  },
+  {
+   "arquivo": "c03_01.ogg",
+   "quem": 1,
+   "dur": 3.32,
+   "texto": "Vai, às nove. Vou assistir lá no bar do Zé."
+  },
+  {
+   "arquivo": "c03_02.ogg",
+   "quem": 0,
+   "dur": 1.8,
+   "texto": "Guarda um lugar pra mim então."
+  },
+  {
+   "arquivo": "c03_03.ogg",
+   "quem": 1,
+   "dur": 2.05,
+   "texto": "Pode deixar, chega cedo que lota."
+  }
+ ],
+ [
+  {
+   "arquivo": "c04_00.ogg",
+   "quem": 0,
+   "dur": 3.23,
+   "texto": "Ô, você sabe se o ônibus já passou?"
+  },
+  {
+   "arquivo": "c04_01.ogg",
+   "quem": 1,
+   "dur": 2.07,
+   "texto": "Passou faz uns cinco minutos."
+  },
+  {
+   "arquivo": "c04_02.ogg",
+   "quem": 0,
+   "dur": 3.27,
+   "texto": "Ah, não acredito. Agora só daqui a meia hora."
+  },
+  {
+   "arquivo": "c04_03.ogg",
+   "quem": 1,
+   "dur": 1.93,
+   "texto": "Senta aí que eu te faço companhia."
+  }
+ ],
+ [
+  {
+   "arquivo": "c05_00.ogg",
+   "quem": 0,
+   "dur": 1.95,
+   "texto": "Amanhã vai ter feira aqui na rua?"
+  },
+  {
+   "arquivo": "c05_01.ogg",
+   "quem": 1,
+   "dur": 1.88,
+   "texto": "Vai sim, de manhã cedinho."
+  },
+  {
+   "arquivo": "c05_02.ogg",
+   "quem": 0,
+   "dur": 2.1,
+   "texto": "Preciso comprar fruta e verdura."
+  },
+  {
+   "arquivo": "c05_03.ogg",
+   "quem": 1,
+   "dur": 2.19,
+   "texto": "Chega cedo que a banana acaba rápido."
+  }
+ ],
+ [
+  {
+   "arquivo": "c06_00.ogg",
+   "quem": 0,
+   "dur": 1.8,
+   "texto": "Seu filho passou na prova?"
+  },
+  {
+   "arquivo": "c06_01.ogg",
+   "quem": 1,
+   "dur": 2.94,
+   "texto": "Passou! Tirou nota boa em matemática."
+  },
+  {
+   "arquivo": "c06_02.ogg",
+   "quem": 0,
+   "dur": 2.07,
+   "texto": "Que beleza, parabéns pra ele."
+  },
+  {
+   "arquivo": "c06_03.ogg",
+   "quem": 1,
+   "dur": 2.71,
+   "texto": "Obrigado. Ele estudou bastante."
+  }
+ ],
+ [
+  {
+   "arquivo": "c07_00.ogg",
+   "quem": 0,
+   "dur": 1.65,
+   "texto": "Será que vai chover hoje?"
+  },
+  {
+   "arquivo": "c07_01.ogg",
+   "quem": 1,
+   "dur": 2.08,
+   "texto": "Acho que não, o céu tá limpinho."
+  },
+  {
+   "arquivo": "c07_02.ogg",
+   "quem": 0,
+   "dur": 2.52,
+   "texto": "Melhor, porque eu estendi a roupa no varal."
+  },
+  {
+   "arquivo": "c07_03.ogg",
+   "quem": 1,
+   "dur": 1.72,
+   "texto": "Então aproveita esse sol."
+  }
+ ],
+ [
+  {
+   "arquivo": "c08_00.ogg",
+   "quem": 0,
+   "dur": 2.61,
+   "texto": "Você vai no aniversário da Dona Maria no sábado?"
+  },
+  {
+   "arquivo": "c08_01.ogg",
+   "quem": 1,
+   "dur": 2.66,
+   "texto": "Vou sim. Vou levar um bolo de cenoura."
+  },
+  {
+   "arquivo": "c08_02.ogg",
+   "quem": 0,
+   "dur": 1.68,
+   "texto": "Com cobertura de chocolate?"
+  },
+  {
+   "arquivo": "c08_03.ogg",
+   "quem": 1,
+   "dur": 1.83,
+   "texto": "Claro, senão não tem graça."
+  }
+ ],
+ [
+  {
+   "arquivo": "c09_00.ogg",
+   "quem": 0,
+   "dur": 2.4,
+   "texto": "Olha lá, aquela pipa subiu rapidinho."
+  },
+  {
+   "arquivo": "c09_01.ogg",
+   "quem": 1,
+   "dur": 3.16,
+   "texto": "É do menino da casa azul. Ele empina muito bem."
+  },
+  {
+   "arquivo": "c09_02.ogg",
+   "quem": 0,
+   "dur": 1.74,
+   "texto": "Ele aprendeu com o pai dele."
+  },
+  {
+   "arquivo": "c09_03.ogg",
+   "quem": 1,
+   "dur": 1.88,
+   "texto": "O pai dele era o melhor da rua."
+  }
+ ],
+ [
+  {
+   "arquivo": "c10_00.ogg",
+   "quem": 0,
+   "dur": 2.29,
+   "texto": "Bom dia! Tá indo trabalhar?"
+  },
+  {
+   "arquivo": "c10_01.ogg",
+   "quem": 1,
+   "dur": 3.46,
+   "texto": "Bom dia! Tô sim, hoje vou chegar atrasado."
+  },
+  {
+   "arquivo": "c10_02.ogg",
+   "quem": 0,
+   "dur": 1.63,
+   "texto": "Então corre, vai lá."
+  },
+  {
+   "arquivo": "c10_03.ogg",
+   "quem": 1,
+   "dur": 1.85,
+   "texto": "Valeu, até mais tarde."
+  }
+ ],
+ [
+  {
+   "arquivo": "c11_00.ogg",
+   "quem": 0,
+   "dur": 3.08,
+   "texto": "O mercado lá da esquina tá com promoção de arroz."
+  },
+  {
+   "arquivo": "c11_01.ogg",
+   "quem": 1,
+   "dur": 2.59,
+   "texto": "Sério? Vou passar lá depois."
+  },
+  {
+   "arquivo": "c11_02.ogg",
+   "quem": 0,
+   "dur": 1.87,
+   "texto": "Leva logo dois pacotes."
+  },
+  {
+   "arquivo": "c11_03.ogg",
+   "quem": 1,
+   "dur": 2.18,
+   "texto": "Boa ideia, obrigado pela dica."
+  }
+ ]
+]

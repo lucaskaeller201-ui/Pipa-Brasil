@@ -1,0 +1,2 @@
+Vozes geradas com o Piper (https://github.com/rhasspy/piper, MIT), voz pt_BR faber medium
+(modelo MIT; conjunto de gravações CC0 da NabuCasa). Textos escritos para o PIPA BRASIL.
