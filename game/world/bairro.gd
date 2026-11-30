@@ -336,7 +336,8 @@ static func _escadas_das_casas(lajes: int) -> void:
 		var ret: Rect2 = d["ret"]
 		var mn := ret.position
 		var mx := ret.end
-		var ok := true
+		var lim := Rect2(-108.0, -123.0, 221.0, 196.0) if _ruas != RUAS_PRAIA else Rect2(-108.0, -38.0, 221.0, 116.0)
+		var ok := lim.encloses(ret)
 		for r in _ruas:
 			var rr: Vector4 = r
 			if mx.x > rr.x - 0.5 and mn.x < rr.y + 0.5 and mx.y > rr.z - 0.5 and mn.y < rr.w + 0.5:

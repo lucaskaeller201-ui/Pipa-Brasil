@@ -189,7 +189,7 @@ func test_sobe_nas_lajes_e_telhados_das_casas_pela_escada() -> void:
 		var e: Dictionary = d
 		var a := Andador.new(m, e["pe"])
 		var dentro := _andar(a, e["subir"], float(e["h"]) * 1.6 / 1.9 + 3.0)
-		dentro += _andar(a, e["entrar"], 2.0)
+		dentro += _andar(a, (e["entrar"] as Vector2) * 0.5, 1.2)   # ~1,8 m para dentro (sem cair do outro lado)
 		var h: float = e["h"]
 		var entrou: bool = (a.pos.x < float(e["borda"]) - 0.2) if int(e["eixo"]) == 2 else (a.pos.z < float(e["borda"]) - 0.2)
 		if dentro == 0 and a.pos.y >= h - 0.05 and entrou:
