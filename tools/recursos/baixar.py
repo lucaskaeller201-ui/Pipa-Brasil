@@ -86,12 +86,30 @@ except Exception as e:
 # --- D-133: carros da Kenney (Car Kit, CC0): GLB prontos, com rodas separadas ---
 try:
 	import re, zipfile, io
-	pagina = urllib.request.urlopen(urllib.request.Request("https://kenney.nl/assets/car-kit", headers=UA), timeout=60).read().decode("utf-8", "ignore")
-	links = re.findall(r'href="([^"]+\.zip)"', pagina)
-	print("kenney car-kit links:", links[:3])
-	if links:
-		url = links[0] if links[0].startswith("http") else "https://kenney.nl" + links[0]
-		dados = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=300).read()
+	# procura o .zip na página da Kenney; se não achar, no OpenGameArt (mesmo pacote, CC0)
+	links = []
+	for pag, raiz_url in [("https://kenney.nl/assets/car-kit", "https://kenney.nl"),
+			("https://opengameart.org/content/car-kit", "https://opengameart.org")]:
+		try:
+			html = urllib.request.urlopen(urllib.request.Request(pag, headers=UA), timeout=60).read().decode("utf-8", "ignore")
+		except Exception as e2:
+			print("kenney página falhou:", pag, e2)
+			continue
+		achou = [l for l in re.findall(r'["\']([^"\'\s]+?\.zip)["\']', html) if "car" in l.lower() and "toy" not in l.lower()]
+		links += [l if l.startswith("http") else raiz_url + ("" if l.startswith("/") else "/") + l for l in achou]
+	links.append("https://opengameart.org/sites/default/files/kenney_car-kit_3.1.zip")
+	print("kenney car-kit links:", links[:4])
+	dados = None
+	for url in links:
+		try:
+			dados = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=300).read()
+			zipfile.ZipFile(io.BytesIO(dados))
+			print("kenney baixado de", url)
+			break
+		except Exception as e3:
+			print("kenney link falhou:", url, e3)
+			dados = None
+	if dados:
 		z = zipfile.ZipFile(io.BytesIO(dados))
 		os.makedirs("assets/veiculos", exist_ok=True)
 		quero = ["sedan-sports", "race", "hatchback-sports", "sedan", "taxi", "suv", "police", "van"]
