@@ -35,6 +35,8 @@ var _mao_frente := "d"   ## a mão que segura a linha que vai para a pipa
 var _bracada := false    ## puxando: a linha sai da mão que está mais à frente (sem salto)
 var _rapido := false     ## braçada: segue a mão sem atraso
 var pronto := false
+var _fase_passo := 0.0
+var _sem_linha := false  ## D-137: mãos soltas (sem linha)
 
 
 ## tom: 0 = pele clara, 1 = escura (mistura das duas fotos de pele).
@@ -188,6 +190,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	var poses := {}
 	var flick := 0.0
 	_mao_frente = "d"
+	_sem_linha = modo == "solto"
 	_rapido = false
 	_bracada = false
 	var lado_toque: float = estado.get("lado", 1.0)
@@ -303,6 +306,21 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				alvo["d"] = Transform3D(_rot(70.0, 10.0, -35.0 + 40.0 * abre), pipa + Vector3(0.17 + 0.1 * abre, -0.08, 0.06))
 				poses["d"] = {"grip": 1.0 - abre, "default_pose": abre}
 				poses["e"] = {"grip": 1.0 - abre, "default_pose": abre}
+			"solto":
+				# D-137: mãos soltas, sem linha: andando, balançam como os braços
+				# de quem anda (uma vai, a outra vem) e sobem e descem com o passo;
+				# parado, ficam paradas (só a respiração)
+				var vel: float = estado.get("vel", 0.0)
+				_fase_passo += delta * (1.1 + 1.0 * vel) * minf(vel * 4.0, 1.0)
+				var balanco := sin(_fase_passo * TAU) * vel
+				var passo := absf(sin(_fase_passo * TAU)) * vel
+				var pulo := 0.04 if bool(estado.get("no_ar", false)) else 0.0
+				alvo["d"] = Transform3D(_rot(30.0 - 20.0 * balanco, 12.0, -18.0),
+					Vector3(0.2, -0.27 + respira - 0.012 * passo + pulo, -0.4 - 0.07 * balanco))
+				alvo["e"] = Transform3D(_rot(30.0 + 20.0 * balanco, -12.0, 18.0),
+					Vector3(-0.2, -0.28 + respira - 0.012 * passo + pulo, -0.4 + 0.07 * balanco))
+				poses["d"] = {"default_pose": 0.55, "grip": 0.45}
+				poses["e"] = {"default_pose": 0.55, "grip": 0.45}
 			_:
 				# pipa ainda na mão, escolhendo: mãos baixas e soltas
 				alvo["d"] = Transform3D(_rot(10.0, 10.0, -10.0), Vector3(0.17, -0.21 + respira, -0.4))
@@ -368,6 +386,8 @@ func ponto_linha_no_mundo(cam: Camera3D, profundidade := 1.5) -> Vector3:
 
 func _desenhar_linha() -> void:
 	_linha_malha.clear_surfaces()
+	if _sem_linha:
+		return
 	# da saída (mão da frente) até a outra mão
 	var d := ponto_saida()
 	var e := ponto_mao("e")

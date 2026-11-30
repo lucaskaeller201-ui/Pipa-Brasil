@@ -145,6 +145,9 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		var fundo := rng.randf_range(6.0, 11.0)
 		if _perto_de_laje(x, z, lajes) or _na_rua(x, z, largura, fundo):
 			continue
+		# D-137: casa não entra em outra casa (antes umas ficavam dentro das outras)
+		if not _lote_livre(x, z, largura, fundo, 1.0):
+			continue
 		var andares := rng.randi_range(3, 8) if praia and z > 36.0 else rng.randi_range(1, 3)
 		# D-079: na frente das lajes (para onde as pipas vão) só casas baixas,
 		# de 1 andar: não tapam a pipa nem pegam a linha logo na saída
@@ -172,6 +175,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		var pos := Vector3(t, 0.0, lado) if ao_longo_x else Vector3(lado, 0.0, t)
 		if praia and pos.z < -19.0:
 			continue   # na praia, da avenida para o mar só o que é da orla
+		if not _lote_livre(pos.x, pos.z, 1.0, 1.0, 1.2):
+			continue   # D-137: árvore não nasce dentro de casa
 		if rng.randf() < 0.35:
 			_coqueiro(raiz, pos, rng)
 		else:
@@ -482,6 +487,40 @@ static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 		else:
 			_arvore(pai, p, rng)
 		feitas += 1
+
+
+## D-137: o lote (centro x,z, tamanho lx × lz, mais a folga) não toca em nada
+## que já está no chão (casas, lajes, muros).
+static func _lote_livre(x: float, z: float, lx: float, lz: float, folga: float) -> bool:
+	var a := Rect2(x - lx * 0.5 - folga, z - lz * 0.5 - folga, lx + folga * 2.0, lz + folga * 2.0)
+	for c in obstaculos.caixas:
+		var mn: Vector3 = c[0]
+		var mx: Vector3 = c[1]
+		if mn.y > 1.0:
+			continue
+		if a.intersects(Rect2(mn.x, mn.z, mx.x - mn.x, mx.z - mn.z)):
+			return false
+	return true
+
+
+## Centro (no espaço da cena, sem escala) de tudo que é desenhado nela.
+static func _meio_do_desenho(no: Node3D) -> Vector3:
+	var caixa := AABB()
+	var primeiro := true
+	for mi in no.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var t := Transform3D.IDENTITY
+		var n: Node = m
+		while n != null and n != no:
+			if n is Node3D:
+				t = (n as Node3D).transform * t
+			n = n.get_parent()
+		var bb := t * m.mesh.get_aabb()
+		caixa = bb if primeiro else caixa.merge(bb)
+		primeiro = false
+	return caixa.get_center() if not primeiro else Vector3.ZERO
 
 
 static func _perto_de_laje(x: float, z: float, lajes: int) -> bool:
@@ -914,14 +953,18 @@ static func _casa_real(pai: Node3D, base: Vector3, andares: int, rng: RandomNumb
 	if int(round(giro / (PI * 0.5))) % 2 == 1:
 		t = Vector3(t.z, t.y, t.x)
 	# não pode pegar rua nem laje de pipeiro (as fileiras são grandes)
-	if _na_rua(base.x, base.z, t.x, t.z):
+	if _na_rua(base.x, base.z, t.x, t.z) or not _lote_livre(base.x, base.z, t.x, t.z, 1.0):
 		return false
 	for l in LAJES:
 		var lv: Vector3 = l
 		if absf(base.x - lv.x) < t.x * 0.5 + 6.0 and absf(base.z - lv.z) < t.z * 0.5 + 6.0:
 			return false
 	var casa := (_cenas_casas[nome] as PackedScene).instantiate() as Node3D
-	casa.transform = Transform3D(Basis(Vector3.UP, giro).scaled(Vector3.ONE * esc), base)
+	# D-137: o desenho da casa fica centrado na caixa de colisão (antes a
+	# casa podia ficar deslocada: parede invisível de um lado e casa na rua)
+	var meio := _meio_do_desenho(casa)
+	var bas := Basis(Vector3.UP, giro).scaled(Vector3.ONE * esc)
+	casa.transform = Transform3D(bas, base - bas * Vector3(meio.x, 0.0, meio.z))
 	pai.add_child(casa)
 	for mi in casa.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1023,7 +1066,7 @@ static func _arvore(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) -> v
 	if _arvore_real(pai, base, rng):
 		return
 	_materiais_arvore()
-	var altura := rng.randf_range(3.2, 5.2)
+	var altura := rng.randf_range(4.2, 5.8)   # D-137: tronco aparecendo embaixo da copa
 	var tronco := _cilindro(pai, base, 0.2, 0.11, altura, Color(0.33, 0.24, 0.17), 10)
 	# tronco liso; a copa agarra (atrito baixo): linha e pipa ficam presas
 	obstaculos.add_haste(base, base + Vector3(0.0, altura, 0.0), 0.25, 0.5)
@@ -1054,7 +1097,7 @@ static func _arvore(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) -> v
 			var esc := rng.randf_range(9.0, 12.0)
 			var ang3 := TAU * k / 4.0 + rng.randf() * 0.6
 			var desl := Vector3(sin(ang3), 0.0, cos(ang3)) * (0.0 if k == 0 else rng.randf_range(0.5, 1.0))
-			Modelos.por_variante(pai, "shrub_03", var_nome, topo + desl + Vector3(0.0, -2.2 + rng.randf_range(0.0, 0.6), 0.0),
+			Modelos.por_variante(pai, "shrub_03", var_nome, topo + desl + Vector3(0.0, -1.0 + rng.randf_range(0.0, 0.5), 0.0),
 				rng.randf() * TAU, Vector3(esc * 1.3, esc, esc * 1.3))
 		# miolo escuro para a copa não ficar vazada demais
 		var miolo := MeshInstance3D.new()
@@ -1135,6 +1178,12 @@ static func _coqueiro(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) ->
 		mi.mesh = info[0]
 		var esc := rng.randf_range(7.0, 9.5) / float(info[2])
 		var giro := Basis(Vector3.UP, rng.randf() * TAU)
+		# D-137: o coqueiro tomba para o lado livre (a copa não entra na casa)
+		for tent in 8:
+			var topo_t := base + giro * (info[3] as Vector3) * esc
+			if _lote_livre(topo_t.x, topo_t.z, 3.0, 3.0, 0.5):
+				break
+			giro = giro.rotated(Vector3.UP, PI * 0.25)
 		mi.transform = Transform3D(giro.scaled(Vector3.ONE * esc), base) * (info[1] as Transform3D)
 		pai.add_child(mi)
 		var topo_r := base + giro * (info[3] as Vector3) * esc

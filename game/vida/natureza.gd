@@ -32,8 +32,8 @@ func montar(qualidade: String) -> void:
 	_grama(leve or medio)
 	for f in Bairro.obstaculos.fios:
 		_fios.append([f[0], f[1]])
-	for b in (2 if leve else (3 if medio else 4)):
-		_bando(_rng.randi_range(3, 6))
+	for b in (4 if leve else (6 if medio else 8)):   # D-137: mais pássaros
+		_bando(_rng.randi_range(4, 8))
 	var n_borb := 4 if leve else (6 if medio else 10)
 	for k in mini(n_borb, _canteiros.size()):
 		_borboleta(_canteiros[(k * 7) % _canteiros.size()])
@@ -223,7 +223,11 @@ func _beija_flor(centro: Vector3) -> void:
 	_beija.append({"n": b, "asas": asas, "alvo": centro, "t": 0.0, "parado": 0.0})
 
 
+var custo_us := 0   ## D-137: tempo gasto (para a linha de desempenho)
+
+
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
 	var cam := camera.global_position if camera != null else Vector3.ZERO
 	var tempo := Time.get_ticks_msec() / 1000.0
 	_voar_passaros(delta, cam, tempo)
@@ -274,6 +278,7 @@ func _process(delta: float) -> void:
 		var bat := sin(tempo * 60.0) * 1.2
 		(d["asas"][0] as Node3D).rotation.z = bat
 		(d["asas"][1] as Node3D).rotation.z = -bat
+	custo_us += Time.get_ticks_usec() - t0
 
 
 func _voar_passaros(dt: float, cam: Vector3, tempo: float) -> void:

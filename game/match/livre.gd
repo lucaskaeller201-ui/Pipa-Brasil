@@ -193,7 +193,10 @@ func _ready() -> void:
 	if _largada_arg or _andar_arg != Vector2.ZERO or _dirigir_arg != "" or _escolha_linha_arg:
 		_automatico = false   # a captura passa --auto; a largada é sua, pelos olhos
 	_conferir_versao_nova()
-	modo = FreeMode.new(BOTS, _semente, _automatico)
+	# D-137: no celular começa com 6 rivais (a física de cada pipa pesa); dá
+	# para pôr mais no botão de bots
+	var no_celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
+	modo = FreeMode.new(BOTS if not no_celular else 6, _semente, _automatico)
 	# D-082: no jogo, 2 subpassos por passo (era 4): a física custava quase um
 	# segundo de processador por segundo de jogo e o celular travava
 	# D-086: 60 passos × 3 subpassos (1/180 s) + 4 passadas extras na linha e
@@ -275,6 +278,9 @@ func _montar_cenario() -> void:
 	_natureza.name = "Natureza"
 	_cenario.add_child(_natureza)
 	_natureza.call("montar", vida)
+	var b_no := _cenario.get_node_or_null("Bairro")
+	if b_no != null:
+		_otimizar_desenho(b_no)
 	_folhas = Folhas.new()
 	_folhas.name = "Folhas"
 	_folhas.set("mundo", Bairro.solidos)
@@ -282,6 +288,34 @@ func _montar_cenario() -> void:
 	# D-135: à noite os postes acendem (luz de verdade só no computador)
 	if _hora == "noite":
 		Bairro.luzes_da_noite(_cenario, Vector3.ZERO, 0 if _celular else 10)
+
+
+## D-137: objetos pequenos do cenário somem de longe (onde nem se vê) e não
+## fazem sombra; os médios somem bem longe. Menos desenhos por quadro: o
+## celular esquenta menos e o jogo fica mais liso.
+func _otimizar_desenho(raiz: Node) -> void:
+	var k := 0.75 if _celular else 1.0
+	for n in raiz.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g is MultiMeshInstance3D or not g.is_visible_in_tree() or g.visibility_range_end > 0.0:
+			continue
+		var bb := g.get_aabb()
+		var esc := g.global_transform.basis.get_scale()
+		var tam := (bb.size * esc).length()
+		if tam < 0.01:
+			continue
+		if tam < 1.2:
+			g.visibility_range_end = 40.0 * k
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif tam < 3.0:
+			g.visibility_range_end = 75.0 * k
+			if _celular:
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif tam < 7.0:
+			g.visibility_range_end = 150.0 * k
+		else:
+			continue
+		g.visibility_range_end_margin = 4.0
 
 
 ## D-066: suavização das bordas (antisserrilhado), sombras nítidas e
@@ -300,6 +334,10 @@ func _aplicar_graficos() -> void:
 	# D-083: sombra do sol mais simples no celular (2 faixas, até 70 m; no
 	# Leve, 1 faixa): cada faixa desenha a cena inteira de novo
 	Ambiente.sombra_faixas = 4 if not celular else (2 if _graficos != "leve" else 1)
+	# D-137: no celular, no máximo 2 passos de física por quadro: quando um
+	# quadro atrasa, não acumula passos (era isso que derrubava para 15 fps:
+	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
+	Engine.max_physics_steps_per_frame = 2 if celular else 3
 	if celular:
 		match _graficos:
 			"ultra":
@@ -534,7 +572,11 @@ func _process(delta: float) -> void:
 		var det := "passos/quadro %.1f · passo %.1f ms" % [_passos / q, int(_tempos.get("passo", 0)) / ps / 1000.0]
 		for k in modo.world.perfil:
 			det += " · %s %.1f" % [String(k).get_slice(" ", 0), int(modo.world.perfil[k]) / ps / 1000.0]
-		for k in ["linhas", "bonecos", "vistas", "câmera", "textos"]:
+		for no in [_trafego, _natureza]:
+			if no != null and is_instance_valid(no):
+				_tempos[String(no.name).to_lower()] = int(no.get("custo_us"))
+				no.set("custo_us", 0)
+		for k in ["linhas", "bonecos", "vistas", "câmera", "textos", "trafego", "natureza"]:
 			det += " · %s %.1f" % [k, int(_tempos.get(k, 0)) / q / 1000.0]
 		_versao.text += "\n" + det
 		_tempos.clear()
@@ -1297,11 +1339,15 @@ func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 		return pts
 	var saida := PackedVector3Array()
 	var mexeu := false
+	var cam := _camera.global_position if _camera != null else Vector3.ZERO
 	for i in pts.size() - 1:
 		var a := pts[i]
 		var b := pts[i + 1]
 		saida.append(a)
 		if minf(a.y, b.y) > obs.altura_max:
+			continue
+		# D-137: longe da câmera (mais de 45 m) ninguém vê o desvio de 2 cm
+		if cam.distance_squared_to(a) > 2025.0 and cam.distance_squared_to(b) > 2025.0:
 			continue
 		var n := clampi(ceili(a.distance_to(b) / 0.2), 1, 24)
 		for k in range(1, n):
@@ -1538,8 +1584,10 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	# (antes as mãos apareciam segurando uma linha que não existia)
 	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
 	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut)
-	var mostrar := _primeira_pessoa and not _no_lobby and ocupado and _no_veiculo == null \
-		and not (modo.you_on_hand and _olhando_os_pes() and not ocupado)
+	# D-137: sem nada nas mãos, elas aparecem soltas (balançando ao andar),
+	# sem linha; olhando para os pés, vale o corpo (não as mãos da tela)
+	var mostrar := _primeira_pessoa and not _no_lobby and _no_veiculo == null \
+		and not (_olhando_os_pes() and not ocupado)
 	_maos.visible = mostrar
 	if not mostrar:
 		return
@@ -1596,6 +1644,11 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		var pn := Vector3(0.04, -0.26, -0.45)
 		estado = {"modo": "amarrar", "fase": clampf(_no_t / NO_DURACAO, 0.0, 1.0), "pipa": pn,
 			"pipa_t": Transform3D(Basis.IDENTITY, pn), "corpo": Basis.IDENTITY, "cabresto": pn}
+	elif not ocupado:
+		var v := 0.0
+		if _andador != null:
+			v = clampf(Vector2(_andador.vel.x, _andador.vel.z).length() / 6.0, 0.0, 1.0)
+		estado = {"modo": "solto", "vel": v, "no_ar": _andador != null and absf(_andador.vel.y) > 0.5}
 	elif modo.you_on_hand or eu == null:
 		estado = {"modo": "mao"}
 	else:

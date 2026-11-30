@@ -766,7 +766,7 @@ func take_screen_events() -> Array:
 # ---------------- D-119: xepa (andando pelo mapa) ----------------
 
 const XEPA_ALCANCE := 1.3     ## m (no plano) da mão até a pipa caída para pegar
-const LINHA_ALCANCE := 0.9    ## m da mão até a linha de uma avoada para agarrar
+const LINHA_ALCANCE := 1.1    ## m (no plano) da mão até a linha de uma avoada para agarrar
 const AMARRA_ACIMA := 4.0     ## m da sua linha acima da mão onde a avoada fica amarrada
 
 
@@ -793,12 +793,15 @@ func xepar(mao: Vector3) -> String:
 			return "xepa"
 	for f in world.flyers:
 		var av: Flyer = f
-		if not _avoada_livre(av) or av.lost or av.trailing_line == null or av.kite_on_ground:
+		# D-137: também a linha caída no chão (abaixa e pega) e a de avoada que já
+		# ia sumir ou com a pipa no chão
+		if not _avoada_livre(av) or av.trailing_line == null:
 			continue
 		var tl := av.trailing_line
 		var perto := -1
 		for i in tl.size():
-			if tl.pos[i].distance_to(mao) < LINHA_ALCANCE:
+			var q := tl.pos[i]
+			if Vector2(q.x - mao.x, q.z - mao.z).length() < LINHA_ALCANCE and q.y > mao.y - 1.6 and q.y < mao.y + 1.1:
 				perto = i
 				break
 		if perto < 0:
@@ -819,63 +822,40 @@ func xepar(mao: Vector3) -> String:
 var linha_na_mao := {}
 
 
-## Agarrou a linha da avoada: o pedaço de baixo da mão cai solto, o de cima
-## (até a pipa) fica com a ponta presa na sua mão — ela continua no alto,
-## puxando, até você amarrar na sua linha (ou soltar).
+## D-137: agarrou a linha da avoada: o pedaço de baixo da mão cai solto e o
+## de cima (até a pipa) já fica na sua mão como a sua linha — dá para
+## desbicar, puxar e mandar com os mesmos comandos de sempre (a física é a
+## mesma). A linha ainda é a da avoada até você dar o nó na sua (AMARRAR).
 func _segurar_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> void:
-	world.combat.forget(av)
-	var cima := tl.split(idx) if idx > 0 else tl
-	if idx > 0:
-		world.loose_chains.append(tl)
-	cima.pos[0] = mao
-	cima.prev[0] = mao
-	cima.vel[0] = Vector3.ZERO
-	cima.inv_mass[0] = 0.0
-	av.trailing_line = cima
-	av.caught_by = null
-	av.lost = false
-	for r in _remocoes.duplicate():
-		if r[0] == av:
-			_remocoes.erase(r)
+	_pegar_pela_linha(av, tl, idx, mao)
 	linha_na_mao = {"av": av}
-	_messages.append("Segurou a linha da avoada! Amarre na sua linha para ela ser sua.")
+	_messages.append("Segurou a linha da avoada! Comande a pipa e amarre na sua linha.")
 
 
-## A ponta segue a mão (chamado a cada passo).
+## Larga o "segurando" se a pipa deixou de ser sua (cortaram, caiu).
 func _mao_na_linha() -> void:
 	if linha_na_mao.is_empty():
 		return
 	var av: Flyer = linha_na_mao["av"]
-	if not world.flyers.has(av) or av.trailing_line == null or av.captured:
+	if not world.flyers.has(av) or you() != av or av.cut or av.line == null:
 		linha_na_mao = {}
-		return
-	var mao: Vector3 = (players[0]["base"] as Vector3) + Vector3(0.0, 1.15, -0.3)
-	var tl := av.trailing_line
-	tl.prev[0] = tl.pos[0]
-	tl.pos[0] = mao
-	tl.inv_mass[0] = 0.0
 
 
-## Soltar a linha (sem amarrar): a avoada volta a voar solta.
+## Soltar a linha (sem amarrar): para de contar como "segurando" (a pipa
+## continua na sua mão; recolha ou corte como uma pipa sua).
 func soltar_linha() -> void:
-	if linha_na_mao.is_empty():
-		return
-	var av: Flyer = linha_na_mao["av"]
-	if av.trailing_line != null:
-		av.trailing_line.inv_mass[0] = 1.0 / av.trailing_line.mass_per_particle
 	linha_na_mao = {}
 
 
-## Depois do nó: a linha da avoada passa a ser a da sua carretilha (com os
-## atributos da linha equipada) e a pipa vira a sua.
+## Depois do nó: a linha passa a ser a da sua carretilha (com os atributos da
+## linha equipada).
 func amarrar_na_linha() -> bool:
-	if linha_na_mao.is_empty() or not you_on_hand or you() != null:
+	if linha_na_mao.is_empty():
 		return false
 	var av: Flyer = linha_na_mao["av"]
 	linha_na_mao = {}
-	if not world.flyers.has(av) or av.trailing_line == null:
+	if not world.flyers.has(av) or you() != av or av.line == null:
 		return false
-	_pegar_pela_linha(av, av.trailing_line, 0, (players[0]["base"] as Vector3) + Vector3(0.0, 1.15, 0.0))
 	apply_line(av, you_line, you_style)
 	_messages.append("Nó dado! A avoada agora está na sua linha.")
 	return true

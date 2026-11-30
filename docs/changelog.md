@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.40.0 — 2026-11-30
+
+- Mais liso no celular: física sem acumular passos, 6 rivais no começo, menos coisas desenhadas de longe.
+- Mãos soltas na primeira pessoa (sem linha), balançando ao andar.
+- Segurando a linha da avoada já dá para desbicar e puxar até amarrar; dá para pegar a linha caída no chão.
+- Casas sem entrar uma na outra nem ficar na rua; árvores e coqueiros fora das casas; árvores com tronco.
+- Trânsito que entra e sai do bairro, para no cruzamento, varia a velocidade; mais carros, gente e pássaros.
+
 ## 0.39.0 — 2026-11-30
 
 - Noite com postes acesos e poças de luz nas ruas.

@@ -33,6 +33,20 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-137 — Segunda rodada do teste do Lucas: mais liso, mãos soltas, trânsito de passagem (2026-11-30)
+
+- Desempenho (o vídeo mostrou 3 passos de física de 11 ms num quadro e mais de 2.000 desenhos):
+  - no celular, no máximo 2 passos de física por quadro (o passo é o mesmo; quando um quadro atrasa, não acumula);
+  - no celular começa com 6 rivais (antes 9; o botão de bots continua de 1 a 19);
+  - objetos pequenos e médios do bairro somem de longe e os pequenos não fazem sombra (`visibility_range_end`);
+  - o desvio de 2 cm da linha nos obstáculos só é calculado perto da câmera;
+  - pedestres longe animam 1 quadro em 3 e não conferem colisão;
+  - a linha de desempenho mostra o tempo do trânsito e da natureza.
+- Primeira pessoa: sem nada nas mãos, as mãos aparecem soltas, sem linha, balançando ao andar (uma vai, a outra vem) e paradas quando o pipeiro para.
+- Segurando a linha de uma avoada no alto, a pipa já fica na sua mão como sua: desbica, puxa e manda com os mesmos comandos (mesma física); AMARRAR troca a linha pela da sua carretilha. A linha da avoada pode ser pega também caída no chão e de avoada que já ia sumir.
+- Casas não nascem uma dentro da outra; as casas de modelo ficam centradas na caixa de colisão (sem parede invisível nem casa em cima da rua). Árvores não nascem dentro de casa; o coqueiro tomba para o lado livre. Árvores de arbusto com o tronco aparecendo.
+- Trânsito de passagem: cada veículo entra numa ponta de rua, atravessa o bairro e sai na outra, depois volta por outra rua; velocidade varia; no cruzamento só passa um eixo de cada vez (reserva) e às vezes para para olhar; bicicleta e moto encostam um tempinho. Mais carros, motos, bicicletas, pessoas e pássaros.
+
 ### D-136 — Árvores com volume, balanço e folhas que caem (2026-11-30)
 
 - Árvore de foto sem a malha do tronco ganha tronco de verdade (casca); dentro da copa entram bolas de folhagem 3D (3 no computador, 1 no celular), então de cima ou de perto a árvore não parece papel.

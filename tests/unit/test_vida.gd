@@ -84,15 +84,23 @@ func test_transito_anda_na_rua_e_para_para_o_jogador() -> void:
 	t.call("montar", "ultra", Bairro.solidos)
 	var veics: Array = t.get("veiculos")
 	assert_true(veics.size() >= 8, "carros, motos e bicicletas na rua")
-	var inicio: Array = []
-	for e in veics:
-		inicio.append(float(e["s"]))
+	var cruzou := 0
 	for i in roundi(20.0 / DT):
 		t.call("_process", DT)
+		# D-137: nunca dois veículos de eixos diferentes no mesmo cruzamento
+		var ocup := {}
+		for e in veics:
+			var c := int(e["cruz"])
+			if c >= 0 and not bool(e["fora"]):
+				var eixo := int((t.get("_faixas")[int(e["f"])] as Dictionary)["eixo"])
+				if ocup.has(c) and int(ocup[c]) != eixo and absf((e["v"] as Node3D).position.x) < 200.0:
+					cruzou += 1
+				ocup[c] = eixo
+	assert_eq(cruzou, 0, "um eixo de cada vez no cruzamento")
 	var andaram := 0
 	for k in veics.size():
 		var e: Dictionary = veics[k]
-		if absf(float(e["s"]) - float(inicio[k])) > 20.0:
+		if float(e["andou"]) > 20.0:
 			andaram += 1
 		var p: Vector3 = (e["v"] as Node3D).position
 		var na_rua := false
@@ -105,6 +113,11 @@ func test_transito_anda_na_rua_e_para_para_o_jogador() -> void:
 	assert_true(andaram >= veics.size() - 2, "o trânsito anda")
 	# o jogador entra na frente de um carro: ele para antes
 	var e0: Dictionary = veics[0]
+	for e in veics:
+		var fx: Dictionary = t.get("_faixas")[int(e["f"])]
+		if not bool(e["fora"]) and float(fx["len"]) - float(e["s"]) > 40.0:
+			e0 = e
+			break
 	var v0: Node3D = e0["v"]
 	t.set("jogador_pos", v0.position + (v0.call("frente") as Vector3) * 9.0)
 	for i in roundi(4.0 / DT):
@@ -112,9 +125,11 @@ func test_transito_anda_na_rua_e_para_para_o_jogador() -> void:
 	var d := v0.position.distance_to(t.get("jogador_pos"))
 	print("      [trânsito] parou a %.1f m do jogador" % d)
 	assert_true(d > 3.5, "não atropela")
-	# nenhum par na mesma faixa encostado
+	# nenhum par encostado
 	for a in veics.size():
 		for b in range(a + 1, veics.size()):
+			if bool(veics[a]["fora"]) or bool(veics[b]["fora"]):
+				continue
 			var pa: Vector3 = (veics[a]["v"] as Node3D).position
 			var pb: Vector3 = (veics[b]["v"] as Node3D).position
 			assert_true(pa.distance_to(pb) > 2.0, "veículos não se atravessam")

@@ -1,6 +1,18 @@
 # Progresso
 
-Atualizado em 2026-11-30 (versão 0.39.0: correções do teste do Lucas, noite, árvores, pipas com abas — D-133 a D-136).
+Atualizado em 2026-11-30 (versão 0.40.0: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
+
+## Segunda rodada do teste do Lucas (0.40.0, D-137)
+
+| Item | Situação |
+| --- | --- |
+| FPS no celular (estava 27) | Feito (D-137), aguardando teste do Lucas |
+| Mãos soltas na primeira pessoa | Feito (D-137) |
+| Desbicar/puxar segurando a avoada antes de amarrar | Feito (D-137) |
+| Casas uma dentro da outra / parede invisível | Feito (D-137) |
+| Coqueiro dentro da casa, árvore sem tronco | Feito (D-137) |
+| Pegar linha de avoada no chão / no fim do mapa | Feito (D-137) |
+| Trânsito natural, mais gente, carros e pássaros | Feito (D-137) |
 
 ## Correções do teste do Lucas (0.39.0, D-133 a D-136)
 
