@@ -196,5 +196,10 @@ func test_sobe_nas_lajes_e_telhados_das_casas_pela_escada() -> void:
 			subiu += 1
 		else:
 			falhas.append("%s h=%.1f eixo=%d dentro=%d" % [a.pos, h, int(e["eixo"]), dentro])
+			if falhas.size() <= 4:
+				print("        falha: pé %s rampa %s..%s caixas %s" % [e["pe"], e["rampa_mn"], e["rampa_mx"], str(e["caixas"])])
+				for i in m.perto(a.pos.x, a.pos.z, 0.8):
+					var sd: Dictionary = m.solidos[i]
+					print("          perto: tipo %d %s..%s" % [int(sd["tipo"]), sd["mn"], sd["mx"]])
 	print("      [escadas das casas] subiu em %d de %d %s" % [subiu, escadas.size(), str(falhas.slice(0, 3))])
 	assert_eq(subiu, escadas.size(), "subiu em todas")
