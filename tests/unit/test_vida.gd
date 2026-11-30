@@ -139,13 +139,25 @@ func test_pedestres_e_cachorros_nao_atravessam_paredes() -> void:
 				var p: Vector3 = (e["p"] as Node3D).position
 				if m.dentro_de_algo(p, 0.2, 1.6):
 					dentro += 1
+					if dentro <= 4:
+						print("        pedestre (%s) dentro em %s: %s" % [e.get("papel", "?"), p, _qual(m, p, 0.2)])
 			for c in caes:
 				var pc: Vector3 = (c["c"] as Node3D).position
 				if m.dentro_de_algo(pc, 0.15, 0.5):
 					dentro += 1
+					if dentro <= 4:
+						print("        cachorro dentro em %s: %s" % [pc, _qual(m, pc, 0.15)])
 	print("      [rua] amostras dentro de sólidos: %d" % dentro)
 	assert_eq(dentro, 0)
 	t.queue_free()
+
+
+func _qual(m: MundoSolido, p: Vector3, r: float) -> String:
+	var out := ""
+	for i in m.perto(p.x, p.z, r + 0.5):
+		var sd: Dictionary = m.solidos[i]
+		out += "[t%d %s..%s] " % [int(sd["tipo"]), sd["mn"], sd["mx"]]
+	return out
 
 
 func test_natureza_flores_grama_e_bichos() -> void:

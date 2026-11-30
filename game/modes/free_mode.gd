@@ -334,6 +334,10 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			p["humor_t"] = 0.0
 	if float(p["humor_t"]) > 0.0 and not _alvo_sumiu(p):
 		return
+	# o "alto" primeiro chega lá em cima (dando linha), depois varia
+	if perfil == "alto" and p.has("humor") and f.line_length() < bot.line_target - 8.0:
+		p["humor_t"] = 2.0
+		return
 	var pesos := {"ataque": 0.5, "reposiciona": 0.3, "defesa": 0.2}
 	match perfil:
 		"cacador":
@@ -355,7 +359,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			break
 	p["humor"] = humor
 	p["humor_t"] = _rng.randf_range(5.0, 9.0) if perfil == "doido" else _rng.randf_range(10.0, 22.0)
-	p["mira_livre"] = _rng.randf_range(-45.0, 45.0)
+	p["mira_livre"] = _rng.randf_range(-25.0, 25.0) if perfil == "alto" else _rng.randf_range(-45.0, 45.0)
 	var faixa := Vector2(65.0, 88.0) if perfil == "alto" else Vector2(25.0, 60.0)
 	if humor == "defesa":
 		faixa = Vector2(faixa.y, faixa.y + 15.0)
