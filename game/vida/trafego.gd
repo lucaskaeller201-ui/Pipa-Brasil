@@ -206,6 +206,19 @@ func _na_faixa(e: Dictionary) -> Vector3:
 	return (f["o"] as Vector3) + d * float(e["s"]) + direita * lado
 
 
+## Metros até entrar no cruzamento r indo de pos na direção d (ou 999).
+func _ate_o_cruzamento(r: Rect2, pos: Vector3, d: Vector3) -> float:
+	if absf(d.x) > 0.5:
+		if pos.z < r.position.y or pos.z > r.end.y:
+			return 999.0
+		var dx := (r.position.x - pos.x) if d.x > 0.0 else (pos.x - r.end.x)
+		return dx if dx >= 0.0 else 999.0
+	if pos.x < r.position.x or pos.x > r.end.x:
+		return 999.0
+	var dz := (r.position.y - pos.z) if d.z > 0.0 else (pos.z - r.end.y)
+	return dz if dz >= 0.0 else 999.0
+
+
 ## Põe o veículo numa ponta de rua (ou espalhado, no começo do jogo).
 func _entrar(e: Dictionary, espalhado := false) -> bool:
 	var cam_pos := camera.global_position if camera != null else Vector3(9999.0, 0.0, 9999.0)
@@ -293,13 +306,10 @@ func _trafego(dt: float) -> void:
 			if r.has_point(Vector2(pos.x, pos.z)):
 				dentro = k
 			else:
-				for a in [3.0, 6.0, 9.0, 12.0]:
-					var q: Vector3 = pos + d * float(a)
-					if r.has_point(Vector2(q.x, q.z)):
-						if a < dist_cruz:
-							dist_cruz = float(a)
-							adiante = k
-						break
+				var dd := _ate_o_cruzamento(r, pos, d)
+				if dd < 16.0 and dd < dist_cruz:
+					dist_cruz = dd
+					adiante = k
 		e["cruz"] = dentro
 		if adiante >= 0 and dentro < 0:
 			var ocupado := false
@@ -307,10 +317,10 @@ func _trafego(dt: float) -> void:
 				if o != e and not bool(o["fora"]) and int(o["cruz"]) == adiante and int((_faixas[int(o["f"])] as Dictionary)["eixo"]) != int(f["eixo"]):
 					ocupado = true
 			if ocupado:
-				vao = minf(vao, dist_cruz + 5.0)
-			elif dist_cruz <= 3.0:
+				vao = minf(vao, dist_cruz + 4.0)   # para 2,5 m antes
+			elif dist_cruz <= 4.5:
 				e["cruz"] = adiante   # reserva: o outro eixo espera
-			elif not e.has("olhou_%d" % adiante):
+			elif dist_cruz < 8.0 and not e.has("olhou_%d" % adiante):
 				e["olhou_%d" % adiante] = true
 				if _rng.randf() < 0.25:
 					e["pausa"] = _rng.randf_range(0.6, 1.8)
@@ -537,7 +547,7 @@ func _andar_pedestres(dt: float, cam_pos: Vector3) -> void:
 
 func _mover_pessoa(p: Node3D, pos: Vector3, dir: Vector3, vel: float, dt: float, cam_pos: Vector3) -> void:
 	var antes := p.position
-	var longe_cam := pos.distance_squared_to(cam_pos) > 1600.0
+	var longe_cam := camera != null and pos.distance_squared_to(cam_pos) > 1600.0
 	# não atravessa poste, árvore, escada nem parede: desvia (mundo sólido)
 	# (de longe ninguém vê: não confere, fica mais leve)
 	if _mundo != null and not longe_cam:
