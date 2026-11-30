@@ -33,6 +33,11 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-131 — Amarrar a avoada na sua linha e céu do pôr do sol (2026-11-30)
+
+- Depois de pegar uma avoada (xepa, aparada), aparece por 15 s o botão AMARRAR NA MINHA LINHA: usa uma pipa do estoque (não duplica), o pipeiro dá o nó da linha da carretilha no cabresto dela (a animação de amarrar da largada, com as mãos e as voltas da linha) e coloca no alto; ela vira a sua pipa, com a sua linha. Funciona na laje e na rua.
+- Pôr do sol: faixa rosada e arroxeada perto do horizonte (laranja do lado do sol) no céu de foto.
+
 ### D-130 — Carretilhas modernas, linhas de várias cores e equipamento guardado (2026-11-30)
 
 - **Pedido do Lucas:** trocar os carretéis simples por carretilhas sofisticadas (catraca, manivela, laterais coloridas, metálicas), linhas de 1, 2 e 3 cores, nomes próprios inspirados nas numerações conhecidas (linha 10, 24), sem marcas; seleção valorizando a carretilha; migração segura.

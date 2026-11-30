@@ -12,6 +12,8 @@
 - Primeira pessoa com o próprio corpo (sem cabeça na frente), sombra do pipeiro sempre.
 - Corrigido: lajes piscando, meio-dia estourado, linha atravessando telhado, pipa sem rabiola girando como furacão.
 - Corrimãos de tubo nas escadas.
+- Pegou uma avoada? Amarre na sua linha e coloque no alto.
+- Pôr do sol com tons rosados e arroxeados no horizonte.
 
 ## 0.37.0 — 2026-11-29
 

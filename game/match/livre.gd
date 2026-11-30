@@ -548,6 +548,7 @@ func _process(delta: float) -> void:
 	_ver_toque_pendente()
 	_andar(delta)
 	_roupas(delta)
+	_atualizar_amarrar(delta)
 	_animar_bonecos(delta)
 	tq = _medir_tempo("bonecos", tq)
 	if _no_lobby and _titulo_pipa != null:
@@ -672,6 +673,10 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool) -> void:
 		return
 	var v: Node3D = _vistas[fl]
 	_tomadas[fl] = true
+	if not sua:
+		# D-131: lembra o desenho da avoada pega (para amarrar na sua linha)
+		_ultima_avoada_estilo = maxi(0, Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0])))
+		_ultima_avoada_t = 0.0
 	# D-123: a rabiola continua (pega os pontos da física na hora) e a pipa
 	# vem de onde estava, puxada pela linha (sem pular)
 	var rab := {}
@@ -1106,6 +1111,34 @@ func _guardar_passo(delta: float) -> void:
 
 
 var _costas: Array = []   ## D-123: pipas nas costas do pipeiro (até 3 aparecem)
+var _ultima_avoada_estilo := -1
+var _ultima_avoada_t := 99.0
+var _botao_amarrar: Button
+
+
+## D-131: depois de pegar uma avoada, aparece "AMARRAR NA MINHA LINHA": o
+## pipeiro dá o nó da linha da carretilha no cabresto dela (a mesma animação
+## de amarrar da largada, com as mãos) e coloca no alto — ela vira a sua pipa.
+## Usa uma pipa do estoque (não duplica nada).
+func _atualizar_amarrar(delta: float) -> void:
+	_ultima_avoada_t += delta
+	if _botao_amarrar == null:
+		return
+	var pode := _ultima_avoada_estilo >= 0 and _ultima_avoada_t < 15.0 and modo.you_on_hand and _lanc_fase == 0 \
+		and not _guardar_ativo() and _guardar_fila.is_empty() and int(modo.players[0]["stock"]) > 0 and _no_veiculo == null \
+		and (_selecao == null or not _selecao.visible)
+	_botao_amarrar.visible = pode
+
+
+func _amarrar_avoada() -> void:
+	if _ultima_avoada_estilo < 0 or int(modo.players[0]["stock"]) <= 0 or not modo.you_on_hand:
+		return
+	modo.players[0]["stock"] = int(modo.players[0]["stock"]) - 1
+	modo.you_style = _ultima_avoada_estilo
+	_ultima_avoada_estilo = -1
+	_botao_amarrar.visible = false
+	_colocar_no_alto_animado()
+	_avisar("Dando o nó da sua linha no cabresto da avoada…")
 
 
 ## D-123: rabiola de verdade durante a animação (corrente leve com gravidade,
@@ -1912,6 +1945,27 @@ func _criar_interface() -> void:
 	_joy.name = "Joystick"
 	raiz.add_child(_joy)
 	_criar_botao_veiculo(raiz)
+	_botao_amarrar = Button.new()
+	_botao_amarrar.name = "Amarrar"
+	_botao_amarrar.text = "AMARRAR NA MINHA LINHA"
+	_botao_amarrar.focus_mode = Control.FOCUS_NONE
+	_botao_amarrar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_botao_amarrar.offset_left = -170.0
+	_botao_amarrar.offset_right = 170.0
+	_botao_amarrar.offset_top = -190.0
+	_botao_amarrar.offset_bottom = -130.0
+	_botao_amarrar.add_theme_font_size_override("font_size", 20)
+	_botao_amarrar.add_theme_color_override("font_color", Color(0.05, 0.08, 0.12))
+	var ea := StyleBoxFlat.new()
+	ea.bg_color = Color(1.0, 0.84, 0.22, 0.92)
+	ea.set_corner_radius_all(20)
+	_botao_amarrar.add_theme_stylebox_override("normal", ea)
+	_botao_amarrar.add_theme_stylebox_override("hover", ea)
+	_botao_amarrar.add_theme_stylebox_override("pressed", ea)
+	_botao_amarrar.add_to_group("botao_livre")
+	_botao_amarrar.visible = false
+	_botao_amarrar.pressed.connect(_amarrar_avoada)
+	raiz.add_child(_botao_amarrar)
 	# D-121: botão de pular (some com a pipa no alto)
 	_botao_pular = Button.new()
 	_botao_pular.name = "Pular"

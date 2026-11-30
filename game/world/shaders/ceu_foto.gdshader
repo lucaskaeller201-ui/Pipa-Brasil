@@ -7,6 +7,9 @@ uniform sampler2D foto : filter_linear, repeat_enable;
 uniform float foto_sol_u = 0.5;      // onde (0..1, da esquerda) está o sol na foto
 uniform float energia = 1.0;
 uniform vec3 cor_baixo : source_color = vec3(0.5, 0.55, 0.6);
+// D-131: no pôr do sol, faixa rosada/arroxeada perto do horizonte (longe do
+// sol) e laranja do lado do sol, como no fim de tarde de verdade
+uniform vec4 crepusculo = vec4(0.95, 0.55, 0.78, 0.0);
 
 void sky() {
 	vec3 d = normalize(EYEDIR);
@@ -27,6 +30,13 @@ void sky() {
 	}
 	// abaixo do horizonte: a foto "inventa" um chão espelhado; usamos a cor
 	// do horizonte esmaecendo para a cor da névoa (o chão do jogo cobre)
+	if (crepusculo.a > 0.0 && d.y > -0.02) {
+		float faixa = smoothstep(0.32, 0.0, d.y);
+		float lado_sol = clamp(dot(normalize(vec2(d.x, d.z)), normalize(vec2(L.x, L.z))) * 0.5 + 0.5, 0.0, 1.0);
+		vec3 tinta = mix(crepusculo.rgb, vec3(1.0, 0.62, 0.32), lado_sol * lado_sol);
+		float lum = dot(c, vec3(0.3, 0.5, 0.2));
+		c = mix(c, tinta * max(lum, 0.25) * 1.25, faixa * crepusculo.a);
+	}
 	if (d.y < 0.0) {
 		c = mix(c, cor_baixo, smoothstep(0.0, -0.08, d.y));
 	}

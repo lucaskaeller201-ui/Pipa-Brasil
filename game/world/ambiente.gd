@@ -56,6 +56,8 @@ static func _ceu_foto(hora: String) -> Dictionary:
 	var hz: Array = info["horizonte"]
 	var nevoa := Color(float(hz[0]), float(hz[1]), float(hz[2])) * 0.7
 	m.set_shader_parameter("cor_baixo", nevoa)
+	if hora == "por_do_sol":
+		m.set_shader_parameter("crepusculo", Vector4(0.95, 0.55, 0.78, 0.45))
 	return {"material": m, "elevacao": clampf(float(info["sol_elevacao"]), 4.0, 75.0), "nevoa": nevoa}
 
 

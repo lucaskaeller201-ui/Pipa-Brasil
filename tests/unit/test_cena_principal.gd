@@ -475,3 +475,26 @@ func test_equipamento_salvo_e_migracao() -> void:
 	f.store_string(antes)
 	f.close()
 	raiz.queue_free()
+
+
+## D-131: pegou uma avoada → "amarrar na minha linha": usa uma do estoque,
+## faz a animação do nó (largada) e ela vira a sua pipa. Sem estoque, nada.
+func test_amarrar_avoada_na_sua_linha() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	var modo: FreeMode = raiz.get("modo")
+	modo.players[0]["stock"] = 0
+	raiz.set("_ultima_avoada_estilo", 5)
+	raiz.set("_ultima_avoada_t", 0.0)
+	raiz.call("_process", 1.0 / 60.0)
+	assert_false((raiz.get("_botao_amarrar") as Button).visible, "sem pipa no estoque, não aparece")
+	modo.players[0]["stock"] = 1
+	raiz.call("_process", 1.0 / 60.0)
+	assert_true((raiz.get("_botao_amarrar") as Button).visible, "aparece depois de pegar a avoada")
+	raiz.call("_amarrar_avoada")
+	assert_eq(int(raiz.get("_lanc_fase")), 1, "começa a dar o nó (animação de amarrar)")
+	assert_eq(int(modo.players[0]["stock"]), 0, "usou a do estoque")
+	assert_eq(modo.you_style, 5, "a pipa é a avoada")
+	raiz.queue_free()
