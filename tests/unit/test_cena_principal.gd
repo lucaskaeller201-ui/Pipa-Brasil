@@ -488,7 +488,16 @@ func test_amarrar_avoada_na_sua_linha() -> void:
 	raiz.call("_process", 1.0 / 60.0)
 	assert_false((raiz.get("_botao_amarrar") as Button).visible, "sem linha na mão, não aparece")
 	# um bot perde a pipa e a ponta da linha dela passa pela sua mão
+	# (espera o bot pôr a pipa no alto: no começo ele ainda está na largada)
+	var espera := 0
+	while modo.players[1]["flyer"] == null and espera < 3600:
+		modo.update(1.0 / 60.0)
+		espera += 1
 	var av: Flyer = modo.players[1]["flyer"]
+	assert_not_null(av, "o bot pôs a pipa no alto")
+	if av == null:
+		raiz.queue_free()
+		return
 	av.cut_line(1)
 	av.tag = -1
 	modo.players[1]["flyer"] = null
@@ -500,7 +509,7 @@ func test_amarrar_avoada_na_sua_linha() -> void:
 	assert_true((raiz.get("_botao_amarrar") as Button).visible, "segurando a linha: aparece")
 	raiz.call("_amarrar_avoada")
 	var t := 0.0
-	while t < 4.0 and modo.you() == null:
+	while t < 4.0 and modo.you() != av:
 		raiz.call("_process", 1.0 / 30.0)
 		t += 1.0 / 30.0
 	print("      [nó] amarrou em %.1f s" % t)
