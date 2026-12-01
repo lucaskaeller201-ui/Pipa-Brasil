@@ -413,3 +413,23 @@ func test_avoada_desce_pela_linha_mais_rapido_que_a_puxada() -> void:
 	print("      [desce pela linha] faltava %.1f m até a mão, falta %.1f m; linha recolhida %.1f m" % [falta0, falta1, recolheu])
 	assert_true(falta0 - falta1 > recolheu * 1.25, "a avoada chega mais rápido que a linha que entra")
 	assert_true(falta0 - falta1 < recolheu * 2.0, "mas só um pouco mais rápido")
+
+
+## D-150: a avoada no aparo de outro pipeiro pode ser tirada dele (decepada)
+## por quem passa abraçando, como uma pipa normal; antes, quem não era o dono
+## do aparo nem encostava nela.
+func test_tirar_a_pipa_do_aparo_de_outro() -> void:
+	var w := _montagem()
+	var a: Flyer = w.flyers[0]
+	var b: Flyer = w.flyers[1]
+	assert_true(_embolar(w), "A aparou a avoada")
+	var c := w.add_flyer(KiteDefinition.raia_laboratorio(), Vector3(8.0, 0.0, 0.0), 30.0, 30.0, 0.0, true)
+	while b.cut_age < KiteCombatSystem.DECEPAR_GRACE + 0.1:
+		w.step(DT)
+	c.kite.spin_mode = KiteBody.SpinMode.SPIN_LOCK
+	c.line_rate = KiteCombatSystem.DECEPAR_RAPIDO + 1.0
+	assert_true(KiteCombatSystem.abracando(c), "C passa abraçando")
+	assert_true(KiteCombatSystem.pode_decepar(b, c), "C pode tirar a avoada do aparo de A")
+	assert_false(KiteCombatSystem.pode_decepar(b, b), "ninguém decepa a si mesmo")
+	b.lost = true
+	assert_false(KiteCombatSystem.pode_decepar(b, c), "pipa perdida (no chão) não")

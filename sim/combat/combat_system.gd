@@ -216,6 +216,17 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 ## rabiola de quem está em voo. Só EMBOLA se quem está em voo estiver mandando
 ## linha (girando) em contato por TANGLE_TIME. Puxando rápido (acima de
 ## CUT_RATE) em contato, DECEPA o pedaço da avoada no ponto de contato.
+## Puxando forte e rápido (abraçando a linha): passa cortando o que encosta.
+static func abracando(ct: Flyer) -> bool:
+	return ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK and ct.line_rate > DECEPAR_RAPIDO
+
+
+## D-150: quem está abraçando decepa a avoada (solta ou no aparo de alguém),
+## passado o tempo de graça logo depois do corte.
+static func pode_decepar(av: Flyer, ct: Flyer) -> bool:
+	return av.cut and not av.lost and not ct.cut and av != ct and av.cut_age > DECEPAR_GRACE
+
+
 func _maybe_snag(ia: int, i: int, ib: int, j: int) -> void:
 	for ordem in 2:
 		var av_idx := ia if ordem == 0 else ib
@@ -235,20 +246,24 @@ func _maybe_snag(ia: int, i: int, ib: int, j: int) -> void:
 			continue
 		if av == null or ct == null or not av.cut or av.lost or ct.cut:
 			continue
+		if not (chain == av.trailing_line or chain == av.tail):
+			continue
+		if not (cchain == ct.line or cchain == ct.tail):
+			continue
+		if abracando(ct):
+			if av.caught_by == ct and _tem_link(av, chain):
+				continue   # o próprio embolo (já preso neste pedaço) é tratado pelos links
+			# abraçando em cima da linha ou da rabiola da avoada: fatia (D-056).
+			# D-150: vale também para a avoada que está no aparo de OUTRO
+			# pipeiro — dá para tirar a pipa do aparo dele, como uma pipa normal
+			if pode_decepar(av, ct):
+				_cut_want[av] = [chain, av_seg, ct]
+			return
 		# D-061: já no seu aparo (pela linha), dá para embolar também pela
 		# rabiola (e vice-versa) — só não emaranha de novo no mesmo pedaço,
 		# nem com outro pipeiro.
 		if av.caught_by != null and (av.caught_by != ct or _tem_link(av, chain)):
 			continue
-		if not (chain == av.trailing_line or chain == av.tail):
-			continue
-		if not (cchain == ct.line or cchain == ct.tail):
-			continue
-		if ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK and ct.line_rate > DECEPAR_RAPIDO:
-			# abraçando em cima da linha ou da rabiola da avoada: fatia (D-056)
-			if av.cut_age > DECEPAR_GRACE:
-				_cut_want[av] = [chain, av_seg, ct]
-			return
 		if not _girando(ct):
 			return
 		# Encostou mandando linha: o embolo começa (ou continua) a se formar.
