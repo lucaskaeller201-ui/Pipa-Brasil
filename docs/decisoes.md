@@ -33,6 +33,23 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-155 — Site reiniciando no iPhone: o jogo da web volta a caber na memória (2026-12-01)
+
+- No iPhone o navegador segura o jogo inteiro (o arquivo .pck) na memória e
+  recarrega a página passando de ~300 MB. Em D-152 as texturas foram para o
+  formato da placa de vídeo, que é bom para a memória de vídeo mas vai sem
+  compactação de arquivo, e a web levava os DOIS formatos (S3TC do
+  computador e ETC2/ASTC do celular): os dados da web foram de 161 MB (0.46)
+  para 242 MB (0.47–0.49) e o site passou a reiniciar toda hora.
+- Agora a exportação Web leva só o formato de celular (ETC2/ASTC; no
+  navegador do computador o Godot descompacta) e as texturas que aparecem
+  pequenas na tela têm tamanho limitado: objetos, personagens e casas
+  importadas 512 px; árvores 1024 px; relevo e rugosidade de chão e parede
+  512 px (a cor continua 1024). Dados da web: 95 MB. A memória de vídeo no
+  computador caiu de 457 para ~200 MB.
+- Teste `test_jogo_da_web_cabe_no_iphone`: a web sem o formato de computador,
+  dados abaixo de 125 MB e nenhuma textura 3D sem compressão.
+
 ### D-154 — Rabiolão gira para os dois lados, boneco sem tremer, pipa não some no morro, zoom (2026-12-01)
 
 - Rabiolão girava sempre para o mesmo lado: na pipa comum quem escolhe o

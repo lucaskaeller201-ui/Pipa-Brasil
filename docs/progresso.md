@@ -1,6 +1,12 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.49.0: giro dos dois lados, boneco sem tremer, pipa não some no morro, zoom — D-154).
+Atualizado em 2026-12-01 (versão 0.49.1: site não reinicia mais no iPhone — D-155).
+
+## Site reiniciando (0.49.1, D-155)
+
+| Item | Situação |
+| --- | --- |
+| Site reiniciando toda hora no iPhone | Corrigido (D-155: dados da web 242 → 95 MB), aguardando teste do Lucas |
 
 ## Quarto pedido do Lucas de 01/12 (0.49.0, D-154)
 

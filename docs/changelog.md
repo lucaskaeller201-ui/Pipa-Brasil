@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.49.1 — 2026-12-01
+
+- Corrigido o site reiniciando toda hora no iPhone: o jogo da web ficou bem menor (de 242 para 95 MB de dados).
+
 ## 0.49.0 — 2026-12-01
 
 - Rabiolão gira para os dois lados mandando linha, como as outras pipas.
