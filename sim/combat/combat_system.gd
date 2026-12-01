@@ -67,6 +67,16 @@ var reusar_pares := false
 const FOLGA_LEVE := 0.5   ## m: folga da lista quando ela vale por um passo inteiro
 var _assinatura := PackedInt64Array()
 var _tangle := {}              ## [avoada, pipeiro, pedaço] -> embolo em formação
+## D-150: EMBOLO no ar (duas pipas voando, sem corte): a rabiola de uma
+## enrosca na linha ou na rabiola da outra quando uma delas está girando.
+## Cada um: {"a": dono da rabiola, "chain": a rabiola, "idx", "b": a outra,
+## "cchain": linha ou rabiola dela, "m": ponto no material, "t": idade}.
+var embolos: Array = []
+var _embolo_formando := {}     ## [a, b] -> s em contato girando
+const EMBOLO_TEMPO := 0.5      ## s em contato, girando, para a rabiola enroscar
+const EMBOLO_TENSAO := 6.0     ## N: acima disso, puxando, as linhas vão se gastando no embolo
+const EMBOLO_DESGASTE := 0.25  ## desgaste por segundo com as duas linhas bem esticadas (1 = linha comum rompe)
+const EMBOLO_SOLTA := 25.0     ## s: embolo que ninguém resolve acaba se soltando (o vento desenrola)
 var _clock := 0.0
 var _cut_want := {}            ## avoada -> [cadeia, segmento, quem] (neste subpasso)
 var _fatia_want := {}          ## pipa em voo -> [rabiola, segmento, quem] (neste subpasso)
@@ -96,6 +106,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 	_h = h
 	_clock += h
 	_advance_tangles(h)
+	avancar_embolos(h)
 	_apertar_e_descer(h)
 	_chains.clear()
 	_owners.clear()
@@ -151,6 +162,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 				_maybe_snag(p[0], p[1], p[2], p[3])
 				_maybe_engage(p[0], p[1], p[2], p[3])
 		_solve_links()
+		_solve_embolos()
 		_solve_engagements(h, wear_rate if it == 0 else 0.0)
 	# Puxada rápida com a avoada embolada: o embolo arrebenta.
 	for l in links:
@@ -243,6 +255,22 @@ func _maybe_snag(ia: int, i: int, ib: int, j: int) -> void:
 		if av != null and ct != null and not av.cut and not ct.cut and chain == av.tail and cchain == ct.line \
 				and ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK and ct.line_rate > DECEPAR_RAPIDO:
 			_fatia_want[av] = [chain, av_seg, ct]
+			continue
+		# D-150: embolo no ar — a rabiola de uma pipa voando encosta na linha
+		# (ou na rabiola) de outra voando e uma das duas está girando
+		if av != null and ct != null and av != ct and not av.cut and not ct.cut and chain == av.tail \
+				and (cchain == ct.line or cchain == ct.tail) and (_girando(av) or _girando(ct)) and not _emboladas(av, ct):
+			var chave_e := [av.get_instance_id(), ct.get_instance_id()]
+			var fe: Dictionary = _embolo_formando.get(chave_e, {"t": 0.0})
+			fe["t"] = float(fe["t"]) + _h
+			fe["last"] = _clock
+			_embolo_formando[chave_e] = fe
+			if float(fe["t"]) >= EMBOLO_TEMPO:
+				_embolo_formando.erase(chave_e)
+				var st_e := LineContact.closest_params(chain.pos[av_seg], chain.pos[av_seg + 1], cchain.pos[ct_seg], cchain.pos[ct_seg + 1])
+				embolos.append({"a": av, "chain": chain, "idx": av_seg if st_e.x < 0.5 else av_seg + 1, "b": ct, "cchain": cchain,
+					"m": cchain.material_coordinate(ct_seg, st_e.y), "t": 0.0})
+				events.append({"type": "embolo", "flyer": av.id, "other": ct.id})
 			continue
 		if av == null or ct == null or not av.cut or av.lost or ct.cut:
 			continue
@@ -368,6 +396,134 @@ func _decepar(av: Flyer, chain: ParticleChain, seg: int, ct: Flyer, loose: Array
 
 
 ## Mantém cada ponto enroscado preso ao seu lugar no material da outra linha.
+## D-150: pipas no embolo estão voando presas uma à outra?
+func _emboladas(a: Flyer, b: Flyer) -> bool:
+	for e in embolos:
+		if (e["a"] == a and e["b"] == b) or (e["a"] == b and e["b"] == a):
+			return true
+	return false
+
+
+## D-150: está num embolo (com alguém)?
+func no_embolo(f: Flyer) -> bool:
+	for e in embolos:
+		if e["a"] == f or e["b"] == f:
+			return true
+	return false
+
+
+## D-150: mantém a rabiola enroscada no seu ponto da outra (como um aparo).
+func _solve_embolos() -> void:
+	for e in embolos:
+		var chain: ParticleChain = e["chain"]
+		var cchain: ParticleChain = e["cchain"]
+		var a: Flyer = e["a"]
+		var b: Flyer = e["b"]
+		if a.cut or b.cut or chain != a.tail or (cchain != b.line and cchain != b.tail):
+			continue
+		var idx := clampi(int(e["idx"]), 0, chain.size() - 1)
+		var loc := cchain.locate_material(float(e["m"]))
+		var seg := int(loc.x)
+		var s := loc.y
+		var p := cchain.pos[seg].lerp(cchain.pos[seg + 1], s)
+		var d := chain.pos[idx] - p
+		var dist := d.length()
+		if dist < LINK_SLACK:
+			continue
+		var n := d / dist
+		var wq := chain.inv_mass[idx]
+		var wp := cchain.inv_mass[seg] * (1.0 - s) * (1.0 - s) + cchain.inv_mass[seg + 1] * s * s
+		if wq + wp < 1e-12:
+			continue
+		# corrige devagar (no máximo 5 cm por passo): a rabiola é leve e um
+		# puxão grande dela faz a física explodir
+		var dl := -minf(dist - LINK_SLACK, 0.05) / (wq + wp)
+		chain.pos[idx] += n * (wq * dl)
+		cchain.pos[seg] -= n * (cchain.inv_mass[seg] * (1.0 - s) * dl)
+		cchain.pos[seg + 1] -= n * (cchain.inv_mass[seg + 1] * s * dl)
+
+
+## D-150: o embolo se resolve como na vida real: os dois puxam até esticar as
+## linhas; esticadas, as duas se gastam (perto da pipa) e a mais fraca rompe
+## primeiro. Quem rompeu vira avoada presa na outra (aparada no embolo).
+## Ninguém resolvendo, o vento acaba desenrolando.
+func avancar_embolos(h: float) -> void:
+	for chave in _embolo_formando.keys():
+		if _clock - float((_embolo_formando[chave] as Dictionary).get("last", 0.0)) > TANGLE_GAP:
+			_embolo_formando.erase(chave)
+	for e in embolos.duplicate():
+		var a: Flyer = e["a"]
+		var b: Flyer = e["b"]
+		e["t"] = float(e["t"]) + h
+		if a.tail == null or e["chain"] != a.tail or (e["cchain"] != b.line and e["cchain"] != b.tail):
+			embolos.erase(e)   # rabiola fatiada, linha trocada
+			continue
+		if a.cut or b.cut:
+			embolos.erase(e)
+			_embolo_vira_aparo(e)
+			continue
+		var cc: ParticleChain = e["cchain"]
+		var lc := cc.locate_material(float(e["m"]))
+		var pc := cc.pos[int(lc.x)].lerp(cc.pos[mini(int(lc.x) + 1, cc.size() - 1)], lc.y)
+		if (e["chain"] as ParticleChain).pos[clampi(int(e["idx"]), 0, (e["chain"] as ParticleChain).size() - 1)].distance_to(pc) > 4.0:
+			embolos.erase(e)   # escapou (separou demais): desfaz
+			events.append({"type": "desembolou", "flyer": a.id, "other": b.id})
+			continue
+		if float(e["t"]) > EMBOLO_SOLTA:
+			embolos.erase(e)
+			events.append({"type": "desembolou", "flyer": a.id, "other": b.id})
+			continue
+		for f in [a, b]:
+			var fl: Flyer = f
+			if fl.line == null:
+				continue
+			var forca := clampf((fl.tension - EMBOLO_TENSAO) / 24.0, 0.0, 1.0)
+			if forca > 0.0:
+				# gasta perto da pipa (onde a linha dá o tranco no embolo)
+				fl.line.add_wear(fl.line.size() - 2, 0.5, forca * EMBOLO_DESGASTE * h)
+
+
+func _embolo_vira_aparo(e: Dictionary) -> void:
+	var a: Flyer = e["a"]
+	var b: Flyer = e["b"]
+	var av: Flyer = a if a.cut else b
+	var ct: Flyer = b if av == a else a
+	if av.cut and ct.cut:
+		return
+	# o ponto do embolo, na corrente de quem ficou e na de quem caiu
+	var ponto: Vector3 = (e["chain"] as ParticleChain).pos[clampi(int(e["idx"]), 0, (e["chain"] as ParticleChain).size() - 1)]
+	var cadeia_ct: ParticleChain = ct.tail if ct == a else (ct.line if e["cchain"] == ct.line else ct.tail)
+	var cadeia_av: ParticleChain = av.tail
+	if av == b and av.trailing_line != null:
+		cadeia_av = av.trailing_line
+	if cadeia_ct == null or cadeia_av == null or cadeia_ct.size() < 2 or cadeia_av.size() < 2:
+		return
+	var idx := 0
+	var melhor := INF
+	for i in cadeia_av.size():
+		var dd := cadeia_av.pos[i].distance_squared_to(ponto)
+		if dd < melhor:
+			melhor = dd
+			idx = i
+	var seg := 0
+	var sm := 0.0
+	melhor = INF
+	for i in cadeia_ct.size() - 1:
+		var pa := cadeia_ct.pos[i]
+		var ab := cadeia_ct.pos[i + 1] - pa
+		var t := clampf((ponto - pa).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
+		var dd := ponto.distance_squared_to(pa + ab * t)
+		if dd < melhor:
+			melhor = dd
+			seg = i
+			sm = t
+	links.append({"avoada": av, "chain": cadeia_av, "idx": idx, "catcher": ct, "cchain": cadeia_ct,
+		"m": cadeia_ct.material_coordinate(seg, sm), "captured": false, "forca": 2.0})
+	av.caught_by = ct
+	ct.holding += 1
+	events.append({"type": "enroscou", "flyer": av.id, "catcher": ct.id, "by_tail": cadeia_ct == ct.tail, "embolo": true})
+
+
 func _solve_links() -> void:
 	for l in links:
 		var chain: ParticleChain = l["chain"]
@@ -532,6 +688,9 @@ func take_events() -> Array:
 
 ## Esquece enroscos que envolvem um pipeiro que saiu do mundo.
 func forget(f: Flyer) -> void:
+	for e in embolos.duplicate():
+		if e["a"] == f or e["b"] == f:
+			embolos.erase(e)
 	_cut_acc.erase(f)
 	_fatia_acc.erase(f)
 	_fatia_last.erase(f)

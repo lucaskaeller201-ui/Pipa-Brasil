@@ -189,6 +189,18 @@ func update(dt: float) -> void:
 			bot.update(f, t)
 			_atitude_do_bot(i, p, f, dt)
 			_desenroscar(p, f, dt)
+			# D-150: no embolo o bot puxa rápido até esticar e vai dando toques
+			# (os mesmos comandos do jogador)
+			if world.combat.no_embolo(f):
+				f.input.reel_in = false
+				f.input.haul_speed = 5.5
+				if _rng.randf() < dt / 0.5:
+					f.input.kick_side = -float(p.get("ultimo_lado", 1.0))
+					p["ultimo_lado"] = f.input.kick_side
+					f.input.kick_spin = 0.0
+					f.input.kick_scale = 1.0
+					f.input.kick_base_shift = 0.0
+					f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, t)
 			# Todo pipeiro tenteia: toques de vez em quando, cada um para um lado.
 			# (só com a pipa já no alto: subindo, ele cuida de dar linha)
 			var ritmo := 0.6 if p["profile"] == "doido" else (2.2 if p["profile"] == "alto" else 1.2)
@@ -207,6 +219,7 @@ func update(dt: float) -> void:
 	_mao_na_linha()   # D-133: a ponta da linha da avoada que você segura
 	world.step(dt)
 	_aparar_rabiolas()
+	_no_fraco_no_embolo(dt)
 	_ver_largada()
 	for e in world.combat.take_events():
 		_evento(e)
@@ -295,6 +308,21 @@ func _desenroscar(p: Dictionary, f: Flyer, dt: float) -> void:
 	f.input.reel_in = false
 	f.input.pull = 0.0
 	f.input.haul_speed = -2.5 if fase < 0.8 else 4.0
+
+
+## D-150: linha com nó é mais fraca no nó: no embolo, puxando, ela se gasta
+## mais ali (e tende a arrebentar no nó).
+func _no_fraco_no_embolo(dt: float) -> void:
+	var eu := you()
+	if eu == null or eu.cut or eu.line == null or no_da_linha.is_empty() or no_da_linha.get("av") != eu:
+		return
+	if not world.combat.no_embolo(eu):
+		return
+	var forca := clampf((eu.tension - KiteCombatSystem.EMBOLO_TENSAO) / 24.0, 0.0, 1.0)
+	if forca <= 0.0:
+		return
+	var loc := eu.line.locate_material(float(no_da_linha["m"]))
+	eu.line.add_wear(int(loc.x), loc.y, forca * KiteCombatSystem.EMBOLO_DESGASTE * 1.5 * dt)
 
 
 ## D-150: pedaços de rabiola fatiada caindo (chain -> desenho do dono) e os
@@ -826,6 +854,18 @@ func _evento(e: Dictionary) -> void:
 					_messages.append("%s fatiou a %s da avoada." % [_nome(quem), parte])
 				else:
 					_messages.append("FATIOU a %s da avoada!" % parte)
+		"embolo":
+			# D-150: duas pipas no ar enroscadas pela rabiola
+			var q1 := _dono(int(e["flyer"]))
+			var q2 := _dono(int(e["other"]))
+			if q1 == 0 or q2 == 0:
+				var outro_e := q2 if q1 == 0 else q1
+				_messages.append("EMBOLO com %s! Puxa rápido até a linha esticar e dá toques!" % _nome(outro_e))
+			elif q1 >= 0 and q2 >= 0:
+				_messages.append("%s e %s no embolo!" % [_nome(q1), _nome(q2)])
+		"desembolou":
+			if _dono(int(e["flyer"])) == 0 or _dono(int(e["other"])) == 0:
+				_messages.append("Desembolou! As pipas se soltaram.")
 		"fatiou":
 			# D-150: o pedaço de rabiola que caiu (o último solto) é lembrado
 			# para ser desenhado com os laços e poder ser aparado no ar
