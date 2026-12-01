@@ -428,6 +428,8 @@ func _pedestres(leve: bool, mundo: MundoSolido, medio := false) -> void:
 			var gai: Node3D = Gaiola.new()
 			add_child(gai)
 			gai.call("construir", Gaiola.ESPECIES[(g / 5) % Gaiola.ESPECIES.size()], g * 7 + 3)
+			gai.scale = Vector3.ONE * GAIOLA_ESCALA
+			adulto.set("mao_alvo_local", GAIOLA_MAO)   # D-157: como de verdade, à frente segurando por baixo
 			dono["gaiola"] = gai
 			gaiolas.append(dono)
 		match tipo:
@@ -650,21 +652,23 @@ func _andar_pedestres(dt: float, cam_pos: Vector3) -> void:
 		_mover_pessoa(d["p"], pos, dir, float(dono["vel"]), dt, cam_pos)
 
 
-## D-150: a gaiola pendurada na mão direita (pela alça), balançando um pouco
-## com o passo; o passarinho pula e canta.
+## D-157: a gaiola carregada como de verdade (foto do Lucas): braço direito
+## à frente do corpo, a mão por baixo segurando a base, na altura do peito;
+## a gaiola de frente, sem balançar como bolsa (antes ia pendurada pela alça).
+const GAIOLA_MAO := Vector3(0.4, 1.1, -0.36)   ## mão: à direita, altura do peito, à frente
+const GAIOLA_ESCALA := 1.3                      ## do tamanho das gaiolas de passeio
+
+
 func _segurar_gaiola(d: Dictionary, p: Node3D, pos: Vector3, rumo: float, dt: float, cam_pos: Vector3) -> void:
 	var gai: Node3D = d["gaiola"]
 	gai.visible = p.visible
 	if not p.visible:
 		return
-	var mao := pos + Vector3(0.0, 0.78, 0.0) + Vector3(-sin(rumo + PI * 0.5), 0.0, -cos(rumo + PI * 0.5)) * 0.24
-	var esq: Skeleton3D = p.get("_esq")
-	var ossos: Dictionary = p.get("_ossos") if p.get("_ossos") != null else {}
-	if esq != null and int(ossos.get("mao_d", -1)) >= 0:
-		mao = esq.global_transform * esq.get_bone_global_pose(int(ossos["mao_d"])).origin
-	var balanca := sin(Time.get_ticks_msec() * 0.006 + float(d["s"])) * 0.08
-	gai.global_position = mao - Vector3(0.0, 0.43, 0.0)
-	gai.rotation = Vector3(balanca, rumo, 0.0)
+	# a base em cima da palma (o mesmo ponto para onde o braço vai)
+	var palma := p.global_transform * (GAIOLA_MAO + Vector3(0.0, 0.03, -0.02))
+	var bob := sin(Time.get_ticks_msec() * 0.009 + float(d["s"])) * 0.01
+	gai.global_position = palma + Vector3(0.0, bob, 0.0)
+	gai.rotation = Vector3(0.0, rumo, 0.0)
 	gai.call("passo", dt, cam_pos)
 
 

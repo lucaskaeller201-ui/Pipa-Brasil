@@ -33,6 +33,35 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-157 — Menos pico de memória na montagem, gaiola de verdade, bots com mais ação, FOV, configurações salvas, FPS (2026-12-01)
+
+- Safari ainda recarregando: na web a memória do processador só cresce (o
+  pico fica reservado). Montar o bairro chegava a 212 MB (bairro) e 274 MB
+  (morro) de pico para usar 45–50 MB no fim. Causas: os detalhes das casas
+  (fachadas, janelas, caixilhos) acumulados em SurfaceTool (~200 bytes por
+  vértice, com listas extras) e o SurfaceTool.append_from de juntar as peças
+  (D-152), mais o terreno da encosta. Agora: `MalhaLeve`
+  (game/world/malha_leve.gd, listas simples, 48 bytes por vértice) e
+  `Bairro.Juntador` (junta em listas). Pico: bairro 94 MB, morro 112 MB.
+  Céus HDR limitados a 1536 px.
+- FPS no celular: resolução do 3D um pouco menor (ULTRA 0,75 → 0,65; ALTO 0,6
+  → 0,55; continua o ajuste automático) e a sua linha com 7 passadas extras no
+  celular (10 no computador).
+- Gaiola: carregada como na foto do Lucas — braço direito à frente, mão por
+  baixo da base, na altura do peito, ao lado do rosto, sem balançar como bolsa
+  (`Pessoa.mao_alvo_local`); gaiola 1,3× maior.
+- Bots com mais ação: humor de ataque mais frequente (ex.: comum 50 → 65%,
+  defesa 20 → 10%), decidem a cada 7–15 s (eram 10–22), na defesa se afastam
+  menos, partem para cima a partir de 20 m (eram 14), o fujão às vezes encara
+  o relô. Mesmos comandos do jogador.
+- FOV: pipa na mão 1ª pessoa 76° → 84°, 3ª pessoa 72° → 78°, voando 3ª pessoa
+  58° → 66°; voando 1ª pessoa a pipa ocupa ~8,5% da altura (era 10%), entre
+  15° e 63°.
+- Configurações: os ajustes da engrenagem (giro, puxada, tenteio, toque)
+  agora ficam salvos nas preferências e o painel se chama "Configurações"; o
+  botão do Laboratório de voo saiu (o laboratório continua só para testes).
+  Teste: `test_configuracoes_ficam_salvas`.
+
 ### D-156 — Mais linha por gesto, sua linha mais esticada, animações mais ágeis (2026-12-01)
 
 - Mandar linha: novo `PilotInput.linha_por_gesto` (regulagem do jogador, não

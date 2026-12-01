@@ -249,7 +249,8 @@ func update(dt: float) -> void:
 				f.input.kick_base_shift = 0.0
 				f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, t)
 			# Fujão: com a linha laçada (dá para ver), descarrega para escapar.
-			if p["profile"] == "fujao" and _lacado(f):
+			# D-157: mas nem sempre foge (às vezes encara o relô)
+			if p["profile"] == "fujao" and _lacado(f) and int(p.get("encara", 0)) == 0:
 				f.input.haul_speed = -2.0
 	_mao_na_linha()   # D-133: a ponta da linha da avoada que você segura
 	world.step(dt)
@@ -496,11 +497,11 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	var perfil := String(p["profile"])
 	# parado demais? (quase não saiu do lugar em 8 s) -> muda tudo
 	p["parado_t"] = float(p.get("parado_t", 0.0)) + dt
-	if float(p["parado_t"]) > 8.0:
+	if float(p["parado_t"]) > 6.0:
 		var ant: Vector3 = p.get("parado_pos", f.kite.position)
 		p["parado_pos"] = f.kite.position
 		p["parado_t"] = 0.0
-		if ant.distance_to(f.kite.position) < 3.0:
+		if ant.distance_to(f.kite.position) < 4.0:
 			p["humor_t"] = 0.0
 	if float(p["humor_t"]) > 0.0 and not _alvo_sumiu(p):
 		return
@@ -508,18 +509,20 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	if perfil == "alto" and p.has("humor") and f.line_length() < bot.line_target - 8.0:
 		p["humor_t"] = 2.0
 		return
-	var pesos := {"ataque": 0.5, "reposiciona": 0.3, "defesa": 0.2}
+	# D-157: mais ação (o Lucas achou os bots fugindo e parados demais):
+	# mais tempo atacando, menos se afastando
+	var pesos := {"ataque": 0.65, "reposiciona": 0.25, "defesa": 0.1}
 	match perfil:
 		"cacador":
-			pesos = {"ataque": 0.75, "reposiciona": 0.2, "defesa": 0.05}
+			pesos = {"ataque": 0.85, "reposiciona": 0.12, "defesa": 0.03}
 		"fujao":
-			pesos = {"ataque": 0.2, "reposiciona": 0.35, "defesa": 0.45}
+			pesos = {"ataque": 0.4, "reposiciona": 0.35, "defesa": 0.25}
 		"alto":
-			pesos = {"ataque": 0.3, "reposiciona": 0.5, "defesa": 0.2}
+			pesos = {"ataque": 0.45, "reposiciona": 0.4, "defesa": 0.15}
 		"tecnico":
-			pesos = {"ataque": 0.55, "reposiciona": 0.35, "defesa": 0.1}
+			pesos = {"ataque": 0.7, "reposiciona": 0.25, "defesa": 0.05}
 		"doido":
-			pesos = {"ataque": 0.45, "reposiciona": 0.45, "defesa": 0.1}
+			pesos = {"ataque": 0.6, "reposiciona": 0.35, "defesa": 0.05}
 	var r := _rng.randf()
 	var humor := "ataque"
 	for k in pesos:
@@ -528,11 +531,12 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			humor = k
 			break
 	p["humor"] = humor
-	p["humor_t"] = _rng.randf_range(5.0, 9.0) if perfil == "doido" else _rng.randf_range(10.0, 22.0)
+	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.5 else 0   # D-157: o fujão às vezes encara
+	p["humor_t"] = _rng.randf_range(4.0, 8.0) if perfil == "doido" else _rng.randf_range(7.0, 15.0)   # D-157: decide mais vezes
 	p["mira_livre"] = _rng.randf_range(-25.0, 25.0) if perfil == "alto" else _rng.randf_range(-45.0, 45.0)
 	var faixa := Vector2(65.0, 88.0) if perfil == "alto" else Vector2(25.0, 60.0)
 	if humor == "defesa":
-		faixa = Vector2(faixa.y, faixa.y + 15.0)
+		faixa = Vector2(faixa.y, faixa.y + 8.0)   # D-157: se afasta menos
 	bot.line_target = _rng.randf_range(faixa.x, faixa.y)
 	# alvo: o caçador prefere você; os outros, a pipa mais perto (ou ao acaso)
 	var alvo := -1
@@ -589,7 +593,7 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 			if perfil == "tecnico":
 				v = 3.0 if _rng.randf() < 0.6 else -3.0   # puxadas secas
 			elif perfil == "fujao":
-				v = -3.5   # descarrega para escapar
+				v = -3.5 if _rng.randf() < 0.5 else -3.0   # D-157: descarrega (para escapar ou para brigar)
 			p["rajada"] = _rng.randf_range(0.8, 2.2)
 			p["rajada_v"] = v
 		return
@@ -600,7 +604,7 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	if o == null or o.cut:
 		return
 	var d := o.kite.position.distance_to(f.kite.position)
-	if d < 14.0 and _rng.randf() < dt / 1.5:
+	if d < 20.0 and _rng.randf() < dt / 1.0:   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
 		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
 		p["rajada"] = _rng.randf_range(1.0, 2.6)
 		p["rajada_v"] = 2.5 if perfil == "tecnico" and _rng.randf() < 0.5 else -2.5

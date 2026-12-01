@@ -245,7 +245,7 @@ func _ready() -> void:
 	modo.rabiola_bots = 12    # D-083: rabiola dos bots com metade dos pontos (são vistos de longe)
 	modo.segmento_bots = 2.5  # D-143: linha dos bots com metade dos pontos (física de cada rival pela metade)
 	modo.passadas_bots = 1   # D-143: rivais com 1 passada extra (a sua continua com 4)
-	modo.passadas_extras = 10  # D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
+	modo.passadas_extras = 10 if not no_celular else 7  # D-157: no celular um pouco menos (FPS); D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
 	for p in modo.players:
 		if p["flyer"] != null:
 			(p["flyer"] as Flyer).extra_sweeps = modo.passadas_extras if int(p["flyer"].tag) == 0 else 4
@@ -738,14 +738,14 @@ func _aplicar_graficos() -> void:
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-				vp.scaling_3d_scale = 0.75
+				vp.scaling_3d_scale = 0.65   # D-157: mais FPS (era 0,75)
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X
 				RenderingServer.directional_shadow_atlas_set_size(2048, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 			"alto":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-				vp.scaling_3d_scale = 0.6
+				vp.scaling_3d_scale = 0.55   # D-157: era 0,6
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X
 				RenderingServer.directional_shadow_atlas_set_size(2048, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
@@ -814,13 +814,44 @@ func _carregar_preferencias() -> void:
 		var ll: Variant = (dados as Dictionary).get("linha", null)
 		if (ll is float or ll is int) and int(ll) >= 0 and int(ll) < Estilos.LINHAS.size():
 			modo.you_line = int(ll)
+		# D-157: as configurações (giro, puxada, tenteio, toque) ficam salvas
+		var aj: Variant = (dados as Dictionary).get("ajustes", null)
+		if aj is Dictionary:
+			for qual in AJUSTES_LIMITES:
+				var v: Variant = (aj as Dictionary).get(qual, null)
+				if v is float or v is int:
+					var lim: Vector2 = AJUSTES_LIMITES[qual]
+					_definir_ajuste(qual, clampf(float(v), lim.x, lim.y))
 
 
 func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som,
-			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
+			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2,
+			"ajustes": {"giro": velocidade_giro_mandando_linha, "puxada": forca_puxada,
+				"balanco": balanco_tenteio, "toque": graus_por_toque}}))
+
+
+## D-157: limites de cada configuração (os mesmos dos controles).
+const AJUSTES_LIMITES := {"giro": Vector2(60.0, 900.0), "puxada": Vector2(2.0, 10.0),
+	"balanco": Vector2(15.0, 90.0), "toque": Vector2(15.0, 90.0)}
+
+
+## D-157: aplica uma configuração (do controle ou do arquivo salvo).
+func _definir_ajuste(qual: String, v: float) -> void:
+	if qual == "toque":
+		graus_por_toque = v
+	elif qual == "balanco":
+		balanco_tenteio = v
+		modo.your_kick_deg = v
+		if modo.you() != null:
+			modo.you().kite.definition.spin_kick_rate_deg = v
+	elif qual == "giro":
+		velocidade_giro_mandando_linha = v
+		_aplicar_giro()
+	else:
+		forca_puxada = v
 
 
 ## Avança o jogo (também usado pelos testes).
@@ -2236,7 +2267,7 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 			_camera.global_transform = olhos_q
 		else:
 			_camera.global_transform = _camera.global_transform.interpolate_with(olhos_q, 0.3)
-		_camera.fov = lerpf(_camera.fov, 76.0, 0.2)   # D-121: mais amplo (era 66)
+		_camera.fov = lerpf(_camera.fov, 84.0, 0.2)   # D-121: mais amplo (era 66); D-157: mais (era 76)
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
 		return
@@ -2258,7 +2289,7 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 			_camera.global_transform = quer
 		else:
 			_camera.global_transform = _camera.global_transform.interpolate_with(quer, 0.35)
-		_camera.fov = lerpf(_camera.fov, 72.0, 0.2)   # D-121: mais amplo (era 62)
+		_camera.fov = lerpf(_camera.fov, 78.0, 0.2)   # D-121: mais amplo (era 62); D-157: mais (era 72)
 		return
 	var olho := base + Pilot.SHOULDER + Vector3(0.0, 0.2, 0.15)
 	if not _primeira_pessoa:
@@ -2280,9 +2311,10 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 	# visão aberta para ver as lajes e as outras pipas.
 	var envergadura := 0.6
 	# D-074: como no Pipa Combate, a pipa aparece maior e no meio da tela
-	var fov := clampf(rad_to_deg(envergadura / maxf(dist, 1.0)) / 0.1, 12.0, 55.0)
+	# D-157: um pouco mais de visão dos lados e de cima (a pipa ~8,5% da altura; antes 10%)
+	var fov := clampf(rad_to_deg(envergadura / maxf(dist, 1.0)) / 0.085, 15.0, 63.0)
 	if not _primeira_pessoa:
-		fov = 58.0   # D-121: era 50
+		fov = 66.0   # D-121: era 50; D-157: era 58
 	var guinada := atan2(-alvo.x, -alvo.z)
 	var elevacao := rad_to_deg(atan2(alvo.y, Vector2(alvo.x, alvo.z).length()))
 	# A pipa fica um pouco acima do meio (acima dos textos de baixo). A câmera
@@ -3180,6 +3212,12 @@ func _criar_interface() -> void:
 	raiz.add_child(_painel_ajustes)
 	var caixa := VBoxContainer.new()
 	_painel_ajustes.add_child(caixa)
+	# D-157: as configurações do jogo (ficam salvas)
+	var titulo_aj := Label.new()
+	titulo_aj.text = "Configurações"
+	titulo_aj.add_theme_font_size_override("font_size", 26)
+	titulo_aj.add_theme_color_override("font_color", Visual.AMARELO)
+	caixa.add_child(titulo_aj)
 	_ajuste(caixa, "Giro máximo mandando linha (°/s)", 60.0, 900.0, 20.0, velocidade_giro_mandando_linha, "giro")
 	_ajuste(caixa, "Força da puxada (m/s)", 2.0, 10.0, 0.5, forca_puxada, "puxada")
 	_ajuste(caixa, "Balanço do tenteio, para cada lado (°)", 15.0, 90.0, 5.0, balanco_tenteio, "balanco")
@@ -3326,18 +3364,8 @@ func _aplicar_giro() -> void:
 
 func _ao_ajustar(v: float, qual: String, rotulo: Label, nome: String) -> void:
 	rotulo.text = "%s: %s" % [nome, str(v)]
-	if qual == "toque":
-		graus_por_toque = v
-	elif qual == "balanco":
-		balanco_tenteio = v
-		modo.your_kick_deg = v
-		if modo.you() != null:
-			modo.you().kite.definition.spin_kick_rate_deg = v
-	elif qual == "giro":
-		velocidade_giro_mandando_linha = v
-		_aplicar_giro()
-	else:
-		forca_puxada = v
+	_definir_ajuste(qual, v)
+	_salvar_preferencias()   # D-157: fica salvo (antes voltava ao padrão)
 
 
 func _ajuste(caixa: VBoxContainer, nome: String, minimo: float, maximo: float, passo: float, valor: float, qual: String) -> void:
@@ -3572,10 +3600,6 @@ func _criar_pausa(raiz: Control) -> void:
 	caixa.add_child(t)
 	var cont := _botao_capsula(caixa, "Continuar", Visual.VERDE)
 	cont.pressed.connect(_pausar)
-	var lab := _botao_capsula(caixa, "Laboratório de voo", Visual.AZUL_CLARO)
-	lab.pressed.connect(func() -> void:
-		get_tree().paused = false
-		_ao_abrir_laboratorio())
 	# D-114: créditos dos modelos (CC BY pede o nome dos autores)
 	var cred := Label.new()
 	cred.text = "Créditos — personagens: Microsoft Rocketbox (MIT) · árvores e texturas: Poly Haven (CC0) · coqueiros: Yughues (CC0) · casas: iagoDev e alexferrart3D · mãos: nikita887H · coqueiros: hamzaunity3d e 00amza (CC BY, Sketchfab) · fontes: Baloo 2 e Luckiest Guy"
@@ -4411,9 +4435,6 @@ func _criar_lobby(raiz: Control) -> void:
 		_primeira_pessoa = not _primeira_pessoa
 		_avisar("Câmera: " + ("pelos olhos (mãos)" if _primeira_pessoa else "atrás do boneco")))
 	canto.add_child(cam)
-	var lab: Button = BotaoRedondo.new("lab")
-	lab.pressed.connect(_ir_laboratorio)
-	canto.add_child(lab)
 	_atualizar_lobby()
 	_lobby.visible = _no_lobby
 

@@ -1,6 +1,17 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.50.0: mais linha por gesto, linha mais esticada, animações ágeis — D-156).
+Atualizado em 2026-12-01 (versão 0.51.0: memória, gaiola, bots, FOV, configurações, FPS — D-157).
+
+## Pedido do Lucas de 01/12, fim da tarde (0.51.0, D-157)
+
+| Item | Situação |
+| --- | --- |
+| Safari ainda recarregando | Pico de memória na montagem caiu pela metade (D-157), aguardando teste |
+| Pose da gaiola igual à foto | Feito (D-157) |
+| Bots fugindo e parados | Mais ataque (D-157) |
+| FOV maior | Feito (D-157) |
+| Configurações do lab voltando ao padrão | Salvas, viraram "Configurações" (D-157), com teste |
+| FPS | Resolução 3D menor no celular (D-157), aguardando teste |
 
 ## Pedido do Lucas de 01/12, tarde (0.50.0, D-156)
 

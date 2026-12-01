@@ -17,6 +17,9 @@ var _ossos := {}          # nome curto -> índice do osso
 var _repouso := {}        # índice -> Quaternion de repouso (local)
 var _t := 0.0
 var _inclinar := 0.0
+## D-157: mão direita num ponto fixo do corpo (x à direita, y para cima, −z à
+## frente), ex.: segurando a gaiola por baixo, à frente do peito.
+var mao_alvo_local := Vector3.INF
 var _braco_len := -1.0   ## D-154: comprimento do braço da linha (do ombro à mão)
 var _mao_s := Vector3.INF   ## D-154: a mão da física alisada (ela anda aos passos da física)
 var _abraco := 0.0
@@ -401,6 +404,11 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		var parado := mao
 		mao = global_transform * Vector3(0.22, lerpf(0.92, 1.05, corr), bal * -1.0)
 		mao = parado.lerp(mao, _anda)
+	if mao_alvo_local != Vector3.INF:
+		# D-157: braço à frente segurando a gaiola por baixo (sobe e desce um
+		# pouquinho com o passo)
+		var bob := sin(_fase * 2.0) * 0.012 * _anda
+		mao = global_transform * (mao_alvo_local + Vector3(0.0, bob, 0.0))
 	# D-145: conversando: quem fala gesticula (mãos na frente do peito, abrindo,
 	# apontando, mexendo no ritmo da fala); quem ouve fica com as mãos baixas e
 	# às vezes cruza na frente

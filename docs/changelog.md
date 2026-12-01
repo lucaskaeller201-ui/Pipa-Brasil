@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.51.0 — 2026-12-01
+
+- Menos memória ao montar o mapa (o pico caiu pela metade): o Safari do iPhone deve recarregar bem menos.
+- Mais FPS no celular.
+- Gaiola carregada como de verdade: braço à frente, gaiola na mão na altura do peito.
+- Bots com mais ação: atacam mais e fogem menos.
+- Visão mais aberta (mais dos lados e de cima).
+- Configurações (giro, puxada, tenteio, toque) ficam salvas; saiu o laboratório de voo.
+
 ## 0.50.0 — 2026-12-01
 
 - Mandando linha sai um pouco mais de linha (pega distância mais rápido); o giro continua igual.

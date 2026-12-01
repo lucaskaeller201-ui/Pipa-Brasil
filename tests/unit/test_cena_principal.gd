@@ -510,6 +510,42 @@ func test_zoom_dos_olhos() -> void:
 	raiz.queue_free()
 
 
+## D-157: as configurações (giro, puxada, tenteio, toque) ficam salvas: mudou,
+## fechou e abriu de novo, continuam como deixou (antes voltavam ao padrão).
+## E o botão do laboratório de voo saiu (tudo fica em Configurações).
+func test_configuracoes_ficam_salvas() -> void:
+	var arq := "user://preferencias.json"
+	var antes := FileAccess.get_file_as_string(arq) if FileAccess.file_exists(arq) else ""
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	var rotulo := Label.new()
+	raiz.call("_ao_ajustar", 520.0, "giro", rotulo, "Giro")
+	raiz.call("_ao_ajustar", 8.5, "puxada", rotulo, "Puxada")
+	raiz.call("_ao_ajustar", 55.0, "balanco", rotulo, "Balanço")
+	raiz.call("_ao_ajustar", 70.0, "toque", rotulo, "Toque")
+	raiz.free()
+	var raiz2 := cena.instantiate()
+	tree.root.add_child(raiz2)
+	assert_eq(float(raiz2.get("velocidade_giro_mandando_linha")), 520.0, "giro salvo")
+	assert_eq(float(raiz2.get("forca_puxada")), 8.5, "puxada salva")
+	assert_eq(float(raiz2.get("balanco_tenteio")), 55.0, "tenteio salvo")
+	assert_eq(float(raiz2.get("graus_por_toque")), 70.0, "toque salvo")
+	assert_eq(float((raiz2.get("modo") as FreeMode).your_spin_rate), 520.0, "e aplicado na pipa")
+	var tem_lab := false
+	for b in raiz2.find_children("*", "Button", true, false):
+		if b.get("icone_nome") == "lab" or String(b.get("text")).contains("Laboratório"):
+			tem_lab = true
+	assert_false(tem_lab, "sem botão do laboratório de voo")
+	raiz2.free()
+	if antes != "":
+		var f := FileAccess.open(arq, FileAccess.WRITE)
+		f.store_string(antes)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(arq))
+
+
 ## D-130: equipamento guardado: arquivo antigo (sem pipa/linha) não quebra;
 ## o novo guarda a pipa e a linha; índice inválido é ignorado.
 func test_equipamento_salvo_e_migracao() -> void:

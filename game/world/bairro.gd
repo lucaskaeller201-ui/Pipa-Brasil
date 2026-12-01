@@ -7,6 +7,7 @@ extends RefCounted
 
 const Texturas := preload("res://game/world/texturas.gd")
 const Modelos := preload("res://game/world/modelos.gd")
+const MalhaLeve := preload("res://game/world/malha_leve.gd")
 const ALTURA_LAJE := 6.0
 ## Lajes de onde se solta pipa (a primeira é a sua). O vento sopra para -Z.
 const LAJES_PLANO := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(-16.0, 0.0, -2.0),
@@ -116,12 +117,11 @@ static func _mata_cartoes(pai: Node3D, bases: Array, rng: RandomNumberGenerator,
 static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> void:
 	obstaculos = Obstacles.new()
 	_mats.clear()
-	_det = SurfaceTool.new()
-	_det.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_vid = SurfaceTool.new()
-	_vid.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_met = SurfaceTool.new()
-	_met.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# D-157: acumuladores leves (o SurfaceTool fazia a memória subir ~190 MB
+	# durante a montagem e o iPhone recarregava a página)
+	_det = MalhaLeve.new()
+	_vid = MalhaLeve.new()
+	_met = MalhaLeve.new()
 	_janelas_luz.clear()
 	_mat_folha.clear()
 	_mat_telha = null
@@ -991,7 +991,7 @@ static func _contorno_roupa(tipo: int) -> PackedVector2Array:
 	return PackedVector2Array([Vector2(-0.5, 0.0), Vector2(0.5, 0.0), Vector2(0.5, -1.0), Vector2(-0.5, -1.0)])
 
 
-static func _peca_roupa(st: SurfaceTool, topo: Vector3, w: float, h: float, tipo: int, cor: Color, passo: float) -> void:
+static func _peca_roupa(st, topo: Vector3, w: float, h: float, tipo: int, cor: Color, passo: float) -> void:
 	var cont := _contorno_roupa(tipo)
 	var largura := w
 	var altura := h
@@ -1036,7 +1036,7 @@ static func _peca_roupa(st: SurfaceTool, topo: Vector3, w: float, h: float, tipo
 		_st_caixa_cor(st, topo + Vector3(sx * largura, -0.015, 0.0), Vector3(0.02, 0.05, 0.025), Color(0.95, 0.75, 0.2))
 
 
-static func _st_caixa_cor(st: SurfaceTool, c: Vector3, t: Vector3, cor: Color) -> void:
+static func _st_caixa_cor(st, c: Vector3, t: Vector3, cor: Color) -> void:
 	var h := t * 0.5
 	for f in [[Vector3.BACK, [Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]],
 			[Vector3.FORWARD, [Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z)]]]:
@@ -1760,8 +1760,7 @@ static func altura_morro(x: float, z: float) -> float:
 
 static func _vista_do_morro(pai: Node3D) -> void:
 	# terreno em volta (sem o platô, que é o chão do jogo)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st = MalhaLeve.new()   # D-157: leve (o SurfaceTool pesava ~30 MB a mais na montagem)
 	var passo := 18.0
 	var x0 := -1000.0
 	var z0 := -1100.0
@@ -2400,9 +2399,9 @@ static func _morros_verdes(pai: Node3D) -> void:
 # nas casas de tijolo. Tudo vai para DUAS malhas só (detalhes e vidros), para
 # o celular desenhar rápido.
 
-static var _det: SurfaceTool
-static var _vid: SurfaceTool
-static var _met: SurfaceTool   ## D-149: caixilhos e grades de metal (brilham de leve)
+static var _det: RefCounted   ## MalhaLeve (D-157)
+static var _vid: RefCounted
+static var _met: RefCounted   ## D-149: caixilhos e grades de metal (brilham de leve)
 static var _janelas_luz: Array = []   ## D-150: [centro, normal, eixo, largura, altura, variação] de cada janela
 
 const COR_CAIXILHO := [Color(0.88, 0.88, 0.86), Color(0.72, 0.74, 0.76), Color(0.4, 0.26, 0.16), Color(0.15, 0.15, 0.16)]
@@ -2410,7 +2409,7 @@ const COR_CONCRETO := Color(0.6, 0.59, 0.56)
 const COR_GRADE := Color(0.12, 0.12, 0.13)
 
 
-static func _st_caixa(st: SurfaceTool, c: Vector3, t: Vector3, cor: Color) -> void:
+static func _st_caixa(st, c: Vector3, t: Vector3, cor: Color) -> void:
 	if st == null:
 		return
 	var h := t * 0.5
@@ -2430,7 +2429,7 @@ static func _st_caixa(st: SurfaceTool, c: Vector3, t: Vector3, cor: Color) -> vo
 
 
 ## D-122: tubo redondo (corrimão de ferro) de a até b, com tampas.
-static func _st_tubo(st: SurfaceTool, a: Vector3, b: Vector3, raio: float, cor: Color, lados := 8) -> void:
+static func _st_tubo(st, a: Vector3, b: Vector3, raio: float, cor: Color, lados := 8) -> void:
 	if st == null or a.distance_to(b) < 1e-4:
 		return
 	var eixo := (b - a).normalized()
@@ -2467,7 +2466,7 @@ static func _st_tubo(st: SurfaceTool, a: Vector3, b: Vector3, raio: float, cor: 
 ## D-122: corrimão de verdade numa escada: pilares redondos, barra de mão
 ## contínua (tubo) acompanhando a inclinação, barra do meio e curva no alto
 ## até o patamar. pe/topo = pontos da quina dos degraus (no lado de fora).
-static func _corrimao(st: SurfaceTool, pe: Vector3, topo: Vector3, fim_patamar: Vector3, pilares: int) -> void:
+static func _corrimao(st, pe: Vector3, topo: Vector3, fim_patamar: Vector3, pilares: int) -> void:
 	var ferro := Color(0.16, 0.16, 0.18)
 	var alto := Vector3(0.0, 0.95, 0.0)
 	var meio := Vector3(0.0, 0.48, 0.0)
@@ -2486,7 +2485,7 @@ static func _corrimao(st: SurfaceTool, pe: Vector3, topo: Vector3, fim_patamar: 
 
 ## Caixa presa numa parede: u = ao longo da parede, y = altura, d = para fora.
 ## tu, ty, td = tamanho nessas direções.
-static func _na_parede(st: SurfaceTool, parede: Dictionary, u: float, y: float, d: float, tu: float, ty: float, td: float, cor: Color) -> void:
+static func _na_parede(st, parede: Dictionary, u: float, y: float, d: float, tu: float, ty: float, td: float, cor: Color) -> void:
 	var n: Vector3 = parede["n"]
 	var eixo: Vector3 = parede["u"]
 	var c: Vector3 = (parede["c"] as Vector3) + eixo * u + Vector3(0.0, y, 0.0) + n * d
@@ -2870,7 +2869,7 @@ static func _acender_janelas(raiz: Node3D) -> void:
 
 
 ## Prisma de 6 lados de a até b (poste, braço, luminária).
-static func _prisma(st: SurfaceTool, a: Vector3, b: Vector3, r: float) -> void:
+static func _prisma(st, a: Vector3, b: Vector3, r: float) -> void:
 	var eixo := (b - a).normalized()
 	var ref := Vector3.UP if absf(eixo.y) < 0.9 else Vector3.RIGHT
 	var u := eixo.cross(ref).normalized() * r
@@ -2895,7 +2894,9 @@ static var juntadas := 0
 
 static func _juntar_malhas(raiz: Node3D) -> void:
 	juntadas = 0
-	var grupos := {}   ## [material, sombra] -> {"st": SurfaceTool, "n": nós}
+	# D-157: junta direto em listas (o SurfaceTool.append_from fazia a memória
+	# subir ~100 MB durante a montagem; no iPhone o pico derrubava a página)
+	var grupos := {}   ## [material, sombra] -> Juntador
 	var tirar: Array = []
 	for filho in raiz.get_children():
 		if not (filho is MeshInstance3D):
@@ -2917,13 +2918,11 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 			continue
 		var chave := [mat, mi.cast_shadow]
 		if not grupos.has(chave):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			grupos[chave] = {"st": st, "n": 0}
-		var g: Dictionary = grupos[chave]
-		(g["st"] as SurfaceTool).append_from(m, 0, mi.transform)
-		g["n"] = int(g["n"]) + 1
-		tirar.append(mi)
+			grupos[chave] = Juntador.new()
+		var g: Juntador = grupos[chave]
+		g.juntar(m.surface_get_arrays(0), mi.transform)
+		g.n += 1
+		tirar.append([mi, chave])
 	# as partes dos modelos importados leves (as casas de verdade: dezenas de
 	# pedacinhos cada) também se juntam; os pesados (luminária, engradado,
 	# cadeira...) ficam como estão (o Godot diminui o detalhe de longe)
@@ -2939,9 +2938,17 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 		if m == null or mi.get_script() != null or not mi.visible or mi.visibility_range_end > 0.0:
 			continue
 		var tri := 0
+		var ok := true
 		for sf in m.get_surface_count():
 			tri += m.surface_get_array_index_len(sf) / 3 if m.surface_get_array_index_len(sf) > 0 else m.surface_get_array_len(sf) / 3
-		if tri > 1500:
+			if m.surface_get_primitive_type(sf) != Mesh.PRIMITIVE_TRIANGLES:
+				ok = false
+			var mat0: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
+			if mat0 == null:
+				mat0 = m.surface_get_material(sf)
+			if mat0 == null or not _material_juntavel(mat0):
+				ok = false
+		if tri > 1500 or not ok:
 			continue
 		var t := Transform3D.IDENTITY
 		var q: Node = mi
@@ -2949,57 +2956,99 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 			if q is Node3D:
 				t = (q as Node3D).transform * t
 			q = q.get_parent()
-		var ok := true
-		for sf in m.get_surface_count():
-			if m.surface_get_primitive_type(sf) != Mesh.PRIMITIVE_TRIANGLES:
-				ok = false
-		if not ok:
-			continue
-		for sf in m.get_surface_count():
-			var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
-			if mat == null:
-				mat = m.surface_get_material(sf)
-			if mat == null or not _material_juntavel(mat):
-				ok = false
-		if not ok:
-			continue
 		for sf in m.get_surface_count():
 			var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
 			if mat == null:
 				mat = m.surface_get_material(sf)
 			var chave := [mat, mi.cast_shadow]
 			if not grupos.has(chave):
-				var st := SurfaceTool.new()
-				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				grupos[chave] = {"st": st, "n": 0}
-			var g: Dictionary = grupos[chave]
-			(g["st"] as SurfaceTool).append_from(m, sf, t)
-			g["n"] = int(g["n"]) + 2   # parte de modelo: sempre junta
+				grupos[chave] = Juntador.new()
+			var g: Juntador = grupos[chave]
+			g.juntar(m.surface_get_arrays(sf), t)
+			g.n += 2   # parte de modelo: sempre junta
 		tirar_partes.append(mi)
 	for chave in grupos:
-		var g: Dictionary = grupos[chave]
-		if int(g["n"]) < 2:
+		var g: Juntador = grupos[chave]
+		if g.n < 2:
 			continue
 		var junta := MeshInstance3D.new()
 		junta.name = "Juntas%d" % juntadas
-		junta.mesh = (g["st"] as SurfaceTool).commit()
+		junta.mesh = g.malha()
 		junta.material_override = chave[0]
 		junta.cast_shadow = chave[1]
 		raiz.add_child(junta)
 		juntadas += 1
-	for mi in tirar:
-		var mat: Material = (mi as MeshInstance3D).material_override
-		if mat == null:
-			mat = (mi as MeshInstance3D).get_surface_override_material(0)
-		if mat == null:
-			mat = (mi as MeshInstance3D).mesh.surface_get_material(0)
-		if int(grupos[[mat, (mi as MeshInstance3D).cast_shadow]]["n"]) < 2:
+	for par in tirar:
+		if (grupos[par[1]] as Juntador).n < 2:
 			continue
+		var mi: Node = par[0]
 		raiz.remove_child(mi)
 		mi.free()
 	for mi in tirar_partes:
 		(mi as Node).get_parent().remove_child(mi)
 		(mi as Node).free()
+
+
+## D-157: junta superfícies (já na posição do mundo) em listas simples.
+class Juntador:
+	var n := 0
+	var v := PackedVector3Array()
+	var nor := PackedVector3Array()
+	var tan := PackedFloat32Array()
+	var uv := PackedVector2Array()
+	var cor := PackedColorArray()
+	var idx := PackedInt32Array()
+	var tem_cor := false
+
+	func juntar(arr: Array, t: Transform3D) -> void:
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var base := v.size()
+		var nb := t.basis.inverse().transposed()
+		var ns = arr[Mesh.ARRAY_NORMAL]
+		var ts = arr[Mesh.ARRAY_TANGENT]
+		var us = arr[Mesh.ARRAY_TEX_UV]
+		var cs = arr[Mesh.ARRAY_COLOR]
+		var tem_n: bool = ns != null and (ns as PackedVector3Array).size() == vs.size()
+		var tem_t: bool = ts != null and (ts as PackedFloat32Array).size() == vs.size() * 4
+		var tem_u: bool = us != null and (us as PackedVector2Array).size() == vs.size()
+		var tem_c: bool = cs != null and (cs as PackedColorArray).size() == vs.size()
+		if tem_c and not tem_cor:
+			tem_cor = true
+			for k in v.size():
+				cor.append(Color.WHITE)
+		for k in vs.size():
+			v.append(t * vs[k])
+			nor.append((nb * (ns as PackedVector3Array)[k]).normalized() if tem_n else Vector3.UP)
+			if tem_t:
+				var tt: PackedFloat32Array = ts
+				var tv := (t.basis * Vector3(tt[k * 4], tt[k * 4 + 1], tt[k * 4 + 2])).normalized()
+				tan.append_array([tv.x, tv.y, tv.z, tt[k * 4 + 3]])
+			else:
+				tan.append_array([1.0, 0.0, 0.0, 1.0])
+			uv.append((us as PackedVector2Array)[k] if tem_u else Vector2.ZERO)
+			if tem_cor:
+				cor.append((cs as PackedColorArray)[k] if tem_c else Color.WHITE)
+		var ii = arr[Mesh.ARRAY_INDEX]
+		if ii != null and (ii as PackedInt32Array).size() > 0:
+			for x in (ii as PackedInt32Array):
+				idx.append(base + x)
+		else:
+			for k in vs.size():
+				idx.append(base + k)
+
+	func malha() -> ArrayMesh:
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = nor
+		arr[Mesh.ARRAY_TANGENT] = tan
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		if tem_cor:
+			arr[Mesh.ARRAY_COLOR] = cor
+		arr[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		return m
 
 
 static func _material_juntavel(mat: Material) -> bool:
