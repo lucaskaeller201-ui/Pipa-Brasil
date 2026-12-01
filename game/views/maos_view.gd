@@ -38,6 +38,10 @@ var pronto := false
 var _fase_passo := 0.0
 var _sem_linha := false  ## D-137: mãos soltas (sem linha)
 var _no_linha := false   ## D-140: dando o nó: a sua linha vai da mão direita para a lata no chão
+## D-149: jeito da mão da linha: +1 fechada (puxando/desbicando: punho fechado,
+## a linha passando por cima do indicador), -1 aberta (mandando: dedos
+## esticados, a linha correndo solta), 0 normal. Os braços (BracosView) leem.
+var jeito := {"d": 0.0, "e": 0.0}
 
 
 ## tom: 0 = pele clara, 1 = escura (mistura das duas fotos de pele).
@@ -394,6 +398,12 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 			pe = {"pinch_large": vai, "hold": 1.0 - vai}
 			folga_linha = 0.03 + 0.03 * forca
 		var desde: float = estado.get("desbico", 99.0)
+		jeito["d"] = 0.0
+		jeito["e"] = 0.0
+		if haul < -0.2 and not bool(estado.get("puxao", false)):
+			jeito["d"] = -clampf(0.5 + forca, 0.0, 1.0)
+		elif bool(estado.get("puxao", false)) or desde < 0.6:
+			jeito["d"] = 1.0
 		if desde < 0.24:
 			# DESBICANDO / TENTEANDO: estalo rápido do pulso para o lado do toque
 			var k := desde / 0.24
@@ -404,6 +414,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		poses["d"] = pd
 		poses["e"] = pe
 	else:
+		jeito["d"] = 0.0
+		jeito["e"] = 0.0
 		var pipa: Vector3 = estado.get("pipa", Vector3(0.0, -0.35, -0.5))
 		var fase: float = estado.get("fase", 0.0)
 		match modo:
@@ -583,6 +595,11 @@ func ponto_mao(lado := "d") -> Vector3:
 ## Por onde a linha da pipa sai das mãos. Na braçada, da mão que está mais à
 ## frente, passando de uma para a outra aos poucos quando elas se cruzam (antes
 ## pulava de mão: a linha parecia dar trancos).
+## D-149: o meio da palma (por onde a linha passa com a mão fechada).
+func ponto_palma(lado := "d") -> Vector3:
+	return ponto_mao(lado)
+
+
 func ponto_saida() -> Vector3:
 	if _mao_frente == "e" and not _bracada:
 		return ponto_mao("e")
@@ -617,6 +634,12 @@ func _desenhar_linha() -> void:
 		d = ponto_mao("e")
 		e = ponto_mao("d")
 	var pts: Array[Vector3] = []
+	# D-149: mão fechada (puxando/desbicando): a linha sai por cima do
+	# indicador mas passa por dentro da palma antes de ir para a outra mão
+	var fechada := clampf(float(jeito.get("d", 0.0)), 0.0, 1.0)
+	if fechada > 0.3 and not _bracada and not _no_linha and _mao_frente == "d":
+		pts.append(d)
+		d = ponto_palma("d")
 	# da mão da frente até a de trás, com barriga
 	for i in 9:
 		var s := i / 8.0

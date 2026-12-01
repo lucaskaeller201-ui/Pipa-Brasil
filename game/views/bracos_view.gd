@@ -18,6 +18,7 @@ const DOBRA := {"grip": 1.3, "grip_3": 1.15, "pinch_tight": 1.0, "hold": 0.85, "
 var _corpo: Node3D
 var _eb: Skeleton3D           ## esqueleto do personagem
 var _ob := {}                 ## nome curto -> osso
+var _jeito_s := {}            ## D-149: jeito da mão suavizado ("r"/"l")
 var _rep := {}                ## osso -> rotação de repouso
 var _dedos_b := {}            ## "r"/"l" -> [cadeias, eixo, sinal]
 var _quadro_mao := {}         ## "r"/"l" -> [frente local, palma local]
@@ -331,12 +332,40 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				dobra += w * float(DOBRA.get(p, 0.5))
 			dobra = dobra / soma if soma > 0.001 else 0.5
 			var d: Array = _dedos_b[l]
+			# D-149: puxando/desbicando a mão fecha (o indicador fica um pouco
+			# menos dobrado: a linha passa por cima dele); mandando, abre
+			var jt: float = jeito.get(lado_x, 0.0)
+			var js: float = _jeito_s.get(l, 0.0)
+			js = lerpf(js, jt, 1.0 - exp(-14.0 * delta))
+			_jeito_s[l] = js
 			for i in (d[0] as Array).size():
 				var ang := dobra * (0.4 if i == 0 else 1.0)
+				if js > 0.0:
+					var fechado: float = [0.55, 0.85, 1.4, 1.45, 1.45][mini(i, 4)]
+					ang = lerpf(ang, fechado, js)
+				elif js < 0.0:
+					var aberto: float = [0.05, 0.12, 0.14, 0.16, 0.18][mini(i, 4)]
+					ang = lerpf(ang, aberto, -js)
 				for b in d[0][i]:
 					_eb.set_bone_pose_rotation(b, _rep[b] * Quaternion(d[1], float(d[2]) * ang))
 	_seguir_pulso()
 	_desenhar_linha()
+
+
+## D-149: o meio da palma (entre o pulso e a base do dedo do meio, um pouco
+## para dentro da mão), no referencial da câmera.
+func ponto_palma(lado := "d") -> Vector3:
+	if _eb == null:
+		return super.ponto_palma(lado)
+	var l := "r" if lado == "d" else "l"
+	var m := int(_ob["mao_" + l])
+	var med := int(_ob["med_" + l])
+	if m < 0 or med < 0 or not _quadro_mao.has(l):
+		return ponto_mao(lado)
+	var gm := _glob(m)
+	var centro := gm.origin.lerp(_glob(med).origin, 0.55)
+	var palma: Vector3 = gm.basis.orthonormalized() * (_quadro_mao[l][1] as Vector3)
+	return to_local(_eb.global_transform * (centro - palma.normalized() * 0.02))   # (o vetor "palma" do quadro aponta para as costas: D-146)
 
 
 ## Onde a linha passa na mão (entre o polegar e o indicador), no referencial da câmera.
@@ -350,4 +379,5 @@ func ponto_mao(lado := "d") -> Vector3:
 		return super.ponto_mao(lado)
 	var pa := _eb.global_transform * _glob(a).origin
 	var pb := _eb.global_transform * _glob(b).origin
-	return to_local(pa.lerp(pb, 0.5))
+	# D-149: mão fechada, a linha sai por cima do indicador
+	return to_local(pa.lerp(pb, 0.5 + 0.5 * clampf(float(_jeito_s.get(l, 0.0)), 0.0, 1.0)))

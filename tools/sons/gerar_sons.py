@@ -294,7 +294,7 @@ def pipa():
     # B. ar passando quando a pipa gira ou anda rápido (laço): sopro macio
     n = int((d + 0.8) * SR)
     sopro = lp(bp(rosa(n), 300, 3000, 2), 1800, 1) * (0.5 + 0.5 * suave(n, 0.8))
-    salvar("pipa_ar_loop", laco(sopro + 0.4 * seda_no_vento(n, 1.6), 0.8), pico=0.5)
+    salvar("pipa_ar_loop", laco(0.35 * sopro + seda_no_vento(n, 1.8), 0.8), pico=0.5)   # D-149: mais seda que sopro
     # C. linha esticada (laço): ressonância finíssima, quase só ar agudo
     n = int((d + 0.8) * SR)
     fio = bp(ruido(n), 3200, 6800, 2) * (0.55 + 0.45 * suave(n, 0.7)) + 0.3 * bp(ruido(n), 5000, 9000, 2) * suave(n, 2.0)

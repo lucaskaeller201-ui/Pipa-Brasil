@@ -62,8 +62,10 @@ const BOTS_MAX := 19
 
 
 ## n_bots rivais; se `you_bot`, um bot também pilota a sua pipa (testes, capturas).
-func _init(n_bots := 3, seed_ := 1, you_bot := false) -> void:
+func _init(n_bots := 3, seed_ := 1, you_bot := false, variar := false) -> void:
 	_rng.seed = seed_
+	_semente_partida = seed_
+	variar_partida = variar
 	_you_bot = you_bot
 	world = SimWorld.new()
 	world.wind = WindField.new(5.0, 0.15, seed_)
@@ -82,6 +84,10 @@ func _init(n_bots := 3, seed_ := 1, you_bot := false) -> void:
 
 
 var _nomes: Array = []
+## D-149: no jogo (não nos testes) cada partida embaralha os jeitos dos bots e
+## o tempo de cada um decidir o primeiro alvo.
+var variar_partida := false
+var _semente_partida := 1
 
 
 func _novo_jogador(i: int, seed_ := 1) -> void:
@@ -89,7 +95,7 @@ func _novo_jogador(i: int, seed_ := 1) -> void:
 		"name": "Você" if i == 0 else String(_nomes[(i - 1) % _nomes.size()]),
 		"base": (Bairro.LAJES[i] as Vector3) + Vector3(0.0, Bairro.ALTURA_LAJE, 0.0),
 		"flyer": null, "bot": null, "cuts": 0, "catches": 0, "losses": 0, "respawn": -1.0, "stock": 0,
-		"streak": 0, "profile": "jogador" if i == 0 else String(PERFIS[(i - 1) % PERFIS.size()]),
+		"streak": 0, "profile": "jogador" if i == 0 else String(PERFIS[(i - 1 + (seed_ - 1 if variar_partida else 0)) % PERFIS.size()]),   # D-149: no jogo, cada partida embaralha os jeitos
 		"style": 0 if i == 0 else (i * 7 + seed_) % 48,
 	}
 	if i > 0 or _you_bot:
@@ -182,6 +188,7 @@ func update(dt: float) -> void:
 			bot.target_azimuth = _mira(i)
 			bot.update(f, t)
 			_atitude_do_bot(i, p, f, dt)
+			_desenroscar(p, f, dt)
 			# Todo pipeiro tenteia: toques de vez em quando, cada um para um lado.
 			# (só com a pipa já no alto: subindo, ele cuida de dar linha)
 			var ritmo := 0.6 if p["profile"] == "doido" else (2.2 if p["profile"] == "alto" else 1.2)
@@ -222,6 +229,16 @@ func update(dt: float) -> void:
 				continue
 		else:
 			p["chao"] = 0.0
+		# D-149: bot com a pipa presa numa casa (não conseguiu soltar em
+		# PRESA_DESISTE s dando linha e puxando): desiste, como faria um
+		# pipeiro, e sobe outra
+		if i > 0 and fl != null and not fl.cut and float(p.get("presa", 0.0)) > PRESA_DESISTE:
+			p["presa"] = 0.0
+			world.remove_flyer(fl)
+			p["flyer"] = null
+			_messages.append("%s perdeu a pipa no telhado." % String(p["name"]))
+			_relancar(i)
+			continue
 		if float(p["respawn"]) >= 0.0:
 			p["respawn"] = float(p["respawn"]) - dt
 			if float(p["respawn"]) < 0.0:
@@ -252,6 +269,31 @@ func update(dt: float) -> void:
 		if world.time >= float(r[1]):
 			world.remove_flyer(r[0])
 			_remocoes.erase(r)
+
+
+const PRESA_DESISTE := 14.0   ## D-149: s tentando soltar a pipa presa até desistir
+
+
+## D-149: pipa do bot presa em casa/telhado/árvore (encostada e quase parada,
+## lá embaixo). Ele faz o que o jogador faria, com os mesmos comandos: dá
+## linha para a pipa sair do lugar e depois puxa para ela subir.
+func _desenroscar(p: Dictionary, f: Flyer, dt: float) -> void:
+	# encostada num obstáculo (a física marca kite_snagged no contato) e quase
+	# parada; voando parada no céu não conta
+	var encostada := f.kite_snagged > 0.0 and f.kite.velocity.length() < 2.0
+	if encostada and f.line_length() > 6.0 and not bool(p.get("sub", false)):
+		p["presa"] = float(p.get("presa", 0.0)) + dt
+	else:
+		p["presa"] = maxf(float(p.get("presa", 0.0)) - dt * 2.0, 0.0)
+		return
+	var tp := float(p["presa"])
+	if tp < 2.0:
+		return
+	# ciclo de 2,4 s: 0,8 s dando linha (a pipa folga e escorrega), 1,6 s puxando
+	var fase := fmod(tp, 2.4)
+	f.input.reel_in = false
+	f.input.pull = 0.0
+	f.input.haul_speed = -2.5 if fase < 0.8 else 4.0
 
 
 func _agendada(f: Flyer) -> bool:
@@ -326,6 +368,11 @@ func _mira(i: int) -> float:
 ## verdade (a pipa mais perto, ou você, ou alguém ao acaso). Nada de física
 ## nova: só muda para onde ele mira e quanta linha quer.
 func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) -> void:
+	if variar_partida and not p.has("humor_t"):
+		# D-149: no jogo, no começo cada bot espera um tempo diferente antes de
+		# decidir (antes todos decidiam no primeiro quadro, sempre igual). Tirado
+		# da semente sem gastar o sorteio (o resto continua igual).
+		p["humor_t"] = fposmod(sin(float(_semente_partida) * 12.9898 + float(i) * 78.233) * 43758.5453, 1.0) * 10.0
 	p["humor_t"] = float(p.get("humor_t", 0.0)) - dt
 	var perfil := String(p["profile"])
 	# parado demais? (quase não saiu do lugar em 8 s) -> muda tudo
@@ -930,6 +977,10 @@ func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> 
 	nova.inv_mass[0] = 0.0
 	av.pilot = pl
 	av.hand_position = pl.hand_position
+	# D-149: a linha da avoada (de bot) vinha mais leve de calcular (menos
+	# passadas): na sua mão ela esticava menos e fazia barriga. Agora é calculada
+	# como a sua.
+	av.extra_sweeps = passadas_extras
 	av.line = nova
 	av.trailing_line = null
 	av.cut = false

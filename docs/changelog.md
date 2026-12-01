@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.44.0 — 2026-11-30
+
+- Bots diferentes a cada partida; bot com pipa presa em casa tenta soltar e, se não der, sobe outra.
+- Linha com nó sai certinho da mão e sem barriga a mais.
+- Colocar no alto: só o som da seda (sem "rajada").
+- Pipa guardada no chão da laje: o pipeiro vai buscar, volta, amarra e coloca no alto.
+- Mão abre ao mandar linha e fecha ao puxar/desbicar (linha pela palma e por cima do indicador).
+- Casas: janelas com profundidade e caixilho de metal, basculantes, barrado pintado; caixa d'água nova.
+
 ## 0.43.3 — 2026-11-30
 
 - Sons da pipa e da linha refeitos sutis (seda na brisa, ar passando, linha fininha): sem nada que pareça tiro, batida, metal ou plástico. Saiu o estalo da linha.

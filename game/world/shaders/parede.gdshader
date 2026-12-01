@@ -6,6 +6,8 @@ uniform vec3 cor : source_color = vec3(0.9, 0.8, 0.6);
 uniform float tijolo = 0.0;      // 1 = tijolo aparente
 uniform float semente = 0.0;
 uniform float por_instancia = 0.0;
+uniform float barra = 0.0;      // D-149: barrado pintado embaixo da parede
+uniform vec3 barra_cor : source_color = vec3(0.4, 0.3, 0.25);
 uniform float janelas = 1.0;   // D-069: 0 = janelas e portas são peças 3D   // D-068: cor vem de cada casinha (MultiMesh)
 varying vec3 cor_inst;
 
@@ -84,9 +86,17 @@ void fragment() {
 			float mancha = hash(floor(vec2(u * 0.7, v * 0.25))) * 0.08;
 			float escorre = smoothstep(0.7, 1.0, hash(vec2(floor(u * 1.3), 3.0))) * smoothstep(0.0, 2.5, fract(-v / 3.0) * 3.0) * 0.12;
 			c = base_cor * (0.97 - sujo - mancha - escorre + 0.04 * hash(floor(vec2(u, v) * 6.0)));
+			if (barra > 0.5 && mundo.y < 1.0) {
+				c = barra_cor * (0.95 - mancha);
+			}
 			if (texturas > 0.5) {
 				vec3 det = texture(t_reboco, vec2(u, -v) / 2.0).rgb / m_reboco;
 				c = base_cor * (0.97 - sujo - mancha * 0.5 - escorre) * mix(vec3(1.0), det, 0.85);
+				if (barra > 0.5 && mod(mundo.y + 0.001, 3.0) < 0.95 && mundo.y < 1.0) {
+					// D-149: barrado (tinta mais escura até ~1 m) com o filete em cima
+					c = barra_cor * (0.95 - mancha) * mix(vec3(1.0), det, 0.8);
+					if (mundo.y > 0.9) c *= 0.75;
+				}
 				nm = texture(n_reboco, vec2(u, -v) / 2.0).rgb;
 				if (com_arm > 0.5) {
 					vec3 arm = texture(a_reboco, vec2(u, -v) / 2.0).rgb;

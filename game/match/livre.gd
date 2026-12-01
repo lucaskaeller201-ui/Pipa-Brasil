@@ -60,6 +60,8 @@ const CORES := [Color(0.97, 0.97, 0.97), Color(1.0, 0.82, 0.25), Color(0.45, 0.8
 var modo: FreeMode
 
 var _semente := 1
+var _semente_dada := false
+var _busca_arg := false
 var _automatico := false
 var _primeira_pessoa := true
 var _camera: Camera3D
@@ -172,6 +174,7 @@ func _ready() -> void:
 			_primeira_pessoa = false
 		elif arg.begins_with("--semente="):
 			_semente = arg.trim_prefix("--semente=").to_int()
+			_semente_dada = true
 		elif arg.begins_with("--mapa="):
 			_mapa_arg = arg.trim_prefix("--mapa=")
 		elif arg.begins_with("--hora="):
@@ -186,6 +189,9 @@ func _ready() -> void:
 			_boneco_antigo = true
 		elif arg == "--largada":
 			_largada_arg = true    # D-089: captura da largada pelos olhos
+		elif arg == "--busca":
+			_largada_arg = true
+			_busca_arg = true   # D-149: captura buscando a pipa no chão da laje
 		elif arg.begins_with("--andar="):
 			var pp := arg.substr(8).split(",")
 			_andar_arg = Vector2(float(pp[0]), float(pp[1]))   # D-118: captura andando
@@ -193,6 +199,10 @@ func _ready() -> void:
 			_dirigir_arg = arg.substr(10)   # D-127: captura dirigindo
 		elif arg == "--escolha-linha":
 			_escolha_linha_arg = true
+		elif arg.begins_with("--olhar="):
+			var oo := arg.trim_prefix("--olhar=").split(",")
+			_olhar_yaw = float(oo[0])   # D-149: captura olhando para um lado (casas)
+			_olhar_pitch = float(oo[1])
 		elif arg == "--pes":
 			_olhar_pitch = -55.0   # D-121: captura olhando os pés
 		elif arg.begins_with("--estilo-aparada="):
@@ -201,6 +211,11 @@ func _ready() -> void:
 			_guardar_arg = 1       # D-106: captura da animação de guardar
 		elif arg == "--vitrine-maos":
 			_vitrine_maos = true   # D-089: captura das mãos em cada movimento
+	if not _semente_dada and not _automatico:
+		# D-149: cada partida é diferente (antes a semente era sempre 1: o mesmo
+		# bot, com a mesma pipa, vinha atrás de você toda vez). As capturas e os
+		# testes continuam com a semente fixa.
+		_semente = randi_range(2, 999999)
 	ThemeDB.fallback_font = Visual.fonte(600)   # D-094: Baloo 2 em toda a interface
 	if _largada_arg or _andar_arg != Vector2.ZERO or _dirigir_arg != "" or _escolha_linha_arg:
 		_automatico = false   # a captura passa --auto; a largada é sua, pelos olhos
@@ -208,7 +223,7 @@ func _ready() -> void:
 	# D-137: no celular começa com 6 rivais (a física de cada pipa pesa); dá
 	# para pôr mais no botão de bots
 	var no_celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
-	modo = FreeMode.new(BOTS if not no_celular else 6, _semente, _automatico)
+	modo = FreeMode.new(BOTS if not no_celular else 6, _semente, _automatico, not _automatico and not _semente_dada)
 	# D-082: no jogo, 2 subpassos por passo (era 4): a física custava quase um
 	# segundo de processador por segundo de jogo e o celular travava
 	# D-086: 60 passos × 3 subpassos (1/180 s) + 4 passadas extras na linha e
@@ -334,10 +349,22 @@ func _linha_com_no(fl: Flyer, cor_sua: Color) -> bool:
 			k = i
 			break
 	k = clampi(k, 1, fl.line.pos.size() - 2)
-	var sua := fl.line.pos.slice(0, k + 1)
-	var dela := fl.line.pos.slice(k)
+	# D-149: a linha inteira sai da mão (antes, logo depois do nó, o pedaço da
+	# mão até o nó tinha poucos pontos e não passava pela mão: ficava saindo
+	# de baixo da tela). Depois corta no ponto mais perto do nó para pintar.
+	var toda := _linha_da_mao(fl.line.pos)
+	var p_no: Vector3 = fl.line.pos[k]
+	var j := 1
+	var melhor := INF
+	for q in range(1, toda.size() - 1):
+		var dq := toda[q].distance_squared_to(p_no)
+		if dq < melhor:
+			melhor = dq
+			j = q
+	var sua := toda.slice(0, j + 1)
+	var dela := toda.slice(j)
 	var desgaste := clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)
-	_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(sua) if sua.size() >= 3 else sua), cor_sua.lerp(Color(1.0, 0.1, 0.05), desgaste), 0.0012, 1.0, 4)
+	_linhas.call("desenhar_cadeia", _linha_visual(sua), cor_sua.lerp(Color(1.0, 0.1, 0.05), desgaste), 0.0012, 1.0, 4)
 	_linhas.call("desenhar_cadeia", _linha_visual(dela), cor_av, 0.0012, 1.0, 4)
 	if _no_bolinha == null:
 		_no_bolinha = MeshInstance3D.new()
@@ -447,6 +474,7 @@ var _som_vel_y := 0.0
 var _som_vento_liso := -1.0
 var _som_rajada_espera := 0.0
 var _som_desbica_espera := 0.0
+var _som_subida_t := 0.0
 var _som_tensao_antes := 0.0
 var _som_passaro_t := 3.0
 var _som_cortadas := {}
@@ -551,6 +579,13 @@ func _audio(delta: float) -> void:
 		# giro, tensão, velocidade de puxar e de mandar); não mexe em nada.
 		var giro := eu.kite.angular_velocity.length()
 		var anda := eu.kite.velocity.length()
+		# D-149: subindo (colocando no alto) a pipa ganha vento rápido e ia
+		# disparando a "rajada" e o sopro de ar: ali só a seda
+		var subida := bool(modo.subindo) or _som_subida_t > 0.0
+		_som_subida_t = 4.0 if bool(modo.subindo) else maxf(_som_subida_t - delta, 0.0)
+		if subida:
+			anda = 0.0
+			giro = minf(giro, 3.0)
 		# A. a seda na brisa: some com pouco vento, cresce devagar com o vento
 		_sons.call("laco", "ronco", "pipa_ronco_loop", clampf((ar - 2.5) / 10.0, 0.0, 1.0) * 0.42 * maxf(perto, 0.35), 0.92 + ar * 0.012, 2.5, delta)
 		# B. ar passando: só quando a pipa gira ou anda rápido (giro lento: nada)
@@ -565,7 +600,9 @@ func _audio(delta: float) -> void:
 		if _som_vento_liso < 0.0:
 			_som_vento_liso = vp
 		_som_vento_liso = lerpf(_som_vento_liso, vp, 1.0 - exp(-0.8 * delta))
-		if vp - _som_vento_liso > 1.6 and _som_rajada_espera <= 0.0:
+		if subida:
+			_som_vento_liso = vp
+		elif vp - _som_vento_liso > 1.6 and _som_rajada_espera <= 0.0:
 			_som_rajada_espera = 4.0
 			_sons.call("tocar", "rajada", 0.3)
 			_sons.call("tocar", "pipa_rajada", clampf(0.2 + tensao * 0.2 + puxa * 0.04, 0.2, 0.5), randf_range(0.96, 1.04))
@@ -929,6 +966,13 @@ func _process(delta: float) -> void:
 		modo._recolher()   # e depois a sua, tirando do alto
 		_guardar_arg = 4
 	if _largada_arg and _lanc_fase == 0 and modo.you_on_hand and modo.world.time > 1.0:
+		if _busca_arg and _pilha.is_empty() and _laje_do_jogador() >= 0:
+			# D-149: captura da busca: uma pipa do mesmo desenho no canto da laje
+			var vb: Node3D = KiteView.new()
+			add_child(vb)
+			vb.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
+			vb.global_transform = _guardar_canto(0, _laje_do_jogador())
+			_pilha.append({"v": vb, "rab": {}, "def": modo.kite_for(modo.you_style), "estilo_i": modo.you_style})
 		_colocar_no_alto_animado()   # captura: coloca no alto sozinho
 	var tq := Time.get_ticks_usec()
 	_ver_toque_pendente()
@@ -992,13 +1036,13 @@ func _process(delta: float) -> void:
 			if fl.tag == 0 or fl.kite.position.distance_squared_to(_camera.global_position) < 4900.0:
 				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2 if fl.tag == 0 else 1)
 				_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
-	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null:
+	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform
 		var cabresto := tp * modo.kite_for(modo.you_style).tow_point
 		var pts := PackedVector3Array([_camera.global_transform * (_maos.call("ponto_mao", "d") as Vector3)])
 		# D-091: o nó no cabresto — as voltas da linha vão aparecendo enquanto amarra
-		var voltas := 3.0 if _lanc_fase != 1 else clampf(_lanc_t / LARGADA_AMARRAR, 0.0, 1.0) * 3.0
+		var voltas := 3.0 if _lanc_fase != 1 else clampf(_t_amarrar() / LARGADA_AMARRAR, 0.0, 1.0) * 3.0
 		var n := int(voltas * 10.0)
 		for k in n:
 			var a := float(k) / 10.0 * TAU
@@ -1084,7 +1128,8 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
 			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
 			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0}
-	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa})
+	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
+		"estilo_i": Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0]))})
 
 
 ## D-118: pode andar agora? (não no início, na escolha, na largada nem guardando)
@@ -1597,7 +1642,7 @@ func _guardar_passo(delta: float) -> void:
 			if t >= GUARDAR_POR:
 				v.global_transform = para
 				if int(g["laje"]) >= 0:
-					_pilha.append({"v": v, "rab": rab, "def": g["def"]})
+					_pilha.append({"v": v, "rab": rab, "def": g["def"], "estilo_i": int(g.get("estilo_i", -1))})
 					while _pilha.size() > PILHA_MAX:
 						var velha: Dictionary = _pilha.pop_front()
 						if is_instance_valid(velha["v"]):
@@ -2061,6 +2106,11 @@ func _olhos_largada() -> Transform3D:
 		var olho: Vector3 = (pose["corpo"] as Vector3) + Vector3(0.0, 1.62, 0.0)
 		var pipa: Vector3 = pose["pipa"]
 		var mira := pipa
+		if _buscando():
+			mira = pose["olha"]
+			olho.y += 0.025 * sin(_lanc_t * TAU * 1.8)
+			if _lanc_t > BUSCA_IR and _lanc_t < BUSCA_IR + BUSCA_PEGAR:
+				olho.y -= 0.45 * sin((_lanc_t - BUSCA_IR) / BUSCA_PEGAR * PI)   # abaixa para pegar
 		match _lanc_fase:
 			2:
 				# andando: balança com o passo e olha para a frente, a pipa embaixo
@@ -2141,10 +2191,14 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		var pose := _pose_largada()
 		var duracao: float = [1.0, LARGADA_AMARRAR, LARGADA_ANDAR, LARGADA_ERGUER][_lanc_fase]
 		var inv := _camera.global_transform.affine_inverse()
+		var t_fase := _t_amarrar() if _lanc_fase == 1 else _lanc_t
 		estado = {"modo": ["", "amarrar", "andar", "erguer"][_lanc_fase],
-			"fase": clampf(_lanc_t / duracao, 0.0, 1.0),
+			"fase": clampf(t_fase / duracao, 0.0, 1.0),
 			"pipa": inv * (pose["pipa"] as Vector3)}
-		if _pipa_mao != null:
+		if _buscando():
+			# D-149: andando até a pipa e voltando com ela (mãos de quem anda)
+			estado = {"modo": "andar", "fase": clampf(_lanc_t / _busca_total(), 0.0, 1.0), "pipa": inv * (pose["pipa"] as Vector3)}
+		if _pipa_mao != null and _pipa_mao.visible:
 			estado["pipa_t"] = inv * _pipa_mao.global_transform
 			estado["corpo"] = inv.basis * Basis(Vector3.UP, _corpos[0].rotation.y)
 			estado["cabresto"] = inv * (_pipa_mao.global_transform * modo.kite_for(modo.you_style).tow_point)
@@ -2944,8 +2998,8 @@ func _animar_bonecos(delta: float) -> void:
 		if i == 0 and _lanc_fase >= 1 and _lanc_fase <= 3:
 			var pose := _pose_largada()
 			corpo.position = pose["corpo"]
-			corpo.call("atualizar", pose["mao"], (pose["corpo"] as Vector3) + Vector3(0.0, 8.0, -20.0), 0.0, dt_b)
-			if _pipa_mao != null:
+			corpo.call("atualizar", pose["mao"], pose.get("olha", (pose["corpo"] as Vector3) + Vector3(0.0, 8.0, -20.0)), 0.0, dt_b)
+			if _pipa_mao != null and _pipa_mao.visible:
 				_pipa_mao.global_position = pose["pipa"]
 				_pipa_mao.global_rotation = Vector3(0.0, corpo.rotation.y, 0.0)
 				# D-091: a frente da pipa (papel e cabresto) fica virada para o
@@ -2960,6 +3014,8 @@ func _animar_bonecos(delta: float) -> void:
 				# amarrando: a pipa balança um pouco na mão
 				if _lanc_fase == 1:
 					_pipa_mao.rotate_object_local(Vector3.FORWARD, sin(_lanc_t * 9.0) * 0.05)
+					if _buscando():
+						_pipa_mao.rotate_object_local(Vector3.RIGHT, -0.4)   # voltando com ela na mão
 			continue
 		if i == 0:
 			corpo.position = base
@@ -3870,14 +3926,77 @@ func _colocar_no_alto_animado() -> void:
 	_pipa_mao.name = "PipaNaMao"
 	add_child(_pipa_mao)
 	_pipa_mao.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
+	_busca = {}
+	var k := _item_da_pilha(modo.you_style)
+	if k >= 0 and _laje_do_jogador() >= 0:
+		# D-149: a pipa escolhida está no chão da laje: vai até ela, pega e
+		# volta para o meio antes de amarrar (rápido)
+		var item: Dictionary = _pilha[k]
+		_busca = {"item": item, "pos": (item["v"] as Node3D).global_position, "pegou": false}
+		_pipa_mao.visible = false
+		_avisar("Buscando a pipa no canto da laje…")
+		return
 	_avisar("Amarrando a linha no cabresto…")
+
+
+## D-149: busca da pipa no chão da laje (vai, abaixa e pega, volta).
+const BUSCA_IR := 0.85
+const BUSCA_PEGAR := 0.45
+const BUSCA_VOLTAR := 0.85
+var _busca := {}
+
+
+func _busca_total() -> float:
+	return 0.0 if _busca.is_empty() else BUSCA_IR + BUSCA_PEGAR + BUSCA_VOLTAR
+
+
+## Índice (na pilha do canto da laje) da pipa guardada com este desenho, ou -1.
+func _item_da_pilha(estilo_i: int) -> int:
+	for k in range(_pilha.size() - 1, -1, -1):
+		var it: Dictionary = _pilha[k]
+		if int(it.get("estilo_i", -1)) == estilo_i and is_instance_valid(it["v"]):
+			return k
+	return -1
+
+
+## Tempo da amarração (a fase 1 começa com a busca, se houver).
+func _t_amarrar() -> float:
+	return maxf(_lanc_t - _busca_total(), 0.0)
+
+
+## Na busca (fase 1, antes de amarrar)?
+func _buscando() -> bool:
+	return _lanc_fase == 1 and not _busca.is_empty() and _lanc_t < _busca_total()
+
+
+## Pega a pipa do chão: ela sai da pilha e passa para a mão.
+func _pegar_da_pilha() -> void:
+	if _busca.is_empty() or bool(_busca["pegou"]):
+		return
+	_busca["pegou"] = true
+	var item: Dictionary = _busca["item"]
+	_pilha.erase(item)
+	if is_instance_valid(item["v"]):
+		(item["v"] as Node).queue_free()
+	if _pipa_mao != null:
+		_pipa_mao.visible = true
+	if _sons != null:
+		_sons.call("tocar", "papel_pipa", 0.3)
 
 
 func _largada_passo(delta: float) -> void:
 	_lanc_t += delta
 	match _lanc_fase:
 		1:
-			if _lanc_t >= LARGADA_AMARRAR:
+			if not _busca.is_empty() and not bool(_busca["pegou"]) and _lanc_t >= BUSCA_IR + BUSCA_PEGAR * 0.6:
+				_pegar_da_pilha()
+				_avisar("Pegou! Voltando para o meio da laje…")
+			if not _busca.is_empty() and not bool(_busca.get("amarrando", false)) and _lanc_t >= _busca_total():
+				_busca["amarrando"] = true
+				_avisar("Amarrando a linha no cabresto…")
+			if _lanc_t >= LARGADA_AMARRAR + _busca_total():
+				_pegar_da_pilha()
+				_busca = {}
 				_lanc_fase = 2
 				_lanc_t = 0.0
 				_avisar("Indo para a beira da laje…")
@@ -3910,6 +4029,28 @@ func _largada_passo(delta: float) -> void:
 func _pose_largada() -> Dictionary:
 	var base: Vector3 = modo.players[0]["base"]
 	var atras := base + Vector3(0.0, 0.0, 1.8)
+	if _buscando():
+		# D-149: base -> perto da pipa no chão -> atrás do meio da laje
+		var alvo: Vector3 = _busca["pos"]
+		var no_chao := Vector3(alvo.x, base.y, alvo.z)
+		var perto := no_chao + (atras - no_chao).normalized() * 0.65
+		var tb := _lanc_t
+		var corpo := perto
+		var olha := alvo
+		var mao := alvo + Vector3(0.0, 0.1, 0.0)
+		if tb < BUSCA_IR:
+			corpo = base.lerp(perto, smoothstep(0.0, 1.0, tb / BUSCA_IR))
+			mao = corpo + Vector3(0.25, 1.0, 0.0)
+		elif tb < BUSCA_IR + BUSCA_PEGAR:
+			var u := (tb - BUSCA_IR) / BUSCA_PEGAR
+			mao = (corpo + Vector3(0.25, 1.0, 0.0)).lerp(alvo + Vector3(0.0, 0.1, 0.0), sin(u * PI))
+		else:
+			var u2 := smoothstep(0.0, 1.0, (tb - BUSCA_IR - BUSCA_PEGAR) / BUSCA_VOLTAR)
+			corpo = perto.lerp(atras, u2)
+			olha = corpo + (atras - perto).normalized() * 4.0 + Vector3(0.0, 1.0, 0.0)
+			mao = corpo + Vector3(0.0, 1.15, -0.3)
+		var pipa_b := alvo if not bool(_busca["pegou"]) else corpo + Vector3(0.0, 1.15, -0.45)
+		return {"corpo": corpo, "pipa": pipa_b, "mao": mao, "olha": olha}
 	var pos := atras
 	if _lanc_fase == 2:
 		pos = atras.lerp(base, smoothstep(0.0, 1.0, _lanc_t / LARGADA_ANDAR))

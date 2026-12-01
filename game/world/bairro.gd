@@ -112,8 +112,11 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_det.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_vid = SurfaceTool.new()
 	_vid.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_met = SurfaceTool.new()
+	_met.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_mat_folha.clear()
 	_mat_telha = null
+	_malha_caixa_agua = null
 	var praia := mapa == "praia"
 	_ruas = RUAS_PRAIA if praia else RUAS
 	var rng := RandomNumberGenerator.new()
@@ -558,6 +561,13 @@ static func _material_parede(cor: Color, tijolo: bool) -> ShaderMaterial:
 	m.set_shader_parameter("tijolo", 1.0 if tijolo else 0.0)
 	m.set_shader_parameter("semente", float(_mats.size()) * 1.7)
 	m.set_shader_parameter("janelas", 0.0)   # D-069: janelas 3D (fachada)
+	# D-149: barrado pintado embaixo (comum no bairro) em parte das casas, e a
+	# cor da casa um pouco mais "de tinta" (menos chapada)
+	var h := fposmod(cor.r * 13.1 + cor.g * 7.3 + cor.b * 3.7, 1.0)
+	if not tijolo and h > 0.45:
+		var barra := cor.darkened(0.4) if h < 0.75 else Color(0.85, 0.84, 0.8)
+		m.set_shader_parameter("barra", 1.0)
+		m.set_shader_parameter("barra_cor", barra)
 	Texturas.aplicar(m, ["reboco", "tijolo", "concreto"])
 	_mats[chave] = m
 	return m
@@ -751,9 +761,49 @@ static func _parabolica(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) 
 
 static func _caixa_dagua(pai: Node3D, base: Vector3) -> void:
 	obstaculos.add_caixa(base + Vector3(0.0, 0.57, 0.0), Vector3(1.4, 1.14, 1.4), 0.5)
-	# caixa d'água azul com a tampa mais clara
-	_cilindro(pai, base, 0.6, 0.68, 0.95, Color(0.12, 0.38, 0.85), 14)
-	_cilindro(pai, base + Vector3(0.0, 0.95, 0.0), 0.7, 0.45, 0.18, Color(0.25, 0.5, 0.95), 14)
+	# D-149: caixa d'água de polietileno como as de verdade: corpo que abre
+	# para cima, frisos em volta, boca, tampa com aba e domo e o respiro. Uma
+	# malha só (2 partes: corpo e tampa), feita uma vez e usada em todas.
+	if _malha_caixa_agua == null:
+		_malha_caixa_agua = _fazer_caixa_agua()
+	var m := MeshInstance3D.new()
+	m.mesh = _malha_caixa_agua
+	m.position = base
+	m.rotation.y = fposmod(base.x * 1.7 + base.z * 0.9, TAU)
+	pai.add_child(m)
+
+
+static var _malha_caixa_agua: ArrayMesh
+
+
+static func _fazer_caixa_agua() -> ArrayMesh:
+	var corpo := StandardMaterial3D.new()
+	corpo.albedo_color = Color(0.09, 0.3, 0.68)
+	corpo.roughness = 0.42
+	corpo.metallic_specular = 0.6
+	var tampa := StandardMaterial3D.new()
+	tampa.albedo_color = Color(0.13, 0.38, 0.8)
+	tampa.roughness = 0.38
+	tampa.metallic_specular = 0.6
+	var grupos := [
+		[corpo, [[0.0, 0.55, 0.66, 0.9], [0.28, 0.6, 0.6, 0.035], [0.55, 0.63, 0.63, 0.035], [0.86, 0.69, 0.69, 0.06]]],
+		[tampa, [[0.9, 0.72, 0.72, 0.05], [0.95, 0.7, 0.36, 0.16], [1.11, 0.12, 0.1, 0.04]]],
+	]
+	var saida := ArrayMesh.new()
+	for g in grupos:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for pt in g[1]:
+			var cm := CylinderMesh.new()
+			cm.bottom_radius = float(pt[1])
+			cm.top_radius = float(pt[2])
+			cm.height = float(pt[3])
+			cm.radial_segments = 24
+			cm.rings = 1
+			st.append_from(cm, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, float(pt[0]) + float(pt[3]) * 0.5, 0.0)))
+		st.set_material(g[0])
+		st.commit(saida)
+	return saida
 
 
 static func _antena(pai: Node3D, base: Vector3) -> void:
@@ -1695,6 +1745,7 @@ static func _morros_verdes(pai: Node3D) -> void:
 
 static var _det: SurfaceTool
 static var _vid: SurfaceTool
+static var _met: SurfaceTool   ## D-149: caixilhos e grades de metal (brilham de leve)
 
 const COR_CAIXILHO := [Color(0.88, 0.88, 0.86), Color(0.72, 0.74, 0.76), Color(0.4, 0.26, 0.16), Color(0.15, 0.15, 0.16)]
 const COR_CONCRETO := Color(0.6, 0.59, 0.56)
@@ -1871,20 +1922,38 @@ static func _janela(p: Dictionary, u: float, y0: float, caixilho: Color, grade: 
 	var w := rng.randf_range(1.0, 1.4)
 	var h := 1.15
 	var yc := y0 + 1.0 + h * 0.5
+	# D-149: janela de verdade — vão escuro em volta (dá profundidade), vidro,
+	# caixilho de metal (alumínio/ferro pintado) e, em parte delas, o modelo
+	# basculante (tiras horizontais) em vez das duas folhas. Variação por um
+	# número tirado do lugar (sem sortear: o resto do bairro sai igual).
+	var c: Vector3 = (p["c"] as Vector3) + (p["u"] as Vector3) * u
+	var var_j := fposmod(sin(c.x * 12.9898 + c.z * 78.233 + y0 * 3.17) * 43758.5453, 1.0)
+	_na_parede(_det, p, u, yc, 0.004, w + 0.14, h + 0.14, 0.01, Color(0.16, 0.15, 0.14))   # vão
 	_na_parede(_vid, p, u, yc, 0.015, w, h, 0.03, Color.WHITE)          # vidro
-	var e := 0.06
-	_na_parede(_det, p, u, yc + h * 0.5, 0.04, w + e * 2.0, e, 0.07, caixilho)   # caixilho
-	_na_parede(_det, p, u, yc - h * 0.5, 0.04, w + e * 2.0, e, 0.07, caixilho)
-	_na_parede(_det, p, u - w * 0.5, yc, 0.04, e, h, 0.07, caixilho)
-	_na_parede(_det, p, u + w * 0.5, yc, 0.04, e, h, 0.07, caixilho)
-	_na_parede(_det, p, u, yc, 0.035, 0.035, h, 0.05, caixilho)          # folha do meio
+	var e := 0.055
+	_na_parede(_met, p, u, yc + h * 0.5, 0.04, w + e * 2.0, e, 0.07, caixilho)   # caixilho
+	_na_parede(_met, p, u, yc - h * 0.5, 0.04, w + e * 2.0, e, 0.07, caixilho)
+	_na_parede(_met, p, u - w * 0.5, yc, 0.04, e, h, 0.07, caixilho)
+	_na_parede(_met, p, u + w * 0.5, yc, 0.04, e, h, 0.07, caixilho)
+	if var_j < 0.35:
+		# basculante: tiras de vidro inclinadas (as travessas)
+		for k in range(1, 5):
+			_na_parede(_met, p, u, yc - h * 0.5 + h * float(k) / 5.0, 0.045, w, 0.025, 0.05, caixilho)
+		_na_parede(_met, p, u, yc, 0.04, 0.03, h, 0.05, caixilho)
+	else:
+		# duas folhas de correr, uma na frente da outra
+		_na_parede(_met, p, u - w * 0.25, yc, 0.03, 0.035, h, 0.04, caixilho)
+		_na_parede(_met, p, u + w * 0.25, yc, 0.05, 0.035, h, 0.04, caixilho)
+		_na_parede(_met, p, u, yc, 0.04, 0.035, h, 0.05, caixilho)          # folha do meio
+		_na_parede(_met, p, u, yc + h * 0.18, 0.04, w, 0.02, 0.04, caixilho)
 	_na_parede(_det, p, u, y0 + 0.97, 0.08, w + 0.24, 0.05, 0.16, COR_CONCRETO)   # peitoril
+	_na_parede(_det, p, u, yc + h * 0.5 + 0.1, 0.05, w + 0.2, 0.08, 0.1, COR_CONCRETO.darkened(0.05))   # verga
 	if grade:
 		var barras := int(w / 0.12)
 		for k in barras + 1:
-			_na_parede(_det, p, u - w * 0.5 + k * w / barras, yc, 0.11, 0.018, h, 0.018, COR_GRADE)
+			_na_parede(_met, p, u - w * 0.5 + k * w / barras, yc, 0.11, 0.018, h, 0.018, COR_GRADE)
 		for yy in [yc - h * 0.45, yc + h * 0.45]:
-			_na_parede(_det, p, u, yy, 0.11, w, 0.025, 0.025, COR_GRADE)
+			_na_parede(_met, p, u, yy, 0.11, w, 0.025, 0.025, COR_GRADE)
 
 
 static func _porta(p: Dictionary, u: float, y0: float, caixilho: Color, rng: RandomNumberGenerator) -> void:
@@ -1899,14 +1968,14 @@ static func _porta(p: Dictionary, u: float, y0: float, caixilho: Color, rng: Ran
 
 static func _sacada(p: Dictionary, u: float, y0: float, largura: float, cor: Color) -> void:
 	_na_parede(_det, p, u, y0 + 0.06, 0.55, largura, 0.12, 1.1, COR_CONCRETO)
-	_na_parede(_det, p, u, y0 + 1.05, 1.06, largura, 0.05, 0.05, cor)     # corrimão
+	_na_parede(_met, p, u, y0 + 1.05, 1.06, largura, 0.05, 0.05, cor)     # corrimão
 	var postes := int(largura / 0.14)
 	for k in postes + 1:
-		_na_parede(_det, p, u - largura * 0.5 + k * largura / postes, y0 + 0.6, 1.06, 0.025, 0.9, 0.025, cor)
+		_na_parede(_met, p, u - largura * 0.5 + k * largura / postes, y0 + 0.6, 1.06, 0.025, 0.9, 0.025, cor)
 	for lado in [-0.5, 0.5]:
-		_na_parede(_det, p, u + lado * largura, y0 + 1.05, 0.55, 0.05, 0.05, 1.05, cor)
+		_na_parede(_met, p, u + lado * largura, y0 + 1.05, 0.55, 0.05, 0.05, 1.05, cor)
 		for k in 7:
-			_na_parede(_det, p, u + lado * largura, y0 + 0.6, 0.08 + k * 0.15, 0.025, 0.9, 0.025, cor)
+			_na_parede(_met, p, u + lado * largura, y0 + 0.6, 0.08 + k * 0.15, 0.025, 0.9, 0.025, cor)
 
 
 static func _fechar_detalhes(raiz: Node3D) -> void:
@@ -1931,8 +2000,20 @@ static func _fechar_detalhes(raiz: Node3D) -> void:
 	v.material_override = vidro
 	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(v)
+	# D-149: caixilhos, grades e corrimãos: metal pintado (brilho de leve)
+	var metal := StandardMaterial3D.new()
+	metal.vertex_color_use_as_albedo = true
+	metal.metallic = 0.45
+	metal.roughness = 0.38
+	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mm := MeshInstance3D.new()
+	mm.name = "Caixilhos"
+	mm.mesh = _met.commit()
+	mm.material_override = metal
+	raiz.add_child(mm)
 	_det = null
 	_vid = null
+	_met = null
 
 
 # ---------------- D-135: postes acesos à noite ----------------

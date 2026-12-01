@@ -33,6 +33,16 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-149 — Bots variados, pipa presa, linha com nó, busca na laje, mãos e casas (2026-11-30)
+
+- Bots: a semente da partida era sempre 1, então o mesmo bot ("caçador", sempre com a mesma pipa) vinha atrás de você toda vez. Agora cada partida sorteia a semente (capturas e testes continuam com a fixa, e `--semente=N` continua valendo); os jeitos (caçador, alto, fujão…) são embaralhados pela semente e, no começo, cada bot espera um tempo diferente antes de decidir.
+- Pipa de bot presa em casa/telhado/árvore (encostada num obstáculo e parada): o bot faz o que o jogador faria, com os mesmos comandos — 0,8 s dando linha, 1,6 s puxando, repetindo. Se em 14 s não soltou, desiste (a pipa sai) e sobe outra. Voando parada no céu não conta (só conta encostada num obstáculo).
+- Linha com nó (pegou a linha da avoada e amarrou): a linha inteira agora sai da mão e é cortada no ponto do nó só para pintar (antes o pedaço da mão até o nó tinha poucos pontos e saía de baixo da tela). A linha da avoada que vem de bot era calculada mais leve (1 passada, D-143) e fazia barriga na sua mão: ao pegar, passa a ter as passadas da sua.
+- Som de colocar no alto: subindo, a pipa ganha vento rápido e disparava a "rajada" e o sopro de ar. Durante a subida (e 4 s depois) só a seda toca; `pipa_ar_loop` ficou mais seda que sopro.
+- Pipa no chão da laje: escolhendo um desenho que está guardado no canto da laje, o pipeiro vai até ela (0,85 s), abaixa e pega (0,45 s), volta para o meio (0,85 s) e aí amarra e coloca no alto como antes. Sem ela no chão, é como era. Captura: `--busca`.
+- Mãos: mandando linha a mão da linha abre (dedos esticados, a linha corre solta); puxão/desbicada/tenteio, fecha (punho, o indicador um pouco menos dobrado) e a linha passa pela palma e sai por cima do indicador.
+- Casas: janelas com vão escuro em volta (profundidade), verga, caixilho e grade de metal (material próprio, brilho de leve), parte delas basculantes; barrado pintado embaixo da parede em parte das casas; caixa d'água de polietileno (corpo que abre para cima, frisos, boca, tampa com aba e domo, respiro), uma malha só usada em todas. Variação tirada da posição (sem sortear: o bairro sai igual).
+
 ### D-148 — Sons da pipa sutis: seda na brisa, sem batida (2026-11-30)
 
 Pedido do Lucas: os sons da pipa pareciam tiro, panela, plástico ou metal, até na desbicada. Auditoria (medida com `tools/sons/verificar_sons.py`, que mede salto de volume em 5 ms contra os 50 ms de antes, pico contra média, tom isolado no espectro e grave abaixo de 200 Hz):
