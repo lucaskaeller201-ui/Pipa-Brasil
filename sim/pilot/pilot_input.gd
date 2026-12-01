@@ -19,6 +19,10 @@ var kick_side := 1.0
 ## Volta com a pipa (D-039): se não for zero, o tenteio gira neste sentido fixo
 ## (o mesmo do tenteio anterior), em vez de ir para um lado do céu.
 var kick_spin := 0.0
+## D-155: quantos metros de linha saem por metro do gesto de mandar linha
+## (1 = igual ao dedo). Não muda o giro (que segue o gesto), só a distância.
+## Não é zerado por clear(): é uma regulagem do jogador.
+var linha_por_gesto := 1.0
 ## Tamanho do pulo do tenteio (1 = normal).
 var kick_scale := 1.0
 ## Toque duplo (D-050): quantos graus a direção do tenteio anda junto, no
@@ -42,3 +46,4 @@ func copy_from(other: PilotInput) -> void:
 	free_spool = other.free_spool
 	reel_in = other.reel_in
 	haul_speed = other.haul_speed
+	linha_por_gesto = other.linha_por_gesto

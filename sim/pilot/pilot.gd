@@ -113,6 +113,7 @@ func update(h: float, t: float, input: PilotInput, dir_to_kite: Vector3, tension
 			# Sem pressão ela não sai sozinha (antes saía no ritmo do dedo e
 			# sobrava linha frouxa: a barriga).
 			v *= clampf((tension - GIVE_MIN_TENSION) / GIVE_FULL_SPAN, 0.0, 1.0)
+			v *= input.linha_por_gesto   # D-155: um pouco mais de linha por gesto (o giro não muda)
 		delta = -v * h
 	elif input.free_spool:
 		spool_speed = maxf(0.0, spool_speed + (tension - SPOOL_FRICTION) / SPOOL_INERTIA * h)

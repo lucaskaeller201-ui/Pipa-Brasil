@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.50.0 — 2026-12-01
+
+- Mandando linha sai um pouco mais de linha (pega distância mais rápido); o giro continua igual.
+- Sua linha um pouco mais esticada (menos barriga).
+- Animações de tirar do alto, enrolar a rabiola e guardar mais rápidas; o boneco anda mais rápido até o canto.
+
 ## 0.49.1 — 2026-12-01
 
 - Corrigido o site reiniciando toda hora no iPhone: o jogo da web ficou bem menor (de 242 para 95 MB de dados).

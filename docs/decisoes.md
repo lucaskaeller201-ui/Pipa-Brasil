@@ -33,6 +33,28 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-156 — Mais linha por gesto, sua linha mais esticada, animações mais ágeis (2026-12-01)
+
+- Mandar linha: novo `PilotInput.linha_por_gesto` (regulagem do jogador, não
+  zera no `clear()`): mandando linha saem 1,35× os metros do gesto, mas o giro
+  continua seguindo o gesto (give_speed igual). Como a linha só corre quando
+  a pipa puxa (D-104), o ganho real é ~15% (3 s mandando: 7,2 → 8,3 m). Só
+  para o jogador; bots iguais. Teste: `test_mandar_linha.gd`.
+- Barriga da sua linha: 10 passadas extras de cálculo na sua linha (eram 4;
+  bots continuam com menos). Isso deixa a linha mais perto da física de
+  referência (120 Hz × 4), sem mudar o voo: ~80 m de linha, barriga de 6,5%
+  para 5,0% do comprimento. Testada e descartada: menos arrasto do vento na
+  linha (esticava, mas a pipa passava a voar mais alto e as linhas com poucas
+  passadas faziam "V" perto do cabresto). Teste: `test_sua_linha_mais_esticada`
+  (e `test_linha_firme_no_jogo` com a sua linha como no jogo).
+- Animações mais ágeis: trazer a pipa (distância/4,5 s, era /3,2), desamarrar
+  1,0 s (1,4), enrolar a rabiola 1,5 s (2,2), pôr no canto/costas 0,7 s (1,0),
+  largada (amarrar 1,25 s, andar 1,0 s), busca na laje (0,65 + 0,35 + 0,65 s).
+  Indo para o canto da laje o boneco anda em passo normal (joystick 0,7,
+  ~2,7 m/s; antes 0,42, ~1,6 m/s). Guardar na rua: 7,0 → 5,0 s.
+- O teste de guardar na laje agora usa a laje do mapa que carregou (com o
+  morro salvo nas preferências ele falhava).
+
 ### D-155 — Site reiniciando no iPhone: o jogo da web volta a caber na memória (2026-12-01)
 
 - No iPhone o navegador segura o jogo inteiro (o arquivo .pck) na memória e

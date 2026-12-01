@@ -1,6 +1,14 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.49.1: site não reinicia mais no iPhone — D-155).
+Atualizado em 2026-12-01 (versão 0.50.0: mais linha por gesto, linha mais esticada, animações ágeis — D-156).
+
+## Pedido do Lucas de 01/12, tarde (0.50.0, D-156)
+
+| Item | Situação |
+| --- | --- |
+| Mandar linha um pouco mais rápido (só os metros) | Feito (D-156), com teste |
+| Linha com menos barriga | Feito (D-156), com teste |
+| Animações de guardar e boneco andando mais rápidos | Feito (D-156), com teste |
 
 ## Site reiniciando (0.49.1, D-155)
 

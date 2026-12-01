@@ -392,11 +392,14 @@ func test_joystick_some_com_a_pipa_no_alto() -> void:
 ## D-123: guardar a pipa recolhida: na laje, o pipeiro vai até o canto e põe
 ## a pipa no piso da laje (dentro dela, sem flutuar), com a rabiola
 ## continuando; na rua, a pipa vai para as costas (sem canto de laje).
-func _guardar_em(base: Vector3) -> Node:
+func _guardar_em(base: Vector3, na_laje := false) -> Node:
 	var cena: PackedScene = load("res://scenes/main/main.tscn")
 	var raiz := cena.instantiate()
 	tree.root.add_child(raiz)
 	raiz.call("_jogar")
+	if na_laje:
+		# D-155: a laje do mapa que carregou (o mapa salvo pode ser o morro)
+		base = (Bairro.LAJES[0] as Vector3) + Vector3(-2.5, Bairro.ALTURA_LAJE, 1.5)
 	var modo: FreeMode = raiz.get("modo")
 	modo.launch_you(5, 2, true)
 	modo.players[0]["base"] = base
@@ -410,12 +413,13 @@ func _guardar_em(base: Vector3) -> Node:
 		raiz.call("_process", 1.0 / 30.0)
 		t += 1.0 / 30.0
 	print("      [guardar] em %s: %.1f s" % [base, t])
+	raiz.set_meta("t_guardar", t)
 	return raiz
 
 
 func test_guardar_na_laje_vai_ao_canto_e_poe_no_piso() -> void:
+	var raiz := _guardar_em(Vector3.ZERO, true)
 	var laje: Vector3 = Bairro.LAJES[0]
-	var raiz := _guardar_em(laje + Vector3(-2.5, Bairro.ALTURA_LAJE, 1.5))
 	var pilha: Array = raiz.get("_pilha")
 	assert_eq(pilha.size(), 1, "uma pipa no canto")
 	var v: Node3D = pilha[0]["v"]
@@ -439,6 +443,8 @@ func test_guardar_na_laje_vai_ao_canto_e_poe_no_piso() -> void:
 
 func test_guardar_na_rua_vai_para_as_costas() -> void:
 	var raiz := _guardar_em(Vector3(2.0, 0.0, 30.0))
+	# D-155: animações mais ágeis (trazer, desamarrar, enrolar, guardar): eram 7 s
+	assert_true(float(raiz.get_meta("t_guardar")) < 5.6, "guardar sem demora")
 	assert_eq((raiz.get("_pilha") as Array).size(), 0, "na rua não usa o canto da laje")
 	var costas: Array = raiz.get("_costas")
 	assert_eq(costas.size(), 1, "foi para as costas")

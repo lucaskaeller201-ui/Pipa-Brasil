@@ -245,10 +245,10 @@ func _ready() -> void:
 	modo.rabiola_bots = 12    # D-083: rabiola dos bots com metade dos pontos (são vistos de longe)
 	modo.segmento_bots = 2.5  # D-143: linha dos bots com metade dos pontos (física de cada rival pela metade)
 	modo.passadas_bots = 1   # D-143: rivais com 1 passada extra (a sua continua com 4)
-	modo.passadas_extras = 4  # D-086: linha firme como na referência (sem barriga nem "V")
+	modo.passadas_extras = 10  # D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
 	for p in modo.players:
 		if p["flyer"] != null:
-			(p["flyer"] as Flyer).extra_sweeps = 4
+			(p["flyer"] as Flyer).extra_sweeps = modo.passadas_extras if int(p["flyer"].tag) == 0 else 4
 	if not _automatico:
 		modo.bots_para_a_mao()   # D-079: os bots também colocam a pipa no alto
 	_carregar_estatisticas()
@@ -869,8 +869,14 @@ static func suavizar_puxada(estado: Vector3, dedo: float, delta: float) -> Vecto
 	return Vector3(media, puxada, sem)
 
 
+## D-155: mandando linha, sai ~20% mais linha por gesto (pega distância mais
+## rápido); o giro continua seguindo o gesto, como antes.
+const LINHA_POR_GESTO := 1.35
+
+
 func _ler_comandos(eu: Flyer, delta: float) -> void:
 	var e := eu.input
+	e.linha_por_gesto = LINHA_POR_GESTO
 	var v := _velocidade_mao   # + = puxando (para baixo); - = mandando linha (para cima)
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_DOWN):
 		v = maxf(v, 3.0)
@@ -1716,7 +1722,7 @@ func _guardar_passo(delta: float) -> void:
 		_guardar_dir = d0.normalized() if d0.length() > 0.3 else Vector3.FORWARD
 		# chega puxada pela linha, na velocidade de quem recolhe (não pula)
 		var dist := o0.origin.distance_to(_guardar_segura(true).origin)
-		_guardando["chegar"] = clampf(dist / 3.2, 0.6, 2.4)   # D-143: vem mais rápido
+		_guardando["chegar"] = clampf(dist / 4.5, 0.45, 1.8)   # D-143: vem mais rápido; D-155: mais ainda
 		_guardando["laje"] = _laje_do_jogador()
 		var quem := "a sua pipa" if bool(_guardando["sua"]) else ("a avoada" if bool(_guardando.get("xepa", false)) else "a aparada")
 		if _guardando.has("presa_em"):
@@ -1808,7 +1814,7 @@ func _guardar_passo(delta: float) -> void:
 			if not chegou:
 				var dir2 := falta.normalized()
 				_guardar_dir = _guardar_dir.slerp(Vector3(dir2.x, 0.0, dir2.y), minf(1.0, delta * 6.0)).normalized()
-				_andar_forcado = dir2 * 0.42
+				_andar_forcado = dir2 * 0.7   # D-155: caminhada normal (era 0,42: andava muito devagar)
 			else:
 				_andar_forcado = Vector2.ZERO
 				g["fase"] = 4
@@ -4149,14 +4155,14 @@ func _fechar_selecao() -> void:
 ## cabresto, vai até a beira da laje, larga — e ela sobe pela física, com o
 ## pipeiro dando linha e tenteando (FreeMode.subir) até uns 20 m. Aí o
 ## controle é seu.
-const LARGADA_AMARRAR := 1.6
-const LARGADA_ANDAR := 1.2
+const LARGADA_AMARRAR := 1.25   ## D-155: mais ágil (era 1,6)
+const LARGADA_ANDAR := 1.0      ## D-155: era 1,2
 const LARGADA_ERGUER := 0.5
 ## D-106: pipa chegando na mão → tirar a linha ou a rabiola → canto da laje.
 const GUARDAR_CHEGAR := 0.8
-const GUARDAR_TIRAR := 1.4
-const ENROLAR := 2.2   ## D-141: s para enrolar a rabiola na pipa (mais rápido)
-const GUARDAR_POR := 1.0
+const GUARDAR_TIRAR := 1.0   ## D-155: mais ágil (era 1,4)
+const ENROLAR := 1.5   ## D-141: s para enrolar a rabiola na pipa; D-155: era 2,2
+const GUARDAR_POR := 0.7   ## D-155: era 1,0
 const PILHA_MAX := 12
 var _guardar_fila: Array = []     ## [{v, def, rabiola, sua, origem}]
 var _guardando := {}              ## a da vez (+ "t", "fase", "na_mao")
@@ -4194,9 +4200,9 @@ func _colocar_no_alto_animado() -> void:
 
 
 ## D-149: busca da pipa no chão da laje (vai, abaixa e pega, volta).
-const BUSCA_IR := 0.85
-const BUSCA_PEGAR := 0.45
-const BUSCA_VOLTAR := 0.85
+const BUSCA_IR := 0.65      ## D-155: mais ágil (era 0,85)
+const BUSCA_PEGAR := 0.35   ## era 0,45
+const BUSCA_VOLTAR := 0.65  ## era 0,85
 var _busca := {}
 
 

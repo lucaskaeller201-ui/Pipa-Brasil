@@ -5,7 +5,7 @@ extends "res://tests/test_case.gd"
 ## Imprime uma tabela; o critério numérico fica em test_linha_firme_no_jogo.
 
 
-func _medir(passo: float, sub: int, extras: int, leve := false, segundos := 30.0, da_mao := false) -> Dictionary:
+func _medir(passo: float, sub: int, extras: int, leve := false, segundos := 30.0, da_mao := false, extras_sua := -1) -> Dictionary:
 	var modo := FreeMode.new(6, 7, not da_mao)
 	modo.world.substeps = sub
 	modo.world.leve = leve
@@ -13,6 +13,9 @@ func _medir(passo: float, sub: int, extras: int, leve := false, segundos := 30.0
 	for p in modo.players:
 		if p["flyer"] != null:
 			(p["flyer"] as Flyer).extra_sweeps = extras
+	# D-155: como no jogo, a sua linha (a 0) com mais passadas
+	if extras_sua >= 0 and modo.players[0]["flyer"] != null:
+		(modo.players[0]["flyer"] as Flyer).extra_sweeps = extras_sua
 	if da_mao:
 		modo.bots_para_a_mao()   # como no jogo: cada bot sobe da mão (D-088)
 	var inicio := 12.0 if not da_mao else segundos - 15.0
@@ -71,9 +74,9 @@ func test_linha_firme_no_jogo() -> void:
 	var ref := _medir(1.0 / 120.0, 4, 0)
 	_linha("120 Hz × 4 (referência)", ref)
 	_linha("60 Hz × 2 + 2 (0.30.3)", _medir(1.0 / 60.0, 2, 2))
-	var jogo := _medir(1.0 / 60.0, 3, 4, true)
+	var jogo := _medir(1.0 / 60.0, 3, 4, true, 30.0, false, 10)
 	_linha("60 Hz × 3 + 4 leve (jogo)", jogo)
-	var mao := _medir(1.0 / 60.0, 3, 4, true, 60.0, true)
+	var mao := _medir(1.0 / 60.0, 3, 4, true, 60.0, true, 10)
 	_linha("jogo, bots subindo da mão", mao)
 	assert_true(mao["barriga"] < ref["barriga"] + 1.5, "bots que subiram da mão: barriga perto da referência")
 	assert_true(ref["barriga"] < 30.0, "referência com barriga razoável")
@@ -81,3 +84,46 @@ func test_linha_firme_no_jogo() -> void:
 	assert_true(jogo["v"] < ref["v"] + 1.5, "dobra perto do cabresto perto da referência")
 	assert_true(jogo["v_max"] < 35.0, "sem \"V\" forte perto do cabresto")
 	assert_true(absf(jogo["elev"] - ref["elev"]) < 8.0, "pipas voam na mesma altura")
+
+
+## D-155: a sua linha um pouco mais esticada: mais passadas de cálculo na sua
+## linha (10, eram 4) deixam ela mais perto da física de referência, sem mudar
+## o voo. Com ~80 m de linha a barriga era 6,5% do comprimento.
+func test_sua_linha_mais_esticada() -> void:
+	var modo := FreeMode.new(1, 3, false)
+	modo.world.substeps = 3
+	modo.world.leve = true
+	modo.passadas_extras = 10
+	modo.put_you_on_hand()
+	modo.launch_you(0, 0)
+	var eu := modo.you()
+	eu.extra_sweeps = 10
+	var dt := 1.0 / 60.0
+	for k in 12 * 60:
+		modo.update(dt)
+	for k in 20 * 60:
+		eu.input.haul_speed = -3.0
+		modo.update(dt)
+	eu.input.haul_speed = 0.0
+	for k in 13 * 60:
+		modo.update(dt)
+	var a: Vector3 = eu.line.pos[0]
+	var b: Vector3 = eu.line.pos[eu.line.size() - 1]
+	var ab := b - a
+	var m := 0.0
+	for q in eu.line.pos:
+		var t := clampf((q - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		m = maxf(m, q.distance_to(a + ab * t))
+	var barriga := m / ab.length() * 100.0
+	var pos := eu.line.pos
+	var dobra := 0.0
+	for i in range(maxi(1, pos.size() - 7), pos.size() - 1):
+		var s1 := (pos[i] - pos[i - 1]).normalized()
+		var s2 := (pos[i + 1] - pos[i]).normalized()
+		dobra = maxf(dobra, rad_to_deg(acos(clampf(s1.dot(s2), -1.0, 1.0))))
+	print("      [barriga] dobra perto do cabresto %.0f°" % dobra)
+	assert_true(dobra < 25.0, "sem \"V\" perto do cabresto")
+	print("      [barriga] %.0f m de linha: barriga %.1f%% do comprimento (era 6,5%%)" % [eu.line_length(), barriga])
+	assert_true(barriga < 5.6, "linha mais esticada")
+	assert_true(barriga > 1.0, "mas ainda com um pouco de barriga (linha de verdade)")
+	assert_true(modo.world.is_finite_state())
