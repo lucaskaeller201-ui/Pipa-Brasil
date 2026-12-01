@@ -44,7 +44,11 @@ func test_rabiola_tem_fitinhas() -> void:
 	var im: ArrayMesh = l.mesh
 	assert_eq(im.get_surface_count(), 1)
 	var vertices: PackedVector3Array = im.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	assert_eq(vertices.size(), 10 * 2 * 6, "duas fitinhas por pedaço da rabiola")
+	# D-150: um laço a cada 11 cm (2 m de rabiola: 18 laços), cada laço com
+	# duas pontas de 4 pedaços (2 triângulos cada)
+	var lacos := vertices.size() / (2 * 4 * 2 * 3)
+	print("      [rabiola] %d laços em 2 m" % lacos)
+	assert_true(lacos >= 17 and lacos <= 19, "um laço a cada ~11 cm")
 	l.free()
 
 
@@ -74,7 +78,8 @@ func test_catalogo_tem_dados_e_vira_fisica() -> void:
 		var e: Dictionary = Estilos.ESTILOS[i]
 		assert_true(int(e["velocidade"]) > 0 and int(e["forca"]) > 0 and int(e["rabiola"]) >= 0, String(e["nome"]))
 		var d := FreeMode.kite_for(i)
-		assert_true(d.tail_length >= 1.5 and d.tail_length <= 8.0, "%s: rabiola na física" % e["nome"])
+		var maximo := 25.0 if bool(e.get("gigante", false)) else 8.0   # D-150: rabiolas gigantes
+		assert_true(d.tail_length >= 1.5 and d.tail_length <= maximo, "%s: rabiola na física" % e["nome"])
 	assert_true(Estilos.LINHAS.size() >= 8, "várias linhas")
 	for l in Estilos.LINHAS:
 		var nome := String((l as Dictionary)["nome"]).to_lower()

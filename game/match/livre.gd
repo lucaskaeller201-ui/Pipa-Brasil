@@ -1045,7 +1045,7 @@ func _process(delta: float) -> void:
 			# D-142: de longe (mais de 70 m) o barbante e as fitinhas são menores
 			# que um ponto da tela: não desenha
 			if fl.tag == 0 or fl.kite.position.distance_squared_to(_camera.global_position) < 4900.0:
-				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2 if fl.tag == 0 else 1)
+				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else 2)   # D-150: barbante da rabiola mais liso
 				_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão

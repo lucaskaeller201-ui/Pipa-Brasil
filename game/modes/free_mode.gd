@@ -662,12 +662,15 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	d.pull_assist *= v
 	d.spin_give_rate_deg *= clampf(v, 0.7, 1.4)
 	d.nose_drag_rate /= clampf(v, 0.6, 1.4)
-	var r := clampf(float(e.get("rabiola", 5)), 1.5, 8.0)
+	# D-150: as pipas "gigante" levam a rabiola inteira (10, 20, 25 m); as
+	# outras continuam até 8 m (como antes)
+	var gigante := bool(e.get("gigante", false))
+	var r := clampf(float(e.get("rabiola", 5)), 1.5, 25.0 if gigante else 8.0)
 	if float(e.get("rabiola", 5)) <= 0.0:
 		r = 2.5   # D-125: estabilizador invisível um pouco maior (não aparece nem enrosca)
 	d.tail_length = r
-	d.tail_mass = 0.0015 * r
-	d.tail_segments = clampi(roundi(r * 4.0), 8, 28)
+	d.tail_mass = 0.0015 * r if not gigante else 0.0015 * 8.0 + 0.0009 * (r - 8.0)   # a ponta comprida é de plástico fino
+	d.tail_segments = clampi(roundi(r * 4.0), 8, 28) if not gigante else clampi(28 + roundi((r - 8.0) * 2.0), 28, 64)
 	d.tail_hidden = float(e.get("rabiola", 5)) <= 0.0   # D-121: "sem rabiola" não mostra rabiola
 	if d.tail_hidden:
 		# D-125 (física autorizada só para estas): sem rabiola ela gira e

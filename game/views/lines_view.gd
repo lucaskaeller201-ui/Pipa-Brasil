@@ -129,44 +129,74 @@ func _lado(p: Vector3, dir: Vector3, largura: float, minimo := 1.0) -> Vector3:
 	return lado.normalized() * meia
 
 
-## Rabiola de fitinhas (D-043): em cada pedaço da rabiola, duas fitinhas curtas
-## amarradas atravessadas, alternando as cores e balançando com o vento.
+## Rabiola de fitinhas (D-043). D-150: como a de verdade — um laço a cada
+## ~11 cm ao longo da rabiola (no barbante já suavizado, não nos pontos da
+## física), cada laço com duas pontas de plástico fino que caem e tremulam
+## (fita curva, mais fina na ponta, com brilho), nada de retângulo reto.
+## Só desenho: os pontos são os da física.
 func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float) -> void:
 	if pontos.size() < 2 or cores.is_empty():
 		return
 	_marcar()
+	var p := suavizar(pontos, 3) if pontos.size() >= 3 else pontos
+	var passo := 0.11
+	var falta := passo * 0.5
 	var k := 0
-	for i in range(1, pontos.size()):
-		var a := pontos[i - 1]
-		var b := pontos[i]
-		var dir := b - a
-		if dir.length_squared() < 1e-8:
+	for i in range(1, p.size()):
+		var a := p[i - 1]
+		var b := p[i]
+		var seg := a.distance_to(b)
+		if seg < 1e-5:
 			continue
-		dir = dir.normalized()
-		for parte in 2:
-			var p := a.lerp(b, (parte + 0.5) / 2.0)
-			var para_camera := camera_position - p
-			var lado := dir.cross(para_camera)
-			if lado.length_squared() < 1e-10:
-				continue
-			lado = lado.normalized()
+		var dir := (b - a) / seg
+		var andou := 0.0
+		while andou + falta <= seg:
+			andou += falta
+			falta = passo
+			var c := a + dir * andou
+			var para_camera := camera_position - c
 			# fitinha no tamanho de verdade (D-048): de longe ela some, como na
 			# vida real, e fica só o barbante fininho
 			var px := min_width_per_meter * 0.5 * para_camera.length()
-			var comprimento := 0.05
-			var largura := 0.012
-			if comprimento < 1.2 * px:
+			var comprimento := 0.075
+			if comprimento < 1.6 * px:
 				k += 1
 				continue
-			var ang := sin(tempo * 11.0 + k * 1.9) * 0.6
-			var eixo := lado * cos(ang) + dir * sin(ang)
-			var w := dir * (largura * 0.5)
+			var lado := dir.cross(para_camera)
+			if lado.length_squared() < 1e-10:
+				k += 1
+				continue
+			lado = lado.normalized()
+			var normal := lado.cross(dir).normalized()
 			var cf: Color = cores[k % cores.size()]
-			var p1 := p - eixo * comprimento
-			var p2 := p + eixo * comprimento
-			_tri(p1 - w, p1 + w, p2 + w, cf)
-			_tri(p1 - w, p2 + w, p2 - w, cf)
+			for ponta in [-1.0, 1.0]:
+				_ponta_laco(c, dir, lado * ponta, normal, comprimento * (0.85 + 0.3 * fposmod(k * 0.618, 1.0)), cf, tempo, k * 2 + int(ponta > 0.0))
 			k += 1
+		falta -= (seg - andou)
+
+
+## Uma ponta do laço: sai do nó para o lado, cai um pouco para trás (o vento
+## leva) e tremula; 4 pedaços, afinando, com a cor clareando na dobra (brilho).
+func _ponta_laco(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int) -> void:
+	var n := 4
+	var ant_a := Vector3.ZERO
+	var ant_b := Vector3.ZERO
+	var ant_c := cor
+	for j in n + 1:
+		var s := float(j) / n
+		var treme := sin(tempo * 17.0 + semente * 1.7 + s * 4.0) * 0.35 * s
+		var pos := c + saida * (comp * s) + dir * (comp * 0.55 * s * s) + normal * (comp * treme * 0.5)
+		var largura := lerpf(0.013, 0.006, s) * 0.5
+		var cor_j := cor.lerp(Color(1, 1, 1, cor.a), 0.22 * maxf(0.0, sin(s * PI + treme))).darkened(0.12 * s)
+		var w := dir * largura + normal * largura * 0.3
+		var pa := pos - w
+		var pb := pos + w
+		if j > 0:
+			_tri(ant_a, ant_b, pb, ant_c)
+			_tri(ant_a, pb, pa, cor_j)
+		ant_a = pa
+		ant_b = pb
+		ant_c = cor_j
 
 
 ## D-123: rabiola de fita acetinada — uma fita contínua e lisa (curva suave),
