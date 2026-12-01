@@ -4,6 +4,7 @@ extends Node3D
 ## distância, sem deslizar), rabo abanando, cabeça que fareja o chão. Ou
 ## acompanha o dono, ou fica perto de "casa": anda, fareja, para, deita.
 
+const Bairro := preload("res://game/world/bairro.gd")
 const PELAGENS := [
 	[Color(0.78, 0.52, 0.24), Color(0.92, 0.78, 0.6)],    # caramelo
 	[Color(0.08, 0.07, 0.07), Color(0.2, 0.17, 0.15)],    # preto
@@ -141,7 +142,7 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 	if not _iniciado:
 		# nasce junto do dono (ou de casa), não onde o nó foi criado
 		_iniciado = true
-		position = Vector3(quero.x, 0.0, quero.z)
+		position = Vector3(quero.x, Bairro.chao_y(quero.x, quero.z), quero.z)
 	var d := quero - position
 	d.y = 0.0
 	var alvo_v := clampf(d.length() * 1.4, 0.0, vmax) if d.length() > 0.15 else 0.0
@@ -153,8 +154,8 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 	position += -global_basis.z * _vel * dt
 	if mundo != null:
 		var c := mundo.empurrar(Vector2(position.x, position.z), 0.3 * _porte, 0.0, 0.1, 0.6)
-		position = Vector3(c.x, 0.0, c.y)
-	position.y = 0.0
+		position = Vector3(c.x, Bairro.chao_y(c.x, c.y), c.y)
+	position.y = Bairro.chao_y(position.x, position.z)
 	var longe := position.distance_to(cam_pos) > 60.0
 	visible = not longe
 	if longe:

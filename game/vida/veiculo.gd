@@ -6,6 +6,7 @@ extends Node3D
 ##    outros veículos;
 ##  - no trânsito: segue a faixa (Trafego), para quando tem alguém na frente.
 
+const Bairro := preload("res://game/world/bairro.gd")
 const CARRO := "carro"
 const MOTO := "moto"
 const BICICLETA := "bicicleta"
@@ -133,7 +134,7 @@ func dirigir(acel: float, virar: float, dt: float, mundo: MundoSolido, outros: A
 				bateu = true
 	if bateu:
 		v *= 0.35
-	position.y = 0.0
+	position.y = Bairro.chao_y(position.x, position.z)   # D-152: no morro, a ladeira
 	_animar(dt)
 
 
@@ -141,7 +142,7 @@ func dirigir(acel: float, virar: float, dt: float, mundo: MundoSolido, outros: A
 func seguir(pos: Vector3, novo_rumo: float, vel: float, dt: float) -> void:
 	var dr := wrapf(novo_rumo - rumo, -PI, PI)
 	volante = clampf(dr / maxf(dt, 1e-3) * param("eixos") / maxf(absf(vel), 0.5), -0.6, 0.6)
-	position = pos
+	position = Vector3(pos.x, Bairro.chao_y(pos.x, pos.z), pos.z)
 	rumo = novo_rumo
 	v = vel
 	_animar(dt)
@@ -154,6 +155,12 @@ var raio_colisao: float:
 
 func _animar(dt: float) -> void:
 	rotation.y = rumo
+	if Bairro.no_morro:
+		# D-152: na ladeira o veículo inclina junto com a rua
+		var fr := Vector3(-sin(rumo), 0.0, -cos(rumo))
+		var a := position + fr * 1.4
+		var b := position - fr * 1.4
+		rotation.x = atan2(Bairro.chao_y(a.x, a.z) - Bairro.chao_y(b.x, b.z), 2.8)
 	_giro_roda += v / param("roda") * dt
 	for r in _rodas:
 		var no: Node3D = r[0]

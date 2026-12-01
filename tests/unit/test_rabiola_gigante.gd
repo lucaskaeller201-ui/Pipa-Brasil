@@ -53,3 +53,34 @@ func test_rabiolas_gigantes_saem_da_mao() -> void:
 		assert_true(maior < float(Estilos.ESTILOS[i]["rabiola"]) * 1.5 + 5.0, "a rabiola não estoura")
 		assert_eq(r, 1, "chegou no alto")
 		assert_true(t < 15.0, "sobe em pouco tempo")
+
+
+func _giro_mandando(i: int) -> float:
+	var modo := FreeMode.new(1, 3, false)
+	modo.put_you_on_hand()
+	modo.launch_you(i, 2)
+	var eu := modo.you()
+	for k in 15 * 60:
+		modo.update(DT)
+	var giro := 0.0
+	var ant := eu.kite.rotation * Vector3.UP
+	for k in 3 * 60:
+		eu.input.haul_speed = -3.0
+		modo.update(DT)
+		var b := eu.kite.rotation * Vector3.UP
+		giro += rad_to_deg(ant.signed_angle_to(b, eu.kite.rotation * Vector3(0.0, 0.0, 1.0)))
+		ant = b
+	return absf(giro)
+
+
+## D-152: mandando linha o rabiolão gira quase como uma pipa comum (antes o de
+## 25 m girava pouco mais da metade).
+func test_rabiolao_gira_mandando_linha() -> void:
+	var comum := _giro_mandando(0)
+	for i in Estilos.ESTILOS.size():
+		if not bool(Estilos.ESTILOS[i].get("gigante", false)):
+			continue
+		var g := _giro_mandando(i)
+		print("      [rabiola] %s: %.0f° em 3 s (pipa comum %.0f°)" % [Estilos.ESTILOS[i]["nome"], g, comum])
+		assert_true(g > comum * 0.8, "%s gira mandando linha" % Estilos.ESTILOS[i]["nome"])
+		assert_true(g < comum * 1.15, "%s sem virar furacão" % Estilos.ESTILOS[i]["nome"])

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctup8uvg88ngv"
-path="res://.godot/imported/Male_Child_02_Map #6.jpg-5e3fc28860555df41655f1bcc7219b6b.ctex"
+path.s3tc="res://.godot/imported/Male_Child_02_Map #6.jpg-5e3fc28860555df41655f1bcc7219b6b.s3tc.ctex"
+path.etc2="res://.godot/imported/Male_Child_02_Map #6.jpg-5e3fc28860555df41655f1bcc7219b6b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a17c3decab41d868f0701fa603f4b87f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/personagens/Male_Child_02_Map #6.jpg"
-dest_files=["res://.godot/imported/Male_Child_02_Map #6.jpg-5e3fc28860555df41655f1bcc7219b6b.ctex"]
+dest_files=["res://.godot/imported/Male_Child_02_Map #6.jpg-5e3fc28860555df41655f1bcc7219b6b.s3tc.ctex", "res://.godot/imported/Male_Child_02_Map #6.jpg-5e3fc28860555df41655f1bcc7219b6b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

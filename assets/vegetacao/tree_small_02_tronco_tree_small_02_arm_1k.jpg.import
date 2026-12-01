@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dagd3obyqm2tf"
-path="res://.godot/imported/tree_small_02_tronco_tree_small_02_arm_1k.jpg-c05cf743e17679052d9b7e6d3887f5de.ctex"
+path.s3tc="res://.godot/imported/tree_small_02_tronco_tree_small_02_arm_1k.jpg-c05cf743e17679052d9b7e6d3887f5de.s3tc.ctex"
+path.etc2="res://.godot/imported/tree_small_02_tronco_tree_small_02_arm_1k.jpg-c05cf743e17679052d9b7e6d3887f5de.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2f2bc51976a6e279340f19a954c6db19"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vegetacao/tree_small_02_tronco_tree_small_02_arm_1k.jpg"
-dest_files=["res://.godot/imported/tree_small_02_tronco_tree_small_02_arm_1k.jpg-c05cf743e17679052d9b7e6d3887f5de.ctex"]
+dest_files=["res://.godot/imported/tree_small_02_tronco_tree_small_02_arm_1k.jpg-c05cf743e17679052d9b7e6d3887f5de.s3tc.ctex", "res://.godot/imported/tree_small_02_tronco_tree_small_02_arm_1k.jpg-c05cf743e17679052d9b7e6d3887f5de.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

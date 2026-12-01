@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d04uwcnpki6tk"
-path="res://.godot/imported/maos_a_Scene_-_Root_metallicRoughness.jpg-77661fe5ccd38c32f6e110964eec23a2.ctex"
+path.s3tc="res://.godot/imported/maos_a_Scene_-_Root_metallicRoughness.jpg-77661fe5ccd38c32f6e110964eec23a2.s3tc.ctex"
+path.etc2="res://.godot/imported/maos_a_Scene_-_Root_metallicRoughness.jpg-77661fe5ccd38c32f6e110964eec23a2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "25abb27b50e4d25b188989d5462ab017"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/sketchfab/maos_a_Scene_-_Root_metallicRoughness.jpg"
-dest_files=["res://.godot/imported/maos_a_Scene_-_Root_metallicRoughness.jpg-77661fe5ccd38c32f6e110964eec23a2.ctex"]
+dest_files=["res://.godot/imported/maos_a_Scene_-_Root_metallicRoughness.jpg-77661fe5ccd38c32f6e110964eec23a2.s3tc.ctex", "res://.godot/imported/maos_a_Scene_-_Root_metallicRoughness.jpg-77661fe5ccd38c32f6e110964eec23a2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

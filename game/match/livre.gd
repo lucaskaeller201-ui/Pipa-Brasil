@@ -305,6 +305,8 @@ func _montar_cenario() -> void:
 	Ambiente.criar(_cenario, _hora, _mapa)
 	Bairro.criar(_cenario, Bairro.LAJES.size(), 7, _mapa)   # D-124: todas as lajes (bots entram e saem)
 	modo.world.obstacles = Bairro.obstaculos   # D-079: a linha e a pipa não atravessam
+	modo.world.terreno = Bairro.terreno        # D-152: no morro o chão é a encosta (nos outros, null = reto)
+	modo.realinhar_lajes()
 	# D-127/D-128: rua viva (trânsito, pedestres, cachorros) e natureza
 	_no_veiculo = null
 	_trafego = Trafego.new()
@@ -1463,7 +1465,7 @@ func _veiculos(delta: float) -> void:
 		j = _andar_arg
 	_no_veiculo.call("dirigir", -j.y, j.x, delta, Bairro.solidos, _trafego.call("todos_veiculos"))
 	var v := _no_veiculo
-	var chao := Vector3(v.position.x, 0.0, v.position.z)
+	var chao := Vector3(v.position.x, Bairro.chao_y(v.position.x, v.position.z), v.position.z)   # D-152
 	if _andador != null:
 		_andador.teleportar(chao)
 	modo.players[0]["base"] = chao
@@ -2518,9 +2520,10 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 		if _joy != null and (_pode_andar() or _andar_guardando() or _no_veiculo != null) and not _joy.ativo and _joy.na_zona(posicao):
 			_joy.comecar(indice, posicao)
 			return
-		if _guardar_ativo():
+		if _guardar_ativo() and not _andar_guardando():
 			return   # D-107: guardando a pipa, os dedos esperam (uns 3 s)
-		_dedos[indice] = {"ini": posicao, "t0": agora, "ult": posicao, "puxou": false}
+		# D-152: enrolando a rabiola, o dedo só gira a tela (não vira tenteio)
+		_dedos[indice] = {"ini": posicao, "t0": agora, "ult": posicao, "puxou": false, "so_olhar": _guardar_ativo()}
 		return
 	if not _dedos.has(indice):
 		return
@@ -2528,6 +2531,8 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 	# botão deixava um "dedo fantasma": puxava linha ou dava puxão sozinho)
 	var d: Dictionary = _dedos[indice]
 	_dedos.erase(indice)
+	if bool(d.get("so_olhar", false)) or _guardar_ativo():
+		return
 	if agora - float(d["t0"]) < TOQUE_MAX_S and posicao.distance_to(d["ini"]) < TOQUE_MAX_PX:
 		_tentear()
 		_marcar_toque(posicao, _ultimo_duplo)
@@ -4115,9 +4120,6 @@ func _colocar_no_alto_animado() -> void:
 	if not _sentado.is_empty():
 		_levantar()   # D-150: levanta da cadeira para colocar no alto
 	if not modo.you_on_hand or _lanc_fase != 0 or _guardar_ativo() or not _guardar_fila.is_empty():
-		return
-	if Bairro.no_morro and (modo.players[0]["base"] as Vector3).y < -1.0:
-		_avisar("Aqui na descida não dá: suba para o alto do morro para soltar pipa.")   # D-151
 		return
 	_painel_mao.visible = false
 	_dedos.clear()

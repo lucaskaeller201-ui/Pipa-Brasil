@@ -448,6 +448,36 @@ func test_guardar_na_rua_vai_para_as_costas() -> void:
 	raiz.queue_free()
 
 
+## D-152: enrolando a rabiola (pipa nas mãos) o dedo arrastado gira a tela,
+## e soltar o dedo não vira tenteio.
+func test_gira_a_tela_enrolando_a_rabiola() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	var modo: FreeMode = raiz.get("modo")
+	modo.launch_you(5, 2, true)
+	for i in 3:
+		raiz.call("_process", 1.0 / 60.0)
+	modo.call("_recolher")
+	var t := 0.0
+	raiz.call("_process", 1.0 / 60.0)
+	while t < 20.0 and not bool(raiz.call("_andar_guardando")):
+		raiz.call("_process", 1.0 / 30.0)
+		t += 1.0 / 30.0
+	assert_true(bool(raiz.call("_andar_guardando")), "chegou na hora de enrolar/tirar a linha")
+	var yaw0: float = raiz.get("_olhar_yaw")
+	var tela := Vector2(900.0, 300.0)
+	raiz.call("_toque", 7, tela, true)
+	for k in 10:
+		raiz.call("_arrasto", 7, tela + Vector2(-20.0 * (k + 1), 0.0), Vector2(-20.0, 0.0))
+	raiz.call("_toque", 7, tela + Vector2(-200.0, 0.0), false)
+	var yaw1: float = raiz.get("_olhar_yaw")
+	print("      [guardar] tela girou %.0f°" % (yaw1 - yaw0))
+	assert_true(absf(yaw1 - yaw0) > 20.0, "arrastar o dedo gira a tela")
+	raiz.queue_free()
+
+
 ## D-130: equipamento guardado: arquivo antigo (sem pipa/linha) não quebra;
 ## o novo guarda a pipa e a linha; índice inválido é ignorado.
 func test_equipamento_salvo_e_migracao() -> void:

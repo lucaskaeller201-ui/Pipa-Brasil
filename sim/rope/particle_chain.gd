@@ -291,7 +291,16 @@ func solve_max_reach() -> void:
 			pos[i] = anchor + d * (limit / dist)
 
 
-func solve_ground() -> void:
+func solve_ground(terreno: Terreno = null) -> void:
+	if terreno != null:
+		# D-152: chão em declive (morro): mesma regra, na altura do terreno
+		for i in pos.size():
+			var p := pos[i]
+			var g := terreno.altura(p.x, p.z)
+			if p.y < g:
+				var q := prev[i]
+				pos[i] = Vector3(q.x + (p.x - q.x) * GROUND_FRICTION, g, q.z + (p.z - q.z) * GROUND_FRICTION)
+		return
 	for i in pos.size():
 		var p := pos[i]
 		if p.y < 0.0:

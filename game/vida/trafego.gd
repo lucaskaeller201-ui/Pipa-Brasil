@@ -86,6 +86,7 @@ func montar(qualidade: String, mundo: MundoSolido) -> void:
 		add_child(pv)
 		pv.call("construir", e[0], e[3])
 		pv.position = e[1]
+		pv.position.y = Bairro.chao_y(pv.position.x, pv.position.z)   # D-152
 		pv.set("rumo", e[2])
 		pv.rotation.y = e[2]
 		estacionados.append(pv)
@@ -135,7 +136,7 @@ func _no_laco(cam: Dictionary, s: float) -> Array:
 	var t := clampf((s - ss[i]) / maxf(seg, 1e-4), 0.0, 1.0)
 	var p := a.lerp(b, t)
 	var d := (b - a).normalized()
-	return [Vector3(p.x, 0.0, p.y), atan2(-d.x, -d.y)]
+	return [Vector3(p.x, Bairro.chao_y(p.x, p.y), p.y), atan2(-d.x, -d.y)]
 
 
 var custo_us := 0   ## D-137: tempo gasto (para a linha de desempenho)
@@ -253,7 +254,7 @@ func _entrar(e: Dictionary, espalhado := false) -> bool:
 		var pos := _na_faixa(e)
 		var d: Vector3 = f["d"]
 		var v: Node3D = e["v"]
-		v.position = pos
+		v.position = Vector3(pos.x, Bairro.chao_y(pos.x, pos.z), pos.z)
 		v.set("rumo", atan2(-d.x, -d.z))
 		v.rotation.y = atan2(-d.x, -d.z)
 		return true
@@ -675,6 +676,7 @@ func _mover_pessoa(p: Node3D, pos: Vector3, dir: Vector3, vel: float, dt: float,
 	if _mundo != null and not longe_cam:
 		var c := _mundo.empurrar(Vector2(pos.x, pos.z), 0.25, 0.0, 0.1, 1.6)
 		pos = Vector3(c.x, 0.0, c.y)
+	pos.y = Bairro.chao_y(pos.x, pos.z)   # D-152: no morro, a ladeira
 	p.position = pos
 	var dist := pos.distance_to(cam_pos)
 	var longe := dist > 75.0

@@ -118,6 +118,10 @@ func _flores(leve: bool) -> void:
 		for k in n:
 			var p := centro + Vector3(_rng.randf_range(-0.5, 0.5) * tam.x, 0.0, _rng.randf_range(-0.5, 0.5) * tam.y)
 			lista.append([p, paleta[k % 2], _rng.randf_range(0.18, 0.42)])
+	lista = lista.filter(func(e): return _no_chao(e[0]))   # D-152
+	for e in lista:
+		var q: Vector3 = e[0]
+		e[0] = Vector3(q.x, Bairro.chao_y(q.x, q.z), q.z)
 	if lista.is_empty():
 		return
 	var mat_flor := StandardMaterial3D.new()
@@ -137,6 +141,11 @@ func _flores(leve: bool) -> void:
 		flores.multimesh.set_instance_transform(i, Transform3D(giro * Basis(Vector3.RIGHT, _rng.randf_range(-0.25, 0.25)), p + Vector3(0.0, h, 0.0)))
 		flores.multimesh.set_instance_color(i, lista[i][1])
 		folhas.multimesh.set_instance_transform(i, Transform3D(giro.scaled(Vector3(1.0, h * 0.9, 1.0)), p))
+
+
+## D-152: só onde tem chão do mapa (no morro, dentro da comunidade).
+func _no_chao(p: Vector3) -> bool:
+	return not Bairro.no_morro or Bairro.MORRO_PLATO.grow(-1.0).has_point(Vector2(p.x, p.z))
 
 
 func _grama(leve: bool) -> void:
@@ -163,6 +172,14 @@ func _grama(leve: bool) -> void:
 			if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(p, 0.15, 0.3):
 				continue
 			pontos.append(p)
+	# D-152: no morro a grama fica no chão da encosta (antes, na beira do
+	# morro, ficava no ar em y = 0) e há bem menos (é comunidade)
+	var no_chao: Array = []
+	for q in pontos:
+		var v: Vector3 = q
+		if _no_chao(v) and (not Bairro.no_morro or _rng.randf() < 0.4):
+			no_chao.append(Vector3(v.x, Bairro.chao_y(v.x, v.z), v.z))
+	pontos = no_chao
 	if pontos.is_empty():
 		return
 	var mat := StandardMaterial3D.new()

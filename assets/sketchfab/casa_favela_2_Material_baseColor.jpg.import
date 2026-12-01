@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://k4of57s1cygh"
-path="res://.godot/imported/casa_favela_2_Material_baseColor.jpg-e563358d63a9358f16bf5baf4811463f.ctex"
+path.s3tc="res://.godot/imported/casa_favela_2_Material_baseColor.jpg-e563358d63a9358f16bf5baf4811463f.s3tc.ctex"
+path.etc2="res://.godot/imported/casa_favela_2_Material_baseColor.jpg-e563358d63a9358f16bf5baf4811463f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "eac496f893813820f3d732e26d560e93"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/sketchfab/casa_favela_2_Material_baseColor.jpg"
-dest_files=["res://.godot/imported/casa_favela_2_Material_baseColor.jpg-e563358d63a9358f16bf5baf4811463f.ctex"]
+dest_files=["res://.godot/imported/casa_favela_2_Material_baseColor.jpg-e563358d63a9358f16bf5baf4811463f.s3tc.ctex", "res://.godot/imported/casa_favela_2_Material_baseColor.jpg-e563358d63a9358f16bf5baf4811463f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

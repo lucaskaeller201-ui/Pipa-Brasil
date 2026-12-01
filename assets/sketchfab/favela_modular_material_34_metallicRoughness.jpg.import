@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://q1qmp0pf25o7"
-path="res://.godot/imported/favela_modular_material_34_metallicRoughness.jpg-d2ca18a5c6c02f40f25fd8f0c5dd2a3a.ctex"
+path.s3tc="res://.godot/imported/favela_modular_material_34_metallicRoughness.jpg-d2ca18a5c6c02f40f25fd8f0c5dd2a3a.s3tc.ctex"
+path.etc2="res://.godot/imported/favela_modular_material_34_metallicRoughness.jpg-d2ca18a5c6c02f40f25fd8f0c5dd2a3a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "592c21edbd4e4042c47b5b287490c3a5"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/sketchfab/favela_modular_material_34_metallicRoughness.jpg"
-dest_files=["res://.godot/imported/favela_modular_material_34_metallicRoughness.jpg-d2ca18a5c6c02f40f25fd8f0c5dd2a3a.ctex"]
+dest_files=["res://.godot/imported/favela_modular_material_34_metallicRoughness.jpg-d2ca18a5c6c02f40f25fd8f0c5dd2a3a.s3tc.ctex", "res://.godot/imported/favela_modular_material_34_metallicRoughness.jpg-d2ca18a5c6c02f40f25fd8f0c5dd2a3a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

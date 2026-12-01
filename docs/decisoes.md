@@ -33,6 +33,56 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-152 — Morro em declive, terreno na física, girar a tela enrolando, rabiolão girando, memória e FPS (2026-12-01)
+
+- Enrolando a rabiola (aparada/pegada, pipa nas mãos) o dedo não era nem
+  registrado (D-107 travava os dedos durante o guardar): só o joystick
+  andava. Agora, quando dá para andar guardando, o dedo arrastado gira a tela
+  e soltar não vira tenteio. Teste: `test_gira_a_tela_enrolando_a_rabiola`.
+- Rabiolão: mandando linha, o de 25 m girava pouco mais da metade de uma pipa
+  comum (o arrasto do ar na rabiola comprida freava o giro). Só na definição
+  das pipas gigantes (o motor da física não muda): coeficiente de arrasto da
+  rabiola × (1 − 0,025 por metro acima de 8 m). 10 m: 868°, 20 m: 826°,
+  25 m: 768° em 3 s (pipa comum 887°); continuam subindo da mão em ~4 s.
+  Teste: `test_rabiolao_gira_mandando_linha`.
+- Morro em declive (pedido do Lucas: "uma casa em cima da outra, nada reto,
+  só declinando, e rua de asfalto declinando"): a comunidade sobe 40 m da
+  beira (z = −78) até o fundo (z = 80). As ruas ao longo de x ficam niveladas
+  na largura e o morro sobe mais entre elas; as ruas ao longo de z viram
+  ladeiras de asfalto. Cada laje de pipeiro tem um patamar (o pé da escada no
+  chão reto) e fica em altura diferente (13 alturas). Casas na altura do ponto
+  mais alto do lote, com base de concreto até o lado mais baixo; 190 casas,
+  quintais de cimento batido e terra (shader `comunidade`), pouca grama.
+- Física: novo `Terreno` (sim/core/terreno.gd, grade de alturas bilinear,
+  GDScript puro). `SimWorld.terreno` opcional: `null` (bairro e praia) deixa o
+  chão em y = 0 exatamente como antes (trajetórias de referência iguais); no
+  morro a linha, a rabiola e a pipa param na encosta (antes as avoadas além
+  da beira ficavam no ar em y = 0). Vento e pipa não mudam. Testes:
+  `test_terreno.gd` (grade, linha deitando na encosta, avoada parando na
+  encosta) e `test_partida_no_morro`.
+- No morro dá para soltar pipa também na descida (o chão agora é de verdade;
+  saiu o aviso de D-151). Trânsito, pedestres, cachorros, grama, flores,
+  postes e as luzes da noite seguem a ladeira; o carro inclina na ladeira. Ao
+  trocar de mapa, cada pipeiro vai para a laje dele no mapa novo
+  (`FreeMode.realinhar_lajes`).
+- Grama flutuando no fim do morro: a grama e as flores eram espalhadas até
+  z = −120 em y = 0 (no morro o chão acaba em z = −78). Além disso a malha da
+  encosta e a do asfalto da descida estavam com os triângulos virados para
+  baixo (vistas de cima sumiam: casinhas e grama pareciam no ar). Corrigido;
+  perto da comunidade a encosta tem malha fina (6 m) para o asfalto ficar em
+  cima do chão.
+- Site recarregando no iPhone: 273 texturas (personagens, mãos, árvores,
+  objetos) entravam sem compressão e sem mipmaps (~4 MB cada na memória de
+  vídeo); o Safari derrubava a página. Agora todas comprimidas (ETC2/ASTC no
+  celular, S3TC no PC) e com mipmaps.
+- FPS: o bairro tinha ~1.700 malhas (o morro ~2.700), cada uma um desenho por
+  quadro. As peças simples e paradas com o mesmo material viram uma malha só
+  (`Bairro._juntar_malhas`; materiais das caixas reaproveitados por cor) e as
+  partes leves dos modelos importados também: bairro 664 malhas, morro 884.
+  Os postes do asfalto do morro usam luminária simples (a de verdade tem 20
+  mil triângulos); no celular os enfeites das lajes dos bots (engradado,
+  barril, vasos) não são criados (o sorteio do bairro continua igual).
+
 ### D-151 — Rabiolão sem travar, linha tricolor na mão, comunidade e asfalto no morro (2026-12-01)
 
 - Travamento da pipa "rabioluda": a rabiola de 20–25 m nascia pendurada na

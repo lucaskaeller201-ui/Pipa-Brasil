@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bga01pa612jc7"
-path="res://.godot/imported/coqueiro_2_Palm_Hamza_baseColor.png-ed0a9b37f74d7d301b5d2222811d1095.ctex"
+path.s3tc="res://.godot/imported/coqueiro_2_Palm_Hamza_baseColor.png-ed0a9b37f74d7d301b5d2222811d1095.s3tc.ctex"
+path.etc2="res://.godot/imported/coqueiro_2_Palm_Hamza_baseColor.png-ed0a9b37f74d7d301b5d2222811d1095.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f84ea4f3e3bc51085a20c4d72b2622f8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/sketchfab/coqueiro_2_Palm_Hamza_baseColor.png"
-dest_files=["res://.godot/imported/coqueiro_2_Palm_Hamza_baseColor.png-ed0a9b37f74d7d301b5d2222811d1095.ctex"]
+dest_files=["res://.godot/imported/coqueiro_2_Palm_Hamza_baseColor.png-ed0a9b37f74d7d301b5d2222811d1095.s3tc.ctex", "res://.godot/imported/coqueiro_2_Palm_Hamza_baseColor.png-ed0a9b37f74d7d301b5d2222811d1095.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

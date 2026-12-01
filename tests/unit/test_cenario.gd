@@ -102,14 +102,19 @@ func test_bairro_monta_com_casas_arvores_e_morro() -> void:
 	var bairro: Node3D = raiz.get_node("Bairro")
 	assert_not_null(bairro)
 	var pecas := bairro.get_child_count()
-	print("      [cenário] %d peças no bairro" % pecas)
-	assert_true(pecas > 400, "bairro cheio de detalhes")
+	# D-152: as peças paradas com o mesmo material viram uma malha só (FPS)
+	print("      [cenário] %d nós no bairro, %d malhas juntadas, %d caixas de casa/muro" % [pecas, Bairro.juntadas, Bairro.obstaculos.caixas.size()])
+	assert_true(Bairro.obstaculos.caixas.size() > 400, "bairro cheio de detalhes")
+	assert_true(Bairro.juntadas > 10, "peças juntadas em poucas malhas")
+	assert_true(pecas < 700, "poucos nós para desenhar (antes eram mais de mil)")
 	# nenhuma casa em cima da rua da frente (z entre 26 e 34)
 	var na_rua := 0
-	for filho in bairro.get_children():
-		var m := filho as MeshInstance3D
-		if m != null and m.mesh is BoxMesh and (m.mesh as BoxMesh).size.y > 2.5 and (m.mesh as BoxMesh).size.x > 4.0:
-			if m.position.z > 26.0 and m.position.z < 34.0:
+	for c in Bairro.obstaculos.caixas:
+		var mn: Vector3 = c[0]
+		var mx: Vector3 = c[1]
+		if mx.y - mn.y > 2.5 and mx.x - mn.x > 4.0:
+			var zc := (mn.z + mx.z) * 0.5
+			if zc > 26.0 and zc < 34.0:
 				na_rua += 1
 	assert_eq(na_rua, 0, "casas fora da rua")
 	raiz.free()

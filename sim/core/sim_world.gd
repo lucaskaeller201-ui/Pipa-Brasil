@@ -23,6 +23,7 @@ var flyers: Array = []          ## Array[Flyer]
 var loose_chains: Array = []    ## pedaços de linha soltos (Array[ParticleChain])
 var combat := KiteCombatSystem.new()
 var obstacles: Obstacles = null   ## D-079: casas, postes, árvores (null = campo aberto)
+var terreno: Terreno = null       ## D-152: chão em declive (null = chão reto em y = 0)
 var substeps := 4
 var time := 0.0
 
@@ -214,7 +215,7 @@ func _par_restricoes(i: int) -> void:
 
 func _par_chao(i: int) -> void:
 	var f: Flyer = flyers[i]
-	f.solve_ground()
+	f.solve_ground(terreno)
 	if _pobs:
 		f.solve_obstacles(obstacles)
 
@@ -256,9 +257,9 @@ func _substep(h: float) -> void:
 		_em_paralelo(_par_chao)
 	else:
 		for f in flyers:
-			(f as Flyer).solve_ground()
+			(f as Flyer).solve_ground(terreno)
 	for c in loose_chains:
-		(c as ParticleChain).solve_ground()
+		(c as ParticleChain).solve_ground(terreno)
 	if _pobs:
 		if not par:
 			for f in flyers:

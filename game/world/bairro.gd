@@ -9,7 +9,7 @@ const Texturas := preload("res://game/world/texturas.gd")
 const Modelos := preload("res://game/world/modelos.gd")
 const ALTURA_LAJE := 6.0
 ## Lajes de onde se solta pipa (a primeira é a sua). O vento sopra para -Z.
-const LAJES := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(-16.0, 0.0, -2.0),
+const LAJES_PLANO := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(-16.0, 0.0, -2.0),
 	Vector3(30.0, 0.0, 6.0), Vector3(-30.0, 0.0, 8.0), Vector3(8.0, 0.0, 18.0),
 	Vector3(-8.0, 0.0, 20.0), Vector3(44.0, 0.0, -6.0),
 	# D-124: até 19 bots — mais lajes de pipeiro pelo bairro (fora das ruas e
@@ -18,6 +18,8 @@ const LAJES := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(-16.0,
 	Vector3(44.0, 0.0, 14.0), Vector3(-44.0, 0.0, 16.0), Vector3(30.0, 0.0, -20.0),
 	Vector3(-30.0, 0.0, -20.0), Vector3(84.0, 0.0, 4.0), Vector3(-78.0, 0.0, 4.0),
 	Vector3(84.0, 0.0, 20.0), Vector3(-78.0, 0.0, 20.0), Vector3(98.0, 0.0, -10.0)]
+## D-152: as lajes do mapa atual (no morro cada uma fica na altura da encosta)
+static var LAJES: Array = LAJES_PLANO.duplicate()
 const CORES_LAJE := [Color(0.93, 0.78, 0.55), Color(0.55, 0.70, 0.80), Color(0.85, 0.45, 0.35),
 	Color(0.70, 0.80, 0.55), Color(0.95, 0.92, 0.85), Color(0.80, 0.62, 0.75),
 	Color(0.62, 0.58, 0.55), Color(0.93, 0.78, 0.55)]
@@ -130,6 +132,14 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	var praia := mapa == "praia"
 	no_morro = mapa == "morro"
 	_ruas = RUAS_PRAIA if praia else RUAS
+	# D-152: no morro o chão desce em declive; as lajes ficam na altura dele
+	LAJES = LAJES_PLANO.duplicate()
+	terreno = null
+	if no_morro:
+		for i in LAJES.size():
+			var lp: Vector3 = LAJES_PLANO[i]
+			LAJES[i] = Vector3(lp.x, _plato_y(lp.x, lp.z), lp.z)
+		terreno = Terreno.de_funcao(altura_morro, Vector2(-345.0, -365.0), Vector2(150.0, 110.0), 3.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = semente
 	var raiz := Node3D.new()
@@ -175,17 +185,18 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		# D-079: na frente das lajes (para onde as pipas vão) só casas baixas,
 		# de 1 andar: não tapam a pipa nem pegam a linha logo na saída
 		if not praia and z < -6.0 and z > -70.0 and absf(x) < 45.0:
-			andares = 1
+			andares = 1 if not no_morro else rng.randi_range(1, 3)   # D-152: no morro a frente já fica mais baixa (ladeira)
 		var altura := andares * 3.0 - rng.randf_range(0.0, 0.3)
 		var cor: Color = CORES_PAREDE[rng.randi() % CORES_PAREDE.size()]
 		# D-114: casas brasileiras de verdade (iagoDev e Favela Modular, CC BY)
 		# em parte dos lotes de 2 e 3 andares; a frente baixa das lajes e os
 		# prédios da praia continuam como estavam
 		var sorteio := rng.randf()
-		if andares >= 2 and not (praia and z > 36.0) and sorteio < FRACAO_CASAS_REAIS and _casa_real(raiz, Vector3(x, 0.0, z), andares, rng):
+		var y_casa := _chao_do_lote(x, z, largura, fundo)   # D-152: no morro cada casa na altura da encosta
+		if andares >= 2 and not (praia and z > 36.0) and sorteio < FRACAO_CASAS_REAIS and _casa_real(raiz, Vector3(x, y_casa, z), andares, rng):
 			feitas += 1
 			continue
-		_casa(raiz, Vector3(x, 0.0, z), Vector3(largura, altura, fundo), cor, rng.randf() < 0.3, rng)
+		_casa(raiz, Vector3(x, y_casa, z), Vector3(largura, altura, fundo), cor, rng.randf() < 0.3, rng)
 		feitas += 1
 	# Árvores e coqueiros nas calçadas.
 	for k in 26:
@@ -196,6 +207,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		if not ao_longo_x:
 			lado = r.x - 2.4 if rng.randf() < 0.5 else r.y + 2.4
 		var pos := Vector3(t, 0.0, lado) if ao_longo_x else Vector3(lado, 0.0, t)
+		pos.y = chao_y(pos.x, pos.z)
 		if praia and pos.z < -19.0:
 			continue   # na praia, da avenida para o mar só o que é da orla
 		if no_morro and pos.z < MORRO_PLATO.position.y + 3.0:
@@ -218,7 +230,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	# Postes com fios na rua da frente.
 	var topo_anterior := Vector3.INF
 	for x in range(-90, 111, 20):
-		var topo := _poste(raiz, Vector3(float(x), 0.0, 25.0))
+		var topo := _poste(raiz, Vector3(float(x), chao_y(float(x), 25.0), 25.0))
 		if topo_anterior != Vector3.INF:
 			_fio(raiz, topo_anterior, topo)
 		topo_anterior = topo
@@ -230,8 +242,10 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	else:
 		_morro(raiz)
 	_mais_arvores(raiz, praia, lajes)
-	_escadas_das_casas(lajes)
+	if not no_morro:
+		_escadas_das_casas(lajes)   # D-152: no morro as casas ficam na encosta (sem escada por fora)
 	_fechar_detalhes(raiz)
+	_juntar_malhas(raiz)   # D-152: menos desenhos por quadro (FPS no celular)
 	solidos = _montar_solidos(praia)
 
 
@@ -297,7 +311,7 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 		var zp: float = e["z_pe"]
 		# patamar encostado na laje (sem fresta entre a laje e a escada)
 		m.add_caixa(bs + Vector3((4.0 + x1) * 0.5, hl * 0.5, (zt + 4.1) * 0.5), Vector3(x1 - 4.0, hl, 4.1 - zt))
-		m.add_rampa(bs + Vector3(x0, 0.0, zp), bs + Vector3(x1, 0.0, zt), 2, 0.0, hl)
+		m.add_rampa(bs + Vector3(x0, 0.0, zp), bs + Vector3(x1, 0.0, zt), 2, bs.y, bs.y + hl)
 		m.add_caixa(bs + Vector3(x1 + 0.08, (hl + 1.0) * 0.5, (zp + 4.1) * 0.5), Vector3(0.16, hl + 1.0, 4.1 - zp))
 		m.add_caixa(bs + Vector3((x0 + x1) * 0.5 + 0.08, hl + 0.5, 4.18), Vector3(x1 - x0 + 0.16, 1.0, 0.16))
 	return m
@@ -526,6 +540,7 @@ static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 				break
 		if not ok:
 			continue
+		p.y = chao_y(p.x, p.z)
 		if rng.randf() < 0.25:
 			_coqueiro(pai, p, rng)
 		else:
@@ -580,6 +595,10 @@ static func _na_rua(x: float, z: float, largura: float, fundo: float) -> bool:
 		var rr: Vector4 = r
 		if x + largura * 0.5 > rr.x - 2.0 and x - largura * 0.5 < rr.y + 2.0 and z + fundo * 0.5 > rr.z - 2.0 and z - fundo * 0.5 < rr.w + 2.0:
 			return true
+	# D-152: no morro, o começo do asfalto que desce (dentro da comunidade)
+	if no_morro and z < MORRO_PLATO.position.y + 30.0 and x < MORRO_PLATO.position.x + 40.0:
+		if float(estrada_perto(x, z)[0]) < ESTRADA_LARGURA * 0.5 + maxf(largura, fundo) * 0.5 + 1.5:
+			return true
 	return false
 
 
@@ -606,6 +625,7 @@ static func _material_parede(cor: Color, tijolo: bool) -> ShaderMaterial:
 
 
 static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijolo: bool, rng: RandomNumberGenerator) -> void:
+	_embasamento(base, tamanho)
 	var corpo := _caixa(pai, base + Vector3(0.0, tamanho.y * 0.5, 0.0), tamanho, cor, 0.9)
 	obstaculos.add_caixa(base + Vector3(0.0, tamanho.y * 0.5, 0.0), tamanho + Vector3(0.3, 0.0, 0.3), 0.55)
 	corpo.material_override = _material_parede(cor, tijolo)
@@ -620,7 +640,7 @@ static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijo
 		var meio := (tamanho.x - 1.6) * 0.5
 		if meio > 0.8:
 			for sx in [-1.0, 1.0]:
-				canteiros.append([Vector3(base.x + sx * (0.8 + meio * 0.5), 0.0, zc), Vector2(meio - 0.2, 0.55)])
+				canteiros.append([Vector3(base.x + sx * (0.8 + meio * 0.5), base.y, zc), Vector2(meio - 0.2, 0.55)])
 	if comercio:
 		Modelos.por_variante(pai, "rollershutter_door", "rollershutter_door" if rng.randf() < 0.6 else "rollershutter_door_graffiti",
 			base + Vector3(rng.randf_range(-0.25, 0.25) * tamanho.x, 0.0, frente * tamanho.z * 0.5 - frente * 0.05),
@@ -636,7 +656,7 @@ static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijo
 	# D-121: escada por fora, no lado +x, em 2 de cada 3 casas de até 3 andares
 	# (sem sortear: o resto do bairro sai igual). Conferida no fim (rua, vizinhas).
 	var esc_cand := {}
-	if tamanho.y <= 9.6 and int(absf(base.x * 3.1 + base.z * 1.7)) % 3 != 0:
+	if not no_morro and tamanho.y <= 9.6 and int(absf(base.x * 3.1 + base.z * 1.7)) % 3 != 0:
 		# telhado com cumeeira ao longo de x: a escada chega pelo beiral (+z)
 		var pelo_z := com_telhado and tamanho.x >= tamanho.z
 		esc_cand = _escada_geometria(base, tamanho, 0 if pelo_z else 2)
@@ -710,6 +730,7 @@ static func _telhado(pai: Node3D, topo: Vector3, tamanho: Vector3, rng: RandomNu
 
 static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumberGenerator, sua := false) -> void:
 	var h := ALTURA_LAJE
+	_embasamento(base, Vector3(8.0, h, 8.0))
 	var corpo := _caixa(pai, base + Vector3(0.0, h * 0.5 - 0.1, 0.0), Vector3(8.0, h - 0.2, 8.0), cor_parede, 0.9)
 	obstaculos.add_caixa(base + Vector3(0.0, h * 0.5 - 0.05, 0.0), Vector3(8.2, h - 0.1, 8.2), 0.55)
 	corpo.material_override = _material_parede(cor_parede, false)
@@ -752,14 +773,31 @@ static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumb
 	var g2 := PI + rng.randf_range(-0.6, 0.6)
 	if Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(1.6, h, 3.1), g2) != null:
 		cadeiras.append([base + Vector3(1.6, h, 3.1), g2])
-	var eng := Modelos.por(pai, "plastic_crate_02", base + Vector3(3.3, h, 0.8), rng.randf() * TAU)
-	if eng != null:
-		Modelos.por(pai, "plastic_crate_02", base + Vector3(3.3, h + 0.25, 0.8), rng.randf() * TAU)
-	Modelos.por(pai, "Barrel_02", base + Vector3(-3.3, h, -0.5), 0.0)
-	Modelos.por(pai, "potted_plant_04", base + Vector3(-3.5, h, -3.4), 0.0, 2.2)
-	Modelos.por(pai, "planter_pot_clay", base + Vector3(3.5, h, -3.4), 0.0, 2.0)
+	# D-152: no celular, os enfeites da laje (engradado, barril, vasos) só na
+	# sua (o sorteio é o mesmo: o resto do bairro sai igual)
+	var enfeites := not (celular and not sua)
+	var g_eng := rng.randf() * TAU
+	if Modelos.existe("plastic_crate_02"):
+		var g_eng2 := rng.randf() * TAU
+		if enfeites:
+			Modelos.por(pai, "plastic_crate_02", base + Vector3(3.3, h, 0.8), g_eng)
+			Modelos.por(pai, "plastic_crate_02", base + Vector3(3.3, h + 0.25, 0.8), g_eng2)
+	if enfeites:
+		Modelos.por(pai, "Barrel_02", base + Vector3(-3.3, h, -0.5), 0.0)
+		Modelos.por(pai, "potted_plant_04", base + Vector3(-3.5, h, -3.4), 0.0, 2.2)
+		Modelos.por(pai, "planter_pot_clay", base + Vector3(3.5, h, -3.4), 0.0, 2.0)
 	if rng.randf() < 0.6:
 		_varal(pai, base + Vector3(0.0, h, 3.65), 5.0, rng)   # D-150: mais para trás (sentado na cadeira, a roupa não fica na cara)
+
+
+static func _mat_simples(cor: Color, rugosidade: float) -> StandardMaterial3D:
+	var chave := "simples|%s|%.2f" % [cor.to_html(), rugosidade]
+	if not _mats.has(chave):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = cor
+		mat.roughness = rugosidade
+		_mats[chave] = mat
+	return _mats[chave]
 
 
 static func _caixa(pai: Node3D, centro: Vector3, tamanho: Vector3, cor: Color, rugosidade: float) -> MeshInstance3D:
@@ -767,10 +805,7 @@ static func _caixa(pai: Node3D, centro: Vector3, tamanho: Vector3, cor: Color, r
 	var malha := BoxMesh.new()
 	malha.size = tamanho
 	m.mesh = malha
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = cor
-	mat.roughness = rugosidade
-	m.material_override = mat
+	m.material_override = _mat_simples(cor, rugosidade)   # D-152: o mesmo material para a mesma cor (as peças se juntam)
 	m.position = centro
 	pai.add_child(m)
 	return m
@@ -785,10 +820,7 @@ static func _cilindro(pai: Node3D, base: Vector3, raio_baixo: float, raio_topo: 
 	malha.radial_segments = lados
 	malha.rings = 1
 	m.mesh = malha
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = cor
-	mat.roughness = 0.8
-	m.material_override = mat
+	m.material_override = _mat_simples(cor, 0.8)
 	m.position = base + Vector3(0.0, altura * 0.5, 0.0)
 	pai.add_child(m)
 	return m
@@ -1119,7 +1151,10 @@ static func _casa_real(pai: Node3D, base: Vector3, andares: int, rng: RandomNumb
 			return false
 	var meio := vis.get_center()
 	var bas := Basis(Vector3.UP, giro).scaled(Vector3.ONE * esc)
+	if no_morro:
+		base.y = _chao_do_lote(base.x, base.z, t.x, t.z)   # D-152: o tamanho de verdade do modelo
 	casa.transform = Transform3D(bas, base - bas * Vector3(meio.x, vis.position.y, meio.z))
+	_embasamento(base, t)
 	pai.add_child(casa)
 	for mi in casa.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1460,11 +1495,16 @@ static func _coqueiro(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) ->
 		pai.add_child(coco)
 
 
-static func _poste(pai: Node3D, base: Vector3) -> Vector3:
+static func _poste(pai: Node3D, base: Vector3, simples := false) -> Vector3:
 	var pc := _cilindro(pai, base, 0.16, 0.11, 9.0, Color(0.62, 0.62, 0.6), 8)
 	pc.material_override = Texturas.material("concreto", Color(0.6, 0.6, 0.58), 1.5)   # D-080
 	obstaculos.add_haste(base, base + Vector3(0.0, 9.0, 0.0), 0.2, 0.4)
 	_caixa(pai, base + Vector3(0.0, 8.6, 0.0), Vector3(1.6, 0.1, 0.1), Color(0.55, 0.55, 0.52), 0.8)
+	if simples:
+		# D-152: os postes do asfalto do morro (são ~50): luminária simples (a
+		# de verdade tem 20 mil triângulos e pesava no celular)
+		_caixa(pai, base + Vector3(0.0, 8.2, 0.9), Vector3(0.25, 0.12, 0.6), Color(0.3, 0.3, 0.3), 0.6)
+		return base + Vector3(0.0, 8.55, 0.0)
 	# D-068: luminária de verdade virada para a rua, caixa de luz e lixo
 	if Modelos.por(pai, "street_lamp_02", base + Vector3(0.0, 7.6, 0.12), 0.0, 1.3) != null:
 		if int(base.x) % 40 == 0:
@@ -1532,14 +1572,98 @@ static func _estrada_comprimentos() -> void:
 		_estrada_s.append(acum)
 
 
-## Altura do asfalto a s metros do começo: plano no platô (os primeiros 26 m)
-## e depois caindo até a praia.
+## Altura do asfalto a s metros do começo: dentro da comunidade acompanha a
+## ladeira (até a beira, em z = −78) e depois vai caindo até a praia.
 static func estrada_altura(s_m: float) -> float:
 	_estrada_comprimentos()
 	var total := _estrada_s[_estrada_s.size() - 1]
-	var inicio := 26.0
-	var u := clampf((s_m - inicio) / (total - inicio), 0.0, 1.0)
+	var a: Vector2 = ESTRADA_MORRO[0]
+	var beira := a.y - MORRO_PLATO.position.y   # metros até a beira (descendo reto em z)
+	if s_m < beira:
+		return _plato_y(a.x, a.y - s_m)
+	var u := clampf((s_m - beira) / (total - beira), 0.0, 1.0)
 	return lerpf(0.0, MORRO_MAR + 1.2, u)
+
+
+# ---------------- D-152: o morro em declive (comunidade) ----------------
+
+## Quanto a comunidade sobe da beira (z = −78) até o fundo (z = 80): 40 m.
+const MORRO_SUBIDA := 40.0
+static var terreno: Terreno = null   ## a encosta inteira para a física (só no morro)
+
+
+## Altura do chão onde ficam as coisas: 0 nos mapas retos; no morro, a encosta.
+static func chao_y(x: float, z: float) -> float:
+	if not no_morro:
+		return 0.0
+	if MORRO_PLATO.has_point(Vector2(x, z)):
+		return _plato_y(x, z)
+	return altura_morro(x, z)
+
+
+## Ladeira da comunidade: sobe para o fundo (+z); as ruas ao longo de x ficam
+## niveladas na largura (dá para o carro e a calçada) e o morro sobe mais
+## entre elas; as ruas ao longo de z viram ladeiras de asfalto.
+static func _ladeira(z: float) -> float:
+	var r := MORRO_PLATO
+	var z0 := r.position.y
+	var z1 := r.end.y
+	var zz := clampf(z, z0, z1)
+	var plano := 0.0
+	var plano_ate := 0.0
+	for ru in RUAS:
+		var rv: Vector4 = ru
+		if rv.x > -500.0:
+			continue   # só as ruas ao longo de x
+		var a := maxf(rv.z - 1.5, z0)
+		var b := minf(rv.w + 1.5, z1)
+		plano += maxf(b - a, 0.0)
+		plano_ate += clampf(zz - a, 0.0, maxf(b - a, 0.0))
+	var inclinado := (z1 - z0) - plano
+	return MORRO_SUBIDA * ((zz - z0) - plano_ate) / inclinado
+
+
+## Chão da comunidade: a ladeira e, em volta de cada laje de pipeiro, um
+## patamar cortado no morro (a escada desce para −z até o chão reto).
+static func _plato_y(x: float, z: float) -> float:
+	var h := _ladeira(z)
+	# o patamar mais perto manda (dentro do seu patamar, a laje vizinha não muda nada)
+	var melhor := 0.0
+	var h_pat := h
+	for l in LAJES_PLANO:
+		var lv: Vector3 = l
+		var dx := absf(x - lv.x) - 5.8
+		var dz := (lv.z - z) - 8.0 if z < lv.z else (z - lv.z) - 4.6
+		var d := maxf(maxf(dx, dz), 0.0)
+		if d < 3.0:
+			var w := 1.0 - smoothstep(0.0, 3.0, d)
+			if w > melhor:
+				melhor = w
+				h_pat = _ladeira(lv.z)
+	return lerpf(h, h_pat, melhor)
+
+
+## D-152: a casa fica na altura do ponto mais alto do lote (não enterra na
+## encosta); embaixo, a base de concreto vai até o lado mais baixo.
+static func _chao_do_lote(x: float, z: float, lx: float, lz: float) -> float:
+	var y := chao_y(x, z)
+	if not no_morro:
+		return y
+	for q in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+		y = maxf(y, chao_y(x + q.x * lx, z + q.y * lz))
+	return y
+
+
+## D-152: base de concreto embaixo das casas no morro (a encosta não é reta:
+## o lado de baixo da casa fica em cima de uma base, como na favela).
+static func _embasamento(base: Vector3, t: Vector3) -> void:
+	if not no_morro:
+		return
+	var baixo := base.y
+	for q in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+		baixo = minf(baixo, chao_y(base.x + q.x * t.x, base.z + q.y * t.z))
+	var fundo := base.y - baixo + 0.6   # até o chão do lado mais baixo
+	_st_caixa(_det, base + Vector3(0.0, -fundo * 0.5 + 0.02, 0.0), Vector3(t.x - 0.02, fundo, t.z - 0.02), COR_CONCRETO.darkened(0.08))
 
 
 ## [distância do ponto ao eixo do asfalto, altura do asfalto ali, ponto do eixo]
@@ -1563,10 +1687,10 @@ static func estrada_perto(x: float, z: float) -> Array:
 	return [melhor, alt, eixo]
 
 
-## Chão para andar no morro: o platô (y = 0) e o asfalto descendo.
+## Chão para andar no morro: a comunidade em declive e o asfalto descendo.
 static func piso_morro(x: float, z: float) -> float:
 	if MORRO_PLATO.has_point(Vector2(x, z)):
-		return 0.0
+		return _plato_y(x, z)
 	var e := estrada_perto(x, z)
 	return float(e[1]) if float(e[0]) <= ESTRADA_LARGURA * 0.5 + 1.0 else -1000.0
 
@@ -1598,11 +1722,13 @@ static func altura_morro(x: float, z: float) -> float:
 		_ruido_morro.frequency = 0.006
 		_ruido_morro.fractal_octaves = 4
 	var r := MORRO_PLATO
+	if r.has_point(Vector2(x, z)):
+		return _plato_y(x, z)   # D-152: a comunidade em declive
 	var fora_x := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
 	var frente := maxf(r.position.y - z, 0.0)   # z menor que o platô: descendo para o mar
 	var atras := maxf(z - r.end.y, 0.0)
 	var n := _ruido_morro.get_noise_2d(x, z)
-	var h := 0.0
+	var h := _ladeira(z)   # D-152: em volta continua da altura da ladeira
 	# descida da frente: íngreme logo na beira (encosta de morro), suavizando
 	# perto da praia
 	var d := clampf(frente / 270.0, 0.0, 1.0)
@@ -1648,17 +1774,51 @@ static func _vista_do_morro(pai: Node3D) -> void:
 			linha.append(altura_morro(x0 + ix * passo, z0 + iz * passo) - 0.4)
 		alturas.append(linha)
 	var plato := MORRO_PLATO.grow(-passo)
+	# D-152: perto da comunidade e da descida, malha fina (de 6 em 6 m): o
+	# asfalto e as casinhas ficam em cima do chão (a malha grossa passava por
+	# cima da rua)
+	var fino := Rect2(-352.0, -380.0, 540.0, 486.0)   # alinhado com a malha grossa
+	var pf := 6.0
+	var fnx := int(fino.size.x / pf)
+	var fnz := int(fino.size.y / pf)
+	var fa: Array = []
+	for iz in fnz + 1:
+		var linha := PackedFloat32Array()
+		for ix in fnx + 1:
+			var fx := fino.position.x + ix * pf
+			var fz := fino.position.y + iz * pf
+			var hf := altura_morro(fx, fz) - 0.35
+			var e := estrada_perto(fx, fz)
+			if float(e[0]) < ESTRADA_LARGURA * 0.5 + 2.0:
+				hf = minf(hf, float(e[1]) - 0.3)   # embaixo do asfalto
+			linha.append(hf)
+		fa.append(linha)
+	var plato_f := MORRO_PLATO.grow(-1.0)
+	for iz in fnz:
+		for ix in fnx:
+			var xa := fino.position.x + ix * pf
+			var za := fino.position.y + iz * pf
+			if plato_f.has_point(Vector2(xa, za)) and plato_f.has_point(Vector2(xa + pf, za + pf)):
+				continue
+			var a := Vector3(xa, fa[iz][ix], za)
+			var b := Vector3(xa + pf, fa[iz][ix + 1], za)
+			var c := Vector3(xa, fa[iz + 1][ix], za + pf)
+			var dd := Vector3(xa + pf, fa[iz + 1][ix + 1], za + pf)
+			for v in [a, b, c, b, dd, c]:
+				st.add_vertex(v)
 	for iz in nz:
 		for ix in nx:
 			var xa := x0 + ix * passo
 			var za := z0 + iz * passo
 			if plato.has_point(Vector2(xa, za)) and plato.has_point(Vector2(xa + passo, za + passo)):
 				continue
+			if fino.has_point(Vector2(xa, za)) and fino.has_point(Vector2(xa + passo, za + passo)):
+				continue
 			var a := Vector3(xa, alturas[iz][ix], za)
 			var b := Vector3(xa + passo, alturas[iz][ix + 1], za)
 			var c := Vector3(xa, alturas[iz + 1][ix], za + passo)
 			var dd := Vector3(xa + passo, alturas[iz + 1][ix + 1], za + passo)
-			for v in [a, c, b, b, c, dd]:
+			for v in [a, b, c, b, dd, c]:   # D-152: virado para cima (antes, visto de cima, o chão sumia)
 				st.add_vertex(v)
 	st.generate_normals()
 	var mat := ShaderMaterial.new()
@@ -1730,17 +1890,18 @@ static func _estrada_do_morro(pai: Node3D) -> void:
 		var ce := pe + Vector3(lado2.x, 0.0, lado2.y) * 0.9 + Vector3(0.0, 0.15, 0.0)
 		var cd := pd - Vector3(lado2.x, 0.0, lado2.y) * 0.9 + Vector3(0.0, 0.15, 0.0)
 		if tem:
-			for v in [ant_e, pe, ant_d, ant_d, pe, pd]:
+			# D-152: virados para cima (antes, vistos de cima, sumiam)
+			for v in [ant_e, ant_d, pe, ant_d, pd, pe]:
 				st.add_vertex(v)
-			for v in [ant_ce, ce, ant_e, ant_e, ce, pe]:
+			for v in [ant_ce, ant_e, ce, ant_e, pe, ce]:
 				meio.add_vertex(v)
-			for v in [ant_d, pd, ant_cd, ant_cd, pd, cd]:
+			for v in [ant_d, ant_cd, pd, ant_cd, cd, pd]:
 				meio.add_vertex(v)
 			if int(s_m / passo) % 3 == 0:
 				var c3 := Vector3(c2.x, y + 0.01, c2.y)
 				var ant_c := (ant_e + ant_d) * 0.5 + Vector3(0.0, 0.01, 0.0)
 				var l3 := Vector3(lado2.x, 0.0, lado2.y) * 0.08
-				for v in [ant_c + l3, c3 + l3, ant_c - l3, ant_c - l3, c3 + l3, c3 - l3]:
+				for v in [ant_c + l3, ant_c - l3, c3 + l3, ant_c - l3, c3 - l3, c3 + l3]:
 					faixa.add_vertex(v)
 		if int(s_m) % 26 == 0 and s_m > 20.0:
 			postes_estrada.append(Vector3(ce.x, y, ce.z))
@@ -1768,7 +1929,7 @@ static func _estrada_do_morro(pai: Node3D) -> void:
 		pai.add_child(mi)
 	# postes ao longo da descida
 	for pp in postes_estrada:
-		_poste(pai, pp)
+		_poste(pai, pp, true)
 
 
 ## Casinhas em toda a encosta (frente descendo, atrás subindo, dos lados), com
@@ -2540,7 +2701,7 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 				var z := (r.w + 1.0) if (k == 0 or lado % 2 == 1) else (r.z - 1.0)
 				var dz := -1.0 if z > r.w else 1.0
 				if lim.has_point(Vector2(x, z)):
-					lugares.append([Vector3(x + 10.0, 0.0, z), Vector3(0.0, 0.0, dz)])
+					lugares.append([Vector3(x + 10.0, chao_y(x + 10.0, z), z), Vector3(0.0, 0.0, dz)])
 				x += 14.0   # D-150: mais postes (antes 26 m): luz em cada pedaço da calçada
 				lado += 1
 		else:
@@ -2558,7 +2719,7 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 					if ov.x < -500.0 and z > ov.z - 3.0 and z < ov.w + 3.0:
 						no_cruzamento = true
 				if not no_cruzamento:
-					lugares.append([Vector3(x, 0.0, z), Vector3(dx, 0.0, 0.0)])
+					lugares.append([Vector3(x, chao_y(x, z), z), Vector3(dx, 0.0, 0.0)])
 				z += 13.0   # D-150: antes 24 m
 				lado += 1
 	var st_poste := SurfaceTool.new()
@@ -2635,6 +2796,8 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 		for mi in (no as Node3D).find_children("*", "MeshInstance3D", true, false):
 			var pedra := (mi as MeshInstance3D).material_override as StandardMaterial3D
 			if pedra != null and not pedra.emission_enabled:
+				pedra = pedra.duplicate()   # D-152: o material pode ser o mesmo de outras peças
+				(mi as MeshInstance3D).material_override = pedra
 				pedra.emission_enabled = true
 				pedra.emission = Color(0.85, 0.9, 1.0)
 				pedra.emission_energy_multiplier = 1.6
@@ -2720,3 +2883,130 @@ static func _prisma(st: SurfaceTool, a: Vector3, b: Vector3, r: float) -> void:
 		# ordem dos cantos no sentido que o Godot considera "frente" (horário)
 		for q in [a + p0, b + p0, b + p1, a + p0, b + p1, a + p1, b, b + p1, b + p0, a, a + p0, a + p1]:
 			st.add_vertex(q)
+
+
+## D-152: o bairro tinha mais de mil pecinhas paradas (paredes, telhados,
+## muretas, troncos...), cada uma um desenho por quadro: o celular sofria. As
+## peças simples e paradas, com o mesmo material, viram uma malha só. Fica de
+## fora o que mexe, tem nome (é procurado depois), é modelo importado ou usa
+## shader que depende da posição do nó.
+static var juntadas := 0
+
+
+static func _juntar_malhas(raiz: Node3D) -> void:
+	juntadas = 0
+	var grupos := {}   ## [material, sombra] -> {"st": SurfaceTool, "n": nós}
+	var tirar: Array = []
+	for filho in raiz.get_children():
+		if not (filho is MeshInstance3D):
+			continue
+		var mi := filho as MeshInstance3D
+		if not String(mi.name).begins_with("@") or mi.get_child_count() > 0 or mi.get_script() != null:
+			continue
+		if mi.visibility_range_end > 0.0 or not mi.visible:
+			continue
+		var m := mi.mesh
+		if m == null or not (m is PrimitiveMesh or m is ArrayMesh) or m.get_surface_count() != 1:
+			continue
+		if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(0)
+		if mat == null:
+			mat = m.surface_get_material(0)
+		if mat == null or not _material_juntavel(mat):
+			continue
+		var chave := [mat, mi.cast_shadow]
+		if not grupos.has(chave):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			grupos[chave] = {"st": st, "n": 0}
+		var g: Dictionary = grupos[chave]
+		(g["st"] as SurfaceTool).append_from(m, 0, mi.transform)
+		g["n"] = int(g["n"]) + 1
+		tirar.append(mi)
+	# as partes dos modelos importados leves (as casas de verdade: dezenas de
+	# pedacinhos cada) também se juntam; os pesados (luminária, engradado,
+	# cadeira...) ficam como estão (o Godot diminui o detalhe de longe)
+	var partes: Array = []
+	for filho in raiz.get_children():
+		if filho is Node3D and not (filho is MeshInstance3D) and String(filho.name).begins_with("@") and filho.get_script() == null:
+			if filho.find_children("*", "AnimationPlayer", true, false).is_empty() and filho.find_children("*", "Skeleton3D", true, false).is_empty():
+				partes.append_array(filho.find_children("*", "MeshInstance3D", true, false))
+	var tirar_partes: Array = []
+	for no in partes:
+		var mi := no as MeshInstance3D
+		var m := mi.mesh as ArrayMesh
+		if m == null or mi.get_script() != null or not mi.visible or mi.visibility_range_end > 0.0:
+			continue
+		var tri := 0
+		for sf in m.get_surface_count():
+			tri += m.surface_get_array_index_len(sf) / 3 if m.surface_get_array_index_len(sf) > 0 else m.surface_get_array_len(sf) / 3
+		if tri > 1500:
+			continue
+		var t := Transform3D.IDENTITY
+		var q: Node = mi
+		while q != null and q != raiz:
+			if q is Node3D:
+				t = (q as Node3D).transform * t
+			q = q.get_parent()
+		var ok := true
+		for sf in m.get_surface_count():
+			if m.surface_get_primitive_type(sf) != Mesh.PRIMITIVE_TRIANGLES:
+				ok = false
+		if not ok:
+			continue
+		for sf in m.get_surface_count():
+			var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
+			if mat == null:
+				mat = m.surface_get_material(sf)
+			if mat == null or not _material_juntavel(mat):
+				ok = false
+		if not ok:
+			continue
+		for sf in m.get_surface_count():
+			var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
+			if mat == null:
+				mat = m.surface_get_material(sf)
+			var chave := [mat, mi.cast_shadow]
+			if not grupos.has(chave):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				grupos[chave] = {"st": st, "n": 0}
+			var g: Dictionary = grupos[chave]
+			(g["st"] as SurfaceTool).append_from(m, sf, t)
+			g["n"] = int(g["n"]) + 2   # parte de modelo: sempre junta
+		tirar_partes.append(mi)
+	for chave in grupos:
+		var g: Dictionary = grupos[chave]
+		if int(g["n"]) < 2:
+			continue
+		var junta := MeshInstance3D.new()
+		junta.name = "Juntas%d" % juntadas
+		junta.mesh = (g["st"] as SurfaceTool).commit()
+		junta.material_override = chave[0]
+		junta.cast_shadow = chave[1]
+		raiz.add_child(junta)
+		juntadas += 1
+	for mi in tirar:
+		var mat: Material = (mi as MeshInstance3D).material_override
+		if mat == null:
+			mat = (mi as MeshInstance3D).get_surface_override_material(0)
+		if mat == null:
+			mat = (mi as MeshInstance3D).mesh.surface_get_material(0)
+		if int(grupos[[mat, (mi as MeshInstance3D).cast_shadow]]["n"]) < 2:
+			continue
+		raiz.remove_child(mi)
+		mi.free()
+	for mi in tirar_partes:
+		(mi as Node).get_parent().remove_child(mi)
+		(mi as Node).free()
+
+
+static func _material_juntavel(mat: Material) -> bool:
+	if mat is ShaderMaterial:
+		var sh := (mat as ShaderMaterial).shader
+		if sh == null:
+			return false
+		var cod := sh.code
+		return not (cod.contains("MODEL_MATRIX[3]") or cod.contains("NODE_POSITION_WORLD") or cod.contains("INSTANCE_"))
+	return true

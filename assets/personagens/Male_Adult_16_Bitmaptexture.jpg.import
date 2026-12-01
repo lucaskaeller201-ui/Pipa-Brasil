@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl20f7t8eur80"
-path="res://.godot/imported/Male_Adult_16_Bitmaptexture.jpg-02d010bcc8fdd94569e8a44a39b57dc3.ctex"
+path.s3tc="res://.godot/imported/Male_Adult_16_Bitmaptexture.jpg-02d010bcc8fdd94569e8a44a39b57dc3.s3tc.ctex"
+path.etc2="res://.godot/imported/Male_Adult_16_Bitmaptexture.jpg-02d010bcc8fdd94569e8a44a39b57dc3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "527f5ed934568fc3457b6c648db4ac66"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/personagens/Male_Adult_16_Bitmaptexture.jpg"
-dest_files=["res://.godot/imported/Male_Adult_16_Bitmaptexture.jpg-02d010bcc8fdd94569e8a44a39b57dc3.ctex"]
+dest_files=["res://.godot/imported/Male_Adult_16_Bitmaptexture.jpg-02d010bcc8fdd94569e8a44a39b57dc3.s3tc.ctex", "res://.godot/imported/Male_Adult_16_Bitmaptexture.jpg-02d010bcc8fdd94569e8a44a39b57dc3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgvv6wmepmi3e"
-path="res://.godot/imported/Female_Child_01_Bitmaptexture_3.jpg-7e212b689bfd9f4da4a1d589de1e104f.ctex"
+path.s3tc="res://.godot/imported/Female_Child_01_Bitmaptexture_3.jpg-7e212b689bfd9f4da4a1d589de1e104f.s3tc.ctex"
+path.etc2="res://.godot/imported/Female_Child_01_Bitmaptexture_3.jpg-7e212b689bfd9f4da4a1d589de1e104f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "46f569b42eea678f666b0cb0e1d393c7"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/personagens/Female_Child_01_Bitmaptexture_3.jpg"
-dest_files=["res://.godot/imported/Female_Child_01_Bitmaptexture_3.jpg-7e212b689bfd9f4da4a1d589de1e104f.ctex"]
+dest_files=["res://.godot/imported/Female_Child_01_Bitmaptexture_3.jpg-7e212b689bfd9f4da4a1d589de1e104f.s3tc.ctex", "res://.godot/imported/Female_Child_01_Bitmaptexture_3.jpg-7e212b689bfd9f4da4a1d589de1e104f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

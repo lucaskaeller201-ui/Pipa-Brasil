@@ -8,6 +8,7 @@ uniform vec4 rua_z1 = vec4(-60.0, -52.0, -1000.0, 1000.0);
 uniform vec4 rua_z2 = vec4(62.0, 70.0, -1000.0, 1000.0);
 
 uniform float praia = 0.0;       // 1 = mapa da praia (D-063)
+uniform float comunidade = 0.0;  // D-152: morro: quintais de cimento batido e terra, quase sem mato
 uniform float calcadao_z = -30.0; // começa o calçadão (para o mar é -Z)
 uniform float areia_z = -37.0;    // começa a areia
 
@@ -145,6 +146,14 @@ void fragment() {
 			vec3 chao_grama = foto(t_grama, p, 4.0) / m_grama * vec3(0.24, 0.32, 0.13);
 			cor = mix(chao_terra, chao_grama, mato) * macro;
 			nm = mix(texture(n_terra, p / 3.0).rgb, texture(n_grama, p / 4.0).rgb, mato);
+			if (comunidade > 0.5) {
+				// D-152: na comunidade quase tudo é cimento batido (encardido), com terra
+				float barro = smoothstep(0.45, 0.75, ruido(p * 0.08 + vec2(2.0, 9.0)));
+				vec3 cimento = foto(t_concreto, p, 2.5) / m_concreto * vec3(0.5, 0.48, 0.45);
+				cor = mix(cimento, chao_terra, barro * 0.8) * macro;
+				cor = mix(cor, chao_grama * macro, mato * 0.15);
+				nm = mix(texture(n_concreto, p / 2.5).rgb, texture(n_terra, p / 3.0).rgb, barro);
+			}
 		}
 		NORMAL_MAP = nm;
 		NORMAL_MAP_DEPTH = 1.0;

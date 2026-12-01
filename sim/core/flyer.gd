@@ -173,12 +173,20 @@ func solve_internal(h: float) -> void:
 		tension = soma / (h * h)
 
 
-func solve_ground() -> void:
+func solve_ground(terreno: Terreno = null) -> void:
 	for c in chains():
-		c.solve_ground()
+		c.solve_ground(terreno)
 	kite_on_ground = false
 	for c in kite.definition.corners:
 		var wp := kite.world_point(c)
+		if terreno != null:
+			# D-152: encosta do morro: empurra para fora pela normal do chão
+			var g := terreno.altura(wp.x, wp.z)
+			if wp.y < g:
+				var n := terreno.normal(wp.x, wp.z)
+				_push_kite(c, n, (g - wp.y) * n.y)
+				kite_on_ground = true
+			continue
 		if wp.y < 0.0:
 			_push_kite(c, Vector3.UP, -wp.y)
 			kite_on_ground = true

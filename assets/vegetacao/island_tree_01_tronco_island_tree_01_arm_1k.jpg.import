@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c267ewuuqst68"
-path="res://.godot/imported/island_tree_01_tronco_island_tree_01_arm_1k.jpg-30c3c36bb5fd6899fa0938f8c984d487.ctex"
+path.s3tc="res://.godot/imported/island_tree_01_tronco_island_tree_01_arm_1k.jpg-30c3c36bb5fd6899fa0938f8c984d487.s3tc.ctex"
+path.etc2="res://.godot/imported/island_tree_01_tronco_island_tree_01_arm_1k.jpg-30c3c36bb5fd6899fa0938f8c984d487.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8a1e72a8e1c012b1440cc9cc4714a271"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vegetacao/island_tree_01_tronco_island_tree_01_arm_1k.jpg"
-dest_files=["res://.godot/imported/island_tree_01_tronco_island_tree_01_arm_1k.jpg-30c3c36bb5fd6899fa0938f8c984d487.ctex"]
+dest_files=["res://.godot/imported/island_tree_01_tronco_island_tree_01_arm_1k.jpg-30c3c36bb5fd6899fa0938f8c984d487.s3tc.ctex", "res://.godot/imported/island_tree_01_tronco_island_tree_01_arm_1k.jpg-30c3c36bb5fd6899fa0938f8c984d487.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

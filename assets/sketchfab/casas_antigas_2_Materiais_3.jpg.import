@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dp68q8fbkkub8"
-path="res://.godot/imported/casas_antigas_2_Materiais_3.jpg-f7f0558dd57556b1f7f5d9b7840deb9a.ctex"
+path.s3tc="res://.godot/imported/casas_antigas_2_Materiais_3.jpg-f7f0558dd57556b1f7f5d9b7840deb9a.s3tc.ctex"
+path.etc2="res://.godot/imported/casas_antigas_2_Materiais_3.jpg-f7f0558dd57556b1f7f5d9b7840deb9a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4c79175f1298af95eb5d4d2906a0cd8c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/sketchfab/casas_antigas_2_Materiais_3.jpg"
-dest_files=["res://.godot/imported/casas_antigas_2_Materiais_3.jpg-f7f0558dd57556b1f7f5d9b7840deb9a.ctex"]
+dest_files=["res://.godot/imported/casas_antigas_2_Materiais_3.jpg-f7f0558dd57556b1f7f5d9b7840deb9a.s3tc.ctex", "res://.godot/imported/casas_antigas_2_Materiais_3.jpg-f7f0558dd57556b1f7f5d9b7840deb9a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

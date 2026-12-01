@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7ic3qxc487bq"
-path="res://.godot/imported/favela_modular_material_3_baseColor.jpg-f55840a728958c5c21b6789ae3a03b0e.ctex"
+path.s3tc="res://.godot/imported/favela_modular_material_3_baseColor.jpg-f55840a728958c5c21b6789ae3a03b0e.s3tc.ctex"
+path.etc2="res://.godot/imported/favela_modular_material_3_baseColor.jpg-f55840a728958c5c21b6789ae3a03b0e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a1069f681f1edc8f17dcd899a0a4de06"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/sketchfab/favela_modular_material_3_baseColor.jpg"
-dest_files=["res://.godot/imported/favela_modular_material_3_baseColor.jpg-f55840a728958c5c21b6789ae3a03b0e.ctex"]
+dest_files=["res://.godot/imported/favela_modular_material_3_baseColor.jpg-f55840a728958c5c21b6789ae3a03b0e.s3tc.ctex", "res://.godot/imported/favela_modular_material_3_baseColor.jpg-f55840a728958c5c21b6789ae3a03b0e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

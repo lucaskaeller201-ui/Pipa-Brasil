@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ds8g7w5llyglq"
-path="res://.godot/imported/Female_Adult_03_Map #1.jpg-f922ba9451928ae4699c7c362d5809b0.ctex"
+path.s3tc="res://.godot/imported/Female_Adult_03_Map #1.jpg-f922ba9451928ae4699c7c362d5809b0.s3tc.ctex"
+path.etc2="res://.godot/imported/Female_Adult_03_Map #1.jpg-f922ba9451928ae4699c7c362d5809b0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e027e2564972f424fd3b2355538b6e94"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/personagens/Female_Adult_03_Map #1.jpg"
-dest_files=["res://.godot/imported/Female_Adult_03_Map #1.jpg-f922ba9451928ae4699c7c362d5809b0.ctex"]
+dest_files=["res://.godot/imported/Female_Adult_03_Map #1.jpg-f922ba9451928ae4699c7c362d5809b0.s3tc.ctex", "res://.godot/imported/Female_Adult_03_Map #1.jpg-f922ba9451928ae4699c7c362d5809b0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -109,6 +109,28 @@ func _novo_jogador(i: int, seed_ := 1) -> void:
 	players.append(p)
 
 
+## D-152: trocou o mapa: cada pipeiro vai para a laje dele no mapa novo (no
+## morro as lajes ficam em alturas diferentes); quem estava voando sobe a
+## pipa de novo lá.
+func realinhar_lajes() -> void:
+	for i in players.size():
+		var p: Dictionary = players[i]
+		if i >= Bairro.LAJES.size():
+			break
+		var nova := (Bairro.LAJES[i] as Vector3) + Vector3(0.0, Bairro.ALTURA_LAJE, 0.0)
+		if (p["base"] as Vector3).distance_to(nova) < 0.01:
+			continue
+		p["base"] = nova
+		var f: Flyer = p["flyer"]
+		if f == null:
+			continue
+		world.remove_flyer(f)
+		p["flyer"] = null
+		if i == 0 and you_on_hand:
+			continue
+		_lancar(i)
+
+
 ## D-124: quantos bots estão na partida.
 func bot_count() -> int:
 	return players.size() - 1
@@ -350,7 +372,7 @@ func _aparar_rabiolas() -> void:
 	for ch in rabiolas_soltas.keys():
 		var c: ParticleChain = ch
 		var meio := c.pos[c.size() / 2]
-		if meio.y < 0.5:
+		if meio.y < (0.0 if world.terreno == null else world.terreno.altura(meio.x, meio.z)) + 0.5:   # D-152
 			continue   # já no chão
 		var achou := -1
 		var s_achou := 0.0
@@ -768,6 +790,9 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 		d.reference_chord *= esc
 		d.mass *= esc * esc
 		d.inertia *= esc * esc * esc * esc
+		# D-152: é jogo: mandando linha o rabiolão gira quase como as outras
+		# (o arrasto do ar na rabiola comprida freava o giro pela metade)
+		d.tail_drag_coefficient *= 1.0 - 0.025 * (r - 8.0)   # 20 m: −30%, 25 m: −42%
 		d.rebuild()
 	d.tail_hidden = float(e.get("rabiola", 5)) <= 0.0   # D-121: "sem rabiola" não mostra rabiola
 	if d.tail_hidden:

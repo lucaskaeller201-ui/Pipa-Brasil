@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.47.0 — 2026-12-01
+
+- Morro em declive: comunidade com uma casa em cima da outra, lajes em alturas diferentes e ruas de asfalto em ladeira; a pipa que cai para na encosta.
+- Dá para girar a tela enquanto enrola a rabiola (aparada ou pegada).
+- Rabiolão gira melhor mandando linha.
+- Corrigida a grama flutuando no fim do morro (e a encosta e a descida, que sumiam vistas de cima).
+- Menos memória (texturas comprimidas): o site não deve mais recarregar sozinho no iPhone.
+- Mais FPS: o cenário desenha muito menos peças por quadro.
+
 ## 0.46.0 — 2026-12-01
 
 - Corrigido o travamento ao escolher a pipa de rabiola gigante (rabiolão de 10, 20 e 25 m agora sobe normal).

@@ -1,6 +1,17 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.46.0: rabiolão sem travar, linha tricolor na mão, comunidade e asfalto no morro — D-151).
+Atualizado em 2026-12-01 (versão 0.47.0: morro em declive, terreno na física, girar a tela enrolando, memória e FPS — D-152).
+
+## Segundo pedido do Lucas de 01/12 (0.47.0, D-152)
+
+| Item | Situação |
+| --- | --- |
+| Girar a tela enrolando a rabiola | Feito (D-152), com teste |
+| Rabiolão girar melhor mandando linha | Feito (D-152), com teste |
+| Grama flutuando no fim do morro | Feito (D-152) |
+| Morro em declive, casas uma em cima da outra, rua em ladeira | Feito (D-152), com testes |
+| Site recarregando sozinho | Feito (D-152: texturas comprimidas), aguardando teste do Lucas |
+| FPS baixo | Melhorado (D-152: ~60% menos desenhos), aguardando teste do Lucas |
 
 ## Pedido do Lucas de 01/12 (0.46.0, D-151)
 

@@ -169,7 +169,10 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	chao.mesh = malha
 	chao.material_override = material
 	if mapa == "morro":
-		chao.position = Vector3(-118.0 + 120.5, 0.0, -78.0 + 79.0)
+		# D-152: a comunidade em declive: o chão (ruas, calçadas, terra) segue a
+		# ladeira; as ruas ao longo de z viram ladeiras de asfalto
+		chao.mesh = _chao_do_morro()
+		material.set_shader_parameter("comunidade", 1.0)
 	pai.add_child(chao)
 	if mapa == "praia":
 		# o mar, do fim da areia até o horizonte
@@ -202,3 +205,44 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 			m.position = Vector3(x, 1.5, z)
 			marcos.add_child(m)
 	pai.add_child(marcos)
+
+
+## D-152: malha do chão da comunidade (de 2 em 2 m) na altura da ladeira.
+static func _chao_do_morro() -> ArrayMesh:
+	var B: GDScript = load("res://game/world/bairro.gd")
+	var r: Rect2 = B.MORRO_PLATO
+	var passo := 2.0
+	var nx := int(ceil(r.size.x / passo)) + 1
+	var nz := int(ceil(r.size.y / passo)) + 1
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	vs.resize(nx * nz)
+	for j in nz:
+		for i in nx:
+			var x := minf(r.position.x + i * passo, r.end.x)
+			var z := minf(r.position.y + j * passo, r.end.y)
+			vs[j * nx + i] = Vector3(x, float(B._plato_y(x, z)), z)
+			uvs.append(Vector2(x, z))
+	ns.resize(vs.size())
+	for j in nz:
+		for i in nx:
+			var a := vs[j * nx + maxi(i - 1, 0)]
+			var b := vs[j * nx + mini(i + 1, nx - 1)]
+			var c := vs[maxi(j - 1, 0) * nx + i]
+			var d := vs[mini(j + 1, nz - 1) * nx + i]
+			ns[j * nx + i] = (d - c).cross(b - a).normalized()
+	var idx := PackedInt32Array()
+	for j in nz - 1:
+		for i in nx - 1:
+			var k := j * nx + i
+			idx.append_array([k, k + 1, k + nx, k + 1, k + nx + 1, k + nx])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_NORMAL] = ns
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
