@@ -221,6 +221,49 @@ def ambiente():
     salvar("passaro_4", lp(rolinha, 2500), pico=0.45)
 
 
+# ---------------- D-150: passarinhos de gaiola ----------------
+def gaiola():
+    """cantos (feitos por síntese, inspirados no jeito de cada espécie):
+    trinca-ferro (assobios fortes e melodiosos), coleiro (trinado rápido),
+    tiziu (o "ti-ziu!" curto do pulinho) e chorão (assobios descendo)."""
+    def nota(f0, f1, d, vib=0.0, harm=0.15, curva=1.0):
+        t = t_(d)
+        x = np.linspace(0, 1, len(t)) ** curva
+        f = f0 + (f1 - f0) * x + vib * np.sin(2 * np.pi * 28 * t) * f0 * 0.02
+        fase = 2 * np.pi * np.cumsum(f) / SR
+        return (np.sin(fase) + harm * np.sin(2 * fase) + 0.05 * np.sin(3 * fase)) * np.sin(np.pi * np.linspace(0, 1, len(t))) ** 0.6
+
+    def frase(partes):
+        out = []
+        for p, pausa in partes:
+            out.append(p)
+            out.append(np.zeros(int(pausa * SR)))
+        return np.concatenate(out)
+
+    def eco(x):
+        # um pouquinho de rua (reflexo curto nas paredes)
+        y = x.copy()
+        for atraso, g in [(0.045, 0.18), (0.09, 0.08)]:
+            k = int(atraso * SR)
+            y[k:] += x[:-k] * g
+        return y
+
+    for v in range(3):
+        b = 1.0 + 0.06 * v
+        trinca = frase([(nota(1800 * b, 2600 * b, 0.16, 1), 0.05), (nota(2900 * b, 2200 * b, 0.12, 1), 0.04),
+                        (nota(2100 * b, 3100 * b, 0.1, 1), 0.06), (nota(3300 * b, 2500 * b, 0.22, 1, 0.25), 0.08),
+                        (nota(2400 * b, 2400 * b, 0.08), 0.03), (nota(2600 * b, 1900 * b, 0.25, 1, 0.2, 0.6), 0.3)])
+        salvar("canto_trinca_ferro_%d" % (v + 1), eco(trinca), pico=0.5)
+        trino = frase([(nota(4200 * b, 5200 * b, 0.035, 0, 0.3), 0.018) for _ in range(10 + 3 * v)]
+                      + [(nota(5400 * b, 3800 * b, 0.12, 1, 0.2), 0.05), (nota(3900 * b, 4800 * b, 0.09), 0.3)])
+        salvar("canto_coleiro_%d" % (v + 1), eco(trino), pico=0.45)
+        tiziu = frase([(nota(4500 * b, 6200 * b, 0.07, 0, 0.35), 0.03), (nota(6400 * b, 3600 * b, 0.11, 0, 0.3, 0.5), 0.6)] * 2)
+        salvar("canto_tiziu_%d" % (v + 1), eco(tiziu), pico=0.4)
+        chorao = frase([(nota(3600 * b, 3100 * b, 0.2, 0, 0.1), 0.06), (nota(3200 * b, 2700 * b, 0.2, 0, 0.1), 0.06),
+                        (nota(2900 * b, 2300 * b, 0.28, 1, 0.1), 0.3)])
+        salvar("canto_chorao_%d" % (v + 1), eco(chorao), pico=0.45)
+
+
 # ---------------- passos, pulo ----------------
 def passos():
     for i in range(4):
@@ -345,3 +388,4 @@ if __name__ == "__main__":
     passos()
     veiculos()
     pipa()
+    gaiola()

@@ -11,6 +11,7 @@ extends Node3D
 
 const Veiculo := preload("res://game/vida/veiculo.gd")
 const Cachorro := preload("res://game/vida/cachorro.gd")
+const Gaiola := preload("res://game/vida/gaiola.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
 const Bairro := preload("res://game/world/bairro.gd")
 
@@ -24,6 +25,7 @@ const CORES_CARRO := [Color(0.85, 0.85, 0.86), Color(0.12, 0.12, 0.13), Color(0.
 
 var veiculos: Array = []      ## [{v: Veiculo, sentido, s, vel, vdes}]
 var estacionados: Array = []  ## Veiculo
+var gaiolas: Array = []       ## D-150: pedestres com gaiola de passarinho
 var pedestres: Array = []     ## [{p, laco, s, vel, sentido, lado, crianca, carrinho, cao, dono}]
 var caes: Array = []          ## [{c, modo, ...}]
 var _caminhos: Array = []     ## [faixa sentido 0, faixa sentido 1] -> {"pts", "s", "total"}
@@ -419,6 +421,14 @@ func _pedestres(leve: bool, mundo: MundoSolido, medio := false) -> void:
 		var adulto := _pessoa(String(lista[_rng.randi() % lista.size()]))
 		var dono := {"p": adulto, "laco": laco, "s": s0, "vel": _rng.randf_range(1.05, 1.45), "sentido": sentido, "lado": 0.0, "papel": "adulto"}
 		pedestres.append(dono)
+		# D-150: quem anda sozinho às vezes leva a gaiola com o passarinho
+		# (sem sortear: g = 0, 5, 10… — o resto da rua sai igual)
+		if tipo == 0 and not leve:
+			var gai: Node3D = Gaiola.new()
+			add_child(gai)
+			gai.call("construir", Gaiola.ESPECIES[(g / 5) % Gaiola.ESPECIES.size()], g * 7 + 3)
+			dono["gaiola"] = gai
+			gaiolas.append(dono)
 		match tipo:
 			1:
 				var outro_lista: Array = mods["homens"] if mulher else (mods["mulheres"] if not (mods["mulheres"] as Array).is_empty() else mods["homens"])
@@ -622,6 +632,8 @@ func _andar_pedestres(dt: float, cam_pos: Vector3) -> void:
 			var c: Node3D = d["carrinho"]
 			c.position = pos + dir * 0.85
 			c.rotation.y = rumo + PI
+		if d.has("gaiola"):
+			_segurar_gaiola(d, p, pos, rumo, dt, cam_pos)
 		d["dir"] = dir
 		d["pos"] = pos
 	for e in pedestres:
@@ -635,6 +647,24 @@ func _andar_pedestres(dt: float, cam_pos: Vector3) -> void:
 		var lado := Vector3(-dir.z, 0.0, dir.x)
 		var pos: Vector3 = (dono["pos"] as Vector3) + lado * float(d["lado"]) + dir * float(d["atras"])
 		_mover_pessoa(d["p"], pos, dir, float(dono["vel"]), dt, cam_pos)
+
+
+## D-150: a gaiola pendurada na mão direita (pela alça), balançando um pouco
+## com o passo; o passarinho pula e canta.
+func _segurar_gaiola(d: Dictionary, p: Node3D, pos: Vector3, rumo: float, dt: float, cam_pos: Vector3) -> void:
+	var gai: Node3D = d["gaiola"]
+	gai.visible = p.visible
+	if not p.visible:
+		return
+	var mao := pos + Vector3(0.0, 0.78, 0.0) + Vector3(-sin(rumo + PI * 0.5), 0.0, -cos(rumo + PI * 0.5)) * 0.24
+	var esq: Skeleton3D = p.get("_esq")
+	var ossos: Dictionary = p.get("_ossos") if p.get("_ossos") != null else {}
+	if esq != null and int(ossos.get("mao_d", -1)) >= 0:
+		mao = esq.global_transform * esq.get_bone_global_pose(int(ossos["mao_d"])).origin
+	var balanca := sin(Time.get_ticks_msec() * 0.006 + float(d["s"])) * 0.08
+	gai.global_position = mao - Vector3(0.0, 0.43, 0.0)
+	gai.rotation = Vector3(balanca, rumo, 0.0)
+	gai.call("passo", dt, cam_pos)
 
 
 func _mover_pessoa(p: Node3D, pos: Vector3, dir: Vector3, vel: float, dt: float, cam_pos: Vector3) -> void:

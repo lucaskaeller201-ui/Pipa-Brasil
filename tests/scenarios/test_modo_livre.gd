@@ -130,9 +130,10 @@ func test_pipa_na_mao_escolher_subir_e_recolher() -> void:
 	# D-106: as duas vão para a animação de guardar no canto da laje
 	var g := modo.take_guardar()
 	assert_eq(g.size(), 2, "a aparada e a sua pipa para guardar")
-	assert_true(g[0][0] == av and not bool(g[0][2]), "primeiro a aparada (pela linha)")
-	assert_false(bool(g[0][1]), "embolada pela linha, não pela rabiola")
-	assert_true(g[1][0] == eu and bool(g[1][2]), "depois a sua")
+	# D-150: primeiro a sua (como de verdade), depois a aparada
+	assert_true(g[0][0] == eu and bool(g[0][2]), "primeiro a sua")
+	assert_true(g[1][0] == av and not bool(g[1][2]), "depois a aparada (pela linha)")
+	assert_false(bool(g[1][1]), "embolada pela linha, não pela rabiola")
 	assert_true(modo.take_guardar().is_empty(), "a fila esvazia")
 	for i in 120:
 		modo.update(DT)

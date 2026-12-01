@@ -624,6 +624,9 @@ func _recolher() -> void:
 	var eu := you()
 	var trouxe := 0
 	var vistas := {}
+	# D-150: como de verdade, primeiro vem a SUA pipa para a mão; depois o
+	# pipeiro desembola e guarda as aparadas (que vêm presas na sua)
+	guardar.append([eu, false, true])
 	for l in world.combat.links.duplicate():
 		if l["catcher"] != eu:
 			continue
@@ -640,7 +643,6 @@ func _recolher() -> void:
 		av.captured = true
 		if not _agendada(av):
 			_remocoes.append([av, world.time])
-	guardar.append([eu, false, true])
 	world.remove_flyer(eu)
 	players[0]["flyer"] = null
 	you_on_hand = true

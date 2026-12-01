@@ -1128,8 +1128,14 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
 			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
 			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0}
-	_guardar_fila.append({"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
-		"estilo_i": Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0]))})
+	var item := {"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
+		"estilo_i": Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0]))}
+	if sua:
+		_vista_sua_vindo = v
+	elif not xepa and _vista_sua_vindo != null and is_instance_valid(_vista_sua_vindo):
+		# D-150: a aparada vem presa na sua (na rabiola ou na linha), logo abaixo
+		item["presa_em"] = _vista_sua_vindo
+	_guardar_fila.append(item)
 
 
 ## D-118: pode andar agora? (não no início, na escolha, na largada nem guardando)
@@ -1424,12 +1430,12 @@ func _andar(delta: float) -> void:
 	elif _andador.pos.distance_to(base) > 0.5:
 		_andador.teleportar(base)   # a partida pôs o pipeiro em outro lugar
 	var j := Vector2.ZERO
-	var pode := _pode_andar()
+	var pode := _pode_andar() or _andar_guardando()
 	_veiculos(delta)
 	if not pode and _no_veiculo == null and _joy != null and _joy.ativo:
 		_joy.soltar(_joy.dedo)
 	if _botao_pular != null:
-		_botao_pular.visible = pode
+		_botao_pular.visible = pode and not _andar_guardando()
 	if _no_veiculo != null:
 		return   # o andador acompanha o veículo (em _veiculos)
 	if pode:
@@ -1524,11 +1530,50 @@ func _guardar_ativo() -> bool:
 	return not _guardando.is_empty()
 
 
+## D-150: com a pipa nas mãos (tirando a linha, enrolando a rabiola) dá para
+## olhar em volta e andar; a pipa e as mãos continuam na frente.
+func _andar_guardando() -> bool:
+	return _guardar_ativo() and bool(_guardando.get("na_mao", false)) and int(_guardando.get("fase", 0)) in [2, 5] \
+		and _lanc_fase == 0 and Bairro.solidos != null and not _no_lobby
+
+
+var _vista_sua_vindo: Node3D = null   ## D-150: a sua pipa que está vindo para a mão
+
+
+## D-150: as aparadas esperando a vez: vêm presas embaixo da sua pipa enquanto
+## ela chega; com a sua já na mão, ficam no chão do seu lado, emboladas,
+## esperando você desembolar.
+func _aparadas_esperando(delta: float) -> void:
+	var k := 0
+	for g in _guardar_fila:
+		var d: Dictionary = g
+		if not d.has("presa_em") or not is_instance_valid(d["v"]):
+			continue
+		var v: Node3D = d["v"]
+		var sua: Node3D = d["presa_em"]
+		var alvo: Transform3D
+		var vindo: bool = is_instance_valid(sua) and _guardar_ativo() and _guardando.get("v") == sua and int(_guardando.get("fase", 0)) == 1
+		if vindo:
+			alvo = Transform3D(sua.global_basis, sua.global_position + Vector3(0.35 + 0.25 * k, -0.9, 0.25))
+		else:
+			var base: Vector3 = modo.players[0]["base"]
+			var lado := Vector3(-_guardar_dir.z, 0.0, _guardar_dir.x)
+			var p := base + _guardar_dir * 0.9 + lado * (0.7 + 0.5 * k)
+			var piso := Bairro.solidos.chao(p.x, p.z, base.y + 0.5) if Bairro.solidos != null else base.y
+			alvo = Transform3D(Basis(Vector3.UP, 0.5 + k) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(p.x, piso + 0.05 + 0.03 * k, p.z))
+		var f := 1.0 - exp(-(12.0 if vindo else 5.0) * delta)
+		v.global_transform = Transform3D(v.global_basis.orthonormalized().slerp(alvo.basis.orthonormalized(), f), v.global_position.lerp(alvo.origin, f))
+		k += 1
+
+
 func _guardar_passo(delta: float) -> void:
+	_aparadas_esperando(delta)
 	if _guardando.is_empty():
 		if _guardar_fila.is_empty():
 			return
 		_guardando = _guardar_fila.pop_front()
+		if _guardando.has("presa_em") and is_instance_valid(_guardando["v"]):
+			_guardando["origem"] = (_guardando["v"] as Node3D).global_transform   # D-150: de onde está esperando
 		_guardando["t"] = 0.0
 		_guardando["fase"] = 1
 		_guardando["na_mao"] = true
@@ -1542,7 +1587,10 @@ func _guardar_passo(delta: float) -> void:
 		_guardando["chegar"] = clampf(dist / 3.2, 0.6, 2.4)   # D-143: vem mais rápido
 		_guardando["laje"] = _laje_do_jogador()
 		var quem := "a sua pipa" if bool(_guardando["sua"]) else ("a avoada" if bool(_guardando.get("xepa", false)) else "a aparada")
-		_avisar("Trazendo %s…" % quem)
+		if _guardando.has("presa_em"):
+			_avisar("Desembolando a aparada da sua %s…" % ("rabiola" if bool(_guardando["rabiola"]) else "linha"))
+		else:
+			_avisar("Trazendo %s…" % quem)
 	var g := _guardando
 	var v: Node3D = g["v"]
 	if not is_instance_valid(v):
@@ -1562,6 +1610,9 @@ func _guardar_passo(delta: float) -> void:
 			v.global_transform = Transform3D(o.basis.orthonormalized().slerp(segura.basis, k), pos)
 			if t >= dur:
 				g["fase"] = 2
+				# D-150: daqui em diante o dedo olha em volta (começa de onde já olhava)
+				_olhar_yaw = rad_to_deg(atan2(-_guardar_dir.x, -_guardar_dir.z))
+				_olhar_pitch = -32.0
 				if _sons != null: _sons.call("tocar", "papel_pipa", 0.35)   # D-145: a pipa chega na mão
 				g["t"] = 0.0
 				if bool(g["sua"]):
@@ -1583,6 +1634,7 @@ func _guardar_passo(delta: float) -> void:
 				_avisar("Enrolando a rabiola na pipa…")
 			elif t >= GUARDAR_TIRAR:
 				g["t"] = 0.0
+				g["laje"] = _laje_do_jogador()   # D-150: pode ter andado enquanto enrolava
 				g["slot"] = _pilha.size() if int(g["laje"]) >= 0 else _costas.size()
 				if int(g["laje"]) >= 0:
 					g["fase"] = 3
@@ -1605,6 +1657,7 @@ func _guardar_passo(delta: float) -> void:
 				rab5["voltas"] = n5
 				rab5["enrolada"] = true
 				g["t"] = 0.0
+				g["laje"] = _laje_do_jogador()   # D-150: pode ter andado enquanto enrolava
 				g["slot"] = _pilha.size() if int(g["laje"]) >= 0 else _costas.size()
 				if int(g["laje"]) >= 0:
 					g["fase"] = 3
@@ -2100,6 +2153,14 @@ func _olhos_largada() -> Transform3D:
 		var mira_g := _guardar_ponto()
 		if int(_guardando["fase"]) == 1:
 			mira_g = mira_g.lerp(_guardar_segura(true).origin, 0.5)
+		if _andar_guardando():
+			# D-150: o dedo olha em volta; a pipa nas mãos vem junto (fica na frente)
+			_olhar_pitch = clampf(_olhar_pitch, -55.0, 25.0)
+			var yw := deg_to_rad(_olhar_yaw)
+			var pt := deg_to_rad(_olhar_pitch)
+			var fr := Vector3(-sin(yw) * cos(pt), sin(pt), -cos(yw) * cos(pt))
+			_guardar_dir = Vector3(fr.x, 0.0, fr.z).normalized()
+			return Transform3D(Basis.looking_at(fr, Vector3.UP), olho_g)
 		return Transform3D(Basis.looking_at(mira_g - olho_g + Vector3(0.0, 0.001, 0.0), Vector3.UP), olho_g)
 	if _lanc_fase >= 1 and _lanc_fase <= 3:
 		var pose := _pose_largada()
@@ -2322,7 +2383,7 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 	if apertou:
 		if _sobre_botao(posicao):
 			return
-		if _joy != null and (_pode_andar() or _no_veiculo != null) and not _joy.ativo and _joy.na_zona(posicao):
+		if _joy != null and (_pode_andar() or _andar_guardando() or _no_veiculo != null) and not _joy.ativo and _joy.na_zona(posicao):
 			_joy.comecar(indice, posicao)
 			return
 		if _guardar_ativo():
@@ -2374,7 +2435,7 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 		return
 	if not _dedos.has(indice):
 		return
-	if (modo.you_on_hand or _pode_andar()) and not _no_lobby:
+	if (modo.you_on_hand or _pode_andar() or _andar_guardando()) and not _no_lobby:
 		# D-077: pipa na mão — arrastar o dedo gira a câmera e olha em volta
 		# D-121: o quanto andou é medido pelo próprio dedo (no navegador o
 		# "relative" às vezes vinha do OUTRO dedo e a câmera dava meia-volta)
