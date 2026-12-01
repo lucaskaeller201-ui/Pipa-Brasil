@@ -30,6 +30,7 @@ var _fase_alimenta := 0.0
 var _atual := {}         ## "d"/"e" -> Transform3D suavizado
 var _pesos := {}         ## "d"/"e" -> {pose: peso} suavizado
 var cor_linha := Color(0.95, 0.95, 0.95)
+var cores_linha: Array = []   ## D-151: linha de 2 ou 3 cores (o pedaço nas mãos também)
 var folga_linha := 0.03  ## m de barriga da linha entre as mãos
 var _mao_frente := "d"   ## a mão que segura a linha que vai para a pipa
 var _bracada := false    ## puxando: a linha sai da mão que está mais à frente (sem salto)
@@ -650,9 +651,14 @@ func _desenhar_linha() -> void:
 	_linha_malha.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_linha_malha.surface_set_color(cor_linha)
 	var largura := 0.0009
+	var acum := 0.0
 	for i in pts.size() - 1:
 		var a := pts[i]
 		var b := pts[i + 1]
+		if cores_linha.size() > 1:
+			# D-151: as cores trocam a cada ~10 cm (de perto, na mão), como a linha no céu
+			_linha_malha.surface_set_color(cores_linha[int(acum / 0.1) % cores_linha.size()])
+			acum += a.distance_to(b)
 		var dir := (b - a).normalized()
 		var lado := dir.cross((a + b) * -0.5).normalized() * largura
 		_linha_malha.surface_add_vertex(a - lado)

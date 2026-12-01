@@ -24,3 +24,32 @@ func test_rabiolas_gigantes_sobem_e_ficam_estaveis() -> void:
 		print("      [rabiola] %s: subiu até %.1f m, rabiola %d pedaços" % [e["nome"], maior, d.tail_segments])
 		assert_true(modo.world.is_finite_state(), "%s: física estável" % e["nome"])
 		assert_true(maior > 10.0, "%s: sobe com a rabiola gigante" % e["nome"])
+
+
+## D-151: saindo da mão (largada da laje) a rabiola de 25 m travava o jogo
+## (nascia atravessando a laje e o chão e a física explodia) e, quando não
+## travava, a pipa não subia. Agora nasce estendida no ar e a pipa cresce
+## com a rabiola: as três sobem da mão como as outras.
+func test_rabiolas_gigantes_saem_da_mao() -> void:
+	for i in Estilos.ESTILOS.size():
+		if not bool(Estilos.ESTILOS[i].get("gigante", false)):
+			continue
+		var modo := FreeMode.new(1, 3, false)
+		modo.world.substeps = 3
+		modo.put_you_on_hand()
+		modo.launch_you(i, 2, true)
+		var eu := modo.you()
+		var t := 0.0
+		var r := 0
+		var maior := 0.0
+		while t < 25.0 and bool(modo.players[0].get("sub", false)):
+			modo.update(DT)
+			r = modo._subir(0, DT)
+			t += DT
+			for p in eu.tail.pos:
+				maior = maxf(maior, p.distance_to(eu.kite.position))
+		print("      [rabiola] %s: no alto em %.1f s" % [Estilos.ESTILOS[i]["nome"], t])
+		assert_true(modo.world.is_finite_state(), "física estável na largada")
+		assert_true(maior < float(Estilos.ESTILOS[i]["rabiola"]) * 1.5 + 5.0, "a rabiola não estoura")
+		assert_eq(r, 1, "chegou no alto")
+		assert_true(t < 15.0, "sobe em pouco tempo")

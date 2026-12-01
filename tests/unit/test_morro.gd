@@ -29,3 +29,40 @@ func test_monta_o_mapa_do_morro() -> void:
 	raiz.free()
 	Bairro.criar(Node3D.new(), 2, 7, "bairro")
 	assert_false(Bairro.no_morro, "voltando ao bairro, nada do morro")
+
+
+## D-151: no morro desce-se pelo asfalto: andando pela estrada o pipeiro vai
+## descendo até a praia; fora do asfalto (na encosta) não se anda.
+func test_desce_o_morro_pelo_asfalto() -> void:
+	var raiz := Node3D.new()
+	tree.root.add_child(raiz)
+	Bairro.criar(raiz, 4, 7, "morro")
+	var Andador: GDScript = load("res://game/movimento/andador.gd")
+	var inicio: Vector2 = Bairro.ESTRADA_MORRO[0]
+	var a = Andador.new(Bairro.solidos, Vector3(inicio.x, 0.0, inicio.y))
+	var alvo := 1
+	var menor := 0.0
+	var fora := 0.0
+	for i in 60 * 400:
+		if alvo >= Bairro.ESTRADA_MORRO.size():
+			break
+		var w: Vector2 = Bairro.ESTRADA_MORRO[alvo]
+		var d := w - Vector2(a.pos.x, a.pos.z)
+		if d.length() < 2.5:
+			alvo += 1
+			continue
+		a.passo(d.normalized(), 1.0 / 60.0)
+		menor = minf(menor, a.pos.y)
+		var e: Array = Bairro.estrada_perto(a.pos.x, a.pos.z)
+		if not Bairro.MORRO_PLATO.has_point(Vector2(a.pos.x, a.pos.z)):
+			fora = maxf(fora, float(e[0]))
+			assert_true(absf(a.pos.y - float(e[1])) < 0.6, "o pé no asfalto (%.1f contra %.1f)" % [a.pos.y, float(e[1])])
+			if absf(a.pos.y - float(e[1])) >= 0.6:
+				break
+	print("      [morro] desceu até %.1f m (praia em %.1f), %d de %d curvas" % [menor, Bairro.MORRO_MAR, alvo, Bairro.ESTRADA_MORRO.size()])
+	assert_true(menor < Bairro.MORRO_MAR + 5.0, "chegou lá embaixo na praia")
+	assert_true(fora <= Bairro.ESTRADA_LARGURA * 0.5 + 0.8, "sempre em cima do asfalto")
+	# sair da estrada para a encosta: não deixa
+	var c: Vector2 = Bairro.ajustar_morro(Vector2(-200.0, -150.0))
+	assert_true(float(Bairro.estrada_perto(c.x, c.y)[0]) <= Bairro.ESTRADA_LARGURA * 0.5 + 0.8, "na encosta não se anda")
+	raiz.free()

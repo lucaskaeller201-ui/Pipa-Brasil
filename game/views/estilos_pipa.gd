@@ -137,9 +137,9 @@ const ESTILOS := [
 	# D-150: rabiolas gigantes (10, 20 e 25 m) — a rabiola inteira vai para a física
 	{"nome": "Rabiolão 10 m", "m": [70, 60, 60, 26, 18, 26], "padrao": "borda", "gigante": true,
 		"cores": [VERDE, AMARELO, AZUL, VERDE], "fitas": [VERDE, AMARELO], "velocidade": 50, "forca": 130, "rabiola": 10},
-	{"nome": "Rabiolão 20 m", "m": [62, 62, 62, 31, 0, 31], "padrao": "raios", "gigante": true,
+	{"nome": "Rabiolão 20 m", "m": [86, 82, 82, 43, 0, 43], "padrao": "raios", "gigante": true,
 		"cores": [VERMELHO, BRANCO, AZUL, VERMELHO], "fitas": [VERMELHO, BRANCO], "velocidade": 46, "forca": 145, "rabiola": 20},
-	{"nome": "Rabiolão 25 m", "m": [72, 64, 62, 28, 16, 28], "padrao": "estrela", "gigante": true,
+	{"nome": "Rabiolão 25 m", "m": [94, 86, 84, 37, 20, 37], "padrao": "estrela", "gigante": true,
 		"cores": [ROXO, AMARELO, PRETO, ROXO], "fitas": [ROXO, AMARELO, BRANCO], "velocidade": 44, "forca": 156, "rabiola": 25},
 ]
 

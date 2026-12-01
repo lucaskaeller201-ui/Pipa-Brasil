@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.46.0 — 2026-12-01
+
+- Corrigido o travamento ao escolher a pipa de rabiola gigante (rabiolão de 10, 20 e 25 m agora sobe normal).
+- Linha na mão agora tricolor (igual à linha no ar).
+- Morro com cara de comunidade: muito mais casas, coladas umas nas outras.
+- Asfalto em zigue-zague descendo do alto do morro até a praia, com postes acesos à noite.
+
 ## 0.45.0 — 2026-12-01
 
 - Noite: céu azul de começo de noite com muitas estrelas, lua sem ofuscar, janelas acesas, mais postes, morro aceso e Cristo iluminado.

@@ -110,6 +110,21 @@ func add_flyer(definition: KiteDefinition, ground_position: Vector3, line_length
 		f.tail = ParticleChain.new(ParticleChain.Kind.TAIL, ta, ta + Vector3(0.0, -definition.tail_length, 0.0),
 			definition.tail_segments, definition.tail_mass, 1.0 / TAIL_STIFFNESS,
 			definition.tail_width, definition.tail_drag_coefficient)
+		# D-151: rabiola comprida (a de 25 m, saindo da mão a 7 m do chão)
+		# nascia reta para baixo, atravessando a laje e o chão: as colisões a
+		# empurravam para fora de uma vez e a física explodia (o jogo travava).
+		# Agora ela nasce pendurada até perto do chão e o resto estendido no ar,
+		# para o lado do vento (para fora da laje), e cai sozinha.
+		var queda := maxf(ta.y - ground_position.y - 1.0, 0.5)
+		if definition.tail_length > queda:
+			var fora := Vector3(dir.x, 0.0, dir.z)
+			fora = fora.normalized() if fora.length() > 0.01 else Vector3(0.0, 0.0, -1.0)
+			var passo_r := definition.tail_length / float(definition.tail_segments)
+			for k in f.tail.size():
+				var s_r := passo_r * k
+				var p_r := ta + Vector3(0.0, -minf(s_r, queda * 0.5), 0.0) + fora * maxf(s_r - queda * 0.5, 0.0)
+				f.tail.pos[k] = p_r
+				f.tail.prev[k] = p_r
 	flyers.append(f)
 	return f
 

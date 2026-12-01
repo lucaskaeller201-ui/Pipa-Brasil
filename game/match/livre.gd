@@ -63,6 +63,7 @@ var _semente := 1
 var _semente_dada := false
 var _busca_arg := false
 var _sentar_arg := false
+var _pipa_arg := -1
 var _automatico := false
 var _primeira_pessoa := true
 var _camera: Camera3D
@@ -200,6 +201,8 @@ func _ready() -> void:
 			_dirigir_arg = arg.substr(10)   # D-127: captura dirigindo
 		elif arg == "--escolha-linha":
 			_escolha_linha_arg = true
+		elif arg.begins_with("--pipa="):
+			_pipa_arg = arg.trim_prefix("--pipa=").to_int()   # D-151: captura com um desenho de pipa
 		elif arg == "--sentar":
 			_sentar_arg = true   # D-150: captura sentado na cadeira da laje
 		elif arg.begins_with("--olhar="):
@@ -227,6 +230,8 @@ func _ready() -> void:
 	# para pôr mais no botão de bots
 	var no_celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
 	modo = FreeMode.new(BOTS if not no_celular else 6, _semente, _automatico, not _automatico and not _semente_dada)
+	if _pipa_arg >= 0 and _pipa_arg < Estilos.ESTILOS.size():
+		modo.you_style = _pipa_arg   # D-151
 	# D-082: no jogo, 2 subpassos por passo (era 4): a física custava quase um
 	# segundo de processador por segundo de jogo e o celular travava
 	# D-086: 60 passos × 3 subpassos (1/180 s) + 4 passadas extras na linha e
@@ -1018,6 +1023,8 @@ func _process(delta: float) -> void:
 				mais = k
 		_sentar(mais)
 	if _largada_arg and _lanc_fase == 0 and modo.you_on_hand and modo.world.time > 1.0:
+		if _pipa_arg >= 0 and _pipa_arg < Estilos.ESTILOS.size():
+			modo.you_style = _pipa_arg   # D-151: captura com este desenho (as preferências salvas não valem aqui)
 		if _busca_arg and _pilha.is_empty() and _laje_do_jogador() >= 0:
 			# D-149: captura da busca: uma pipa do mesmo desenho no canto da laje
 			var vb: Node3D = KiteView.new()
@@ -2417,6 +2424,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		var lata_cam := _camera.global_transform.affine_inverse() * (_lata.global_position if _lata != null else _lata_chao())
 		estado = {"modo": "no_linha", "t": _no_t, "dur": NO_DURACAO, "lata": lata_cam}
 		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
+		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	elif not ocupado:
 		var v := 0.0
 		if _andador != null:
@@ -2432,6 +2440,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		estado["lado"] = _ultimo_lado
 		estado["puxao"] = eu.pilot.is_pulling(modo.world.time)
 		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
+		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	_maos.call("atualizar", _camera, estado, delta)
 
 
@@ -4106,6 +4115,9 @@ func _colocar_no_alto_animado() -> void:
 	if not _sentado.is_empty():
 		_levantar()   # D-150: levanta da cadeira para colocar no alto
 	if not modo.you_on_hand or _lanc_fase != 0 or _guardar_ativo() or not _guardar_fila.is_empty():
+		return
+	if Bairro.no_morro and (modo.players[0]["base"] as Vector3).y < -1.0:
+		_avisar("Aqui na descida não dá: suba para o alto do morro para soltar pipa.")   # D-151
 		return
 	_painel_mao.visible = false
 	_dedos.clear()

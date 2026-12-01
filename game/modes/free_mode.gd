@@ -748,8 +748,27 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	if float(e.get("rabiola", 5)) <= 0.0:
 		r = 2.5   # D-125: estabilizador invisível um pouco maior (não aparece nem enrosca)
 	d.tail_length = r
-	d.tail_mass = 0.0015 * r if not gigante else 0.0015 * 8.0 + 0.0009 * (r - 8.0)   # a ponta comprida é de plástico fino
+	d.tail_mass = 0.0015 * r if not gigante else 0.0015 * 8.0 + 0.0005 * (r - 8.0)   # a ponta comprida é de plástico bem fino (D-151)
 	d.tail_segments = clampi(roundi(r * 4.0), 8, 28) if not gigante else clampi(28 + roundi((r - 8.0) * 2.0), 28, 64)
+	if gigante and r > 8.0:
+		# D-151: rabiola gigante só sobe em pipa grande (como na vida real):
+		# a pipa cresce com a rabiola (área e peso juntos, a vareta é a mesma)
+		var esc := 1.2 + 0.025 * (r - 8.0)
+		d.tail_width = 0.009   # fita fina (menos arrasto na rabiola comprida)
+		var tri := PackedVector3Array()
+		for q in d.triangles:
+			tri.append(q * esc)
+		d.triangles = tri
+		var cantos := PackedVector3Array()
+		for q in d.corners:
+			cantos.append(q * esc)
+		d.corners = cantos
+		d.tow_point *= esc
+		d.tail_attach *= esc
+		d.reference_chord *= esc
+		d.mass *= esc * esc
+		d.inertia *= esc * esc * esc * esc
+		d.rebuild()
 	d.tail_hidden = float(e.get("rabiola", 5)) <= 0.0   # D-121: "sem rabiola" não mostra rabiola
 	if d.tail_hidden:
 		# D-125 (física autorizada só para estas): sem rabiola ela gira e

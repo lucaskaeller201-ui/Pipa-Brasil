@@ -1,6 +1,15 @@
 # Progresso
 
-Atualizado em 2026-11-30 (versão 0.45.0: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
+Atualizado em 2026-12-01 (versão 0.46.0: rabiolão sem travar, linha tricolor na mão, comunidade e asfalto no morro — D-151).
+
+## Pedido do Lucas de 01/12 (0.46.0, D-151)
+
+| Item | Situação |
+| --- | --- |
+| Linha da mão azul (devia ser tricolor) | Feito (D-151) |
+| Pipa rabioluda travava o jogo | Feito (D-151), com teste |
+| Morro com cara de comunidade | Feito (D-151) |
+| Descer o morro pelo asfalto | Feito (D-151), com teste |
 
 ## Segunda rodada do teste do Lucas (0.40.0, D-137)
 

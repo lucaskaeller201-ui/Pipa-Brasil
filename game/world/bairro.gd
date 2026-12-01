@@ -151,18 +151,23 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	# Casas em quadras, fora das ruas e do espaço das lajes.
 	var feitas := 0
 	var tentativas := 0
-	while feitas < 85 and tentativas < 600:
+	# D-151: no morro é comunidade: muito mais casas, menores e coladas
+	var quero_casas := 85 if not no_morro else 190
+	while feitas < quero_casas and tentativas < (600 if not no_morro else 2600):
 		tentativas += 1
 		var x := rng.randf_range(-100.0, 110.0)
 		var z := rng.randf_range(-16.0, 75.0) if praia else rng.randf_range(-120.0, 70.0)
 		var largura := rng.randf_range(5.0, 9.0)
 		var fundo := rng.randf_range(6.0, 11.0)
+		if no_morro:
+			largura = rng.randf_range(4.0, 6.5)
+			fundo = rng.randf_range(4.5, 7.5)
 		if _perto_de_laje(x, z, lajes) or _na_rua(x, z, largura, fundo):
 			continue
 		if no_morro and z - fundo * 0.5 < MORRO_PLATO.position.y + 3.0:
 			continue   # D-150: no morro, depois da beira é encosta
 		# D-137: casa não entra em outra casa (antes umas ficavam dentro das outras)
-		if not _lote_livre(x, z, largura, fundo, 1.0):
+		if not _lote_livre(x, z, largura, fundo, 1.0 if not no_morro else 0.35):
 			continue
 		var andares := rng.randi_range(3, 8) if praia and z > 36.0 else rng.randi_range(1, 3)
 		if no_morro and z >= -6.0:
@@ -239,6 +244,10 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 		m.limites = Rect2(-110.0, -40.0, 225.0, 120.0)
 	elif no_morro:
 		m.limites = Rect2(-110.0, MORRO_PLATO.position.y + 2.0, 225.0, 75.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro
+		# D-151: e desce o morro pelo asfalto
+		m.piso = piso_morro
+		m.ajustar = ajustar_morro
+		m.fundo = MORRO_MAR - 10.0
 	for k in obstaculos.caixas.size():
 		if _caixas_das_lajes.has(k) or _caixas_sem_andar.has(k):
 			continue
@@ -475,6 +484,8 @@ static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	var quero := 22 if qualidade == "leve" else (36 if qualidade == "alto" else 55)   # D-138: mais árvores
+	if no_morro:
+		quero = quero / 3   # D-151: na comunidade quase não sobra lugar para árvore
 	if celular:
 		quero = mini(quero, 32)
 	var feitas := 0
@@ -1500,6 +1511,80 @@ const SERRA_Z := Vector2(-780.0, -360.0)
 
 # ---------------- D-150: mapa do morro (zona sul do Rio) ----------------
 
+## D-151: o asfalto que desce o morro, em zigue-zague, do platô até a praia
+## (x, z). A altura vai caindo junto com o comprimento (~9%).
+const ESTRADA_MORRO := [Vector2(-92.0, -60.0), Vector2(-92.0, -86.0), Vector2(-112.0, -100.0), Vector2(-300.0, -118.0),
+	Vector2(-322.0, -136.0), Vector2(-300.0, -154.0), Vector2(-90.0, -168.0), Vector2(-70.0, -186.0),
+	Vector2(-90.0, -204.0), Vector2(-300.0, -218.0), Vector2(-322.0, -236.0), Vector2(-300.0, -254.0),
+	Vector2(-90.0, -268.0), Vector2(-70.0, -286.0), Vector2(-90.0, -304.0), Vector2(-260.0, -326.0), Vector2(-290.0, -338.0)]
+const ESTRADA_LARGURA := 7.0
+static var _estrada_s := PackedFloat32Array()   ## metros acumulados em cada ponto
+
+
+static func _estrada_comprimentos() -> void:
+	if _estrada_s.size() == ESTRADA_MORRO.size():
+		return
+	_estrada_s.clear()
+	var acum := 0.0
+	for k in ESTRADA_MORRO.size():
+		if k > 0:
+			acum += (ESTRADA_MORRO[k] as Vector2).distance_to(ESTRADA_MORRO[k - 1])
+		_estrada_s.append(acum)
+
+
+## Altura do asfalto a s metros do começo: plano no platô (os primeiros 26 m)
+## e depois caindo até a praia.
+static func estrada_altura(s_m: float) -> float:
+	_estrada_comprimentos()
+	var total := _estrada_s[_estrada_s.size() - 1]
+	var inicio := 26.0
+	var u := clampf((s_m - inicio) / (total - inicio), 0.0, 1.0)
+	return lerpf(0.0, MORRO_MAR + 1.2, u)
+
+
+## [distância do ponto ao eixo do asfalto, altura do asfalto ali, ponto do eixo]
+static func estrada_perto(x: float, z: float) -> Array:
+	_estrada_comprimentos()
+	var q := Vector2(x, z)
+	var melhor := INF
+	var alt := 0.0
+	var eixo := Vector2.ZERO
+	for k in ESTRADA_MORRO.size() - 1:
+		var a: Vector2 = ESTRADA_MORRO[k]
+		var b: Vector2 = ESTRADA_MORRO[k + 1]
+		var ab := b - a
+		var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var pt := a + ab * t
+		var d := q.distance_to(pt)
+		if d < melhor:
+			melhor = d
+			eixo = pt
+			alt = estrada_altura(lerpf(_estrada_s[k], _estrada_s[k + 1], t))
+	return [melhor, alt, eixo]
+
+
+## Chão para andar no morro: o platô (y = 0) e o asfalto descendo.
+static func piso_morro(x: float, z: float) -> float:
+	if MORRO_PLATO.has_point(Vector2(x, z)):
+		return 0.0
+	var e := estrada_perto(x, z)
+	return float(e[1]) if float(e[0]) <= ESTRADA_LARGURA * 0.5 + 1.0 else -1000.0
+
+
+## Onde se anda no morro: dentro do platô ou em cima do asfalto (com a calçada).
+static func ajustar_morro(c: Vector2) -> Vector2:
+	var r := Rect2(-110.0, MORRO_PLATO.position.y + 0.5, 225.0, 75.0 - MORRO_PLATO.position.y - 0.5)
+	if r.has_point(c):
+		return c
+	var e := estrada_perto(c.x, c.y)
+	var meia := ESTRADA_LARGURA * 0.5 + 0.7
+	if float(e[0]) <= meia:
+		return c
+	var eixo: Vector2 = e[2]
+	var na_estrada := eixo + (c - eixo).normalized() * meia
+	var no_plato := Vector2(clampf(c.x, r.position.x, r.end.x), clampf(c.y, r.position.y, r.end.y))
+	return na_estrada if na_estrada.distance_to(c) < no_plato.distance_to(c) else no_plato
+
 static var _ruido_morro: FastNoiseLite
 
 
@@ -1537,6 +1622,13 @@ static func altura_morro(x: float, z: float) -> float:
 	# Dois Irmãos (os dois picos saindo da beira, à esquerda) e o Corcovado
 	h = maxf(h, MORRO_MAR - 3.0 + 205.0 * exp(-(pow((x + 560.0) / 95.0, 2.0) + pow((z + 560.0) / 85.0, 2.0))) + 120.0 * exp(-(pow((x + 400.0) / 75.0, 2.0) + pow((z + 520.0) / 70.0, 2.0))))
 	h += 230.0 * exp(-(pow((x - 520.0) / 130.0, 2.0) + pow((z - 240.0) / 120.0, 2.0)))
+	# D-151: o terreno acompanha o asfalto (corte na encosta / aterro)
+	if frente > 0.0 or fora_x > 0.0:
+		var e := estrada_perto(x, z)
+		var dd := float(e[0])
+		if dd < 16.0:
+			var junta := smoothstep(16.0, ESTRADA_LARGURA * 0.5 + 1.5, dd)
+			h = lerpf(h, float(e[1]) - 0.15, junta)
 	return h
 
 
@@ -1592,9 +1684,91 @@ static func _vista_do_morro(pai: Node3D) -> void:
 	mar.material_override = ma
 	mar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(mar)
+	_estrada_do_morro(pai)
 	_favela_morro(pai)
 	_cristo(pai, null, Vector3(520.0, altura_morro(520.0, 240.0), 240.0))
 	_pipas_do_morro(pai)
+
+
+## D-151: o asfalto descendo o morro: pista com faixa amarela no meio, meio-fio
+## dos dois lados e postes (que acendem à noite).
+static var postes_estrada: Array = []
+
+
+static func _estrada_do_morro(pai: Node3D) -> void:
+	_estrada_comprimentos()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faixa := SurfaceTool.new()
+	faixa.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var meio := SurfaceTool.new()
+	meio.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var total := _estrada_s[_estrada_s.size() - 1]
+	var passo := 2.0
+	var ant_e := Vector3.ZERO
+	var ant_d := Vector3.ZERO
+	var ant_ce := Vector3.ZERO
+	var ant_cd := Vector3.ZERO
+	var tem := false
+	postes_estrada.clear()
+	var s_m := 0.0
+	var k := 0
+	while s_m <= total + 0.01:
+		# ponto e direção no eixo a s_m metros
+		while k < _estrada_s.size() - 2 and _estrada_s[k + 1] < s_m:
+			k += 1
+		var a: Vector2 = ESTRADA_MORRO[k]
+		var b: Vector2 = ESTRADA_MORRO[k + 1]
+		var t := clampf((s_m - _estrada_s[k]) / maxf(_estrada_s[k + 1] - _estrada_s[k], 1e-4), 0.0, 1.0)
+		var c2 := a.lerp(b, t)
+		var dir := (b - a).normalized()
+		var lado2 := Vector2(-dir.y, dir.x)
+		var y := estrada_altura(s_m) + 0.02
+		var meia := ESTRADA_LARGURA * 0.5
+		var pe := Vector3(c2.x + lado2.x * meia, y, c2.y + lado2.y * meia)
+		var pd := Vector3(c2.x - lado2.x * meia, y, c2.y - lado2.y * meia)
+		var ce := pe + Vector3(lado2.x, 0.0, lado2.y) * 0.9 + Vector3(0.0, 0.15, 0.0)
+		var cd := pd - Vector3(lado2.x, 0.0, lado2.y) * 0.9 + Vector3(0.0, 0.15, 0.0)
+		if tem:
+			for v in [ant_e, pe, ant_d, ant_d, pe, pd]:
+				st.add_vertex(v)
+			for v in [ant_ce, ce, ant_e, ant_e, ce, pe]:
+				meio.add_vertex(v)
+			for v in [ant_d, pd, ant_cd, ant_cd, pd, cd]:
+				meio.add_vertex(v)
+			if int(s_m / passo) % 3 == 0:
+				var c3 := Vector3(c2.x, y + 0.01, c2.y)
+				var ant_c := (ant_e + ant_d) * 0.5 + Vector3(0.0, 0.01, 0.0)
+				var l3 := Vector3(lado2.x, 0.0, lado2.y) * 0.08
+				for v in [ant_c + l3, c3 + l3, ant_c - l3, ant_c - l3, c3 + l3, c3 - l3]:
+					faixa.add_vertex(v)
+		if int(s_m) % 26 == 0 and s_m > 20.0:
+			postes_estrada.append(Vector3(ce.x, y, ce.z))
+		ant_e = pe
+		ant_d = pd
+		ant_ce = ce
+		ant_cd = cd
+		tem = true
+		s_m += passo
+	var asf := StandardMaterial3D.new()
+	asf.albedo_color = Color(0.2, 0.2, 0.21)
+	asf.roughness = 0.9
+	var amarelo := StandardMaterial3D.new()
+	amarelo.albedo_color = Color(0.95, 0.78, 0.15)
+	var calcada := StandardMaterial3D.new()
+	calcada.albedo_color = Color(0.62, 0.6, 0.56)
+	calcada.roughness = 0.9
+	for par in [[st, asf, "Asfalto"], [faixa, amarelo, "Faixa"], [meio, calcada, "Calcada"]]:
+		(par[0] as SurfaceTool).generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "Estrada" + String(par[2])
+		mi.mesh = (par[0] as SurfaceTool).commit()
+		mi.material_override = par[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(mi)
+	# postes ao longo da descida
+	for pp in postes_estrada:
+		_poste(pai, pp)
 
 
 ## Casinhas em toda a encosta (frente descendo, atrás subindo, dos lados), com
@@ -1614,6 +1788,8 @@ static func _favela_morro(pai: Node3D) -> void:
 		var z := rng.randf_range(-430.0, 420.0)
 		if r.grow(4.0).has_point(Vector2(x, z)):
 			continue
+		if float(estrada_perto(x, z)[0]) < ESTRADA_LARGURA * 0.5 + 5.0:
+			continue   # D-151: casa não fica em cima do asfalto
 		var h := altura_morro(x, z)
 		if h < MORRO_MAR + 6.0 or h > 120.0:
 			continue
@@ -2392,15 +2568,25 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 	var st_poca := SurfaceTool.new()
 	st_poca.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var perto: Array = []
+	if no_morro:
+		# D-151: os postes do asfalto que desce o morro também acendem
+		for pp in postes_estrada:
+			var pv: Vector3 = pp
+			var e := estrada_perto(pv.x, pv.z)
+			var eixo: Vector2 = e[2]
+			var para := Vector3(eixo.x - pv.x, 0.0, eixo.y - pv.z).normalized()
+			lugares.append([pv, para, true])
 	for l in lugares:
 		var base: Vector3 = l[0]
 		var dir: Vector3 = l[1]
-		var cabeca := base + Vector3(0.0, 6.2, 0.0) + dir * 1.4
-		_prisma(st_poste, base, base + Vector3(0.0, 6.4, 0.0), 0.07)
-		_prisma(st_poste, base + Vector3(0.0, 6.35, 0.0), cabeca + Vector3(0.0, 0.12, 0.0), 0.045)
+		var so_luz: bool = l.size() > 2 and bool(l[2])
+		var cabeca := base + Vector3(0.0, 6.2 if not so_luz else 8.4, 0.0) + dir * 1.4
+		if not so_luz:
+			_prisma(st_poste, base, base + Vector3(0.0, 6.4, 0.0), 0.07)
+			obstaculos.add_haste(base, base + Vector3(0.0, 6.4, 0.0), 0.1, 0.4)
+		_prisma(st_poste, base + Vector3(0.0, cabeca.y - base.y + 0.15, 0.0), cabeca + Vector3(0.0, 0.12, 0.0), 0.045)
 		_prisma(st_lamp, cabeca + Vector3(0.0, 0.08, 0.0), cabeca - Vector3(0.0, 0.06, 0.0), 0.2)
-		obstaculos.add_haste(base, base + Vector3(0.0, 6.4, 0.0), 0.1, 0.4)
-		var chao := Vector3(cabeca.x, 0.035, cabeca.z)
+		var chao := Vector3(cabeca.x, base.y + 0.035, cabeca.z)
 		var rp := 8.5
 		var n := 18
 		for i in n:

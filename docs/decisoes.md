@@ -33,6 +33,27 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-151 — Rabiolão sem travar, linha tricolor na mão, comunidade e asfalto no morro (2026-12-01)
+
+- Travamento da pipa "rabioluda": a rabiola de 20–25 m nascia pendurada na
+  vertical, atravessando a laje e o chão; a física explodia e a busca de
+  contato entre linhas percorria células demais (memória e tempo sem fim).
+  Correção: a rabiola longa nasce estendida no ar (`SimWorld.add_flyer`), o
+  `LineContact.find_pairs` ignora segmentos não finitos ou com mais de 60 m, e
+  as pipas de rabiola gigante ficam maiores (escala 1,2 + 0,025 por metro
+  acima de 8 m, massa ∝ escala², inércia ∝ escala⁴) para conseguirem subir.
+  Teste: `test_rabiolas_gigantes_saem_da_mao` (10, 20 e 25 m chegam ao alto em
+  menos de 15 s, tudo finito).
+- A linha na mão (MaosView) usa as mesmas cores da linha escolhida (tricolor
+  alternando a cada 10 cm), igual à linha no ar.
+- Morro: o platô virou comunidade (190 casas menores e coladas, menos árvores)
+  e há um asfalto em zigue-zague (~1,3 km, ~9%) do platô até a praia, com faixa
+  amarela, meio-fio e postes que acendem à noite. O `MundoSolido` ganhou
+  `piso` (altura do chão) e `ajustar` (onde se pode andar); fora do asfalto, na
+  encosta, não se anda. Abaixo do platô não se solta pipa (o chão da simulação
+  continua em y = 0; física e comandos não mudaram). Teste:
+  `test_desce_o_morro_pelo_asfalto`.
+
 ### D-150 — Noite bonita, piscinas, chão branco (2026-12-01)
 
 - Chão branco "bugado": era a calçada alta do modelo `casas_antigas_2` (peça Object_34, 13 × 37 m, 0,8 m de altura), com bueiro e postes com fios do próprio modelo. Escondidos (e sem colisão), como o resto do chão dos modelos (D-144).

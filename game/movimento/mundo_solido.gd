@@ -18,6 +18,13 @@ const CELULA := 6.0
 ##   TELHADO: "eixo" (direção da cumeeira: 0 = x, 2 = z), "base", "alt"
 var solidos: Array = []
 var limites := Rect2(-110.0, -125.0, 225.0, 200.0)   ## x, z, largura, fundo
+## D-151: chão que não é reto (o asfalto descendo o morro): piso(x, z) -> y.
+## Vazio = chão da rua em y = 0.
+var piso := Callable()
+## D-151: onde se pode andar além do retângulo (o asfalto do morro):
+## ajustar(c: Vector2) -> Vector2 traz o ponto para o lugar permitido.
+var ajustar := Callable()
+var fundo := -5.0   ## y abaixo do qual o pipeiro "caiu no vazio" (volta)
 var _grade := {}
 
 
@@ -97,7 +104,7 @@ func dentro(s: Dictionary, x: float, z: float) -> bool:
 ## Chão sob o ponto: o maior alto que não passe de y_max (o pé + o degrau).
 ## O chão da rua é y = 0.
 func chao(x: float, z: float, y_max: float) -> float:
-	var melhor := 0.0
+	var melhor := 0.0 if not piso.is_valid() else float(piso.call(x, z))
 	for i in perto(x, z, 0.0):
 		var s: Dictionary = solidos[i]
 		if not dentro(s, x, z):
@@ -158,6 +165,8 @@ func empurrar(c: Vector2, r: float, y: float, degrau: float, altura: float) -> V
 		if not mexeu:
 			break
 	# limites do mapa
+	if ajustar.is_valid():
+		return ajustar.call(c)
 	c.x = clampf(c.x, limites.position.x + r, limites.end.x - r)
 	c.y = clampf(c.y, limites.position.y + r, limites.end.y - r)
 	return c

@@ -98,7 +98,7 @@ func passo(direcao: Vector2, dt: float) -> void:
 		vel.y = 0.0
 		no_chao = true
 	# fora do mapa ou caindo no vazio: volta para o último lugar seguro
-	if pos.y < -5.0 or not (is_finite(pos.x) and is_finite(pos.y) and is_finite(pos.z)):
+	if pos.y < mundo.fundo or not (is_finite(pos.x) and is_finite(pos.y) and is_finite(pos.z)):
 		pos = _seguro
 		vel = Vector3.ZERO
 		no_chao = true

@@ -177,6 +177,11 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 		for i in c.pos.size() - 1:
 			var lo := c.pos[i].min(c.pos[i + 1]) - Vector3.ONE * margin
 			var hi := c.pos[i].max(c.pos[i + 1]) + Vector3.ONE * margin
+			# D-151: um pedaço gigante (física estourada) cobriria milhões de
+			# células e travaria o jogo: fica fora do contato neste passo
+			var ext := hi - lo
+			if ext.x > 60.0 or ext.y > 60.0 or ext.z > 60.0 or not ext.is_finite():
+				continue
 			var cx0 := floori(lo.x / CELL)
 			var cy0 := floori(lo.y / CELL)
 			var cz0 := floori(lo.z / CELL)
