@@ -62,6 +62,7 @@ var modo: FreeMode
 var _semente := 1
 var _semente_dada := false
 var _busca_arg := false
+var _sentar_arg := false
 var _automatico := false
 var _primeira_pessoa := true
 var _camera: Camera3D
@@ -199,6 +200,8 @@ func _ready() -> void:
 			_dirigir_arg = arg.substr(10)   # D-127: captura dirigindo
 		elif arg == "--escolha-linha":
 			_escolha_linha_arg = true
+		elif arg == "--sentar":
+			_sentar_arg = true   # D-150: captura sentado na cadeira da laje
 		elif arg.begins_with("--olhar="):
 			var oo := arg.trim_prefix("--olhar=").split(",")
 			_olhar_yaw = float(oo[0])   # D-149: captura olhando para um lado (casas)
@@ -965,6 +968,14 @@ func _process(delta: float) -> void:
 	elif _guardar_arg == 3 and modo.world.time > 11.0:
 		modo._recolher()   # e depois a sua, tirando do alto
 		_guardar_arg = 4
+	if _sentar_arg and _sentado.is_empty() and modo.world.time > 1.0 and _andador != null and not Bairro.cadeiras.is_empty():
+		_sentar_arg = false
+		var mais := 0
+		var p0: Vector3 = modo.players[0]["base"]
+		for k in Bairro.cadeiras.size():
+			if (Bairro.cadeiras[k][0] as Vector3).distance_to(p0) < (Bairro.cadeiras[mais][0] as Vector3).distance_to(p0):
+				mais = k
+		_sentar(mais)
 	if _largada_arg and _lanc_fase == 0 and modo.you_on_hand and modo.world.time > 1.0:
 		if _busca_arg and _pilha.is_empty() and _laje_do_jogador() >= 0:
 			# D-149: captura da busca: uma pipa do mesmo desenho no canto da laje
@@ -1148,7 +1159,7 @@ func _pode_andar() -> bool:
 	if _no_veiculo != null:
 		return false   # D-127: dirigindo (o joystick dirige)
 	return not _no_lobby and _lanc_fase == 0 and not _guardar_ativo() and _guardar_fila.is_empty() \
-		and (_selecao == null or not _selecao.visible) and Bairro.solidos != null
+		and (_selecao == null or not _selecao.visible) and Bairro.solidos != null and _sentado.is_empty()
 
 
 # ---------------- D-127: bicicleta, moto e carro ----------------
@@ -1230,6 +1241,63 @@ func _criar_botao_veiculo(raiz: Control) -> void:
 		_botoes_dirigir.append(b)
 
 
+# ---------------- D-150: sentar nas cadeiras da laje ----------------
+
+var _sentado := {}   ## {"i": índice em Bairro.cadeiras, "pos": onde senta, "frente": para onde olha}
+
+
+## Cadeira a até 1,3 m do pipeiro (no mesmo piso), ou -1.
+func _cadeira_perto() -> int:
+	if _andador == null:
+		return -1
+	var p: Vector3 = modo.players[0]["base"]
+	var melhor := -1
+	var menor := 1.3
+	for k in Bairro.cadeiras.size():
+		var c: Vector3 = Bairro.cadeiras[k][0]
+		var d := Vector2(c.x - p.x, c.z - p.z).length()
+		if d < menor and absf(c.y - p.y) < 0.6:
+			menor = d
+			melhor = k
+	return melhor
+
+
+func _sentar(k: int) -> void:
+	var c: Vector3 = Bairro.cadeiras[k][0]
+	var giro: float = Bairro.cadeiras[k][1]
+	var frente := Basis(Vector3.UP, giro) * Vector3(0.0, 0.0, 1.0)   # a frente do modelo da cadeira
+	_sentado = {"i": k, "pos": c - frente * 0.04, "frente": frente, "volta": modo.players[0]["base"]}
+	_olhar_yaw = rad_to_deg(atan2(-frente.x, -frente.z))
+	_olhar_pitch = -8.0
+	_avisar("Sentou. Toque em LEVANTAR para sair.")
+
+
+func _levantar() -> void:
+	if _sentado.is_empty():
+		return
+	var volta: Vector3 = _sentado["volta"]
+	_sentado = {}
+	_corpos[0].set("montado_pes", [])
+	_corpos[0].set("abaixar", 0.0)
+	if _andador != null:
+		_andador.teleportar(volta)
+	modo.players[0]["base"] = volta
+
+
+## O corpo sentado: quadril no assento, pés no chão na frente, mãos nos
+## joelhos; a cabeça olha para onde a câmera olha.
+func _pose_sentado(corpo: Node3D, dt: float) -> void:
+	var pos: Vector3 = _sentado["pos"]
+	var fr: Vector3 = _sentado["frente"]
+	var lado := Vector3(-fr.z, 0.0, fr.x)
+	modo.players[0]["base"] = pos
+	corpo.position = pos
+	corpo.rotation.y = atan2(-fr.x, -fr.z)
+	corpo.set("abaixar", 0.47)
+	corpo.set("montado_pes", [pos + fr * 0.5 - lado * 0.15 + Vector3(0.0, 0.09, 0.0), pos + fr * 0.5 + lado * 0.15 + Vector3(0.0, 0.09, 0.0)])   # [esquerdo, direito]
+	corpo.call("atualizar", pos + fr * 0.38 + lado * 0.18 + Vector3(0.0, 0.55, 0.0), pos + fr * 20.0 + Vector3(0.0, 1.1, 0.0), 0.0, dt)
+
+
 var _dirigir_arg := ""
 var _escolha_linha_arg := false
 
@@ -1256,6 +1324,9 @@ func _veiculo_perto() -> Node3D:
 
 
 func _entrar_ou_sair() -> void:
+	if not _sentado.is_empty():
+		_levantar()
+		return
 	if _no_veiculo != null:
 		_sair_do_veiculo()
 		return
@@ -1263,6 +1334,9 @@ func _entrar_ou_sair() -> void:
 		return
 	var v := _veiculo_perto()
 	if v == null:
+		var c := _cadeira_perto()
+		if c >= 0:
+			_sentar(c)
 		return
 	_no_veiculo = v
 	v.set("com_jogador", true)
@@ -1308,11 +1382,16 @@ func _veiculos(delta: float) -> void:
 		_natureza.set("camera", _camera)
 	if _botao_veiculo != null:
 		var perto := _veiculo_perto() if _no_veiculo == null and _pode_andar() else null
-		_botao_veiculo.visible = _no_veiculo != null or perto != null
-		if _no_veiculo != null:
+		var cadeira := _cadeira_perto() if perto == null and _no_veiculo == null and _pode_andar() else -1
+		_botao_veiculo.visible = _no_veiculo != null or perto != null or cadeira >= 0 or not _sentado.is_empty()
+		if not _sentado.is_empty():
+			_botao_veiculo.text = "LEVANTAR"
+		elif _no_veiculo != null:
 			_botao_veiculo.text = "SAIR" if String(_no_veiculo.get("tipo")) == "carro" else "DESCER"
 		elif perto != null:
 			_botao_veiculo.text = "ENTRAR" if String(perto.get("tipo")) == "carro" else "MONTAR"
+		elif cadeira >= 0:
+			_botao_veiculo.text = "SENTAR"
 	for b in _botoes_dirigir:
 		(b as Button).visible = _no_veiculo != null
 	if _no_veiculo == null:
@@ -1438,6 +1517,8 @@ func _andar(delta: float) -> void:
 		_botao_pular.visible = pode and not _andar_guardando()
 	if _no_veiculo != null:
 		return   # o andador acompanha o veículo (em _veiculos)
+	if not _sentado.is_empty():
+		return   # D-150: sentado na cadeira (o corpo fica no assento)
 	if pode:
 		if _joy != null:
 			j = _joy.valor()
@@ -3080,6 +3161,9 @@ func _animar_bonecos(delta: float) -> void:
 			continue
 		if i == 0:
 			corpo.position = base
+		if i == 0 and not _sentado.is_empty():
+			_pose_sentado(corpo, dt_b)
+			continue
 		if i == 0 and _guardar_ativo() and bool(_guardando["na_mao"]):
 			var gp := _guardar_ponto()
 			corpo.call("atualizar", gp, gp + _guardar_dir * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, dt_b)
@@ -3977,6 +4061,8 @@ var _pipa_mao: Node3D
 
 
 func _colocar_no_alto_animado() -> void:
+	if not _sentado.is_empty():
+		_levantar()   # D-150: levanta da cadeira para colocar no alto
 	if not modo.you_on_hand or _lanc_fase != 0 or _guardar_ativo() or not _guardar_fila.is_empty():
 		return
 	_painel_mao.visible = false

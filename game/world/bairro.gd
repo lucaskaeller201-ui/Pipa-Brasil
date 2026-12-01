@@ -120,6 +120,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_malha_caixa_agua = null
 	_mat_piscina = null
 	piscinas.clear()
+	cadeiras.clear()
 	var praia := mapa == "praia"
 	_ruas = RUAS_PRAIA if praia else RUAS
 	var rng := RandomNumberGenerator.new()
@@ -716,8 +717,13 @@ static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumb
 	if not sua and fposmod(base.x * 0.37 + base.z * 0.71, 1.0) < 0.45:
 		_piscina(pai, base + Vector3(-1.0, h, -2.6), Vector2(2.6, 1.6))
 	# D-068: coisas de laje — cadeira de plástico, engradado, bombona, vasos
-	Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(2.6, h, 2.6), PI + rng.randf_range(-0.5, 0.5))
-	Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(1.6, h, 3.1), PI + rng.randf_range(-0.6, 0.6))
+	# D-150: as cadeiras ficam guardadas (dá para sentar nelas)
+	var g1 := PI + rng.randf_range(-0.5, 0.5)
+	if Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(2.6, h, 2.6), g1) != null:
+		cadeiras.append([base + Vector3(2.6, h, 2.6), g1])
+	var g2 := PI + rng.randf_range(-0.6, 0.6)
+	if Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(1.6, h, 3.1), g2) != null:
+		cadeiras.append([base + Vector3(1.6, h, 3.1), g2])
 	var eng := Modelos.por(pai, "plastic_crate_02", base + Vector3(3.3, h, 0.8), rng.randf() * TAU)
 	if eng != null:
 		Modelos.por(pai, "plastic_crate_02", base + Vector3(3.3, h + 0.25, 0.8), rng.randf() * TAU)
@@ -725,7 +731,7 @@ static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumb
 	Modelos.por(pai, "potted_plant_04", base + Vector3(-3.5, h, -3.4), 0.0, 2.2)
 	Modelos.por(pai, "planter_pot_clay", base + Vector3(3.5, h, -3.4), 0.0, 2.0)
 	if rng.randf() < 0.6:
-		_varal(pai, base + Vector3(0.0, h, 3.0), 5.0, rng)
+		_varal(pai, base + Vector3(0.0, h, 3.65), 5.0, rng)   # D-150: mais para trás (sentado na cadeira, a roupa não fica na cara)
 
 
 static func _caixa(pai: Node3D, centro: Vector3, tamanho: Vector3, cor: Color, rugosidade: float) -> MeshInstance3D:
@@ -785,7 +791,8 @@ static func _caixa_dagua(pai: Node3D, base: Vector3) -> void:
 static var _malha_caixa_agua: ArrayMesh
 static var _mat_piscina: ShaderMaterial
 static var _mat_fibra: StandardMaterial3D
-static var piscinas: Array = []   ## D-150: [centro da água, tamanho] (a noite acende a luz delas)
+static var piscinas: Array = []   ## D-150: [centro da água, tamanho]
+static var cadeiras: Array = []   ## D-150: [pé da cadeira, giro] nas lajes (dá para sentar)
 
 
 ## D-150: piscina de fibra na laje: borda azul-clara, paredes, água com

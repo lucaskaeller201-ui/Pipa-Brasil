@@ -302,6 +302,7 @@ var sem_cabeca := false
 
 ## D-127: montado na bicicleta/moto: pés presos aos pedais (no mundo).
 var montado_pes: Array = []
+var abaixar := 0.0   ## D-150: sentado (quanto o quadril desce)
 
 
 func _pernas() -> void:
@@ -309,7 +310,7 @@ func _pernas() -> void:
 	if cab >= 0:
 		_esq.set_bone_pose_scale(cab, Vector3.ONE * (0.001 if sem_cabeca else 1.0))
 	if montado_pes.size() == 2 and _ossos.get("coxa_d", -1) >= 0 and _ossos.get("coxa_e", -1) >= 0:
-		_modelo.position.y = 0.0
+		_modelo.position.y = -abaixar
 		var inv0 := _esq.global_transform.affine_inverse()
 		var fr := -global_basis.z
 		for par in [["e", 0], ["d", 1]]:
