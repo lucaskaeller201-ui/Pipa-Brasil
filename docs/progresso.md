@@ -1,6 +1,13 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.51.1: cenário desenha 3× menos triângulos — D-158).
+Atualizado em 2026-12-01 (versão 0.52.0: fitinhas realistas e pipa envergando — D-159).
+
+## Fitinhas e envergadura (0.52.0, D-159)
+
+| Item | Situação |
+| --- | --- |
+| Fitinhas da rabiola como na foto | Feito (tiras de plástico de ~30 cm, torcendo) |
+| Pipa envergando na puxada, desbico e tenteio | Feito, só visual; murcha cede mais, britt menos |
 
 ## Safari ainda fechando (0.51.1, D-158)
 

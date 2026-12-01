@@ -33,6 +33,26 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-159 — Fitinhas da rabiola realistas e pipa envergando na puxada (2026-12-01)
+
+Pedido do Lucas (com fotos): fitinhas da rabiola como as de verdade, e a pipa
+envergando quando puxa, desbica ou tenteia, "mas não exagerado".
+
+- Fitinhas: a cada ~8,5 cm um nó com duas tiras de plástico finas (~1 cm de
+  largura, ~15 cm cada lado, 30 cm a fita inteira), torcendo e tremulando no
+  vento, com brilho de plástico. Enrolada ou guardada ficam curtas. De longe
+  somem (não engrossam a rabiola).
+- Envergadura: só desenho, a física não muda. O papel, as varetas, o barbante
+  do bico e as abas cedem para trás, mais nas pontas (curva x²), conforme a
+  carga lida da simulação: força da linha (puxada/puxão), desbico, tenteio e
+  avanço. No tenteio um lado cede mais. Cede rápido e volta mais devagar.
+- Quanto cada modelo cede: murcha 1,0; lápis, raia, pião e raião 0,7; a maioria
+  0,45; britt, caixão e sputnik 0,25. Na murcha a ponta recua no máximo ~8% da
+  largura da pipa (sem exagero); na britt quase nada.
+- Teste: `test_pipa_enverga_na_puxada` (parada não enverga, murcha cede mais
+  de 2,5× a britt, volta ao normal, limite de exagero) e
+  `test_rabiola_tem_fitinhas` atualizado.
+
 ### D-158 — O cenário desenha 3× menos triângulos (o celular desenhava o mapa inteiro sempre) (2026-12-01)
 
 - O Lucas disse que o Safari continuava fechando, até pior. Medido no jogo

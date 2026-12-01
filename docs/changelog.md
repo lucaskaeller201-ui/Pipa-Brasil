@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.52.0 — 2026-12-01
+
+- Fitinhas da rabiola realistas: tiras finas de plástico de ~30 cm amarradas na linha, torcendo e brilhando no vento.
+- A pipa enverga quando você puxa, desbica ou tenteia: as asas cedem para trás e voltam. A murcha cede mais; a britt quase nada. Só visual, a física não mudou.
+
 ## 0.51.1 — 2026-12-01
 
 - O cenário agora desenha só o que aparece na tela: 3× menos triângulos por quadro (menos peso na placa de vídeo do iPhone).

@@ -1200,6 +1200,7 @@ func _atualizar_vistas() -> void:
 			v.call("construir", fl.kite.definition, estilo)
 			_vistas[fl] = v
 		(_vistas[fl] as Node3D).call("atualizar", fl.kite)
+		(_vistas[fl] as Node3D).call("envergar", carga_da_pipa(fl), clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
 	for fl in _vistas.keys():
 		if not vivos.has(fl):
 			if not _tomadas.has(fl):
@@ -1210,6 +1211,20 @@ func _atualizar_vistas() -> void:
 	for fl in _tomadas.keys():
 		if not vivos.has(fl):
 			_tomadas.erase(fl)
+
+
+## D-159: quanto a pipa está sendo forçada agora (0..1), para ela envergar:
+## a linha esticando (puxada, puxão) e o tranco do desbico e do tenteio. Só
+## desenho: lê a física, não muda nada nela.
+static func carga_da_pipa(fl: Flyer) -> float:
+	if fl.cut:
+		return 0.0
+	var c := clampf((fl.tension - 4.0) / 14.0, 0.0, 1.0)
+	if fl.kite.spin_mode == KiteBody.SpinMode.SPIN_KICK or fl.tenteio_age < 0.2:
+		c += 0.55
+	if fl.kite.lunge > 0.0:
+		c += 0.3
+	return clampf(c, 0.0, 1.0)
 
 
 ## D-106: a vista desta pipa passa para a animação de guardar.
@@ -2087,7 +2102,7 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 		if not rab.is_empty() and is_instance_valid(g["v"]):
 			var pts_r := _rabiola_com_voltas(rab, g["v"], _ponto_de_enrolar(rab, g["v"]) if int(g["fase"]) == 5 else Vector3.INF, delta)
 			_linhas.call("desenhar_cadeia", pts_r, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2)
-			_linhas.call("desenhar_fitinhas", pts_r, rab["cores"], Time.get_ticks_msec() / 1000.0)
+			_linhas.call("desenhar_fitinhas", pts_r, rab["cores"], Time.get_ticks_msec() / 1000.0, 0.09)   # D-159: enrolando, fitas mais curtas
 		# a linha puxando a pipa até a mão enquanto ela chega
 		if int(g["fase"]) == 1 and is_instance_valid(g["v"]):
 			var mao := _guardar_segura(true).origin + Vector3(0.0, -0.15, 0.15)
@@ -2104,13 +2119,13 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 		if bool(r.get("enrolada", false)):
 			var pts_e := _rabiola_com_voltas(r, d["v"], Vector3.INF, delta)
 			_linhas.call("desenhar_cadeia", pts_e, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 1)
-			_linhas.call("desenhar_fitinhas", pts_e, r["cores"], 0.0)
+			_linhas.call("desenhar_fitinhas", pts_e, r["cores"], 0.0, 0.05)   # D-159: enrolada: fitas curtinhas
 			continue
 		if float(r.get("parada", 0.0)) < 3.0:
 			r["parada"] = float(r.get("parada", 0.0)) + delta
 			_rabiola_passo(r, _rabiola_ancora(d["v"], d["def"]), minf(delta, 1.0 / 30.0))
 		_linhas.call("desenhar_cadeia", r["p"], Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 1)
-		_linhas.call("desenhar_fitinhas", r["p"], r["cores"], 0.0)
+		_linhas.call("desenhar_fitinhas", r["p"], r["cores"], 0.0, 0.05)
 
 
 ## D-143: ponto i (de n) da rabiola enrolada, no espaço da pipa — como se faz

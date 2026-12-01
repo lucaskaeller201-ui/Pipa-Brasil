@@ -134,12 +134,17 @@ func _lado(p: Vector3, dir: Vector3, largura: float, minimo := 1.0) -> Vector3:
 ## física), cada laço com duas pontas de plástico fino que caem e tremulam
 ## (fita curva, mais fina na ponta, com brilho), nada de retângulo reto.
 ## Só desenho: os pontos são os da física.
-func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float) -> void:
+## D-159: fitinhas de verdade (como as de rabiola vendidas em rolo, de 30 cm):
+## cada fita de plástico é amarrada pelo meio no barbante e fica com as duas
+## metades (~15 cm) soltas, finas (1 cm), torcidas como na foto, brilhando nas
+## torções e tremulando para trás no vento. Só desenho: os pontos são os da
+## física. comp: tamanho de cada metade (enrolada na pipa, bem menor).
+func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, comp := 0.15) -> void:
 	if pontos.size() < 2 or cores.is_empty():
 		return
 	_marcar()
 	var p := suavizar(pontos, 3) if pontos.size() >= 3 else pontos
-	var passo := 0.11
+	var passo := 0.085   # uma fita a cada ~8,5 cm, como na foto
 	var falta := passo * 0.5
 	var k := 0
 	for i in range(1, p.size()):
@@ -155,11 +160,9 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float) -
 			falta = passo
 			var c := a + dir * andou
 			var para_camera := camera_position - c
-			# fitinha no tamanho de verdade (D-048): de longe ela some, como na
-			# vida real, e fica só o barbante fininho
+			# de longe a fita some (fica só o barbante), como na vida real
 			var px := min_width_per_meter * 0.5 * para_camera.length()
-			var comprimento := 0.075
-			if comprimento < 1.6 * px:
+			if comp < 3.2 * px:
 				k += 1
 				continue
 			var lado := dir.cross(para_camera)
@@ -169,26 +172,37 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float) -
 			lado = lado.normalized()
 			var normal := lado.cross(dir).normalized()
 			var cf: Color = cores[k % cores.size()]
-			for ponta in [-1.0, 1.0]:
-				_ponta_laco(c, dir, lado * ponta, normal, comprimento * (0.85 + 0.3 * fposmod(k * 0.618, 1.0)), cf, tempo, k * 2 + int(ponta > 0.0))
+			var h := fposmod(k * 0.618, 1.0)
+			for metade in [-1.0, 1.0]:
+				_fita(c, dir, lado * metade, normal, comp * (0.85 + 0.3 * h), cf, tempo, k * 2 + int(metade > 0.0))
 			k += 1
 		falta -= (seg - andou)
 
 
-## Uma ponta do laço: sai do nó para o lado, cai um pouco para trás (o vento
-## leva) e tremula; 4 pedaços, afinando, com a cor clareando na dobra (brilho).
-func _ponta_laco(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int) -> void:
-	var n := 4
+## Uma metade da fita: sai do nó, vai para trás com o barbante (o vento leva)
+## abrindo um pouco para o lado, torce em volta de si mesma (larga quando
+## está de frente, fininha quando de lado, um brilho nas torções) e tremula.
+func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int) -> void:
+	var n := 7
 	var ant_a := Vector3.ZERO
 	var ant_b := Vector3.ZERO
 	var ant_c := cor
+	var torce0 := float(semente) * 2.399
+	var voltas := 1.2 + 0.6 * fposmod(semente * 0.37, 1.0)
 	for j in n + 1:
 		var s := float(j) / n
-		var treme := sin(tempo * 17.0 + semente * 1.7 + s * 4.0) * 0.35 * s
-		var pos := c + saida * (comp * s) + dir * (comp * 0.55 * s * s) + normal * (comp * treme * 0.5)
-		var largura := lerpf(0.013, 0.006, s) * 0.5
-		var cor_j := cor.lerp(Color(1, 1, 1, cor.a), 0.22 * maxf(0.0, sin(s * PI + treme))).darkened(0.12 * s)
-		var w := dir * largura + normal * largura * 0.3
+		var treme := sin(tempo * 15.0 + semente * 1.7 + s * 5.0) * s
+		var treme2 := cos(tempo * 11.0 + semente * 0.9 + s * 3.0) * s
+		# corpo da fita: para trás (dir), um pouco para fora (saida), com o vento
+		var pos := c + dir * (comp * s * 0.9) + saida * (comp * 0.42 * s) \
+			+ saida * (comp * 0.12 * treme) + normal * (comp * 0.14 * treme2)
+		# torção: a fita gira em volta do comprimento
+		var ang := torce0 + s * TAU * voltas + tempo * 6.0 * s
+		var largura := 0.005 * (1.0 - 0.35 * s)
+		var w := (saida * cos(ang) + normal * sin(ang)) * largura
+		var face := absf(cos(ang))
+		var brilho := pow(absf(sin(ang)), 10.0) * 0.28   # reflexo do plástico na torção
+		var cor_j := cor.darkened(0.25 * (1.0 - face)).lerp(Color(1, 1, 1, cor.a), brilho)
 		var pa := pos - w
 		var pb := pos + w
 		if j > 0:

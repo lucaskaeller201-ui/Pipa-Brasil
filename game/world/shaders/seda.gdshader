@@ -5,6 +5,7 @@ render_mode cull_disabled;
 // sol a pipa acende na cor dela e as varetas aparecem como sombra por dentro.
 // Só desenho: a forma e o movimento vêm da física.
 
+#include "res://game/world/shaders/envergar.gdshaderinc"
 uniform float vareta_sup_y = 0.1;
 uniform float vareta_inf_y = -0.1;
 uniform float vareta_larg = 0.006;
@@ -26,6 +27,8 @@ float ruido(vec2 p) {
 
 void vertex() {
 	local = VERTEX;
+	NORMAL = envergar_n(VERTEX, NORMAL);   // D-159
+	VERTEX = envergar_v(VERTEX);
 }
 
 void fragment() {

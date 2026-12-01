@@ -8,9 +8,31 @@ var _cabresto: ImmediateMesh
 
 
 ## `estilo` (de estilos_pipa.gd) muda só o desenho: forma e estampa (D-043).
+## D-159: materiais que envergam juntos (papel, varetas, barbante do bico)
+var _mats_enverga: Array = []
+var flexibilidade := 0.45   ## quanto a pipa cede (murcha 1; dura bem menos)
+var _meia := 0.25
+
+
+## D-159: quanto cada modelo cede na puxada (a murcha é a mais mole; raias,
+## pipões e lápis também cedem; a britt é dura).
+static func flexibilidade_de(estilo: Dictionary) -> float:
+	var nome := String(estilo.get("nome", ""))
+	if nome.contains("Murcha"):
+		return 1.0
+	if nome.contains("Lápis") or nome.contains("Raia") or nome.contains("Pião") or nome.contains("Raião"):
+		return 0.7
+	if nome.contains("Britt") or nome.contains("Caixão") or nome.contains("Sputnik"):
+		return 0.25
+	return 0.45
+
+
 func construir(def: KiteDefinition, estilo := {}) -> void:
 	for filho in get_children():
 		filho.queue_free()
+	_mats_enverga.clear()
+	flexibilidade = flexibilidade_de(estilo)
+	_meia = maxf(absf(def.corners[2].x), absf(def.corners[3].x))
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -36,6 +58,10 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 		y_inf = (cc[2] as Vector3).y
 	vela_material.set_shader_parameter("vareta_sup_y", y_sup)
 	vela_material.set_shader_parameter("vareta_inf_y", y_inf)
+	if not estilo.is_empty():
+		var cc2 := contorno(def, estilo)
+		_meia = maxf(absf((cc2[1] as Vector3).x), absf((cc2[2] as Vector3).x))
+	_mats_enverga.append(vela_material)
 	var vela := MeshInstance3D.new()
 	vela.name = "Vela"
 	vela.mesh = st.commit()
@@ -50,9 +76,9 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 
 	# Varetas e cabresto.
 	var linhas := ImmediateMesh.new()
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo = true
+	var material := ShaderMaterial.new()   # D-159: o barbante do bico enverga junto
+	material.shader = load("res://game/world/shaders/pipa_linha.gdshader")
+	_mats_enverga.append(material)
 	var top := def.corners[0]
 	var bottom := def.corners[1]
 	var left := def.corners[2]
@@ -158,10 +184,10 @@ func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 				for v in [p0 + u, p1 + u, p1 + w, p0 + u, p1 + w, p0 + w]:
 					st.add_vertex(v)
 	st.generate_normals()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.6
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()   # D-159: as varetas envergam com o papel
+	mat.shader = load("res://game/world/shaders/pipa_peca.gdshader")
+	mat.set_shader_parameter("rugosidade", 0.6)
+	_mats_enverga.append(mat)
 	var m := MeshInstance3D.new()
 	m.name = "Varetas"
 	m.mesh = st.commit()
@@ -203,6 +229,34 @@ func _fazer_abas(def: KiteDefinition, estilo: Dictionary) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piv.add_child(mi)
 		_abas.append([piv, lado])
+
+
+## D-159: quanto a pipa está envergando agora: carga 0..1 (puxada, puxão,
+## desbico, tenteio) e assimetria −1..1 (no tenteio um lado cede mais).
+var _enverga := 0.0
+var _assim := 0.0
+
+
+func envergar(carga: float, assimetria: float, delta: float) -> void:
+	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * _meia * 0.24
+	# cede rápido e volta um pouco mais devagar (a fibra volta)
+	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
+	_enverga = lerpf(_enverga, quer, k)
+	_assim = lerpf(_assim, clampf(assimetria, -1.0, 1.0) * 0.35, k)
+	for m in _mats_enverga:
+		(m as ShaderMaterial).set_shader_parameter("enverga", _enverga)
+		(m as ShaderMaterial).set_shader_parameter("assimetria", _assim)
+		(m as ShaderMaterial).set_shader_parameter("meia_envergadura", _meia)
+	for a in _abas:
+		var piv: Node3D = a[0]
+		if not piv.has_meta("z0"):
+			piv.set_meta("z0", piv.position.z)
+		var u := clampf(piv.position.x / maxf(_meia, 0.01), -1.3, 1.3)
+		piv.position.z = float(piv.get_meta("z0")) - _enverga * u * u * (1.0 + _assim * signf(u))
+
+
+func enverga_atual() -> float:
+	return _enverga
 
 
 func atualizar(kite: KiteBody) -> void:
