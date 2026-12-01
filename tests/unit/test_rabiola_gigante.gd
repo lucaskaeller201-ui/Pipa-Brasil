@@ -55,7 +55,7 @@ func test_rabiolas_gigantes_saem_da_mao() -> void:
 		assert_true(t < 15.0, "sobe em pouco tempo")
 
 
-func _giro_mandando(i: int) -> float:
+func _giro_mandando(i: int, vel := 3.0) -> float:
 	var modo := FreeMode.new(1, 3, false)
 	modo.put_you_on_hand()
 	modo.launch_you(i, 2)
@@ -65,22 +65,27 @@ func _giro_mandando(i: int) -> float:
 	var giro := 0.0
 	var ant := eu.kite.rotation * Vector3.UP
 	for k in 3 * 60:
-		eu.input.haul_speed = -3.0
+		eu.input.haul_speed = -vel
 		modo.update(DT)
 		var b := eu.kite.rotation * Vector3.UP
 		giro += rad_to_deg(ant.signed_angle_to(b, eu.kite.rotation * Vector3(0.0, 0.0, 1.0)))
 		ant = b
+	assert_true(modo.world.is_finite_state(), "estável girando")
 	return absf(giro)
 
 
-## D-152: mandando linha o rabiolão gira quase como uma pipa comum (antes o de
-## 25 m girava pouco mais da metade).
+## D-152: mandando linha o rabiolão gira. Antes, deslizando o dedo numa
+## velocidade comum (2 m/s), o de 25 m girava uns 4° em 3 s: a pipa grande
+## estica a linha e a rabiola comprida freava o giro a cada passo. Agora o
+## giro mandando linha é "firme" nessas pipas: gira o que o dedo pede, nos
+## deslizes devagar, médios e rápidos.
 func test_rabiolao_gira_mandando_linha() -> void:
-	var comum := _giro_mandando(0)
-	for i in Estilos.ESTILOS.size():
-		if not bool(Estilos.ESTILOS[i].get("gigante", false)):
-			continue
-		var g := _giro_mandando(i)
-		print("      [rabiola] %s: %.0f° em 3 s (pipa comum %.0f°)" % [Estilos.ESTILOS[i]["nome"], g, comum])
-		assert_true(g > comum * 0.8, "%s gira mandando linha" % Estilos.ESTILOS[i]["nome"])
-		assert_true(g < comum * 1.15, "%s sem virar furacão" % Estilos.ESTILOS[i]["nome"])
+	for vel: float in [1.5, 2.0, 3.0]:
+		var pedido: float = 100.0 * vel * 3.0 * 0.75   # graus/s por m/s × 3 s (com o bico meio para cima)
+		for i in Estilos.ESTILOS.size():
+			if not bool(Estilos.ESTILOS[i].get("gigante", false)):
+				continue
+			var g := _giro_mandando(i, vel)
+			print("      [rabiola] %s a %.1f m/s: %.0f° em 3 s" % [Estilos.ESTILOS[i]["nome"], vel, g])
+			assert_true(g > pedido, "%s gira mandando linha a %.1f m/s" % [Estilos.ESTILOS[i]["nome"], vel])
+			assert_true(g < 100.0 * vel * 3.0 * 1.6, "%s sem virar furacão" % Estilos.ESTILOS[i]["nome"])

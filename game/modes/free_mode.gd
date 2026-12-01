@@ -408,8 +408,8 @@ func _agendada(f: Flyer) -> bool:
 ## tempos em tempos (cada bot tem o seu).
 func _lacado(f: Flyer) -> bool:
 	for e in world.combat.engagements:
-		if e["a"] == f or e["b"] == f:
-			return true
+		if KiteCombatSystem.piloto(e, "a") == f or KiteCombatSystem.piloto(e, "b") == f:
+			return true   # D-152: inclusive brigando com a linha da sua aparada
 	return false
 
 
@@ -436,11 +436,16 @@ func _ver_largada() -> void:
 func your_relo() -> Dictionary:
 	var eu := you()
 	for e in world.combat.engagements:
-		if e["a"] == eu or e["b"] == eu:
-			var outro: Flyer = e["b"] if e["a"] == eu else e["a"]
-			var w_eu := float(e.get("wa", 0.0)) if e["a"] == eu else float(e.get("wb", 0.0))
-			var w_ele := float(e.get("wb", 0.0)) if e["a"] == eu else float(e.get("wa", 0.0))
-			return {"other": outro.tag, "you": w_eu, "them": w_ele, "strength": eu.line.strength if eu.line != null else 1.0}
+		var pa := KiteCombatSystem.piloto(e, "a")
+		var pb := KiteCombatSystem.piloto(e, "b")
+		if pa == eu or pb == eu:
+			# D-152: o lado pode ser a linha da sua aparada (você comanda)
+			var meu := "a" if pa == eu else "b"
+			var outro: Flyer = pb if meu == "a" else pa
+			var w_eu := float(e.get("w" + meu, 0.0))
+			var w_ele := float(e.get("wb" if meu == "a" else "wa", 0.0))
+			var minha: ParticleChain = e.get("c" + meu, eu.line)
+			return {"other": outro.tag, "you": w_eu, "them": w_ele, "strength": minha.strength if minha != null else 1.0}
 	return {}
 
 
@@ -793,6 +798,7 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 		# D-152: é jogo: mandando linha o rabiolão gira quase como as outras
 		# (o arrasto do ar na rabiola comprida freava o giro pela metade)
 		d.tail_drag_coefficient *= 1.0 - 0.025 * (r - 8.0)   # 20 m: −30%, 25 m: −42%
+		d.spin_give_firme = true   # D-152: girando mandando linha mesmo com a rabiola comprida
 		d.rebuild()
 	d.tail_hidden = float(e.get("rabiola", 5)) <= 0.0   # D-121: "sem rabiola" não mostra rabiola
 	if d.tail_hidden:
@@ -924,6 +930,16 @@ func _evento(e: Dictionary) -> void:
 					_messages.append("FATIOU a rabiola de %s!" % _nome(vitima))
 				elif vitima == 0:
 					_messages.append("%s fatiou a sua rabiola!" % _nome(quem3))
+		"tirou_do_aparo":
+			# D-152: cortaram a linha da pipa que estava no aparo de alguém
+			var quem_t := _dono(int(e.get("by", -1)))
+			var de_quem := _dono(int(e.get("catcher", -1)))
+			if quem_t == 0:
+				_messages.append("TIROU DO APARO de %s! Agora apara ela!" % _nome(de_quem))
+			elif de_quem == 0:
+				_messages.append("%s tirou a pipa do seu aparo!" % _nome(quem_t))
+			elif quem_t >= 0 and de_quem >= 0:
+				_messages.append("%s tirou a pipa do aparo de %s." % [_nome(quem_t), _nome(de_quem)])
 		"soltou":
 			if _dono(int(e["catcher"])) == 0:
 				_messages.append("Tenteou e a avoada saiu do aparo.")

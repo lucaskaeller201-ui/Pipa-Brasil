@@ -375,7 +375,7 @@ func _apertar_e_descer(h: float) -> void:
 
 ## Decepa o pedaço da avoada (linha solta ou rabiola) no segmento indicado:
 ## a parte de fora cai solta; a avoada continua livre.
-func _decepar(av: Flyer, chain: ParticleChain, seg: int, ct: Flyer, loose: Array) -> void:
+func _decepar(av: Flyer, chain: ParticleChain, seg: int, ct: Flyer, loose: Array, avisar := true) -> void:
 	if chain.size() < 3:
 		return
 	for l in links.duplicate():
@@ -391,8 +391,9 @@ func _decepar(av: Flyer, chain: ParticleChain, seg: int, ct: Flyer, loose: Array
 		loose.append(chain)
 	else:
 		loose.append(pedaco)
-	events.append({"type": "decepou", "flyer": av.id, "catcher": ct.id, "tail": chain == av.tail})
-	events.append({"type": "fatiou", "flyer": av.id, "catcher": ct.id, "tail": chain == av.tail, "voando": false})
+	if avisar:
+		events.append({"type": "decepou", "flyer": av.id, "catcher": ct.id, "tail": chain == av.tail})
+		events.append({"type": "fatiou", "flyer": av.id, "catcher": ct.id, "tail": chain == av.tail, "voando": false})
 
 
 ## Mantém cada ponto enroscado preso ao seu lugar no material da outra linha.
@@ -634,24 +635,36 @@ func check_breaks(flyers: Array, loose: Array) -> void:
 		return
 	# Laços: rompe a linha que perdeu a integridade, no ponto de encontro.
 	for e in engagements.duplicate():
-		var fa: Flyer = e["a"]
-		var fb: Flyer = e["b"]
-		if fa.cut or fb.cut or not e.has("ia"):
+		var ca := _linha_do_laco(e, "a")
+		var cb := _linha_do_laco(e, "b")
+		if ca == null or cb == null or not e.has("ia"):
 			continue
 		var perde: Flyer = null
+		var cadeia: ParticleChain = null
 		var seg := 0
-		if float(e.get("wa", 0.0)) >= fa.line.strength and float(e.get("wa", 0.0)) >= float(e.get("wb", 0.0)):
-			perde = fa
+		var autor: Flyer = null
+		if float(e.get("wa", 0.0)) >= ca.strength and float(e.get("wa", 0.0)) >= float(e.get("wb", 0.0)):
+			perde = e["a"]
+			cadeia = ca
 			seg = int(e["ia"])
-		elif float(e.get("wb", 0.0)) >= fb.line.strength:
-			perde = fb
+			autor = piloto(e, "b")
+		elif float(e.get("wb", 0.0)) >= cb.strength:
+			perde = e["b"]
+			cadeia = cb
 			seg = int(e["ib"])
+			autor = piloto(e, "a")
 		if perde == null:
 			continue
-		var autor := fb if perde == fa else fa
-		seg = clampi(seg, 0, perde.line.size() - 2)
-		var onde := perde.line.pos[seg].lerp(perde.line.pos[seg + 1], 0.5)
+		seg = clampi(seg, 0, cadeia.size() - 2)
+		var onde := cadeia.pos[seg].lerp(cadeia.pos[seg + 1], 0.5)
 		engagements.erase(e)
+		if perde.cut:
+			# D-152: cortaram a linha da pipa que estava no aparo: ela sai do
+			# aparo (avoada de novo) e o pedaço de linha de fora cai
+			var de_quem: Flyer = perde.caught_by
+			_decepar(perde, cadeia, seg, autor, loose, false)
+			events.append({"type": "tirou_do_aparo", "flyer": perde.id, "catcher": de_quem.id if de_quem != null else -1, "by": autor.id})
+			continue
 		perde.cut_line(seg)
 		events.append({"type": "ruptura", "flyer": perde.id, "segment": seg, "position": onde, "by": autor.id})
 	for f in flyers:
@@ -709,20 +722,51 @@ func forget(f: Flyer) -> void:
 				(l["avoada"] as Flyer).caught_by = null
 
 
+## D-152: quem comanda esta linha no relô. A linha de uma pipa em voo é do
+## dono; a linha de uma pipa NO APARO (embolada na linha de alguém, ainda no
+## alto) é comandada por quem aparou: ela briga como uma pipa no alto — dá
+## para cortar com ela, e dá para tirá-la do aparo cortando a linha dela.
+## null = esta linha não entra no relô.
+static func piloto_da_linha(f: Flyer, c: ParticleChain) -> Flyer:
+	if f == null or c == null:
+		return null
+	if not f.cut:
+		return f if c == f.line else null
+	if c != f.trailing_line or f.lost or f.captured or f.caught_by == null or f.caught_by.cut:
+		return null
+	if f.cut_age <= DECEPAR_GRACE:
+		return null   # logo depois do corte ainda não (dá tempo de aparar)
+	return f.caught_by
+
+
+## Quem comanda o lado a / b de um laço (o dono, ou quem aparou).
+static func piloto(e: Dictionary, lado: String) -> Flyer:
+	return e.get("p" + lado, e[lado])
+
+
+func _linha_do_laco(e: Dictionary, lado: String) -> ParticleChain:
+	var f: Flyer = e[lado]
+	var c: ParticleChain = e.get("c" + lado, f.line)
+	return c if piloto_da_linha(f, c) == piloto(e, lado) and piloto(e, lado) != null else null
+
+
 func _maybe_engage(ia: int, i: int, ib: int, j: int) -> void:
 	var fa: Flyer = _owners[ia]
 	var fb: Flyer = _owners[ib]
-	if fa == null or fb == null or fa == fb or fa.cut or fb.cut:
+	if fa == null or fb == null or fa == fb:
 		return
 	var a: ParticleChain = _chains[ia]
 	var b: ParticleChain = _chains[ib]
-	if a != fa.line or b != fb.line:
-		return
+	var pa := piloto_da_linha(fa, a)
+	var pb := piloto_da_linha(fb, b)
+	if pa == null or pb == null or pa == pb:
+		return   # (a sua aparada não briga com você)
 	for e in engagements:
 		if (e["a"] == fa and e["b"] == fb) or (e["a"] == fb and e["b"] == fa):
 			return
 	var st := LineContact.closest_params(a.pos[i], a.pos[i + 1], b.pos[j], b.pos[j + 1])
-	engagements.append({"a": fa, "b": fb, "ma": a.material_coordinate(i, st.x), "mb": b.material_coordinate(j, st.y)})
+	engagements.append({"a": fa, "b": fb, "pa": pa, "pb": pb, "ca": a, "cb": b,
+		"ma": a.material_coordinate(i, st.x), "mb": b.material_coordinate(j, st.y)})
 	events.append({"type": "lacou", "flyer": fa.id, "other": fb.id})
 
 
@@ -730,13 +774,13 @@ func _maybe_engage(ia: int, i: int, ib: int, j: int) -> void:
 func _solve_engagements(h: float, wear_k: float) -> void:
 	contact_points.clear()
 	for e in engagements.duplicate():
-		var fa: Flyer = e["a"]
-		var fb: Flyer = e["b"]
-		if fa.cut or fb.cut or fa.line == null or fb.line == null:
+		var a := _linha_do_laco(e, "a")
+		var b := _linha_do_laco(e, "b")
+		if a == null or b == null:
 			engagements.erase(e)
 			continue
-		var a := fa.line
-		var b := fb.line
+		var fa: Flyer = piloto(e, "a")   # D-152: no aparo, quem comanda é quem aparou
+		var fb: Flyer = piloto(e, "b")
 		var ia := int(a.locate_material(float(e["ma"])).x)
 		var ib := int(b.locate_material(float(e["mb"])).x)
 		var melhor := INF

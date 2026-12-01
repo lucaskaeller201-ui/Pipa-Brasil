@@ -52,6 +52,7 @@ var _tenteio_ativo := false ## o bico está seguindo o ângulo-alvo do tenteio
 var _tenteio_base := 0.0    ## direção do bico quando o tenteio começou (rad)
 var _give_dir := -1.0       ## sentido do giro mandando linha (escolhido no começo)
 var _giving_prev := false
+var _giro_cmd := 0.0            ## D-152: velocidade do giro comandada (giro firme)
 var kick_base_shift := 0.0  ## graus que a direção anda neste toque (toque duplo)
 ## Linha frouxa de propósito (folga / carretilha solta, usado pelos bots): o
 ## vento faz a pipa girar, como mandando linha (D-058).
@@ -307,6 +308,13 @@ func integrate(h: float) -> void:
 				# ao contrário): vento e rabiola não fazem furacão
 				var teto := absf(alvo)
 				novo = clampf(move_toward(clampf(wnn, -teto, teto), alvo, deg_to_rad(d.spin_give_accel_deg) * h), -teto, teto)
+				if d.spin_give_firme:
+					# D-152: o comando acelera a partir dele mesmo (a rabiola freia
+					# um pouco a cada passo, mas não acumula)
+					if not _giving_prev:
+						_giro_cmd = clampf(wnn, -teto, teto)
+					_giro_cmd = clampf(move_toward(_giro_cmd, alvo, deg_to_rad(d.spin_give_accel_deg) * h), -teto, teto)
+					novo = _giro_cmd
 				if lunge > LUNGE_TIME - 0.25:
 					novo = 0.0   # no coice da largada ela vai reta antes de girar
 			SpinMode.SPIN_KICK:

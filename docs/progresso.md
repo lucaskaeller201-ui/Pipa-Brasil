@@ -1,6 +1,14 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.47.0: morro em declive, terreno na física, girar a tela enrolando, memória e FPS — D-152).
+Atualizado em 2026-12-01 (versão 0.48.0: pipa no aparo briga como no alto; rabiolão gira firme — D-153).
+
+## Terceiro pedido do Lucas de 01/12 (0.48.0, D-153)
+
+| Item | Situação |
+| --- | --- |
+| Tirar a pipa do aparo dos outros cortando | Feito (D-153), com teste |
+| Cortar com a linha da pipa que está no aparo | Feito (D-153), com teste |
+| Rabiolão girando pouco (principalmente o de 25 m) | Corrigido (D-153), teste em 3 velocidades |
 
 ## Segundo pedido do Lucas de 01/12 (0.47.0, D-152)
 

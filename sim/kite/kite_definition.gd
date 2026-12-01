@@ -58,6 +58,11 @@ extends Resource
 ## Giro por velocidade de linha saindo (graus/s por m/s): deslizar devagar
 ## gira devagar, rápido gira rápido, até o teto spin_give_rate_deg (D-032).
 @export var spin_per_line_speed_deg := 100.0
+## D-152: giro "firme" mandando linha (rabiolão): o comando guarda a própria
+## velocidade e a reaplica a cada passo, em vez de partir do giro que a
+## rabiola comprida e o tamanho da pipa já frearam (sem isto o de 25 m quase
+## não girava). Desligado em todas as outras pipas.
+@export var spin_give_firme := false
 @export var spin_gravity_mod := 0.4
 ## Freio do giro (1/s): ao soltar o dedo (linha volta a esticar) e ao puxar.
 @export var spin_release_drag := 7.0

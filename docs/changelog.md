@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.48.0 — 2026-12-01
+
+- Pipa no aparo briga como pipa no alto: dá para tirar do aparo dos outros cortando a linha dela, e quem aparou corta os outros com ela.
+- Rabiolão (10, 20 e 25 m) gira de verdade mandando linha, deslizando devagar ou rápido.
+
 ## 0.47.0 — 2026-12-01
 
 - Morro em declive: comunidade com uma casa em cima da outra, lajes em alturas diferentes e ruas de asfalto em ladeira; a pipa que cai para na encosta.

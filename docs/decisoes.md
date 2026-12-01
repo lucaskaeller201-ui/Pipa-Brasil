@@ -33,6 +33,30 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-153 — Pipa no aparo briga como pipa no alto; rabiolão gira firme (2026-12-01)
+
+- Pedido do Lucas: a pipa no aparo continua no alto, então tem que dar para
+  tirar do aparo cortando, e dá para cortar com ela. Agora a linha de uma
+  avoada NO APARO (embolada na linha de alguém, ainda no alto, passado o tempo
+  de graça do corte) entra no relô como uma linha em voo, comandada por quem
+  aparou (`KiteCombatSystem.piloto_da_linha`; o laço guarda dono, piloto e
+  cadeia de cada lado). Quem corre linha serra a outra, como sempre:
+  - se a linha da aparada perde, ela sai do aparo (evento `tirou_do_aparo`,
+    a ponta de fora da linha cai e a pipa volta a ser avoada, aparável);
+  - se ganha, corta quem encostou, e o corte é de quem aparou.
+  A sua aparada não briga com você. Continua valendo tirar do aparo passando
+  abraçando (D-150) e tentear para soltar (D-044). Testes:
+  `test_tira_do_aparo_cortando_a_linha_da_aparada`,
+  `test_corta_com_a_linha_da_pipa_no_aparo`, `test_a_sua_aparada_nao_briga_com_voce`.
+- Rabiolão girando (corrige D-152): deslizando o dedo numa velocidade comum
+  (2 m/s) o de 25 m girava ~4° em 3 s: a pipa grande estica a linha e a
+  rabiola comprida freava o giro a cada passo, que se acumulava. O teste de
+  D-152 só media deslize rápido (3 m/s), por isso passou. Novo
+  `KiteDefinition.spin_give_firme` (desligado em todas as outras pipas): o
+  comando de giro mandando linha guarda a própria velocidade e a reaplica a
+  cada passo. 10, 20 e 25 m: 439° (1,5 m/s), 623° (2 m/s), ~930° (3 m/s) em
+  3 s. Teste refeito nas três velocidades.
+
 ### D-152 — Morro em declive, terreno na física, girar a tela enrolando, rabiolão girando, memória e FPS (2026-12-01)
 
 - Enrolando a rabiola (aparada/pegada, pipa nas mãos) o dedo não era nem
