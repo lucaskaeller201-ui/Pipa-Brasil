@@ -114,9 +114,12 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_vid.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_met = SurfaceTool.new()
 	_met.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_janelas_luz.clear()
 	_mat_folha.clear()
 	_mat_telha = null
 	_malha_caixa_agua = null
+	_mat_piscina = null
+	piscinas.clear()
 	var praia := mapa == "praia"
 	_ruas = RUAS_PRAIA if praia else RUAS
 	var rng := RandomNumberGenerator.new()
@@ -639,6 +642,9 @@ static func _casa(pai: Node3D, base: Vector3, tamanho: Vector3, cor: Color, tijo
 			var px := (-0.5 if k % 2 == 0 else 0.5) * (tamanho.x - 0.4)
 			var pz := (-0.5 if k < 2 else 0.5) * (tamanho.z - 0.4)
 			_caixa(pai, topo + Vector3(px, 0.5, pz), Vector3(0.04, 1.0, 0.04), Color(0.35, 0.2, 0.15), 0.6)
+	# D-150: piscina em parte das lajes das casas (sem sortear: o resto sai igual)
+	if tamanho.x >= 6.0 and tamanho.z >= 6.0 and fposmod(base.x * 0.53 + base.z * 0.29, 1.0) < 0.22:
+		_piscina(pai, topo + Vector3(tamanho.x * 0.5 - 1.9, 0.0, -tamanho.z * 0.5 + 1.5), Vector2(2.8, 1.8))
 	if rng.randf() < 0.5:
 		_caixa_dagua(pai, topo + Vector3(rng.randf_range(-1.5, 1.5), 0.0, rng.randf_range(-2.0, 2.0)))
 	if rng.randf() < 0.3:
@@ -706,6 +712,9 @@ static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumb
 	_escada(base, cor_parede)
 	_escadas.append(base)
 	_caixa_dagua(pai, base + Vector3(-2.8, h, 2.8))
+	# D-150: piscina (de fibra) em parte das lajes de pipeiro (sem sortear)
+	if not sua and fposmod(base.x * 0.37 + base.z * 0.71, 1.0) < 0.45:
+		_piscina(pai, base + Vector3(-1.0, h, -2.6), Vector2(2.6, 1.6))
 	# D-068: coisas de laje — cadeira de plástico, engradado, bombona, vasos
 	Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(2.6, h, 2.6), PI + rng.randf_range(-0.5, 0.5))
 	Modelos.por(pai, "plastic_monobloc_chair_01", base + Vector3(1.6, h, 3.1), PI + rng.randf_range(-0.6, 0.6))
@@ -774,6 +783,45 @@ static func _caixa_dagua(pai: Node3D, base: Vector3) -> void:
 
 
 static var _malha_caixa_agua: ArrayMesh
+static var _mat_piscina: ShaderMaterial
+static var _mat_fibra: StandardMaterial3D
+static var piscinas: Array = []   ## D-150: [centro da água, tamanho] (a noite acende a luz delas)
+
+
+## D-150: piscina de fibra na laje: borda azul-clara, paredes, água com
+## ondinhas (shader). As paredes são obstáculo (não se atravessa).
+static func _piscina(pai: Node3D, base: Vector3, t: Vector2) -> void:
+	if _mat_piscina == null:
+		_mat_piscina = ShaderMaterial.new()
+		_mat_piscina.shader = load("res://game/world/shaders/piscina.gdshader")
+		_mat_fibra = StandardMaterial3D.new()
+		_mat_fibra.albedo_color = Color(0.55, 0.82, 0.92)
+		_mat_fibra.roughness = 0.3
+		_mat_fibra.metallic_specular = 0.7
+	var alt := 0.6
+	var esp := 0.1
+	var paredes := [
+		[Vector3(0.0, alt * 0.5, t.y * 0.5), Vector3(t.x + esp * 2.0, alt, esp)],
+		[Vector3(0.0, alt * 0.5, -t.y * 0.5), Vector3(t.x + esp * 2.0, alt, esp)],
+		[Vector3(t.x * 0.5, alt * 0.5, 0.0), Vector3(esp, alt, t.y)],
+		[Vector3(-t.x * 0.5, alt * 0.5, 0.0), Vector3(esp, alt, t.y)],
+	]
+	for pp in paredes:
+		var mi := _caixa(pai, base + (pp[0] as Vector3), pp[1], Color.WHITE, 0.3)
+		mi.material_override = _mat_fibra
+		obstaculos.add_caixa(base + (pp[0] as Vector3), (pp[1] as Vector3) + Vector3(0.05, 0.0, 0.05), 0.5)
+	# borda arredondada em cima (faixa mais larga) e o fundo
+	var fundo_p := _caixa(pai, base + Vector3(0.0, 0.03, 0.0), Vector3(t.x, 0.06, t.y), Color.WHITE, 0.3)
+	fundo_p.material_override = _mat_fibra
+	var agua := MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.size = t
+	agua.mesh = pl
+	agua.material_override = _mat_piscina
+	agua.position = base + Vector3(0.0, alt - 0.1, 0.0)
+	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(agua)
+	piscinas.append([agua.position, t])
 
 
 static func _fazer_caixa_agua() -> ArrayMesh:
@@ -1061,7 +1109,7 @@ static func _casa_real(pai: Node3D, base: Vector3, andares: int, rng: RandomNumb
 ## de tudo que sobra e a caixa de cada parte (no espaço do modelo).
 ## Peças de chão/rua que vêm nos modelos (medido nos arquivos: a rua e o
 ## terreno da casa_favela_2, a rua e as calçadas das casas_antigas_2).
-const CHAO_DOS_MODELOS := {"casa_favela_2": ["Cubo"], "casas_antigas_2": ["Object_2", "Object_3", "Object_5", "Object_6", "Object_7"]}
+const CHAO_DOS_MODELOS := {"casa_favela_2": ["Cubo"], "casas_antigas_2": ["Object_2", "Object_3", "Object_4", "Object_5", "Object_6", "Object_7", "Object_32", "Object_33", "Object_34"]}   # D-150: + a calçada alta branca (34), o bueiro (4) e os postes com fios (32, 33) do modelo
 
 
 static func _partes_da_casa(casa: Node3D, nome := "") -> Dictionary:
@@ -1746,6 +1794,7 @@ static func _morros_verdes(pai: Node3D) -> void:
 static var _det: SurfaceTool
 static var _vid: SurfaceTool
 static var _met: SurfaceTool   ## D-149: caixilhos e grades de metal (brilham de leve)
+static var _janelas_luz: Array = []   ## D-150: [centro, normal, eixo, largura, altura, variação] de cada janela
 
 const COR_CAIXILHO := [Color(0.88, 0.88, 0.86), Color(0.72, 0.74, 0.76), Color(0.4, 0.26, 0.16), Color(0.15, 0.15, 0.16)]
 const COR_CONCRETO := Color(0.6, 0.59, 0.56)
@@ -1930,6 +1979,8 @@ static func _janela(p: Dictionary, u: float, y0: float, caixilho: Color, grade: 
 	var var_j := fposmod(sin(c.x * 12.9898 + c.z * 78.233 + y0 * 3.17) * 43758.5453, 1.0)
 	_na_parede(_det, p, u, yc, 0.004, w + 0.14, h + 0.14, 0.01, Color(0.16, 0.15, 0.14))   # vão
 	_na_parede(_vid, p, u, yc, 0.015, w, h, 0.03, Color.WHITE)          # vidro
+	# D-150: guarda a janela para acender à noite
+	_janelas_luz.append([(p["c"] as Vector3) + (p["u"] as Vector3) * u + Vector3(0.0, yc, 0.0), p["n"], p["u"], w, h, var_j])
 	var e := 0.055
 	_na_parede(_met, p, u, yc + h * 0.5, 0.04, w + e * 2.0, e, 0.07, caixilho)   # caixilho
 	_na_parede(_met, p, u, yc - h * 0.5, 0.04, w + e * 2.0, e, 0.07, caixilho)
@@ -2040,7 +2091,7 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 				var dz := -1.0 if z > r.w else 1.0
 				if lim.has_point(Vector2(x, z)):
 					lugares.append([Vector3(x + 10.0, 0.0, z), Vector3(0.0, 0.0, dz)])
-				x += 26.0
+				x += 14.0   # D-150: mais postes (antes 26 m): luz em cada pedaço da calçada
 				lado += 1
 		else:
 			var z0 := maxf(r.z, lim.position.y)
@@ -2058,7 +2109,7 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 						no_cruzamento = true
 				if not no_cruzamento:
 					lugares.append([Vector3(x, 0.0, z), Vector3(dx, 0.0, 0.0)])
-				z += 24.0
+				z += 13.0   # D-150: antes 24 m
 				lado += 1
 	var st_poste := SurfaceTool.new()
 	st_poste.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2076,7 +2127,7 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 		_prisma(st_lamp, cabeca + Vector3(0.0, 0.08, 0.0), cabeca - Vector3(0.0, 0.06, 0.0), 0.2)
 		obstaculos.add_haste(base, base + Vector3(0.0, 6.4, 0.0), 0.1, 0.4)
 		var chao := Vector3(cabeca.x, 0.035, cabeca.z)
-		var rp := 7.5
+		var rp := 8.5
 		var n := 18
 		for i in n:
 			var a0 := TAU * i / n
@@ -2116,6 +2167,22 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 	mi_c.material_override = poca
 	mi_c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(mi_c)
+	_acender_janelas(raiz)
+	if _mat_piscina != null:
+		_mat_piscina.set_shader_parameter("noite", 1.0)   # D-150: luz da piscina acesa
+	# D-150: o Cristo iluminado (como de verdade, luz branca)
+	for no in pai.find_children("Cristo", "Node3D", true, false):
+		for mi in (no as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var pedra := (mi as MeshInstance3D).material_override as StandardMaterial3D
+			if pedra != null and not pedra.emission_enabled:
+				pedra.emission_enabled = true
+				pedra.emission = Color(0.85, 0.9, 1.0)
+				pedra.emission_energy_multiplier = 1.6
+	# D-150: o morro lá longe também acende
+	for no in pai.find_children("Casinhas", "MultiMeshInstance3D", true, false):
+		var mt := (no as MultiMeshInstance3D).material_override as ShaderMaterial
+		if mt != null:
+			mt.set_shader_parameter("noite", 1.0)
 	# luzes de verdade nas mais perto do jogador (só no computador)
 	perto.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(centro) < b.distance_squared_to(centro))
 	for i in mini(luzes_reais, perto.size()):
@@ -2127,6 +2194,56 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 		luz.omni_attenuation = 1.4
 		luz.shadow_enabled = false
 		raiz.add_child(luz)
+
+
+## D-150: à noite, parte das janelas acende (luz amarelada de lâmpada, umas
+## poucas azuladas de TV, algumas com cortina meio fechada). Uma malha só,
+## sem luz de verdade (barato no celular).
+static func _acender_janelas(raiz: Node3D) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_acesas := 0
+	for j in _janelas_luz:
+		var c: Vector3 = j[0]
+		var h_j := fposmod(sin(c.x * 3.11 + c.y * 7.7 + c.z * 1.37) * 9137.5, 1.0)
+		if h_j > 0.55:
+			continue
+		var n: Vector3 = j[1]
+		var eu: Vector3 = j[2]
+		var w: float = float(j[3]) * 0.96
+		var hh: float = float(j[4]) * 0.94
+		var cor := Color(1.0, 0.76, 0.42) if h_j > 0.08 else Color(0.55, 0.68, 1.0)   # lâmpada / TV
+		cor = cor.lerp(Color(1.0, 0.9, 0.7), fposmod(h_j * 7.3, 1.0) * 0.35)
+		var p0 := c + n * 0.034
+		var meia_u := eu * w * 0.5
+		var meia_y := Vector3(0.0, hh * 0.5, 0.0)
+		# luz um pouco mais forte embaixo da cortina (metade de cima mais fraca)
+		var cortina := fposmod(h_j * 13.1, 1.0) < 0.4
+		var cima := cor * (0.55 if cortina else 1.0)
+		st.set_color(cor)
+		st.add_vertex(p0 - meia_u - meia_y)
+		st.add_vertex(p0 + meia_u - meia_y)
+		st.set_color(cima)
+		st.add_vertex(p0 + meia_u + meia_y)
+		st.set_color(cor)
+		st.add_vertex(p0 - meia_u - meia_y)
+		st.set_color(cima)
+		st.add_vertex(p0 + meia_u + meia_y)
+		st.add_vertex(p0 - meia_u + meia_y)
+		n_acesas += 1
+	if n_acesas == 0:
+		return
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(1.4, 1.4, 1.4)   # um pouco acima de 1: o brilho da noite pega
+	var mi := MeshInstance3D.new()
+	mi.name = "JanelasAcesas"
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(mi)
 
 
 ## Prisma de 6 lados de a até b (poste, braço, luminária).

@@ -6,6 +6,11 @@ shader_type spatial;
 varying vec3 mundo;
 varying vec3 nm;
 varying vec3 cor;
+uniform float noite = 0.0;   // D-150: à noite o morro acende (janelas com luz)
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
 
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -24,6 +29,11 @@ void fragment() {
 		float janela = step(0.35, f.x) * step(f.x, 0.7) * step(0.35, f.y) * step(f.y, 0.75);
 		c = mix(c, vec3(0.08, 0.09, 0.11), janela * 0.85);
 		c *= mix(0.7, 1.0, clamp(f.y * 3.0, 0.0, 1.0));
+		if (noite > 0.5) {
+			float acesa = step(0.5, hash(floor(vec2(u / 2.6, mundo.y / 2.9)) + floor(mundo.xz * 0.1)));
+			vec3 luz = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.9, 0.7), hash(floor(vec2(u, mundo.y))));
+			EMISSION = luz * janela * acesa * 2.2;
+		}
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.95;

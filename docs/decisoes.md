@@ -33,6 +33,13 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-150 — Noite bonita, piscinas, chão branco (2026-12-01)
+
+- Chão branco "bugado": era a calçada alta do modelo `casas_antigas_2` (peça Object_34, 13 × 37 m, 0,8 m de altura), com bueiro e postes com fios do próprio modelo. Escondidos (e sem colisão), como o resto do chão dos modelos (D-144).
+- Céu da noite: começo de noite azul (não preto), três camadas de estrelas (milhares, piscando de leve, mais no alto, somem perto do horizonte e da lua), uma faixa fraca da Via Láctea, nuvens cinza-azuladas, lua com disco nítido e halo pequeno (brilho do glow menor). Luz ambiente azul um pouco mais forte.
+- Noite iluminada: postes a cada 13–14 m (antes 24–26 m) com a poça de luz maior; cerca de 45% das janelas das casas acendem (luz de lâmpada, algumas de TV azulada, algumas com cortina); o morro lá longe acende as janelas; o Cristo fica iluminado. Tudo sem luz de verdade (barato no celular).
+- Piscinas de fibra com água (shader próprio: ondinhas, cáustica no fundo, reflexo na beirada; à noite a luz da piscina acende) em parte das lajes de pipeiro e das lajes das casas. Escolhidas pela posição, sem sortear (o resto do bairro sai igual); as paredes são obstáculo.
+
 ### D-149 — Bots variados, pipa presa, linha com nó, busca na laje, mãos e casas (2026-11-30)
 
 - Bots: a semente da partida era sempre 1, então o mesmo bot ("caçador", sempre com a mesma pipa) vinha atrás de você toda vez. Agora cada partida sorteia a semente (capturas e testes continuam com a fixa, e `--semente=N` continua valendo); os jeitos (caçador, alto, fujão…) são embaralhados pela semente e, no começo, cada bot espera um tempo diferente antes de decidir.
