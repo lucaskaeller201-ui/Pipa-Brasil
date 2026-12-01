@@ -33,6 +33,12 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-147 — Seda pegando vento (2026-11-30)
+
+- O Lucas mandou um vídeo de pipa de verdade no alto (vídeo de terceiros: só medido, o áudio não entra no jogo). Medido: o som é um "fwap" da seda umas 4 a 5 vezes por segundo (cada batida um sopro largo de 60 a 130 ms), com o grosso da energia no grave (abaixo de 500 Hz), um chiado contínuo entre as batidas e os agudos caindo. Não tem tom fixo (tom fixo é o que soava como motor) nem batidinha aguda rápida (era o que soava como papel picotado na 0.43.1).
+- `seda()` em tools/sons/gerar_sons.py: batidas de ruído rosa (250 Hz–5 kHz, caindo para os agudos) com tapa grave de ruído (50–320 Hz), às vezes dupla ("fwa-fwap"), de 3,5 a 7 por segundo, sobre um ronco grave de ar (ruído marrom, sobe e desce devagar) e um chiado de fundo. A rajada usa a mesma seda acelerando de 4 para 10 batidas por segundo e ficando mais forte. Conferido no espectrograma lado a lado com o vídeo (ritmo e distribuição parecidos).
+- O ronco da sua pipa agora começa com menos vento (2 m/s) e fica mais alto; longe, não some de todo.
+
 ### D-146 — Som da pipa sem "motor", casas no ar e relógio (2026-11-30)
 
 - O ronco da pipa e a pipa pegando a rajada usavam uma onda contínua grave (70 Hz): soava como motor de carro. Medido nos vídeos de referência que o Lucas mandou (gravações de outro jogo, usadas só para medir, o áudio não entra no jogo): o som de pipa fica quase todo entre 1,5 e 8 kHz, com batidinhas de papel umas 10 vezes por segundo. Refeito por síntese: papel/seda tremulando (trem de batidinhas curtas de ruído entre 1,5 e 3,8 kHz, ritmo irregular de 9 a 14 por segundo), chiado de ar fraco e estalinhos da rabiola (30–80 ms). Na rajada: "fiuuu" do ar subindo, batidas acelerando (10 → 24 por segundo) e dois estalos quando a pipa estica. Zunido da linha virou assobio fino (1,1 e 2,3 kHz), sem grave. Desbicada mais aguda. Tudo com corte abaixo de 700–900 Hz.

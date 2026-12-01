@@ -104,6 +104,38 @@ def tremulado(n, f_min, f_max, forca=1.0, acelera=False):
     return y
 
 
+def seda(n, f_min, f_max, forca=1.0, acelera=False, base=0.25):
+    """D-147: seda/plástico pegando vento (medido num vídeo real de pipa no
+    alto): estrondos de "fwap" 3,5 a 7 vezes por segundo, cada um um sopro de
+    ruído largo (0,3–5 kHz, ~60–120 ms) com um tapa grave de ruído (60–350 Hz),
+    em cima de um ronco grave irregular de ar (ruído, nunca tom: tom vira motor)."""
+    y = np.zeros(n)
+    largo = lp(bp(rosa(n), 250, 5000, 2), 2200, 1)   # cai para os agudos, como no vídeo
+    grave = bp(ruido(n), 50, 320, 2)
+    k = int(SR * rng.uniform(0.0, 0.1))
+    while k < n:
+        frac = k / n
+        f = f_min + (f_max - f_min) * (frac if acelera else rng.random())
+        m = int(SR * rng.uniform(0.06, 0.13))
+        if k + m > n:
+            break
+        a = forca * rng.uniform(0.35, 1.0) * ((0.5 + 0.8 * frac) if acelera else 1.0)
+        e = env(m, rng.uniform(0.004, 0.012), m / SR / rng.uniform(2.2, 3.5))
+        y[k:k + m] += (largo[k:k + m] * 1.0 + grave[k:k + m] * 1.0) * e * a
+        if rng.random() < 0.3:   # às vezes a seda bate duas vezes ("fwa-fwap")
+            k2 = k + int(SR * rng.uniform(0.035, 0.06))
+            m2 = min(m, n - k2)
+            if m2 > 10:
+                y[k2:k2 + m2] += largo[k2:k2 + m2] * env(m2, 0.004, m2 / SR / 3.0) * a * 0.6
+        k += int(SR / f * rng.uniform(0.75, 1.25))
+    # ar empurrando a seda: ronco grave de ruído, subindo e descendo devagar
+    t = np.arange(n) / SR
+    lento = 0.55 + 0.3 * np.sin(2 * np.pi * t / 2.3 + rng.random() * 6) + 0.15 * np.sin(2 * np.pi * t / 0.9)
+    ronco = lp(marrom(n), 260) * 2.2 + 0.25 * bp(ruido(n), 120, 600)
+    ar = lp(bp(rosa(n), 400, 6000, 2), 2500, 1) * (0.6 + 0.4 * lento)   # chiado de fundo entre as batidas
+    return y + base * ronco * lento + 0.12 * ar
+
+
 def rabiola(n, por_segundo):
     """estalinhos secos do plástico da rabiola (30–80 ms, queda brusca)"""
     y = np.zeros(n)
@@ -284,8 +316,10 @@ def pipa():
     # chiado de ar por cima e os estalinhos da rabiola de plástico.
     d = 4.0
     n = int((d + 0.4) * SR)
-    ronco = tremulado(n, 9.0, 14.0, forca=1.0) + 0.09 * bp(ruido(n), 2500, 7000) + rabiola(n, 3.0)
-    salvar("pipa_ronco_loop", laco(hp(ronco, 900, 4), 0.4), pico=0.6)
+    d = 6.0
+    n = int((d + 0.5) * SR)
+    ronco = seda(n, 3.5, 7.0) + 0.3 * rabiola(n, 2.0)
+    salvar("pipa_ronco_loop", laco(hp(lp(ronco, 7000), 40, 2), 0.5), pico=0.7)
     # zunido da linha esticada: assobio fino do vento na linha (sem grave)
     n = int((d + 0.4) * SR)
     t = np.arange(n) / SR
@@ -324,22 +358,22 @@ def pipa():
     salvar("desbicar", hp(y + estalo + 0.5 * rabiola(n, 10.0), 900, 4), pico=0.7)
     # rajada na pipa: "fiuuu" do ar subindo e o papel batendo cada vez mais
     # rápido e forte, com dois estalos secos quando a pipa estica no vento
-    n = int(1.8 * SR)
+    n = int(2.2 * SR)
     tt = np.arange(n) / SR
-    cresc = np.sin(np.pi * np.minimum(tt / 1.6, 1.0)) ** 1.2
+    cresc = np.sin(np.pi * np.minimum(tt / 2.1, 1.0)) ** 0.9
     fiu = np.zeros(n)
     x = ruido(n + 4096)
     for i in range(0, n, 512):
-        f = 1000 + 2600 * np.sin(np.pi * min(i / (0.75 * n), 1.0)) ** 1.5
+        f = 600 + 1400 * np.sin(np.pi * min(i / (0.75 * n), 1.0)) ** 1.5
         fiu[i:i + 512] = bp(x[i:i + 512 + 4096], f * 0.7, f * 1.4)[-len(fiu[i:i + 512]):]
-    batida = tremulado(n, 10.0, 24.0, forca=1.0, acelera=True)
+    batida = seda(n, 4.0, 10.0, forca=1.0, acelera=True, base=0.35)
     estalos = np.zeros(n)
     for c in (0.42, 0.63):
         k = int(c * SR)
         m = int(0.05 * SR)
         estalos[k:k + m] += hp(ruido(m), 1800, 4) * env(m, 0.0007, 0.009) * 0.7
-    brrr = (0.55 * fiu + 0.8 * batida) * cresc + estalos
-    salvar("pipa_rajada", hp(brrr, 800, 4), pico=0.75)
+    brrr = (0.2 * fiu + 1.0 * batida) * cresc + 0.6 * estalos
+    salvar("pipa_rajada", hp(lp(brrr, 7500), 40, 2), pico=0.8)
     # estalo da linha esticando de repente
     n = int(0.25 * SR)
     tt = np.arange(n) / SR

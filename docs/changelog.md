@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.43.2 — 2026-11-30
+
+- Som da pipa refeito de novo, medido num vídeo de pipa de verdade: a seda batendo no vento ("fwap, fwap"), com ronco de ar, e na rajada a seda acelerando.
+
 ## 0.43.1 — 2026-11-30
 
 - Som da pipa refeito: papel tremulando e rabiola (não parece mais motor); rajada com "fiuuu" e batidas acelerando.
