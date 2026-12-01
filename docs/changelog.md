@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.51.1 — 2026-12-01
+
+- O cenário agora desenha só o que aparece na tela: 3× menos triângulos por quadro (menos peso na placa de vídeo do iPhone).
+
 ## 0.51.0 — 2026-12-01
 
 - Menos memória ao montar o mapa (o pico caiu pela metade): o Safari do iPhone deve recarregar bem menos.

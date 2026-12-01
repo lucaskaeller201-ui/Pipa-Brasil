@@ -80,11 +80,17 @@ func test_modelos_3d() -> void:
 		if filho is MultiMeshInstance3D and String(filho.name) == "Casinhas":
 			casinhas += (filho as MultiMeshInstance3D).multimesh.instance_count
 	print("      [cenário] %d cadeiras de laje, %d casinhas nos morros" % [cadeiras, casinhas])
-	# D-069: fachadas 3D (janelas, portas, sacadas) numa malha só
-	var fach: MeshInstance3D = bairro.get_node("Fachadas")
-	var tri := (fach.mesh as ArrayMesh).surface_get_array_len(0) / 3
-	print("      [cenário] fachadas 3D: %d triângulos" % tri)
+	# D-069: fachadas 3D (janelas, portas, sacadas); D-158: em blocos do chão
+	var tri := 0
+	var blocos := 0
+	for filho in bairro.get_children():
+		if String(filho.name).begins_with("Fachadas") and filho is MeshInstance3D:
+			tri += ((filho as MeshInstance3D).mesh as ArrayMesh).surface_get_array_len(0) / 3
+			blocos += 1
+			assert_true((filho as MeshInstance3D).visibility_range_end > 0.0, "o detalhe some de longe")
+	print("      [cenário] fachadas 3D: %d triângulos em %d blocos" % [tri, blocos])
 	assert_true(tri > 5000, "fachadas com janelas e portas 3D")
+	assert_true(blocos > 4, "separadas em blocos do chão (o longe não é desenhado)")
 	assert_not_null(bairro.get_node_or_null("Vidros"))
 	assert_true(cadeiras >= 8, "cadeiras nas lajes")
 	assert_true(casinhas > 1500, "serra cheia de casinhas 3D")
@@ -106,7 +112,7 @@ func test_bairro_monta_com_casas_arvores_e_morro() -> void:
 	print("      [cenário] %d nós no bairro, %d malhas juntadas, %d caixas de casa/muro" % [pecas, Bairro.juntadas, Bairro.obstaculos.caixas.size()])
 	assert_true(Bairro.obstaculos.caixas.size() > 400, "bairro cheio de detalhes")
 	assert_true(Bairro.juntadas > 10, "peças juntadas em poucas malhas")
-	assert_true(pecas < 700, "poucos nós para desenhar (antes eram mais de mil)")
+	assert_true(pecas < 1400, "nós para desenhar: blocos do chão (D-158), em vez de mais de 1.700 peças soltas")
 	# nenhuma casa em cima da rua da frente (z entre 26 e 34)
 	var na_rua := 0
 	for c in Bairro.obstaculos.caixas:

@@ -1,6 +1,12 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.51.0: memória, gaiola, bots, FOV, configurações, FPS — D-157).
+Atualizado em 2026-12-01 (versão 0.51.1: cenário desenha 3× menos triângulos — D-158).
+
+## Safari ainda fechando (0.51.1, D-158)
+
+| Item | Situação |
+| --- | --- |
+| Safari fechando (pior na 0.51) | Cenário desenhava o mapa inteiro sempre: 4,0 → 1,3 milhão de triângulos (D-158), aguardando teste |
 
 ## Pedido do Lucas de 01/12, fim da tarde (0.51.0, D-157)
 

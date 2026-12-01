@@ -33,6 +33,24 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-158 — O cenário desenha 3× menos triângulos (o celular desenhava o mapa inteiro sempre) (2026-12-01)
+
+- O Lucas disse que o Safari continuava fechando, até pior. Medido no jogo
+  (morro): 4,0 milhões de triângulos por quadro, contra 2,7 milhões na 0.46.
+  Juntar as peças (D-152) fez cada material virar UMA malha do mapa inteiro:
+  menos desenhos, mas tudo desenhado sempre (fora da tela, longe, e de novo em
+  cada passada da sombra). O mesmo com os caixilhos (770 mil) e as fachadas
+  (460 mil), que já eram uma malha só desde D-069/D-149. No iPhone a placa de
+  vídeo divide a memória com o resto e o Safari derruba a página.
+- Agora as peças juntadas e os detalhes das fachadas são separados em blocos
+  do chão de 32 m (`MalhaLeve(bloco)`, chave de bloco no `_juntar_malhas`):
+  o que está fora da tela não é desenhado. Detalhes pequenos (fachadas,
+  vidros, caixilhos) não fazem sombra e somem de longe (220, 130 e 110 m).
+  Morro: 4,0 → 1,3 milhão de triângulos (0.46: 2,7); bairro 970 mil (0.46:
+  1,8 milhão); desenhos parecidos com a 0.46 (~2.200). Blocos de 64 m foram
+  testados: quase não tiravam desenhos e desenhavam mais triângulos.
+- Memória durante 40 s de jogo estável (92–93 MB): não é vazamento.
+
 ### D-157 — Menos pico de memória na montagem, gaiola de verdade, bots com mais ação, FOV, configurações salvas, FPS (2026-12-01)
 
 - Safari ainda recarregando: na web a memória do processador só cresce (o

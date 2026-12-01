@@ -119,9 +119,9 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_mats.clear()
 	# D-157: acumuladores leves (o SurfaceTool fazia a memória subir ~190 MB
 	# durante a montagem e o iPhone recarregava a página)
-	_det = MalhaLeve.new()
-	_vid = MalhaLeve.new()
-	_met = MalhaLeve.new()
+	_det = MalhaLeve.new(BLOCO)   # D-158: em blocos do chão (o longe e o fora da tela não são desenhados)
+	_vid = MalhaLeve.new(BLOCO)
+	_met = MalhaLeve.new(BLOCO)
 	_janelas_luz.clear()
 	_mat_folha.clear()
 	_mat_telha = null
@@ -2637,39 +2637,42 @@ static func _sacada(p: Dictionary, u: float, y0: float, largura: float, cor: Col
 			_na_parede(_met, p, u + lado * largura, y0 + 0.6, 0.08 + k * 0.15, 0.025, 0.9, 0.025, cor)
 
 
+## D-158: tamanho dos blocos do chão em que as malhas juntadas são separadas.
+const BLOCO := 32.0
+
+
 static func _fechar_detalhes(raiz: Node3D) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.7
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var m := MeshInstance3D.new()
-	m.name = "Fachadas"
-	m.mesh = _det.commit()
-	m.material_override = mat
-	raiz.add_child(m)
 	var vidro := StandardMaterial3D.new()
 	vidro.albedo_color = Color(0.1, 0.13, 0.17)
 	vidro.metallic = 0.7
 	vidro.roughness = 0.06
 	vidro.metallic_specular = 0.9
 	vidro.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var v := MeshInstance3D.new()
-	v.name = "Vidros"
-	v.mesh = _vid.commit()
-	v.material_override = vidro
-	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	raiz.add_child(v)
 	# D-149: caixilhos, grades e corrimãos: metal pintado (brilho de leve)
 	var metal := StandardMaterial3D.new()
 	metal.vertex_color_use_as_albedo = true
 	metal.metallic = 0.45
 	metal.roughness = 0.38
 	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var mm := MeshInstance3D.new()
-	mm.name = "Caixilhos"
-	mm.mesh = _met.commit()
-	mm.material_override = metal
-	raiz.add_child(mm)
+	# D-158: um pedaço por bloco do chão; detalhe pequeno não faz sombra e
+	# some de longe (antes: 1 malha do bairro inteiro, sempre desenhada,
+	# inclusive em cada passada da sombra)
+	for item in [[_det, mat, "Fachadas", 220.0], [_vid, vidro, "Vidros", 130.0], [_met, metal, "Caixilhos", 110.0]]:
+		var k := 0
+		for malha in (item[0] as RefCounted).call("commit_blocos"):
+			var mi := MeshInstance3D.new()
+			mi.name = "%s%d" % [item[2], k] if k > 0 else String(item[2])
+			mi.mesh = malha
+			mi.material_override = item[1]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = float(item[3])
+			mi.visibility_range_end_margin = 10.0
+			raiz.add_child(mi)
+			k += 1
 	_det = null
 	_vid = null
 	_met = null
@@ -2916,7 +2919,7 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 			mat = m.surface_get_material(0)
 		if mat == null or not _material_juntavel(mat):
 			continue
-		var chave := [mat, mi.cast_shadow]
+		var chave := [mat, mi.cast_shadow, _bloco_de(mi.transform.origin)]   # D-158: por bloco do chão
 		if not grupos.has(chave):
 			grupos[chave] = Juntador.new()
 		var g: Juntador = grupos[chave]
@@ -2960,7 +2963,7 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 			var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
 			if mat == null:
 				mat = m.surface_get_material(sf)
-			var chave := [mat, mi.cast_shadow]
+			var chave := [mat, mi.cast_shadow, _bloco_de(t.origin)]   # D-158
 			if not grupos.has(chave):
 				grupos[chave] = Juntador.new()
 			var g: Juntador = grupos[chave]
@@ -2987,6 +2990,13 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 	for mi in tirar_partes:
 		(mi as Node).get_parent().remove_child(mi)
 		(mi as Node).free()
+
+
+static func _bloco_de(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / BLOCO_JUNTAS), floori(p.z / BLOCO_JUNTAS))
+
+
+const BLOCO_JUNTAS := 32.0   ## D-158: blocos das peças juntadas (64 m quase não tirava desenhos e desenhava mais triângulos)
 
 
 ## D-157: junta superfícies (já na posição do mundo) em listas simples.
