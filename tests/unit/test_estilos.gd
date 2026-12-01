@@ -44,12 +44,17 @@ func test_rabiola_tem_fitinhas() -> void:
 	var im: ArrayMesh = l.mesh
 	assert_eq(im.get_surface_count(), 1)
 	var vertices: PackedVector3Array = im.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	# D-159: uma fita a cada ~8,5 cm (2 m de rabiola: ~23), amarrada pelo meio:
-	# duas metades de 7 pedaços (2 triângulos cada)
-	var fitas := vertices.size() / (2 * 7 * 2 * 3)
+	# D-160: uma fita a cada ~8,5 cm (2 m de rabiola: ~23), presa pela
+	# pontinha: uma tira só de 7 pedaços (2 triângulos cada) por nó
+	var por_fita := 7 * 2 * 3
+	var fitas := vertices.size() / por_fita
 	print("      [rabiola] %d fitas em 2 m" % fitas)
 	assert_true(fitas >= 22 and fitas <= 25, "uma fita a cada ~8,5 cm")
-	# as metades são compridas (~15 cm), como as fitas de 30 cm de verdade
+	# cada fita começa colada no barbante (amarrada pela ponta, não em V)
+	for f in fitas:
+		var v0: Vector3 = vertices[f * por_fita]
+		assert_true(absf(v0.x) < 0.012, "a fita %d sai do barbante pela ponta (%.3f m)" % [f, v0.x])
+	# e vai para trás, um pouco para o lado
 	var x_max := 0.0
 	for v in vertices:
 		x_max = maxf(x_max, absf(v.x))
@@ -57,7 +62,7 @@ func test_rabiola_tem_fitinhas() -> void:
 	var y_min := 0.0
 	for v in vertices:
 		y_min = minf(y_min, v.y)
-	assert_true(y_min < -2.0 - 0.08, "as fitas do fim passam do barbante (vão para trás, compridas)")
+	assert_true(y_min < -2.0 - 0.2, "as fitas do fim passam do barbante (~30 cm, vão para trás)")
 	l.free()
 
 
@@ -115,11 +120,31 @@ func test_pipa_enverga_na_puxada() -> void:
 		assert_true(float(v.call("enverga_atual")) < 0.001, "parada não enverga")
 		for k in 30:
 			v.call("envergar", 1.0, 0.0, 1.0 / 30.0)
-		var meia := float(v.get("_meia"))
-		res[i] = float(v.call("enverga_atual")) / (2.0 * meia)
+		res[i] = float(v.call("enverga_atual"))
 		for k in 60:
 			v.call("envergar", 0.0, 0.0, 1.0 / 30.0)
-		assert_true(float(v.call("enverga_atual")) < 0.01 * meia, "volta ao normal")
+		assert_true(float(v.call("enverga_atual")) < 0.01, "volta ao normal")
 		v.free()
+	# ângulo da ponta da asa (rad): a murcha dobra visivelmente, sem exagero
 	assert_true(res[idx_m] > 2.5 * res[idx_b], "a murcha cede bem mais que a britt: %s" % res)
-	assert_true(res[idx_m] > 0.05 and res[idx_m] < 0.13, "murcha enverga sem exagero: %s" % res)
+	assert_true(res[idx_m] > 0.3 and res[idx_m] < 0.5, "murcha enverga sem exagero: %s" % res)
+
+
+## D-160: a puxada enverga mesmo com vento fraco (a força conta em relação
+## à força normal daquela hora) e parada quase não enverga.
+func test_puxada_vira_carga_com_vento_fraco() -> void:
+	var Livre := load("res://game/match/livre.gd")
+	var w := SimWorld.create_flight(WindField.new(5.0), FreeMode.kite_for(0), 13.0, 13.0, 0.0, 4, true)
+	for k in 1800:
+		w.step(1.0 / 120.0)
+	var fl: Flyer = w.flyers[0]
+	var base := fl.tension
+	var parada: float = Livre.carga_da_pipa(fl, base)
+	w.input.pull = 1.0
+	var maior := 0.0
+	for k in 90:
+		w.step(1.0 / 120.0)
+		maior = maxf(maior, Livre.carga_da_pipa(fl, base))
+	print("      [enverga] carga parada %.2f, puxando %.2f (%.1f N → %.1f N)" % [parada, maior, base, fl.tension])
+	assert_true(parada < 0.25, "parada quase não enverga")
+	assert_true(maior > 0.7, "puxando enverga bem")

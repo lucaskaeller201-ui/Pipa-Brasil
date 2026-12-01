@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.52.1 — 2026-12-01
+
+- Fitinhas da rabiola presas pela pontinha no barbante (antes ficavam em "V").
+- A pipa agora enverga de verdade ao puxar, desbicar e tentear (antes quase não aparecia): as asas dobram para trás e a pipa "fecha" um pouco. Murcha cede mais, britt quase nada.
+- Na praia dá para andar na areia até a beira do mar.
+
 ## 0.52.0 — 2026-12-01
 
 - Fitinhas da rabiola realistas: tiras finas de plástico de ~30 cm amarradas na linha, torcendo e brilhando no vento.

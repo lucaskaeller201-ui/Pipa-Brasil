@@ -1200,7 +1200,7 @@ func _atualizar_vistas() -> void:
 			v.call("construir", fl.kite.definition, estilo)
 			_vistas[fl] = v
 		(_vistas[fl] as Node3D).call("atualizar", fl.kite)
-		(_vistas[fl] as Node3D).call("envergar", carga_da_pipa(fl), clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
+		(_vistas[fl] as Node3D).call("envergar", _carga_suave(fl, get_process_delta_time()), clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
 	for fl in _vistas.keys():
 		if not vivos.has(fl):
 			if not _tomadas.has(fl):
@@ -1213,18 +1213,33 @@ func _atualizar_vistas() -> void:
 			_tomadas.erase(fl)
 
 
-## D-159: quanto a pipa está sendo forçada agora (0..1), para ela envergar:
-## a linha esticando (puxada, puxão) e o tranco do desbico e do tenteio. Só
-## desenho: lê a física, não muda nada nela.
-static func carga_da_pipa(fl: Flyer) -> float:
+## D-159/D-160: quanto a pipa está sendo forçada agora (0..1), para ela
+## envergar: a linha esticando além do normal daquela hora (puxada, puxão),
+## um pouco com vento forte, e o tranco do desbico e do tenteio. Só desenho:
+## lê a física, não muda nada nela. `base` é a força normal (média lenta).
+static func carga_da_pipa(fl: Flyer, base: float) -> float:
 	if fl.cut:
 		return 0.0
-	var c := clampf((fl.tension - 4.0) / 14.0, 0.0, 1.0)
-	if fl.kite.spin_mode == KiteBody.SpinMode.SPIN_KICK or fl.tenteio_age < 0.2:
-		c += 0.55
+	var t := fl.tension
+	var c := clampf((t - 1.5) / 10.0, 0.0, 0.35)
+	c += clampf((t - base) / (0.5 * base + 1.0), 0.0, 1.0)
+	if fl.kite.spin_mode == KiteBody.SpinMode.SPIN_KICK or fl.tenteio_age < 0.25:
+		c += 0.6
 	if fl.kite.lunge > 0.0:
 		c += 0.3
 	return clampf(c, 0.0, 1.0)
+
+
+## D-160: força normal da linha de cada pipa (média de ~3 s), para a puxada
+## aparecer como envergada mesmo com vento fraco.
+var _tensao_base := {}
+
+
+func _carga_suave(fl: Flyer, delta: float) -> float:
+	var b := float(_tensao_base.get(fl, fl.tension))
+	var c := carga_da_pipa(fl, b)
+	_tensao_base[fl] = lerpf(b, fl.tension, 1.0 - exp(-delta / 3.0))
+	return c
 
 
 ## D-106: a vista desta pipa passa para a animação de guardar.

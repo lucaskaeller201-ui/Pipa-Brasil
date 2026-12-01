@@ -1,6 +1,14 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.52.0: fitinhas realistas e pipa envergando — D-159).
+Atualizado em 2026-12-01 (versão 0.52.1: fitinhas pela ponta, envergada visível, areia da praia — D-160).
+
+## Retorno da 0.52.0 (0.52.1, D-160)
+
+| Item | Situação |
+| --- | --- |
+| Fitinhas em "V" | Corrigido: presas pela ponta |
+| Pipa não envergava no jogo | Corrigido: carga relativa à força normal e asa dobrando; aguardando teste |
+| Andar na areia da praia | Feito (até a beira do mar) |
 
 ## Fitinhas e envergadura (0.52.0, D-159)
 

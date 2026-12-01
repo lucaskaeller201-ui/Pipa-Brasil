@@ -238,7 +238,8 @@ var _assim := 0.0
 
 
 func envergar(carga: float, assimetria: float, delta: float) -> void:
-	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * _meia * 0.24
+	# ângulo da ponta da asa: murcha até ~0,42 rad (24°), britt ~6°
+	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.42
 	# cede rápido e volta um pouco mais devagar (a fibra volta)
 	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
 	_enverga = lerpf(_enverga, quer, k)
@@ -249,10 +250,12 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 		(m as ShaderMaterial).set_shader_parameter("meia_envergadura", _meia)
 	for a in _abas:
 		var piv: Node3D = a[0]
-		if not piv.has_meta("z0"):
-			piv.set_meta("z0", piv.position.z)
-		var u := clampf(piv.position.x / maxf(_meia, 0.01), -1.3, 1.3)
-		piv.position.z = float(piv.get_meta("z0")) - _enverga * u * u * (1.0 + _assim * signf(u))
+		if not piv.has_meta("p0"):
+			piv.set_meta("p0", piv.position)
+		var p0: Vector3 = piv.get_meta("p0")
+		var u := clampf(p0.x / maxf(_meia, 0.01), -1.3, 1.3)
+		var ang := _enverga * u * (1.0 + _assim * signf(u))
+		piv.position = p0.rotated(Vector3.UP, ang)
 
 
 func enverga_atual() -> float:

@@ -173,13 +173,15 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 			var normal := lado.cross(dir).normalized()
 			var cf: Color = cores[k % cores.size()]
 			var h := fposmod(k * 0.618, 1.0)
-			for metade in [-1.0, 1.0]:
-				_fita(c, dir, lado * metade, normal, comp * (0.85 + 0.3 * h), cf, tempo, k * 2 + int(metade > 0.0))
+			# D-160: uma tira só, amarrada pela pontinha no barbante; o vento
+			# leva a tira inteira para trás (ora para um lado, ora para o outro)
+			var metade := -1.0 if k % 2 == 0 else 1.0
+			_fita(c, dir, lado * metade, normal, 2.0 * comp * (0.85 + 0.3 * h), cf, tempo, k)
 			k += 1
 		falta -= (seg - andou)
 
 
-## Uma metade da fita: sai do nó, vai para trás com o barbante (o vento leva)
+## Uma fita: presa pela ponta no nó, vai para trás com o barbante (o vento leva)
 ## abrindo um pouco para o lado, torce em volta de si mesma (larga quando
 ## está de frente, fininha quando de lado, um brilho nas torções) e tremula.
 func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int) -> void:
@@ -194,8 +196,8 @@ func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: floa
 		var treme := sin(tempo * 15.0 + semente * 1.7 + s * 5.0) * s
 		var treme2 := cos(tempo * 11.0 + semente * 0.9 + s * 3.0) * s
 		# corpo da fita: para trás (dir), um pouco para fora (saida), com o vento
-		var pos := c + dir * (comp * s * 0.9) + saida * (comp * 0.42 * s) \
-			+ saida * (comp * 0.12 * treme) + normal * (comp * 0.14 * treme2)
+		var pos := c + dir * (comp * s * 0.94) + saida * (comp * 0.16 * s) \
+			+ saida * (comp * 0.10 * treme) + normal * (comp * 0.12 * treme2)
 		# torção: a fita gira em volta do comprimento
 		var ang := torce0 + s * TAU * voltas + tempo * 6.0 * s
 		var largura := 0.005 * (1.0 - 0.35 * s)

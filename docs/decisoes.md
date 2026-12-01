@@ -33,6 +33,27 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-160 — Fitinhas presas pela ponta, pipa que enverga de verdade e areia da praia (2026-12-01)
+
+Retorno do Lucas na 0.52.0 (com print): as fitinhas estavam em "V" (amarradas
+pelo meio), a pipa não envergava nem puxando nem desbicando, e na praia não dava
+para andar na areia.
+
+- Fitinhas: uma tira só por nó, amarrada pela pontinha no barbante, ~30 cm,
+  indo para trás com o vento (um nó para um lado, o seguinte para o outro).
+- Por que não envergava: a força da linha no jogo é baixa (vento 5 m/s: ~2,5 N
+  parada, 6–7 N puxando) e a conta da 0.52.0 começava em 4 N; e recuar a asa
+  para trás quase não aparece para quem olha de trás. Agora: a carga conta a
+  força em relação à força normal daquela hora (média de ~3 s), mais um pouco
+  com vento forte, mais o tranco do desbico/tenteio; e a asa dobra girando em
+  volta da vareta do meio (ângulo crescendo até a ponta): vista de trás a pipa
+  "fecha" um pouco e a luz muda. Murcha até ~24° na ponta, britt ~6°.
+- Praia: o limite de andar vai até z = −91 (o mar começa em −95): sai do
+  calçadão e anda na areia até a beira d'água.
+- Testes: `test_rabiola_tem_fitinhas` (cada fita sai do barbante),
+  `test_pipa_enverga_na_puxada` (ângulos), `test_puxada_vira_carga_com_vento_fraco`,
+  `test_praia_anda_na_areia`.
+
 ### D-159 — Fitinhas da rabiola realistas e pipa envergando na puxada (2026-12-01)
 
 Pedido do Lucas (com fotos): fitinhas da rabiola como as de verdade, e a pipa

@@ -255,7 +255,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 static func _montar_solidos(praia: bool) -> MundoSolido:
 	var m := MundoSolido.new()
 	if praia:
-		m.limites = Rect2(-110.0, -40.0, 225.0, 120.0)
+		m.limites = Rect2(-110.0, -91.0, 225.0, 171.0)   # D-160: dá para andar na areia até a beira do mar
 	elif no_morro:
 		m.limites = Rect2(-110.0, MORRO_PLATO.position.y + 2.0, 225.0, 75.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro
 		# D-151: e desce o morro pelo asfalto

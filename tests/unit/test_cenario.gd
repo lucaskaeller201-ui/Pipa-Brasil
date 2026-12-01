@@ -158,6 +158,25 @@ func test_boneco_monta_e_aponta_o_braco_para_a_mao() -> void:
 
 
 
+## D-160: na praia dá para sair do calçadão e andar na areia até a beira do
+## mar (sem entrar na água).
+func test_praia_anda_na_areia() -> void:
+	var raiz := Node3D.new()
+	tree.root.add_child(raiz)
+	Bairro.criar(raiz, 4, 7, "praia")
+	var Andador: GDScript = load("res://game/movimento/andador.gd")
+	var a = Andador.new(Bairro.solidos, Vector3(-17.0, 0.0, -15.0))
+	var menor_z := 0.0
+	for i in 60 * 40:
+		a.passo(Vector2(0.0, -1.0), 1.0 / 60.0)
+		menor_z = minf(menor_z, a.pos.z)
+	print("      [praia] andou até z = %.1f (mar começa em −95)" % menor_z)
+	assert_true(menor_z < -80.0, "chega na areia perto do mar")
+	assert_true(menor_z > -95.0, "não entra no mar")
+	assert_true(absf(a.pos.y) < 0.3, "pé na areia")
+	raiz.queue_free()
+
+
 func test_praia_monta_com_mar_e_orla() -> void:
 	var raiz := Node3D.new()
 	Ambiente.criar(raiz, "meio_dia", "praia")
