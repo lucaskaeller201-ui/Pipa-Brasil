@@ -180,7 +180,9 @@ func test_pagina_inicial_mapa_e_hora() -> void:
 	var mapa_antes := String(raiz.get("_mapa"))
 	raiz.call("_trocar_mapa")
 	assert_true(String(raiz.get("_mapa")) != mapa_antes, "trocou o mapa")
-	raiz.call("_trocar_mapa")
+	# D-150: três mapas (bairro, praia, morro): dá a volta e chega no primeiro
+	for k in Bairro.MAPAS.size() - 1:
+		raiz.call("_trocar_mapa")
 	assert_eq(String(raiz.get("_mapa")), mapa_antes, "volta ao primeiro mapa")
 	for k in 3:
 		raiz.call("_trocar_hora")

@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-11-30 (versão 0.44.0: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
+Atualizado em 2026-11-30 (versão 0.45.0: mais liso, mãos soltas, segurar avoada comandando, casas e trânsito — D-137).
 
 ## Segunda rodada do teste do Lucas (0.40.0, D-137)
 
@@ -35,7 +35,8 @@ Atualizado em 2026-11-30 (versão 0.44.0: mais liso, mãos soltas, segurar avoad
 | Relógio de prata | Feito (D-144), conferido em captura |
 | Sons do jogo e conversas na rua | Feito (D-145); som da pipa refeito (D-146, D-147, D-148: sutis, sem batida) |
 | Casas no ar / relógio por baixo do pulso | Corrigido (D-146) |
-| Bots variados, pipa presa, nó, busca na laje, mãos, casas | Feito (D-149), aguardando teste do Lucas |
+| Bots variados, pipa presa, nó, busca na laje, mãos, casas | Feito (D-149) |
+| Noite, piscinas, gaiolas, sentar, rabiola, embolo, mapa Morro | Feito (D-150), aguardando teste do Lucas |
 | Mãos mais bonitas e relógio de prata | Feito (D-142), aguardando teste do Lucas |
 
 ## Correções do teste do Lucas (0.39.0, D-133 a D-136)

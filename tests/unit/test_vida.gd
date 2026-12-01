@@ -228,7 +228,9 @@ func test_noite_tem_postes_acesos() -> void:
 	var luzes := no.find_children("*", "OmniLight3D", true, false)
 	assert_eq(luzes.size(), 4, "luzes de verdade perto do jogador")
 	var malhas := no.find_children("*", "MeshInstance3D", true, false)
-	assert_eq(malhas.size(), 3, "postes, luminárias e poças num desenho só cada")
+	# D-150: + as janelas acesas (uma malha só)
+	assert_eq(malhas.size(), 4, "postes, luminárias, poças e janelas acesas num desenho só cada")
+	assert_eq(String(malhas[3].name), "JanelasAcesas")
 	var lamp: MeshInstance3D = malhas[1]
 	assert_true(lamp.mesh.get_faces().size() > 12 * 3 * 20, "pelo menos 20 postes")
 	no.queue_free()

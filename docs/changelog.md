@@ -1,5 +1,15 @@
 # Histórico de alterações
 
+## 0.45.0 — 2026-12-01
+
+- Noite: céu azul de começo de noite com muitas estrelas, lua sem ofuscar, janelas acesas, mais postes, morro aceso e Cristo iluminado.
+- Piscinas nas lajes; chão branco bugado removido.
+- Dá para olhar e andar enquanto enrola a rabiola; ao recolher com aparada, vem primeiro a sua pipa.
+- Gente na rua com gaiola de passarinho cantando; sentar nas cadeiras da laje.
+- Rabiola com laços de verdade; pipas com rabiola de 10, 20 e 25 m; rabiola e linha caindo quando cortadas; rabiola caindo apara na sua linha (enfeite).
+- Tirar a pipa do aparo de outro pipeiro; embolo no ar (rabiolas enroscando, a linha mais fraca arrebenta).
+- Novo mapa: Morro (zona sul do Rio), com vista da praia, Dois Irmãos e Cristo.
+
 ## 0.44.0 — 2026-11-30
 
 - Bots diferentes a cada partida; bot com pipa presa em casa tenta soltar e, se não der, sobe outra.

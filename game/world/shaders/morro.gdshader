@@ -6,6 +6,7 @@ varying vec3 mundo;
 varying vec3 nmundo;
 uniform float topo_verde = 38.0;
 uniform bool so_mata = false;   // D-065: morro só de mata (praia), sem casinhas
+uniform float areia_ate = -10000.0;   // D-150: abaixo disso é areia (a praia lá embaixo do morro)
 
 float ruido(vec2 p) {
 	vec2 i = floor(p);
@@ -54,6 +55,11 @@ void fragment() {
 		float verde = smoothstep(topo_verde - 12.0, topo_verde + 6.0, mundo.y + hash(i * 0.37) * 10.0);
 		c = mix(c, mix(vec3(0.16, 0.32, 0.14), vec3(0.24, 0.42, 0.18), hash(i * 1.7)), verde);
 		c *= 0.8;
+	}
+	if (mundo.y < areia_ate) {
+		// areia da praia (com a faixa molhada mais escura perto da água)
+		float molhada = smoothstep(areia_ate - 2.0, areia_ate - 3.4, mundo.y);
+		c = mix(vec3(0.86, 0.78, 0.6), vec3(0.62, 0.55, 0.42), molhada) * (0.92 + 0.08 * ruido(mundo.xz * 0.3));
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

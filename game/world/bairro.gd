@@ -34,8 +34,14 @@ const RUAS := [Vector4(-1000.0, 1000.0, 26.0, 34.0), Vector4(-1000.0, 1000.0, -6
 ## Na praia a rua de baixo vira a avenida da orla (D-063).
 const RUAS_PRAIA := [Vector4(-1000.0, 1000.0, 26.0, 34.0), Vector4(-1000.0, 1000.0, -29.0, -21.0),
 	Vector4(-60.0, -52.0, -21.0, 1000.0), Vector4(62.0, 70.0, -21.0, 1000.0)]
-const MAPAS := ["bairro", "praia"]
-const NOMES_MAPAS := {"bairro": "Bairro", "praia": "Praia"}
+const MAPAS := ["bairro", "praia", "morro"]
+const NOMES_MAPAS := {"bairro": "Bairro", "praia": "Praia", "morro": "Morro"}
+## D-150: no "morro" o bairro fica no alto (um platô na encosta, como o
+## Vidigal ou o Pavão-Pavãozinho): a frente desce até a praia lá embaixo, atrás
+## o morro continua subindo cheio de casas, e de longe o Dois Irmãos e o Cristo.
+static var no_morro := false
+const MORRO_PLATO := Rect2(-118.0, -78.0, 241.0, 158.0)   ## onde o chão é reto (o jogo); a frente cai logo depois da 2ª rua
+const MORRO_MAR := -114.0
 
 static var _mats := {}
 static var _ruas: Array = RUAS
@@ -122,6 +128,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	piscinas.clear()
 	cadeiras.clear()
 	var praia := mapa == "praia"
+	no_morro = mapa == "morro"
 	_ruas = RUAS_PRAIA if praia else RUAS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = semente
@@ -152,10 +159,14 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		var fundo := rng.randf_range(6.0, 11.0)
 		if _perto_de_laje(x, z, lajes) or _na_rua(x, z, largura, fundo):
 			continue
+		if no_morro and z - fundo * 0.5 < MORRO_PLATO.position.y + 3.0:
+			continue   # D-150: no morro, depois da beira é encosta
 		# D-137: casa não entra em outra casa (antes umas ficavam dentro das outras)
 		if not _lote_livre(x, z, largura, fundo, 1.0):
 			continue
 		var andares := rng.randi_range(3, 8) if praia and z > 36.0 else rng.randi_range(1, 3)
+		if no_morro and z >= -6.0:
+			andares = rng.randi_range(2, 4)   # D-150: no morro as casas sobem (laje sobre laje)
 		# D-079: na frente das lajes (para onde as pipas vão) só casas baixas,
 		# de 1 andar: não tapam a pipa nem pegam a linha logo na saída
 		if not praia and z < -6.0 and z > -70.0 and absf(x) < 45.0:
@@ -182,6 +193,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		var pos := Vector3(t, 0.0, lado) if ao_longo_x else Vector3(lado, 0.0, t)
 		if praia and pos.z < -19.0:
 			continue   # na praia, da avenida para o mar só o que é da orla
+		if no_morro and pos.z < MORRO_PLATO.position.y + 3.0:
+			continue
 		if not _lote_livre(pos.x, pos.z, 1.0, 1.0, 1.2):
 			continue   # D-137: árvore não nasce dentro de casa
 		# D-139: nem no asfalto de outra rua (perto dos cruzamentos a calçada de
@@ -207,6 +220,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	if praia:
 		_orla(raiz, rng)
 		_morros_verdes(raiz)
+	elif no_morro:
+		_vista_do_morro(raiz)
 	else:
 		_morro(raiz)
 	_mais_arvores(raiz, praia, lajes)
@@ -222,6 +237,8 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 	var m := MundoSolido.new()
 	if praia:
 		m.limites = Rect2(-110.0, -40.0, 225.0, 120.0)
+	elif no_morro:
+		m.limites = Rect2(-110.0, MORRO_PLATO.position.y + 2.0, 225.0, 75.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro
 	for k in obstaculos.caixas.size():
 		if _caixas_das_lajes.has(k) or _caixas_sem_andar.has(k):
 			continue
@@ -465,7 +482,7 @@ static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 		if feitas >= quero:
 			break
 		var p := Vector3(rng.randf_range(-100.0, 108.0), 0.0, rng.randf_range(-14.0, 70.0) if praia else rng.randf_range(-118.0, 68.0))
-		var ok := true
+		var ok := not (no_morro and p.z < MORRO_PLATO.position.y + 3.0)
 		for r in _ruas:
 			var rr: Vector4 = r
 			if p.x > rr.x - 4.0 and p.x < rr.y + 4.0 and p.z > rr.z - 4.0 and p.z < rr.w + 4.0:
@@ -1481,6 +1498,251 @@ const SERRA_X := Vector2(-760.0, 760.0)
 const SERRA_Z := Vector2(-780.0, -360.0)
 
 
+# ---------------- D-150: mapa do morro (zona sul do Rio) ----------------
+
+static var _ruido_morro: FastNoiseLite
+
+
+## Altura do terreno em volta do platô: a frente (para onde as pipas vão)
+## desce até a praia; atrás sobe o morro; dos lados desce mais devagar. No
+## mar, do outro lado da praia, o Dois Irmãos; atrás, à direita, o Corcovado.
+static func altura_morro(x: float, z: float) -> float:
+	if _ruido_morro == null:
+		_ruido_morro = FastNoiseLite.new()
+		_ruido_morro.seed = 23
+		_ruido_morro.frequency = 0.006
+		_ruido_morro.fractal_octaves = 4
+	var r := MORRO_PLATO
+	var fora_x := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
+	var frente := maxf(r.position.y - z, 0.0)   # z menor que o platô: descendo para o mar
+	var atras := maxf(z - r.end.y, 0.0)
+	var n := _ruido_morro.get_noise_2d(x, z)
+	var h := 0.0
+	# descida da frente: íngreme logo na beira (encosta de morro), suavizando
+	# perto da praia
+	var d := clampf(frente / 270.0, 0.0, 1.0)
+	h += (MORRO_MAR + 2.0) * (1.0 - pow(1.0 - d, 2.2))
+	# atrás o morro continua subindo
+	var a := clampf(atras / 280.0, 0.0, 1.0)
+	h += 95.0 * a * (0.8 + 0.2 * a) + 18.0 * n * a
+	# dos lados desce devagar (e acompanha a frente)
+	var lado := clampf(fora_x / 320.0, 0.0, 1.0)
+	h += -55.0 * lado * lado * (1.0 - a)
+	h += 6.0 * n * clampf((frente + fora_x + atras) / 60.0, 0.0, 1.0)
+	# praia e mar: lá embaixo fica reto
+	if frente > 270.0:
+		h = lerpf(h, MORRO_MAR + 1.0, clampf((frente - 270.0) / 40.0, 0.0, 1.0))
+	if frente > 330.0:
+		h = MORRO_MAR - 3.0
+	# Dois Irmãos (os dois picos saindo da beira, à esquerda) e o Corcovado
+	h = maxf(h, MORRO_MAR - 3.0 + 205.0 * exp(-(pow((x + 560.0) / 95.0, 2.0) + pow((z + 560.0) / 85.0, 2.0))) + 120.0 * exp(-(pow((x + 400.0) / 75.0, 2.0) + pow((z + 520.0) / 70.0, 2.0))))
+	h += 230.0 * exp(-(pow((x - 520.0) / 130.0, 2.0) + pow((z - 240.0) / 120.0, 2.0)))
+	return h
+
+
+static func _vista_do_morro(pai: Node3D) -> void:
+	# terreno em volta (sem o platô, que é o chão do jogo)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var passo := 18.0
+	var x0 := -1000.0
+	var z0 := -1100.0
+	var nx := int(2000.0 / passo)
+	var nz := int(1800.0 / passo)
+	var alturas: Array = []
+	for iz in nz + 1:
+		var linha := PackedFloat32Array()
+		for ix in nx + 1:
+			linha.append(altura_morro(x0 + ix * passo, z0 + iz * passo) - 0.4)
+		alturas.append(linha)
+	var plato := MORRO_PLATO.grow(-passo)
+	for iz in nz:
+		for ix in nx:
+			var xa := x0 + ix * passo
+			var za := z0 + iz * passo
+			if plato.has_point(Vector2(xa, za)) and plato.has_point(Vector2(xa + passo, za + passo)):
+				continue
+			var a := Vector3(xa, alturas[iz][ix], za)
+			var b := Vector3(xa + passo, alturas[iz][ix + 1], za)
+			var c := Vector3(xa, alturas[iz + 1][ix], za + passo)
+			var dd := Vector3(xa + passo, alturas[iz + 1][ix + 1], za + passo)
+			for v in [a, c, b, b, c, dd]:
+				st.add_vertex(v)
+	st.generate_normals()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://game/world/shaders/morro.gdshader")
+	mat.set_shader_parameter("so_mata", true)
+	mat.set_shader_parameter("areia_ate", MORRO_MAR + 2.5)
+	var m := MeshInstance3D.new()
+	m.name = "Encosta"
+	m.mesh = st.commit()
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(m)
+	# o mar lá embaixo
+	var mar := MeshInstance3D.new()
+	mar.name = "Mar"
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(4000.0, 2400.0)
+	mar.mesh = pl
+	mar.position = Vector3(0.0, MORRO_MAR - 1.5, -130.0 - 330.0 - 1200.0)
+	var ma := ShaderMaterial.new()
+	ma.shader = load("res://game/world/shaders/agua.gdshader")
+	ma.set_shader_parameter("beira", -130.0 - 318.0)
+	mar.material_override = ma
+	mar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(mar)
+	_favela_morro(pai)
+	_cristo(pai, null, Vector3(520.0, altura_morro(520.0, 240.0), 240.0))
+	_pipas_do_morro(pai)
+
+
+## Casinhas em toda a encosta (frente descendo, atrás subindo, dos lados), com
+## caixas d'água; mata nas partes muito íngremes e no alto.
+static func _favela_morro(pai: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var mancha := FastNoiseLite.new()
+	mancha.seed = 8
+	mancha.frequency = 0.01
+	var casas: Array = []
+	var r := MORRO_PLATO
+	for k in 90000:
+		if casas.size() >= 6500:
+			break
+		var x := rng.randf_range(-700.0, 700.0)
+		var z := rng.randf_range(-430.0, 420.0)
+		if r.grow(4.0).has_point(Vector2(x, z)):
+			continue
+		var h := altura_morro(x, z)
+		if h < MORRO_MAR + 6.0 or h > 120.0:
+			continue
+		if mancha.get_noise_2d(x, z) < -0.25:
+			continue   # manchas de mata
+		var dx := altura_morro(x + 3.0, z) - h
+		var dz := altura_morro(x, z + 3.0) - h
+		if Vector2(dx, dz).length() / 3.0 > 2.4:
+			continue   # favela sobe até em encosta bem íngreme
+		casas.append(Vector3(x, h, z))
+	# a orla lá embaixo: uma fileira de prédios altos na beira da praia
+	var orla: Array = []
+	var zo := MORRO_PLATO.position.y - 258.0
+	for k in 80:
+		var xo := -720.0 + k * 18.0 + rng.randf_range(-3.0, 3.0)
+		var ho := altura_morro(xo, zo)
+		if ho > MORRO_MAR + 12.0:
+			continue   # o morro chega na água (Dois Irmãos)
+		orla.append(Vector3(xo, ho, zo + rng.randf_range(-6.0, 6.0)))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var caixa := BoxMesh.new()
+	caixa.size = Vector3.ONE
+	mm.mesh = caixa
+	mm.instance_count = casas.size() + orla.size()
+	var caixas_dagua: Array = []
+	var tijolos := [Color(0.62, 0.32, 0.2), Color(0.7, 0.38, 0.24), Color(0.55, 0.28, 0.19), Color(0.66, 0.42, 0.3)]
+	for k in orla.size():
+		var po: Vector3 = orla[k]
+		var t2 := Vector3(rng.randf_range(12.0, 16.0), rng.randi_range(6, 14) * 2.9, rng.randf_range(10.0, 14.0))
+		mm.set_instance_transform(casas.size() + k, Transform3D(Basis.IDENTITY.scaled(t2), Vector3(po.x, po.y + t2.y * 0.5 - 1.0, po.z)))
+		mm.set_instance_color(casas.size() + k, [Color(0.92, 0.9, 0.86), Color(0.85, 0.82, 0.76), Color(0.75, 0.8, 0.85), Color(0.95, 0.88, 0.75)][rng.randi() % 4])
+	for k in casas.size():
+		var p: Vector3 = casas[k]
+		var andares := 1 + int(rng.randf() < 0.6) + int(rng.randf() < 0.35) + int(rng.randf() < 0.15)
+		var t := Vector3(rng.randf_range(3.5, 7.0), andares * 2.9 + 1.5, rng.randf_range(3.5, 7.0))
+		var b := Basis(Vector3.UP, rng.randf_range(-0.2, 0.2)).scaled(t)
+		# o pé fica enterrado na encosta (casa no morro tem o andar de baixo meio no chão)
+		mm.set_instance_transform(k, Transform3D(b, Vector3(p.x, p.y + t.y * 0.5 - 2.4, p.z)))
+		var c: Color = tijolos[rng.randi() % tijolos.size()] if rng.randf() < 0.5 else CORES_PAREDE[rng.randi() % CORES_PAREDE.size()]
+		mm.set_instance_color(k, c.darkened(rng.randf() * 0.2))
+		if rng.randf() < 0.45:
+			caixas_dagua.append(Vector3(p.x + rng.randf_range(-1.0, 1.0), p.y + t.y - 2.4, p.z + rng.randf_range(-1.0, 1.0)))
+	var no := MultiMeshInstance3D.new()
+	no.name = "Casinhas"
+	no.multimesh = mm
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://game/world/shaders/casinha_longe.gdshader")
+	no.material_override = mat
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(no)
+	var mc := MultiMesh.new()
+	mc.transform_format = MultiMesh.TRANSFORM_3D
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.75
+	cil.bottom_radius = 0.65
+	cil.height = 1.0
+	cil.radial_segments = 8
+	cil.rings = 1
+	mc.mesh = cil
+	mc.instance_count = caixas_dagua.size()
+	for k in caixas_dagua.size():
+		mc.set_instance_transform(k, Transform3D(Basis(), (caixas_dagua[k] as Vector3) + Vector3(0.0, 0.5, 0.0)))
+	var nc := MultiMeshInstance3D.new()
+	nc.name = "CaixasDagua"
+	nc.multimesh = mc
+	var azul := StandardMaterial3D.new()
+	azul.albedo_color = Color(0.16, 0.36, 0.72)
+	azul.roughness = 0.6
+	nc.material_override = azul
+	nc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(nc)
+
+
+## Pipas da galera nas lajes do morro (enfeite de longe: balançam no vento,
+## cada uma com a sua linha descendo até uma laje). Não são física.
+static func _pipas_do_morro(pai: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var losango := ArrayMesh.new()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0.7, 0), Vector3(-0.5, 0.1, 0), Vector3(0, -0.6, 0), Vector3(0.5, 0.1, 0)])
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	losango.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mm.mesh = losango
+	var n := 42
+	mm.instance_count = n
+	var linhas := SurfaceTool.new()
+	linhas.begin(Mesh.PRIMITIVE_LINES)
+	var cores := [Color(0.95, 0.2, 0.15), Color(0.1, 0.4, 0.95), Color(1.0, 0.85, 0.1), Color(0.1, 0.7, 0.3), Color(0.9, 0.2, 0.8), Color(0.95, 0.95, 0.95), Color(0.08, 0.08, 0.08)]
+	for k in n:
+		var x := rng.randf_range(-600.0, 600.0)
+		var z := rng.randf_range(-360.0, 380.0)
+		if MORRO_PLATO.grow(20.0).has_point(Vector2(x, z)):
+			z += 260.0 if z > -25.0 else -200.0
+		var chao := maxf(altura_morro(x, z), MORRO_MAR + 5.0)
+		var alto := chao + rng.randf_range(25.0, 60.0)
+		var pipa := Vector3(x + rng.randf_range(-15.0, 15.0), alto, z - rng.randf_range(20.0, 45.0))
+		var esc := rng.randf_range(1.0, 1.4)
+		mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(Vector3.ONE * esc), pipa))
+		mm.set_instance_color(k, cores[rng.randi() % cores.size()])
+		linhas.add_vertex(pipa + Vector3(0.0, 0.1, 0.0))
+		linhas.add_vertex(Vector3(x, chao + 3.0, z))
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://game/world/shaders/pipa_longe.gdshader")
+	var no := MultiMeshInstance3D.new()
+	no.name = "PipasDoMorro"
+	no.multimesh = mm
+	no.material_override = mat
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(no)
+	var ml := StandardMaterial3D.new()
+	ml.albedo_color = Color(0.9, 0.9, 0.9, 0.35)
+	ml.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var li := MeshInstance3D.new()
+	li.name = "LinhasDoMorro"
+	li.mesh = linhas.commit()
+	li.material_override = ml
+	li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(li)
+
+
 static func _altura_serra(ruido: FastNoiseLite, x: float, z: float) -> float:
 	var frente := clampf((-z - 380.0) / 160.0, 0.0, 1.0)   # começa no pé, perto do bairro
 	frente = frente * frente * (3.0 - 2.0 * frente)
@@ -1534,15 +1796,18 @@ static func _morro(pai: Node3D) -> void:
 ## D-095: estátua de braços abertos no pico mais alto da serra, virada para o
 ## bairro (como o Cristo no Corcovado). Peças simples, pedra clara; vista de
 ## longe, é a silhueta que conta.
-static func _cristo(pai: Node3D, ruido: FastNoiseLite) -> void:
+static func _cristo(pai: Node3D, ruido: FastNoiseLite, onde := Vector3.INF) -> void:
 	var melhor := Vector3(-60.0, 0.0, -640.0)
-	for ix in range(-6, 7):
-		for iz in range(-6, 7):
-			var x := -60.0 + ix * 15.0
-			var z := -640.0 + iz * 15.0
-			var h := _altura_serra(ruido, x, z)
-			if h > melhor.y:
-				melhor = Vector3(x, h, z)
+	if onde != Vector3.INF:
+		melhor = onde
+	else:
+		for ix in range(-6, 7):
+			for iz in range(-6, 7):
+				var x := -60.0 + ix * 15.0
+				var z := -640.0 + iz * 15.0
+				var h := _altura_serra(ruido, x, z)
+				if h > melhor.y:
+					melhor = Vector3(x, h, z)
 	var raiz := Node3D.new()
 	raiz.name = "Cristo"
 	raiz.position = melhor + Vector3(0.0, -3.0, 0.0)
@@ -2085,6 +2350,8 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 	pai.add_child(raiz)
 	var praia := _ruas == RUAS_PRAIA
 	var lim := Rect2(-104.0, -120.0, 214.0, 190.0) if not praia else Rect2(-104.0, -34.0, 214.0, 104.0)
+	if no_morro:
+		lim = Rect2(-104.0, MORRO_PLATO.position.y + 3.0, 214.0, 70.0 - MORRO_PLATO.position.y - 3.0)
 	var lugares: Array = []   # [base, direção para o meio da rua]
 	for k in _ruas.size():
 		var r: Vector4 = _ruas[k]

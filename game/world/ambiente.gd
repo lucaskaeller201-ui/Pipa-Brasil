@@ -152,6 +152,9 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 
 	var malha := PlaneMesh.new()
 	malha.size = Vector2(1600.0, 1600.0)
+	if mapa == "morro":
+		# D-150: no morro o chão reto é só o platô (em volta, a encosta desce)
+		malha.size = Vector2(241.0, 158.0)
 	# Chão com ruas, calçadas e terra (D-057); na praia, calçadão e areia.
 	var material := ShaderMaterial.new()
 	material.shader = load("res://game/world/shaders/chao.gdshader")
@@ -165,6 +168,8 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	chao.name = "Chao"
 	chao.mesh = malha
 	chao.material_override = material
+	if mapa == "morro":
+		chao.position = Vector3(-118.0 + 120.5, 0.0, -78.0 + 79.0)
 	pai.add_child(chao)
 	if mapa == "praia":
 		# o mar, do fim da areia até o horizonte
