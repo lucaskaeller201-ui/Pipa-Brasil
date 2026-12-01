@@ -324,6 +324,47 @@ func _montar_cenario() -> void:
 		Bairro.luzes_da_noite(_cenario, Vector3.ZERO, 0 if _celular else 10)
 
 
+## D-150: pedaços soltos caindo (linha cortada, rabiola fatiada) e as
+## rabiolas aparadas de enfeite na sua linha.
+func _desenhar_soltos() -> void:
+	var tempo := Time.get_ticks_msec() / 1000.0
+	var cam := _camera.global_position
+	var rabs: Dictionary = modo.get("rabiolas_soltas") if modo.get("rabiolas_soltas") != null else {}
+	for ch in modo.world.loose_chains:
+		var c: ParticleChain = ch
+		if c.size() < 2 or c.pos[c.size() / 2].distance_squared_to(cam) > 22500.0:
+			continue
+		if rabs.has(c):
+			var est: Dictionary = Estilos.ESTILOS[clampi(int(rabs[c]), 0, Estilos.ESTILOS.size() - 1)]
+			_linhas.call("desenhar_cadeia", c.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 3)
+			_linhas.call("desenhar_fitinhas", c.pos, est["fitas"], tempo)
+		else:
+			_linhas.call("desenhar_cadeia", _linha_visual(c.pos), Color(0.92, 0.92, 0.9), 0.0012, 1.0, 3)
+	var eu := modo.you()
+	var enf: Array = modo.get("enfeites") if modo.get("enfeites") != null else []
+	if eu == null or eu.cut or eu.line == null or enf.is_empty():
+		return
+	var vento: Vector3 = modo.world.wind.sample(eu.kite.position, modo.world.time)
+	var leva := Vector3(vento.x, 0.0, vento.z) * 0.04
+	for e in enf:
+		var d: Dictionary = e
+		var loc: Vector2 = eu.line.locate_material(float(d["m"]))
+		var k := int(loc.x)
+		if k < 0 or k >= eu.line.size() - 1:
+			continue
+		var p0 := eu.line.pos[k].lerp(eu.line.pos[k + 1], loc.y)
+		# o pedaço enroscado: umas voltas na linha e o resto pendurado, balançando
+		var pts := PackedVector3Array()
+		var n := clampi(int(d.get("pedacos", 8)), 4, 12)
+		for j in n:
+			var s := float(j) / float(n - 1)
+			var balanco := Vector3(sin(tempo * 3.0 + j * 0.7), 0.0, cos(tempo * 2.3 + j * 0.5)) * 0.04 * s
+			pts.append(p0 + Vector3(0.0, -0.75 * s, 0.0) + leva * s * 2.0 + balanco)
+		var est2: Dictionary = Estilos.ESTILOS[clampi(int(d["estilo"]), 0, Estilos.ESTILOS.size() - 1)]
+		_linhas.call("desenhar_cadeia", pts, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2)
+		_linhas.call("desenhar_fitinhas", pts, est2["fitas"], tempo)
+
+
 var _cor_de := {}   ## D-139: Flyer -> cor da linha do dono (a avoada mantém a cor)
 var _no_bolinha: MeshInstance3D
 
@@ -1047,6 +1088,7 @@ func _process(delta: float) -> void:
 			if fl.tag == 0 or fl.kite.position.distance_squared_to(_camera.global_position) < 4900.0:
 				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else 2)   # D-150: barbante da rabiola mais liso
 				_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
+	_desenhar_soltos()
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform

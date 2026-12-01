@@ -206,6 +206,7 @@ func update(dt: float) -> void:
 				f.input.haul_speed = -2.0
 	_mao_na_linha()   # D-133: a ponta da linha da avoada que você segura
 	world.step(dt)
+	_aparar_rabiolas()
 	_ver_largada()
 	for e in world.combat.take_events():
 		_evento(e)
@@ -294,6 +295,56 @@ func _desenroscar(p: Dictionary, f: Flyer, dt: float) -> void:
 	f.input.reel_in = false
 	f.input.pull = 0.0
 	f.input.haul_speed = -2.5 if fase < 0.8 else 4.0
+
+
+## D-150: pedaços de rabiola fatiada caindo (chain -> desenho do dono) e os
+## que você aparou na linha, que ficam de enfeite ({"m": metros da pipa, "estilo"}).
+var rabiolas_soltas := {}
+var enfeites: Array = []
+var _apara_quadro := 0
+const APARA_RABIOLA := 0.3   ## m: a rabiola caindo encosta na sua linha e fica
+
+
+## D-150: a rabiola fatiada que vem caindo encosta na sua linha (no ar) e fica
+## enroscada, de enfeite: não vale ponto. Some quando a sua pipa sai do alto.
+func _aparar_rabiolas() -> void:
+	for ch in rabiolas_soltas.keys():
+		if not world.loose_chains.has(ch):
+			rabiolas_soltas.erase(ch)
+	var eu := you()
+	if eu == null or eu.cut or eu.line == null:
+		enfeites.clear()
+		return
+	_apara_quadro += 1
+	if _apara_quadro % 3 != 0 or rabiolas_soltas.is_empty():
+		return
+	var ln := eu.line
+	for ch in rabiolas_soltas.keys():
+		var c: ParticleChain = ch
+		var meio := c.pos[c.size() / 2]
+		if meio.y < 0.5:
+			continue   # já no chão
+		var achou := -1
+		var s_achou := 0.0
+		for i in range(0, c.size(), 2):
+			var q := c.pos[i]
+			for k in ln.size() - 1:
+				var a := ln.pos[k]
+				var b := ln.pos[k + 1]
+				var ab := b - a
+				var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
+				if q.distance_to(a + ab * t) < APARA_RABIOLA:
+					achou = k
+					s_achou = t
+					break
+			if achou >= 0:
+				break
+		if achou < 0:
+			continue
+		enfeites.append({"m": ln.material_coordinate(achou, s_achou), "estilo": int(rabiolas_soltas[ch]), "pedacos": c.size()})
+		rabiolas_soltas.erase(ch)
+		world.loose_chains.erase(ch)
+		_messages.append("Aparou a rabiola! Ficou de enfeite na sua linha.")
 
 
 func _agendada(f: Flyer) -> bool:
@@ -776,6 +827,12 @@ func _evento(e: Dictionary) -> void:
 				else:
 					_messages.append("FATIOU a %s da avoada!" % parte)
 		"fatiou":
+			# D-150: o pedaço de rabiola que caiu (o último solto) é lembrado
+			# para ser desenhado com os laços e poder ser aparado no ar
+			if bool(e.get("tail", false)) and not world.loose_chains.is_empty():
+				var fid := int(e["flyer"])
+				var dono_t := (world.flyers[fid] as Flyer).tag if fid >= 0 and fid < world.flyers.size() else -1
+				rabiolas_soltas[world.loose_chains.back()] = int(players[dono_t]["style"]) if dono_t >= 0 and dono_t < players.size() else 0
 			if bool(e.get("voando", false)):
 				var quem3 := _dono(int(e["catcher"]))
 				var vitima := _dono(int(e["flyer"]))
