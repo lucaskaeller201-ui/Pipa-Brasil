@@ -89,3 +89,41 @@ func test_rabiolao_gira_mandando_linha() -> void:
 			print("      [rabiola] %s a %.1f m/s: %.0f° em 3 s" % [Estilos.ESTILOS[i]["nome"], vel, g])
 			assert_true(g > pedido, "%s gira mandando linha a %.1f m/s" % [Estilos.ESTILOS[i]["nome"], vel])
 			assert_true(g < 100.0 * vel * 3.0 * 1.6, "%s sem virar furacão" % Estilos.ESTILOS[i]["nome"])
+
+
+## D-154: o rabiolão gira para os DOIS lados, como a pipa comum: tenteando
+## para um lado e mandando linha ele descarrega para o lado em que o bico está
+## (antes, com o giro firme, ia sempre para o mesmo lado).
+func test_rabiolao_gira_para_os_dois_lados() -> void:
+	for i in [0] + range(Estilos.ESTILOS.size()).filter(func(k): return bool(Estilos.ESTILOS[k].get("gigante", false))):
+		var modo := FreeMode.new(1, 3, false)
+		modo.put_you_on_hand()
+		modo.launch_you(i, 2)
+		var eu := modo.you()
+		for k in 12 * 60:
+			modo.update(DT)
+		var sinais: Array = []
+		for lado: float in [1.0, -1.0, 1.0, -1.0]:
+			for t in 2:
+				eu.input.kick_side = lado
+				eu.input.kick_spin = 0.0
+				eu.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, modo.world.time)
+				for k in 18:
+					modo.update(DT)
+			var bico := float(eu.kite.call("_nose_ang", eu.kite.rotation * Vector3(0.0, 0.0, 1.0)))
+			var giro := 0.0
+			var ant := eu.kite.rotation * Vector3.UP
+			for k in roundi(1.2 / DT):
+				eu.input.haul_speed = -2.0
+				modo.update(DT)
+				var b := eu.kite.rotation * Vector3.UP
+				giro += rad_to_deg(ant.signed_angle_to(b, eu.kite.rotation * Vector3(0.0, 0.0, 1.0)))
+				ant = b
+			eu.input.haul_speed = 0.0
+			for k in 60:
+				modo.update(DT)
+			if absf(bico) > deg_to_rad(10.0):
+				assert_true(signf(giro) == -signf(bico), "%s: descarrega para o lado do bico" % Estilos.ESTILOS[i]["nome"])
+			sinais.append(signf(giro))
+		print("      [rabiola] %s: lados do giro %s" % [Estilos.ESTILOS[i]["nome"], sinais])
+		assert_true(sinais.has(1.0) and sinais.has(-1.0), "%s gira para os dois lados" % Estilos.ESTILOS[i]["nome"])

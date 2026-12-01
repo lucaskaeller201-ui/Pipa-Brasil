@@ -94,6 +94,17 @@ static func icone(c: CanvasItem, nome: String, p: Vector2, r: float, cor := BRAN
 			c.draw_rect(Rect2(p + Vector2(-r * 0.35, -r * 0.72), Vector2(r * 0.7, r * 0.3)), cor)
 			c.draw_circle(p + Vector2(0, r * 0.1), r * 0.42, AZUL)
 			c.draw_circle(p + Vector2(0, r * 0.1), r * 0.27, cor)
+		"olhos":
+			# D-154: zoom — dois olhos
+			for lado in [-1.0, 1.0]:
+				var o := p + Vector2(lado * r * 0.48, 0.0)
+				var contorno := PackedVector2Array()
+				for k in 24:
+					var a := k * TAU / 24.0
+					contorno.append(o + Vector2(cos(a) * r * 0.42, sin(a) * r * 0.3))
+				c.draw_colored_polygon(contorno, cor)
+				c.draw_circle(o + Vector2(lado * -r * 0.06, 0.0), r * 0.16, AZUL)
+				c.draw_circle(o + Vector2(lado * -r * 0.06, 0.0), r * 0.07, Color(0.05, 0.05, 0.08))
 		"engrenagem":
 			for k in 8:
 				var a := k * TAU / 8.0

@@ -131,6 +131,19 @@ func realinhar_lajes() -> void:
 		_lancar(i)
 
 
+## Pipa caída (sem cortar): mais baixa que a laje do pipeiro − 2 m, medido
+## do CHÃO EMBAIXO DELA. D-154: no morro, mandando linha para o lado do mar,
+## a pipa fica bem abaixo da laje e continua lá no alto da encosta; medindo
+## pela altura da laje ela "caía" no ar e sumia.
+func _caida(fl: Flyer, base: Vector3) -> bool:
+	var k := fl.kite.position
+	if world.terreno == null:
+		return k.y < base.y - 2.0
+	var chao_pipa := world.terreno.altura(k.x, k.z)
+	var chao_base := world.terreno.altura(base.x, base.z)
+	return k.y - chao_pipa < (base.y - chao_base) - 2.0
+
+
 ## D-124: quantos bots estão na partida.
 func bot_count() -> int:
 	return players.size() - 1
@@ -249,7 +262,7 @@ func update(dt: float) -> void:
 		var p: Dictionary = players[i]
 		# Pipa caída no chão (sem cortar) por muito tempo: o pipeiro sobe outra.
 		var fl: Flyer = p["flyer"]
-		if fl != null and not fl.cut and fl.kite.position.y < (p["base"] as Vector3).y - 2.0:
+		if fl != null and not fl.cut and _caida(fl, p["base"]):
 			p["chao"] = float(p.get("chao", 0.0)) + dt
 			if float(p["chao"]) > CAIDA_RELANCA:
 				p["chao"] = 0.0

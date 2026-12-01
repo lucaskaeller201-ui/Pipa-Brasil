@@ -165,3 +165,32 @@ func test_partida_no_morro() -> void:
 	assert_true(pior > -0.05, "nada atravessa a encosta")
 	raiz.free()
 	Bairro.criar(Node3D.new(), 2, 7, "bairro")
+
+
+## D-154: no morro, mandando linha para o lado do mar, a pipa desce a
+## encosta junto e fica bem abaixo da sua laje, ainda no alto. Antes o jogo
+## achava que ela tinha caído (mais baixa que a laje) e tirava do céu.
+func test_mandando_linha_para_o_mar_a_pipa_nao_some() -> void:
+	var raiz := Node3D.new()
+	tree.root.add_child(raiz)
+	Bairro.criar(raiz, Bairro.LAJES_PLANO.size(), 7, "morro")
+	var modo := FreeMode.new(1, 3, false)
+	modo.world.obstacles = Bairro.obstaculos
+	modo.world.terreno = Bairro.terreno
+	var eu := modo.you()
+	var base: Vector3 = modo.players[0]["base"]
+	var menor := INF
+	var dt := 1.0 / 60.0
+	for k in roundi(75.0 / dt):
+		eu.input.haul_speed = -3.0
+		modo.update(dt)
+		if modo.you() != eu:
+			break
+		menor = minf(menor, eu.kite.position.y)
+	print("      [morro] linha %.0f m; a pipa chegou a %.0f m abaixo da laje" % [eu.line_length(), base.y - menor])
+	assert_true(modo.you() == eu, "a pipa continua no céu (não 'caiu')")
+	assert_false(eu.cut, "e a linha inteira")
+	assert_true(base.y - menor > 20.0, "bem abaixo da laje, lá para o lado do mar")
+	assert_true(eu.kite.position.y - Bairro.terreno.altura(eu.kite.position.x, eu.kite.position.z) > 5.0, "no alto da encosta")
+	raiz.free()
+	Bairro.criar(Node3D.new(), 2, 7, "bairro")

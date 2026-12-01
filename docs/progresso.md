@@ -1,6 +1,15 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.48.0: pipa no aparo briga como no alto; rabiolão gira firme — D-153).
+Atualizado em 2026-12-01 (versão 0.49.0: giro dos dois lados, boneco sem tremer, pipa não some no morro, zoom — D-154).
+
+## Quarto pedido do Lucas de 01/12 (0.49.0, D-154)
+
+| Item | Situação |
+| --- | --- |
+| Rabiolão só girava para a esquerda | Corrigido (D-154), com teste |
+| Boneco tremendo (peito, braços, mãos, mapa) | Corrigido (D-154), com teste; aguardando teste do Lucas |
+| Pipa sumiu no morro mandando linha para o mar | Corrigido (D-154), com teste |
+| Botão de zoom (olhos) 2x / 4x | Feito (D-154), com teste |
 
 ## Terceiro pedido do Lucas de 01/12 (0.48.0, D-153)
 

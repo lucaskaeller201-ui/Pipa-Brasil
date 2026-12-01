@@ -33,6 +33,33 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-154 — Rabiolão gira para os dois lados, boneco sem tremer, pipa não some no morro, zoom (2026-12-01)
+
+- Rabiolão girava sempre para o mesmo lado: na pipa comum quem escolhe o
+  lado do giro mandando linha é o vento (ela descarrega para o lado em que o
+  bico está; o comando só limita a velocidade). O giro firme (D-153) seguia o
+  sinal do comando, que é o contrário. Agora segue o lado da pipa comum.
+  Teste: `test_rabiolao_gira_para_os_dois_lados`.
+- Boneco tremendo ("Parkinson"): (1) o tronco debruçava por liga-desliga a
+  cada quadro pelo que o IK dizia faltar, e a pose medida alterna de um
+  quadro para o outro (±0,33 m): o peito ia e voltava a cada quadro. Agora a
+  conta é direta (do ombro em pé até a mão, menos o braço) e o corpo vai até
+  lá alisado (Pessoa; no Boneco antigo, proporcional). (2) O braço seguia a
+  mão da física, que anda aos passos da física (1 ou 2 por quadro no
+  celular): alisada (~50 ms). (3) A câmera seguia a pipa 30% POR QUADRO (com o
+  FPS mudando, aos trancos; com zoom na pipa, o mapa "tremia"): agora no
+  tempo de verdade e seguindo a pipa alisada. Teste: `test_parado_nao_treme`.
+- Pipa sumindo no morro ("arrebentou" sem nada): não era a linha. A regra de
+  pipa caída (mais baixa que a laje − 2 m por um tempo) tirava do céu a pipa
+  que, mandando linha para o lado do mar, desce a encosta e fica abaixo da
+  laje ainda bem alta. Agora a altura é medida do chão embaixo da pipa
+  (`FreeMode._caida`; nos mapas retos igual a antes). A linha vai até 300 m
+  (o limite da carretilha, sem romper). Teste:
+  `test_mandando_linha_para_o_mar_a_pipa_nao_some`.
+- Zoom: botão dos olhos no canto de cima, ao lado da câmera: 2x, 4x e volta
+  ao normal (a abertura da câmera dividida pela tangente, por cima da câmera
+  de cada modo; selo amarelo com o zoom). Teste: `test_zoom_dos_olhos`.
+
 ### D-153 — Pipa no aparo briga como pipa no alto; rabiolão gira firme (2026-12-01)
 
 - Pedido do Lucas: a pipa no aparo continua no alto, então tem que dar para

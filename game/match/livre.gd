@@ -2160,7 +2160,38 @@ func _corpo_jogador(como: int) -> void:
 		c.visible = como == 1
 
 
+var _mira_suave := Vector3.INF   ## D-154: a pipa seguida pela câmera, alisada
+
+
+## D-154: zoom (o botão dos olhos): 1x, 2x, 4x e volta. Aplicado em cima da
+## câmera de cada modo (a abertura sem zoom fica guardada).
+const ZOOMS := [1.0, 2.0, 4.0]
+var zoom_nivel := 0
+var _zoom_atual := 1.0
+var _fov_sem_zoom := -1.0
+var _botao_zoom: Button
+
+
+func trocar_zoom() -> void:
+	zoom_nivel = (zoom_nivel + 1) % ZOOMS.size()
+	if _botao_zoom != null:
+		_botao_zoom.set("legenda", "" if zoom_nivel == 0 else "%dx" % int(ZOOMS[zoom_nivel]))
+	_avisar("Zoom %dx" % int(ZOOMS[zoom_nivel]) if zoom_nivel > 0 else "Zoom normal")
+
+
 func _posicionar_camera(imediato: bool) -> void:
+	if _fov_sem_zoom > 0.0:
+		_camera.fov = _fov_sem_zoom
+	_posicionar_camera_sem_zoom(imediato)
+	_fov_sem_zoom = _camera.fov
+	var quer: float = ZOOMS[zoom_nivel]
+	_zoom_atual = quer if imediato else lerpf(_zoom_atual, quer, 1.0 - exp(-10.0 * clampf(get_process_delta_time(), 0.001, 0.1)))
+	# abrir o ângulo dividido pelo zoom (pela tangente: 2x mostra metade da altura)
+	var meia := deg_to_rad(_fov_sem_zoom * 0.5)
+	_camera.fov = clampf(rad_to_deg(2.0 * atan(tan(meia) / _zoom_atual)), 2.0, 120.0)
+
+
+func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 	if not _corpos.is_empty() and _corpos[0].has_method("esconder_cabeca"):
 		_corpos[0].call("esconder_cabeca", false)   # só a primeira pessoa esconde (abaixo)
 	if _no_veiculo != null and not _no_lobby:
@@ -2228,6 +2259,15 @@ func _posicionar_camera(imediato: bool) -> void:
 		olho = base + Pilot.SHOULDER + Vector3(1.5, 1.5, 6.5)
 	_corpo_jogador(2 if _primeira_pessoa else 1)   # D-122: voando em 1ª pessoa, a sombra continua
 	var mira := eu.kite.position if eu != null else olho + Vector3(0.0, 14.0, -22.0)
+	# D-154: a pipa anda aos passos da física (no celular, 1 ou 2 por quadro):
+	# seguida direto, a câmera (com zoom nela) andava aos trancos e o mapa
+	# "tremia". Segue a pipa alisada, no tempo de verdade (não por quadro).
+	var dt_cam := clampf(get_process_delta_time(), 0.001, 0.1)
+	if imediato or _mira_suave == Vector3.INF or _mira_suave.distance_to(mira) > 25.0:
+		_mira_suave = mira
+	else:
+		_mira_suave = _mira_suave.lerp(mira, 1.0 - exp(-14.0 * dt_cam))
+	mira = _mira_suave
 	var alvo := mira - olho
 	var dist := alvo.length()
 	# Zoom (1ª pessoa): a pipa ocupa uns 10% da altura da tela (dá para ver o modelo). Na 3ª pessoa,
@@ -2267,9 +2307,11 @@ func _posicionar_camera(imediato: bool) -> void:
 		_camera.global_transform = desejada
 		_camera.fov = fov
 	else:
-		# segue a pipa o tempo todo, com um atraso pequeno e suave (D-074)
-		_camera.global_transform = _camera.global_transform.interpolate_with(desejada, 0.3)
-		_camera.fov = lerpf(_camera.fov, fov, 0.08)
+		# segue a pipa o tempo todo, com um atraso pequeno e suave (D-074);
+		# D-154: no tempo de verdade (antes 30% por quadro: com o FPS mudando,
+		# a câmera andava aos trancos)
+		_camera.global_transform = _camera.global_transform.interpolate_with(desejada, 1.0 - exp(-21.0 * dt_cam))
+		_camera.fov = lerpf(_camera.fov, fov, 1.0 - exp(-5.0 * dt_cam))
 	# Tremor (corte): deslocamento pequeno da imagem, que some rápido.
 	_camera.h_offset = randf_range(-1.0, 1.0) * _tremor * 0.02
 	_camera.v_offset = randf_range(-1.0, 1.0) * _tremor * 0.02
@@ -3088,7 +3130,7 @@ func _criar_interface() -> void:
 	# D-094: botões redondos com ícone — câmera, ajustes, pausa (o Lab fica na pausa)
 	var cantos := HBoxContainer.new()
 	cantos.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	cantos.offset_left = -470.0
+	cantos.offset_left = -560.0   # D-154: + o botão do zoom
 	cantos.offset_right = -20.0
 	cantos.offset_top = 14.0
 	cantos.alignment = BoxContainer.ALIGNMENT_END
@@ -3096,6 +3138,15 @@ func _criar_interface() -> void:
 	raiz.add_child(cantos)
 	_cantos = cantos
 	_criar_controle_bots(cantos)
+	# D-154: zoom (olhos): 2x, 4x e volta ao normal
+	var vao := Control.new()
+	vao.custom_minimum_size = Vector2(10.0, 1.0)
+	vao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cantos.add_child(vao)
+	_botao_zoom = BotaoRedondo.new("olhos")
+	_botao_zoom.name = "Zoom"
+	cantos.add_child(_botao_zoom)
+	_botao_zoom.pressed.connect(trocar_zoom)
 	var cam: Button = BotaoRedondo.new("camera")
 	cam.name = "Camera"
 	cantos.add_child(cam)

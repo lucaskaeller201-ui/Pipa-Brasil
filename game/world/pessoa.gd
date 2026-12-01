@@ -17,6 +17,8 @@ var _ossos := {}          # nome curto -> índice do osso
 var _repouso := {}        # índice -> Quaternion de repouso (local)
 var _t := 0.0
 var _inclinar := 0.0
+var _braco_len := -1.0   ## D-154: comprimento do braço da linha (do ombro à mão)
+var _mao_s := Vector3.INF   ## D-154: a mão da física alisada (ela anda aos passos da física)
 var _abraco := 0.0
 var _olhar := Vector3.ZERO
 var _bone_no: Node3D
@@ -365,6 +367,14 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	if _esq == null or not is_inside_tree():
 		return
 	_t += delta
+	# D-154: a mão da física muda só nos passos da física (no celular, 1 ou 2
+	# por quadro): o braço seguia aos trancos e tremia. Alisada (sem atraso
+	# perceptível: ~50 ms).
+	if _mao_s == Vector3.INF or _mao_s.distance_to(mao) > 1.5:
+		_mao_s = mao
+	else:
+		_mao_s = _mao_s.lerp(mao, 1.0 - exp(-20.0 * delta))
+	mao = _mao_s
 	var para := alvo - global_position
 	para.y = 0.0
 	if para.length_squared() > 0.01:
@@ -403,7 +413,19 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		mao = ouvindo_d.lerp(falando_d, _fala_s)
 	if _ossos["ombro_d"] >= 0:
 		falta = _ik(_ossos["ombro_d"], _ossos["cot_d"], _ossos["mao_d"], inv * mao, inv * polo_d)
-	_inclinar = clampf(_inclinar + (0.06 if falta > 0.0 else -0.03) * clampf(absf(falta) * 40.0, 0.05, 1.0), 0.0, 0.5)
+	# D-154: debruçar suave. Antes, liga-desliga a cada quadro pelo que o IK
+	# dizia faltar (+0,06 / −0,03): a pose medida alterna de um quadro para o
+	# outro e o peito ia e voltava a cada quadro (o boneco "tremia"). Agora
+	# a conta é direta (do ombro em pé até a mão, menos o braço) e o corpo vai
+	# até lá alisado.
+	if _ossos["ombro_d"] >= 0 and _braco_len < 0.0:
+		var a0 := _global(_ossos["ombro_d"]).origin
+		var b0 := _global(_ossos["cot_d"]).origin
+		var c0 := _global(_ossos["mao_d"]).origin
+		_braco_len = a0.distance_to(b0) + b0.distance_to(c0)
+	var alcance := maxf(_braco_len, 0.4)
+	var quer_inc := clampf((ombro_d.distance_to(mao) - alcance) / 0.9, 0.0, 0.5)
+	_inclinar = lerpf(_inclinar, quer_inc, 1.0 - exp(-5.0 * delta))
 	# outra mão na barriga; puxando, abraça (vai e volta rápido)
 	_abraco = lerpf(_abraco, p, 1.0 - exp(-8.0 * delta))
 	var vai := sin(_t * 9.0) * 0.16 * _abraco

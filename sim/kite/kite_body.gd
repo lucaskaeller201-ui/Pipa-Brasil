@@ -309,11 +309,14 @@ func integrate(h: float) -> void:
 				var teto := absf(alvo)
 				novo = clampf(move_toward(clampf(wnn, -teto, teto), alvo, deg_to_rad(d.spin_give_accel_deg) * h), -teto, teto)
 				if d.spin_give_firme:
-					# D-152: o comando acelera a partir dele mesmo (a rabiola freia
-					# um pouco a cada passo, mas não acumula)
+					# D-153: o comando acelera a partir dele mesmo (a rabiola freia
+					# um pouco a cada passo, mas não acumula). D-154: para o MESMO
+					# lado da pipa comum: nela, quem escolhe o lado é o vento (ela
+					# descarrega para o lado em que o bico está, o contrário de
+					# `alvo`); o comando só limita a velocidade.
 					if not _giving_prev:
 						_giro_cmd = clampf(wnn, -teto, teto)
-					_giro_cmd = clampf(move_toward(_giro_cmd, alvo, deg_to_rad(d.spin_give_accel_deg) * h), -teto, teto)
+					_giro_cmd = clampf(move_toward(_giro_cmd, -alvo, deg_to_rad(d.spin_give_accel_deg) * h), -teto, teto)
 					novo = _giro_cmd
 				if lunge > LUNGE_TIME - 0.25:
 					novo = 0.0   # no coice da largada ela vai reta antes de girar

@@ -58,6 +58,13 @@ func _draw() -> void:
 	draw_circle(c, r, Visual.AZUL)
 	draw_arc(c, r - 1.0, 0.0, TAU, 48, Visual.AZUL_CLARO, 2.0, true)
 	Visual.icone(self, icone_nome, c, r * 0.5, Visual.BRANCO)
+	if legenda != "":
+		# D-154: selo pequeno (o zoom escolhido: 2x, 4x)
+		var tam_s := int(r * 0.42)
+		var w_s := Visual.largura(legenda, tam_s, 780)
+		var centro_s := c + Vector2(r * 0.62, r * 0.62)
+		draw_circle(centro_s, maxf(w_s * 0.6, tam_s * 0.75), Visual.AMARELO)
+		Visual.texto(self, centro_s + Vector2(-w_s * 0.5, tam_s * 0.36), legenda, tam_s, Color(0.08, 0.08, 0.12), 780)
 
 
 func c_draw_circle(c: Vector2, r: float, cor: Color) -> void:

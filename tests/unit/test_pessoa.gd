@@ -79,3 +79,35 @@ func test_dedos_fecham_e_bone_aparece_quando_pedido() -> void:
 	for b in q.find_children("bone_cap*", "MeshInstance3D", true, false):
 		assert_false((b as MeshInstance3D).visible, "sem boné: escondido")
 	q.free()
+
+
+## D-154: parado segurando a linha o boneco fica parado. Antes o tronco
+## debruçava e voltava a cada quadro (liga-desliga) quando a mão ficava perto
+## do limite do braço, e o braço seguia a mão da física aos trancos (ela anda
+## aos passos da física): o boneco "tremia".
+func test_parado_nao_treme() -> void:
+	var p := _pessoa(0)
+	var dt := 1.0 / 30.0
+	for alvo: Vector3 in [Vector3(0.3, 1.3, -0.62), Vector3(0.25, 1.4, -0.75), Vector3(0.2, 1.3, -0.4)]:
+		var mao := p.global_transform * alvo
+		var pipa := p.global_position + Vector3(0.0, 20.0, -30.0)
+		var trocas := 0
+		var maior := 0.0
+		var ant := 0.0
+		var d_ant := 0.0
+		for k in 150:
+			# a mão da física em degraus (1 ou 2 passos de física por quadro)
+			var m := mao + Vector3(0.0, 0.0, 0.004 * float(k % 2))
+			p.call("atualizar", m, pipa, 0.0, dt)
+			var inc: float = p.get("_inclinar")
+			if k > 60:
+				var d := inc - ant
+				maior = maxf(maior, absf(d))
+				if absf(d) > 1e-4 and absf(d_ant) > 1e-4 and signf(d) != signf(d_ant):
+					trocas += 1
+				d_ant = d
+			ant = inc
+		print("      [parado] alvo %s: tronco %.2f rad, maior mudança %.4f/quadro, %d idas e voltas" % [alvo, ant, maior, trocas])
+		assert_true(trocas <= 2, "o tronco não vai e volta")
+		assert_true(maior < 0.01, "e não dá trancos")
+	p.free()

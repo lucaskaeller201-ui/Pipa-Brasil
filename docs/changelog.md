@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.49.0 — 2026-12-01
+
+- Rabiolão gira para os dois lados mandando linha, como as outras pipas.
+- Boneco parado de verdade: sem tremer o peito, os braços, as mãos e a câmera.
+- No morro, mandando linha para o lado do mar, a pipa não some mais.
+- Botão de zoom (olhos) no canto: 2x, 4x e volta ao normal.
+
 ## 0.48.0 — 2026-12-01
 
 - Pipa no aparo briga como pipa no alto: dá para tirar do aparo dos outros cortando a linha dela, e quem aparou corta os outros com ela.

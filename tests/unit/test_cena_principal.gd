@@ -478,6 +478,32 @@ func test_gira_a_tela_enrolando_a_rabiola() -> void:
 	raiz.queue_free()
 
 
+## D-154: o botão dos olhos dá zoom 2x, 4x e volta ao normal (a abertura da
+## câmera diminui pela tangente: 2x mostra metade da altura da imagem).
+func test_zoom_dos_olhos() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	assert_not_null(raiz.find_child("Zoom", true, false), "tem o botão do zoom")
+	var cam: Camera3D = raiz.get("_camera")
+	raiz.call("_posicionar_camera", true)
+	var normal := cam.fov
+	var esperado := {}
+	for z in [2.0, 4.0]:
+		raiz.call("trocar_zoom")
+		raiz.call("_posicionar_camera", true)
+		normal = raiz.get("_fov_sem_zoom")   # a abertura do modo (ela também se ajeita sozinha)
+		var tan_z := tan(deg_to_rad(cam.fov * 0.5))
+		var tan_n := tan(deg_to_rad(normal * 0.5))
+		print("      [zoom] %dx: %.1f° (normal %.1f°)" % [int(z), cam.fov, normal])
+		assert_near(tan_n / tan_z, z, 0.15, "zoom %dx" % int(z))
+	raiz.call("trocar_zoom")
+	raiz.call("_posicionar_camera", true)
+	assert_near(cam.fov, float(raiz.get("_fov_sem_zoom")), 0.01, "volta ao normal")
+	raiz.queue_free()
+
+
 ## D-130: equipamento guardado: arquivo antigo (sem pipa/linha) não quebra;
 ## o novo guarda a pipa e a linha; índice inválido é ignorado.
 func test_equipamento_salvo_e_migracao() -> void:
