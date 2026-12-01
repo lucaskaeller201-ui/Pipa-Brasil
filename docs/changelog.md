@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.43.3 — 2026-11-30
+
+- Sons da pipa e da linha refeitos sutis (seda na brisa, ar passando, linha fininha): sem nada que pareça tiro, batida, metal ou plástico. Saiu o estalo da linha.
+
 ## 0.43.2 — 2026-11-30
 
 - Som da pipa refeito de novo, medido num vídeo de pipa de verdade: a seda batendo no vento ("fwap, fwap"), com ronco de ar, e na rajada a seda acelerando.

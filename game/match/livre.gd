@@ -447,7 +447,6 @@ var _som_vel_y := 0.0
 var _som_vento_liso := -1.0
 var _som_rajada_espera := 0.0
 var _som_desbica_espera := 0.0
-var _som_estalo_espera := 0.0
 var _som_tensao_antes := 0.0
 var _som_passaro_t := 3.0
 var _som_cortadas := {}
@@ -474,7 +473,7 @@ func _audio(delta: float) -> void:
 			perto_arvore = d
 	_sons.call("laco", "folhas", "folhas_loop", clampf(1.0 - perto_arvore / 14.0, 0.0, 1.0) * (0.6 + 0.12 * vento_aqui) * (1.0 if ativo else 0.0), 1.0, 2.0, delta)
 	if not ativo:
-		for k in ["ronco", "zunido", "puxando", "lata"]:
+		for k in ["ronco", "ar", "zunido", "puxando", "lata"]:
 			_sons.call("laco", k, "pipa_ronco_loop", 0.0, 1.0, 8.0, delta)
 		return
 	# pássaros cantando de vez em quando, num poleiro ou árvore por perto
@@ -539,7 +538,6 @@ func _audio(delta: float) -> void:
 	var eu: Flyer = modo.you()
 	_som_rajada_espera -= delta
 	_som_desbica_espera -= delta
-	_som_estalo_espera -= delta
 	if eu != null and not eu.cut:
 		var kp := eu.kite.position
 		var vento_pipa: Vector3 = modo.world.wind.sample(kp, agora)
@@ -549,10 +547,19 @@ func _audio(delta: float) -> void:
 		var puxa := maxf(eu.input.haul_speed, 0.0)
 		var manda := maxf(-eu.input.haul_speed, 0.0)
 		var tensao := clampf(eu.tension / 45.0, 0.0, 1.5)
-		_sons.call("laco", "ronco", "pipa_ronco_loop", clampf((ar - 2.0) / 9.0, 0.0, 1.0) * 0.95 * maxf(perto, 0.35), 0.85 + ar * 0.02, 6.0, delta)   # D-147: a seda no vento
-		_sons.call("laco", "zunido", "linha_zunido_loop", clampf(tensao, 0.0, 1.0) * clampf(vento_pipa.length() / 9.0, 0.2, 1.0) * 0.22, 0.7 + 0.45 * sqrt(tensao), 4.0, delta)
-		_sons.call("laco", "puxando", "linha_puxando_loop", clampf(puxa / 5.0, 0.0, 1.0) * (0.35 + 0.4 * clampf(tensao, 0.0, 1.0)), 0.85 + puxa * 0.06, 12.0, delta)
-		_sons.call("laco", "lata", "lata_girando_loop", clampf(manda / 3.0, 0.0, 1.0) * 0.5, 0.8 + manda * 0.12, 12.0, delta)
+		# D-148: tudo sutil e sem batida. Só lê a física (vento relativo,
+		# giro, tensão, velocidade de puxar e de mandar); não mexe em nada.
+		var giro := eu.kite.angular_velocity.length()
+		var anda := eu.kite.velocity.length()
+		# A. a seda na brisa: some com pouco vento, cresce devagar com o vento
+		_sons.call("laco", "ronco", "pipa_ronco_loop", clampf((ar - 2.5) / 10.0, 0.0, 1.0) * 0.42 * maxf(perto, 0.35), 0.92 + ar * 0.012, 2.5, delta)
+		# B. ar passando: só quando a pipa gira ou anda rápido (giro lento: nada)
+		_sons.call("laco", "ar", "pipa_ar_loop", clampf((giro - 1.5) / 6.0, 0.0, 1.0) * 0.3 + clampf((anda - 6.0) / 14.0, 0.0, 1.0) * 0.2, 0.9 + 0.03 * minf(giro, 8.0), 3.0, delta)
+		# C. linha esticada: só com tensão de verdade e vento, quase imperceptível
+		_sons.call("laco", "zunido", "linha_zunido_loop", clampf((tensao - 0.3) / 0.7, 0.0, 1.0) * clampf((vento_pipa.length() - 4.0) / 6.0, 0.0, 1.0) * 0.09, 0.95 + 0.1 * clampf(tensao, 0.0, 1.0), 2.0, delta)
+		# D. linha correndo nos dedos ao puxar e saindo da lata ao mandar
+		_sons.call("laco", "puxando", "linha_puxando_loop", clampf(puxa / 5.0, 0.0, 1.0) * (0.14 + 0.12 * clampf(tensao, 0.0, 1.0)), 0.9 + puxa * 0.03, 6.0, delta)
+		_sons.call("laco", "lata", "lata_girando_loop", clampf(manda / 3.0, 0.0, 1.0) * 0.18, 0.9 + manda * 0.05, 6.0, delta)
 		# rajada chegando na pipa
 		var vp := vento_pipa.length()
 		if _som_vento_liso < 0.0:
@@ -560,20 +567,17 @@ func _audio(delta: float) -> void:
 		_som_vento_liso = lerpf(_som_vento_liso, vp, 1.0 - exp(-0.8 * delta))
 		if vp - _som_vento_liso > 1.6 and _som_rajada_espera <= 0.0:
 			_som_rajada_espera = 4.0
-			_sons.call("tocar", "rajada", 0.45)
-			_sons.call("tocar", "pipa_rajada", clampf(0.35 + tensao * 0.4 + puxa * 0.08, 0.3, 0.95), randf_range(0.95, 1.08))
+			_sons.call("tocar", "rajada", 0.3)
+			_sons.call("tocar", "pipa_rajada", clampf(0.2 + tensao * 0.2 + puxa * 0.04, 0.2, 0.5), randf_range(0.96, 1.04))
 		# desbicada: a pipa gira rápido (puxão)
 		if eu.kite.angular_velocity.length() > 6.5 and _som_desbica_espera <= 0.0 and puxa > 0.5:
 			_som_desbica_espera = 0.7
-			_sons.call("tocar", "desbicar", 0.35 + 0.4 * perto, randf_range(0.92, 1.1))
-		# a linha estica de repente (rajada pegando ou puxão forte)
-		var dt_tensao := (eu.tension - _som_tensao_antes) / maxf(delta, 1e-3)
-		if dt_tensao > 120.0 and _som_estalo_espera <= 0.0:
-			_som_estalo_espera = 1.5
-			_sons.call("tocar", "linha_estalo", 0.4, randf_range(0.9, 1.15))
+			_sons.call("tocar", "desbicar", 0.18 + 0.17 * perto, randf_range(0.95, 1.05))   # o ar passando, sem estalo
+		# D-148: o "estalo" da linha (tom de metal) saiu: a tensão já se ouve na
+		# ressonância da linha (C) e o puxão se vê no braço e na pipa
 		_som_tensao_antes = eu.tension
 	else:
-		for k in ["ronco", "zunido", "puxando", "lata"]:
+		for k in ["ronco", "ar", "zunido", "puxando", "lata"]:
 			_sons.call("laco", k, "pipa_ronco_loop", 0.0, 1.0, 8.0, delta)
 	# corte de linha (de qualquer pipa por perto, mais alto se for a sua)
 	for fl in modo.world.flyers:
@@ -582,7 +586,7 @@ func _audio(delta: float) -> void:
 			_som_cortadas[f] = true
 			var dc := f.kite.position.distance_to(cam)
 			if dc < 160.0:
-				_sons.call("tocar", "linha_corte", clampf(1.0 - dc / 160.0, 0.15, 0.8) * (1.4 if f.tag == 0 else 1.0))
+				_sons.call("tocar", "linha_corte", clampf(1.0 - dc / 160.0, 0.1, 0.45) * (1.3 if f.tag == 0 else 1.0))
 	if _som_cortadas.size() > 64:
 		for k in _som_cortadas.keys():
 			if not modo.world.flyers.has(k):
@@ -1513,7 +1517,7 @@ func _guardar_passo(delta: float) -> void:
 			v.global_transform = Transform3D(o.basis.orthonormalized().slerp(segura.basis, k), pos)
 			if t >= dur:
 				g["fase"] = 2
-				if _sons != null: _sons.call("tocar", "papel_pipa", 0.6)   # D-145: a pipa chega na mão
+				if _sons != null: _sons.call("tocar", "papel_pipa", 0.35)   # D-145: a pipa chega na mão
 				g["t"] = 0.0
 				if bool(g["sua"]):
 					_avisar("Desamarrando a linha do cabresto…")
@@ -1530,7 +1534,7 @@ func _guardar_passo(delta: float) -> void:
 				g["fase"] = 5
 				g["t"] = 0.0
 				if _sons != null:
-					_sons.call("tocar", "papel_pipa", 0.45, 1.15)
+					_sons.call("tocar", "papel_pipa", 0.3, 1.05)
 				_avisar("Enrolando a rabiola na pipa…")
 			elif t >= GUARDAR_TIRAR:
 				g["t"] = 0.0
@@ -1628,7 +1632,7 @@ func _atualizar_amarrar(delta: float) -> void:
 	if _no_t >= 0.0:
 		_no_t += delta
 		if _no_t >= 0.8 and _no_t - delta < 0.8 and _sons != null:
-			_sons.call("tocar_em", "lata_chao", _lata_chao(), 0.8, 1.0, 15.0)   # D-145: a lata no chão
+			_sons.call("tocar_em", "lata_chao", _lata_chao(), 0.45, 1.0, 15.0)   # D-145: a lata no chão
 		_mexer_lata()
 		if not segurando:
 			_fim_do_no()

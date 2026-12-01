@@ -5,7 +5,7 @@ extends "res://tests/test_case.gd"
 const NOMES := ["ui_toque", "ui_confirmar", "ui_voltar", "ui_jogar", "ui_abrir", "ui_alternar", "vento_loop", "rajada",
 	"folhas_loop", "passaro_1", "passaro_2", "passaro_3", "passaro_4", "passo_concreto_1", "passo_grama_1", "passo_telha_1",
 	"pulo", "aterrissar", "motor_carro_loop", "motor_moto_loop", "bicicleta_loop", "porta_carro", "pipa_ronco_loop",
-	"linha_zunido_loop", "linha_puxando_loop", "lata_girando_loop", "desbicar", "pipa_rajada", "linha_estalo", "linha_corte",
+	"linha_zunido_loop", "linha_puxando_loop", "lata_girando_loop", "desbicar", "pipa_rajada", "pipa_ar_loop", "linha_corte",
 	"lata_chao", "papel_pipa"]
 
 

@@ -85,66 +85,40 @@ def salvar(nome, x, estereo=False, pico=0.9):
     print("ok", nome, round(len(x) / SR, 2), "s")
 
 
-# ---------------- pipa: papel tremulando e rabiola ----------------
-def tremulado(n, f_min, f_max, forca=1.0, acelera=False):
-    """papel/seda batendo no vento: um trem de batidinhas curtas de ruído
-    agudo (1,5–3,8 kHz), com ritmo irregular entre f_min e f_max por segundo"""
-    y = np.zeros(n)
-    base = bp(ruido(n), 1500, 3800, 2)
-    k = 0
-    while k < n:
-        frac = k / n
-        f = f_min + (f_max - f_min) * (frac if acelera else rng.random())
-        m = int(SR * rng.uniform(0.018, 0.045))
-        if k + m > n:
-            break
-        a = forca * rng.uniform(0.45, 1.0)
-        y[k:k + m] += base[k:k + m] * env(m, 0.0015, m / SR / 3.0) * a
-        k += int(SR / f * rng.uniform(0.8, 1.2))
-    return y
+# ---------------- pipa: seda no vento (D-148) ----------------
+# Regra desta seção: nada de transiente. Tudo é ruído filtrado com volume
+# modulado por sinais lentos e suaves (passa-baixa), envelopes com ataque de
+# pelo menos 60 ms (meio cosseno). Nada de onda com tom fixo, de estalo, de
+# batida, de clique ou de seno puro (soava como tiro, panela, metal ou motor).
+
+def suave(n, corte_hz, semente_extra=0.0):
+    """sinal aleatório lento e liso entre 0 e 1 (ruído passado num passa-baixa
+    de 4ª ordem): serve de "mão do vento" mexendo no volume, sem degrau"""
+    x = signal.sosfiltfilt(signal.butter(4, corte_hz, btype="low", fs=SR, output="sos"), ruido(n))
+    x = (x - x.min()) / (x.max() - x.min() + 1e-12)
+    return x
 
 
-def seda(n, f_min, f_max, forca=1.0, acelera=False, base=0.25):
-    """D-147: seda/plástico pegando vento (medido num vídeo real de pipa no
-    alto): estrondos de "fwap" 3,5 a 7 vezes por segundo, cada um um sopro de
-    ruído largo (0,3–5 kHz, ~60–120 ms) com um tapa grave de ruído (60–350 Hz),
-    em cima de um ronco grave irregular de ar (ruído, nunca tom: tom vira motor)."""
-    y = np.zeros(n)
-    largo = lp(bp(rosa(n), 250, 5000, 2), 2200, 1)   # cai para os agudos, como no vídeo
-    grave = bp(ruido(n), 50, 320, 2)
-    k = int(SR * rng.uniform(0.0, 0.1))
-    while k < n:
-        frac = k / n
-        f = f_min + (f_max - f_min) * (frac if acelera else rng.random())
-        m = int(SR * rng.uniform(0.06, 0.13))
-        if k + m > n:
-            break
-        a = forca * rng.uniform(0.35, 1.0) * ((0.5 + 0.8 * frac) if acelera else 1.0)
-        e = env(m, rng.uniform(0.004, 0.012), m / SR / rng.uniform(2.2, 3.5))
-        y[k:k + m] += (largo[k:k + m] * 1.0 + grave[k:k + m] * 1.0) * e * a
-        if rng.random() < 0.3:   # às vezes a seda bate duas vezes ("fwa-fwap")
-            k2 = k + int(SR * rng.uniform(0.035, 0.06))
-            m2 = min(m, n - k2)
-            if m2 > 10:
-                y[k2:k2 + m2] += largo[k2:k2 + m2] * env(m2, 0.004, m2 / SR / 3.0) * a * 0.6
-        k += int(SR / f * rng.uniform(0.75, 1.25))
-    # ar empurrando a seda: ronco grave de ruído, subindo e descendo devagar
-    t = np.arange(n) / SR
-    lento = 0.55 + 0.3 * np.sin(2 * np.pi * t / 2.3 + rng.random() * 6) + 0.15 * np.sin(2 * np.pi * t / 0.9)
-    ronco = lp(marrom(n), 260) * 2.2 + 0.25 * bp(ruido(n), 120, 600)
-    ar = lp(bp(rosa(n), 400, 6000, 2), 2500, 1) * (0.6 + 0.4 * lento)   # chiado de fundo entre as batidas
-    return y + base * ronco * lento + 0.12 * ar
+def subida(n, ataque, queda):
+    """envelope liso: sobe em meio cosseno (ataque s), segura e desce em meio
+    cosseno (queda s) — sem começo nem fim abrupto"""
+    e = np.ones(n)
+    a = max(1, int(ataque * SR))
+    q = max(1, int(queda * SR))
+    e[:a] = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, a))
+    e[-q:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, q))
+    return e
 
 
-def rabiola(n, por_segundo):
-    """estalinhos secos do plástico da rabiola (30–80 ms, queda brusca)"""
-    y = np.zeros(n)
-    for _ in range(int(por_segundo * n / SR)):
-        m = int(SR * rng.uniform(0.03, 0.08))
-        k = int(rng.integers(0, max(1, n - m)))
-        burst = bp(ruido(m), 2000, 6500, 2) * env(m, 0.0005, rng.uniform(0.006, 0.014))
-        y[k:k + m] += burst * rng.uniform(0.3, 0.8)
-    return y
+def seda_no_vento(n, agito=1.0):
+    """papel de seda fino vibrando na brisa: chiado leve (700 Hz–6 kHz,
+    caindo para os agudos) que ondula devagar (0,5–2 Hz) e treme de leve
+    (6–14 Hz, sem batida: a modulação é lisa). agito > 1 = mais vento."""
+    base = lp(bp(rosa(n), 700, 6500, 2), 3200, 1)
+    brilho = bp(ruido(n), 2500, 7000, 2) * 0.25
+    onda = 0.35 + 0.65 * suave(n, 1.2) ** 1.3            # a brisa indo e vindo
+    tremor = 1.0 + 0.35 * agito * (suave(n, 11.0) - 0.5)  # o papel tremendo, liso
+    return (base + brilho * (0.6 + 0.4 * onda)) * onda * tremor
 
 
 # ---------------- interface (moderno, suave) ----------------
@@ -311,90 +285,57 @@ def veiculos():
 
 # ---------------- pipa e linha ----------------
 def pipa():
-    # D-146: nada de onda contínua grave (soava como motor). A pipa no vento é
-    # papel/seda tremulando: batidinhas rápidas de ruído agudo (1,5–4 kHz), um
-    # chiado de ar por cima e os estalinhos da rabiola de plástico.
-    d = 4.0
-    n = int((d + 0.4) * SR)
-    d = 6.0
-    n = int((d + 0.5) * SR)
-    ronco = seda(n, 3.5, 7.0) + 0.3 * rabiola(n, 2.0)
-    salvar("pipa_ronco_loop", laco(hp(lp(ronco, 7000), 40, 2), 0.5), pico=0.7)
-    # zunido da linha esticada: assobio fino do vento na linha (sem grave)
-    n = int((d + 0.4) * SR)
-    t = np.arange(n) / SR
-    oscila = 1.0 + 0.04 * np.sin(2 * np.pi * t / 1.7) + 0.02 * np.sin(2 * np.pi * t / 0.53)
-    zum = np.zeros(n)
-    for fc, a in [(1150, 1.0), (2320, 0.5), (3480, 0.22)]:
-        for k in range(0, n, 1024):
-            f = fc * oscila[k]
-            seg = bp(ruido(min(1024 + 3000, n - k + 3000)), f * 0.985, f * 1.015, 2)[3000:]
-            zum[k:k + len(seg)] += a * seg[:n - k]
-    zum = zum * (0.75 + 0.25 * np.sin(2 * np.pi * t / 1.3) ** 2) + 0.08 * bp(ruido(n), 3000, 7000)
-    salvar("linha_zunido_loop", laco(hp(zum, 700, 4), 0.4), pico=0.35)
-    # linha correndo nos dedos ao puxar (zzzz áspero)
-    d = 2.0
-    t = t_(d)
-    aspero = bp(ruido(len(t)), 1200, 5500) * (0.6 + 0.4 * (rng.random(len(t)) < 0.3))
-    aspero = lp(aspero, 6000) * (0.8 + 0.2 * np.sin(2 * np.pi * 13 * t))
-    salvar("linha_puxando_loop", aspero, pico=0.4)
-    # a lata girando ao mandar linha (zumbido com batidinhas)
-    n = len(t)
-    x = 0.4 * bp(ruido(n), 800, 3500)
-    passo = int(SR / 28)
-    for k in range(0, n - 300, passo):
-        x[k:k + 300] += np.sin(2 * np.pi * 2100 * np.arange(300) / SR) * np.exp(-np.arange(300) / 50) * 0.6
-    salvar("lata_girando_loop", x, pico=0.4)
-    # desbicada: a pipa cortando o ar num puxão (fuuu) e o papel estalando
-    n = int(0.7 * SR)
+    """D-148: identidade da pipa de seda (pedido do Lucas): tudo sutil, sem
+    batida, estalo, tom metálico ou explosão. Cada comportamento num arquivo."""
+    # A. seda no vento (laço): a pipa voando, só a brisa no papel
+    d = 8.0
+    n = int((d + 0.8) * SR)
+    salvar("pipa_ronco_loop", laco(seda_no_vento(n, 1.0), 0.8), pico=0.5)
+    # B. ar passando quando a pipa gira ou anda rápido (laço): sopro macio
+    n = int((d + 0.8) * SR)
+    sopro = lp(bp(rosa(n), 300, 3000, 2), 1800, 1) * (0.5 + 0.5 * suave(n, 0.8))
+    salvar("pipa_ar_loop", laco(sopro + 0.4 * seda_no_vento(n, 1.6), 0.8), pico=0.5)
+    # C. linha esticada (laço): ressonância finíssima, quase só ar agudo
+    n = int((d + 0.8) * SR)
+    fio = bp(ruido(n), 3200, 6800, 2) * (0.55 + 0.45 * suave(n, 0.7)) + 0.3 * bp(ruido(n), 5000, 9000, 2) * suave(n, 2.0)
+    salvar("linha_zunido_loop", laco(fio, 0.8), pico=0.3)
+    # D. linha deslizando nos dedos (laço): atrito fino e liso
+    n = int((4.0 + 0.6) * SR)
+    atrito = bp(rosa(n), 1800, 7500, 2) * (0.6 + 0.4 * suave(n, 6.0))
+    salvar("linha_puxando_loop", laco(lp(atrito, 7000), 0.6), pico=0.3)
+    # linha saindo da lata ao mandar (laço): sussurro do fio correndo, sem
+    # clique de metal
+    n = int((4.0 + 0.6) * SR)
+    corre = lp(bp(rosa(n), 900, 5000, 2), 3500, 1) * (0.7 + 0.3 * suave(n, 4.0))
+    salvar("lata_girando_loop", laco(corre, 0.6), pico=0.3)
+    # E. puxão/desbicada: o ar passando pela pipa que vira (sobe e some liso)
+    n = int(0.9 * SR)
     tt = np.arange(n) / SR
+    x = rosa(n + 4096)
     y = np.zeros(n)
-    x = ruido(n)
     for i in range(0, n, 512):
-        f = 3600 - 2200 * (i / n)
-        y[i:i + 512] = bp(x[max(0, i - 2048):i + 512], f * 0.6, f * 1.5)[-len(y[i:i + 512]):]
-    y = y * np.sin(np.pi * tt / tt[-1]) ** 1.2
-    estalo = bp(ruido(n), 1800, 7000) * env(n, 0.0007, 0.012) * 1.8
-    salvar("desbicar", hp(y + estalo + 0.5 * rabiola(n, 10.0), 900, 4), pico=0.7)
-    # rajada na pipa: "fiuuu" do ar subindo e o papel batendo cada vez mais
-    # rápido e forte, com dois estalos secos quando a pipa estica no vento
-    n = int(2.2 * SR)
-    tt = np.arange(n) / SR
-    cresc = np.sin(np.pi * np.minimum(tt / 2.1, 1.0)) ** 0.9
-    fiu = np.zeros(n)
-    x = ruido(n + 4096)
-    for i in range(0, n, 512):
-        f = 600 + 1400 * np.sin(np.pi * min(i / (0.75 * n), 1.0)) ** 1.5
-        fiu[i:i + 512] = bp(x[i:i + 512 + 4096], f * 0.7, f * 1.4)[-len(fiu[i:i + 512]):]
-    batida = seda(n, 4.0, 10.0, forca=1.0, acelera=True, base=0.35)
-    estalos = np.zeros(n)
-    for c in (0.42, 0.63):
-        k = int(c * SR)
-        m = int(0.05 * SR)
-        estalos[k:k + m] += hp(ruido(m), 1800, 4) * env(m, 0.0007, 0.009) * 0.7
-    brrr = (0.2 * fiu + 1.0 * batida) * cresc + 0.6 * estalos
-    salvar("pipa_rajada", hp(lp(brrr, 7500), 40, 2), pico=0.8)
-    # estalo da linha esticando de repente
-    n = int(0.25 * SR)
-    tt = np.arange(n) / SR
-    est = (np.sin(2 * np.pi * 1700 * tt) + 0.5 * np.sin(2 * np.pi * 3100 * tt)) * np.exp(-tt / 0.02) + hp(ruido(n), 3000) * env(n, 0.0005, 0.004)
-    salvar("linha_estalo", est, pico=0.45)
-    # corte da linha (tlec + chicotada)
+        f = 900 + 900 * np.sin(np.pi * i / n)
+        y[i:i + 512] = bp(x[i:i + 512 + 4096], f * 0.6, f * 1.8)[-len(y[i:i + 512]):]
+    y = y + 0.5 * seda_no_vento(n, 1.8)
+    salvar("desbicar", lp(y, 6000) * subida(n, 0.12, 0.45), pico=0.45)
+    # rajada pegando na pipa: a seda vai se agitando e o ar cresce, liso
+    n = int(2.6 * SR)
+    agita = seda_no_vento(n, 2.2) * (1.0 + 1.2 * np.sin(np.pi * np.arange(n) / n) ** 2)
+    ar = lp(bp(rosa(n), 250, 2500, 2), 1600, 1) * np.sin(np.pi * np.arange(n) / n) ** 1.5
+    salvar("pipa_rajada", (0.7 * agita + 0.6 * ar) * subida(n, 0.4, 0.9), pico=0.55)
+    # corte: a linha solta, a pipa vai embora com o papel tremulando, sumindo
+    n = int(1.4 * SR)
+    solta = seda_no_vento(n, 1.5) * np.exp(-np.arange(n) / SR / 0.6) + 0.5 * lp(bp(rosa(n), 600, 3000, 2), 2000, 1) * np.exp(-np.arange(n) / SR / 0.25)
+    salvar("linha_corte", solta * subida(n, 0.06, 0.5), pico=0.45)
+    # lata posta no chão: lata de verdade, mas abafada e baixinha
     n = int(0.5 * SR)
     tt = np.arange(n) / SR
-    tlec = hp(ruido(n), 2500) * env(n, 0.0005, 0.006) * 2 + np.sin(2 * np.pi * 2600 * tt) * np.exp(-tt / 0.03) * 0.5
-    chicote = bp(ruido(n), 1500, 7000) * np.exp(-((tt - 0.08) / 0.05) ** 2) * 0.8
-    salvar("linha_corte", tlec + chicote, pico=0.7)
-    # lata posta no chão (metal no cimento) e o papel da pipa na mão
+    lata = sum(a * np.sin(2 * np.pi * f * tt) * np.exp(-tt / dd) for a, f, dd in [(1, 900, 0.05), (0.5, 1500, 0.03), (0.6, 320, 0.05)])
+    lata = lp(lata * 0.3 + lp(ruido(n), 400) * env(n, 0.004, 0.03), 2500) * subida(n, 0.004, 0.2)
+    salvar("lata_chao", lata, pico=0.35)
+    # papel da pipa na mão: um farfalhar de seda, liso
     n = int(0.6 * SR)
-    tt = np.arange(n) / SR
-    lata = sum(a * np.sin(2 * np.pi * f * tt) * np.exp(-tt / dd) for a, f, dd in [(1, 1780, 0.12), (0.7, 2950, 0.08), (0.5, 4320, 0.05), (0.4, 610, 0.06)])
-    lata = lata * 0.4 + lp(ruido(n), 300) * env(n, 0.001, 0.02)
-    salvar("lata_chao", lata, pico=0.55)
-    n = int(0.45 * SR)
-    papel = hp(ruido(n), 2000) * (rng.random(n) < 0.08) + bp(ruido(n), 1000, 6000) * 0.3
-    papel = lp(papel, 9000) * np.sin(np.pi * np.linspace(0, 1, n)) ** 0.8
-    salvar("papel_pipa", papel, pico=0.4)
+    salvar("papel_pipa", seda_no_vento(n, 1.8) * subida(n, 0.08, 0.3), pico=0.35)
 
 
 if __name__ == "__main__":

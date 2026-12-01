@@ -33,6 +33,17 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-148 — Sons da pipa sutis: seda na brisa, sem batida (2026-11-30)
+
+Pedido do Lucas: os sons da pipa pareciam tiro, panela, plástico ou metal, até na desbicada. Auditoria (medida com `tools/sons/verificar_sons.py`, que mede salto de volume em 5 ms contra os 50 ms de antes, pico contra média, tom isolado no espectro e grave abaixo de 200 Hz):
+
+- Reprovados e refeitos: `pipa_ronco_loop` (batidas "fwap" com tapa grave: salto de 17,5 dB e pico 9× a média, era o "tiro"), `pipa_rajada` (batidas e dois estalos, 45% de grave), `desbicar` (estalo seco, pico 9,9×), `linha_corte` (estalo + chicotada, pico 9,3× e tom de 2,6 kHz), `papel_pipa` (cliques, pico 10×), `lata_girando_loop` (cliques de seno de 2,1 kHz 28 vezes por segundo: metal), `linha_zunido_loop` (três tons fixos: zumbido elétrico), `linha_puxando_loop` (ruído picotado: corda áspera).
+- Descartado: `linha_estalo` (seno de 1,7 e 3,1 kHz com clique: tiro/metal) e o gatilho dele. A tensão se ouve só na ressonância da linha e o puxão se vê no braço e na pipa.
+- Novo: `pipa_ar_loop` (ar passando na pipa, só quando ela gira rápido ou anda rápido).
+- Regra dos sons novos: só ruído filtrado (seda = 0,7–6,5 kHz caindo para os agudos), volume mexido por sinais lisos (passa-baixa de 4ª ordem: brisa de 0,5–2 Hz e tremor do papel de 6–14 Hz sem batida), envelopes em meio cosseno com ataque de 60 ms ou mais; sem tom, sem clique, sem grave. Todos passam no verificador; os antigos reprovam.
+- No jogo (só lê a física): seda pelo vento relativo (some com pouco vento), ar pelo giro (abaixo de 1,5 rad/s nada) e pela velocidade da pipa, linha só com tensão acima de 30% e vento, dedos pela velocidade de puxar, lata pela de mandar; rajada e desbicada como sopros suaves. Volumes bem mais baixos que na 0.43.2, todos com subida e descida suaves.
+- A lata no chão continua (é uma lata de verdade), mas abafada e mais baixa.
+
 ### D-147 — Seda pegando vento (2026-11-30)
 
 - O Lucas mandou um vídeo de pipa de verdade no alto (vídeo de terceiros: só medido, o áudio não entra no jogo). Medido: o som é um "fwap" da seda umas 4 a 5 vezes por segundo (cada batida um sopro largo de 60 a 130 ms), com o grosso da energia no grave (abaixo de 500 Hz), um chiado contínuo entre as batidas e os agudos caindo. Não tem tom fixo (tom fixo é o que soava como motor) nem batidinha aguda rápida (era o que soava como papel picotado na 0.43.1).
