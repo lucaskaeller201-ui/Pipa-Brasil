@@ -33,6 +33,24 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-167 — A avoada aparada vem junto quando você puxa (2026-12-02)
+
+Vídeo do Lucas: aparando a avoada pela linha dela e puxando rápido, a pipa
+aparada ficava lá atrás e "pulava" para a mão. Causa (medida no teste): o
+embolo era um ponto fixo da linha da avoada; a aparada contava quando esse
+ponto chegava na mão, com a pipa ainda a ~29 m.
+
+- A linha da avoada corre pelo cruzamento até a pipa (contínuo, sem tranco:
+  o ponto preso pode ficar entre dois pontos da linha), na velocidade da
+  descida (D-105) mais a da puxada.
+- Presa pela linha dela, só é aparada quando a pipa chegou (no teste: 2 m da
+  mão, antes 29 m). Preso pela rabiola: igual a antes.
+- Sem mudança quando o ponto preso já é na pipa (resultado idêntico).
+- Teste: `test_aparo_acompanha.gd`.
+- Medidor do vídeo (0.55.0): física 13–14 ms por quadro (2 passos de ~7 ms),
+  desenho/navegador 15–17 ms. Próximo passo de FPS depende de medir a
+  qualidade "leve" no aparelho.
+
 ### D-166 — Medidor apontou física e custo fixo de desenho; animações mais rápidas; olhar com o dedo nas animações (2026-12-02)
 
 O vídeo do Lucas com o medidor novo (0.54.1, à noite): quadro ~33–50 ms;

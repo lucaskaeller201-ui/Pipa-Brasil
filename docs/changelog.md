@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.55.1 — 2026-12-02
+
+- A pipa aparada vem junto quando você puxa (a linha dela corre pela sua até a pipa chegar), sem ficar para trás e pular para a mão.
+
 ## 0.55.0 — 2026-12-02
 
 - Mais FPS: o céu (principalmente à noite) deixou de ser recalculado pesado a cada quadro; no celular sem brilho e sem MSAA; física com menos contas (mesmo resultado); mini mapa reaproveitado.

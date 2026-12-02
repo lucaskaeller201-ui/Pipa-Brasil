@@ -422,6 +422,24 @@ func _apertar_e_descer(h: float) -> void:
 			var puxando := ct.line_rate if ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK else 0.0
 			var desce := (DESCE_BASE + DESCE_PUXANDO * puxando) * h
 			l["m"] = minf(float(l["m"]) + desce, cchain.rest_total() - 0.1)
+			# D-167: o embolo não é um nó na linha da avoada: a linha dela corre
+			# pela sua (escorrega pelo cruzamento) até a pipa encostar. Assim a
+			# avoada vem junto quando você puxa, em vez de ficar lá atrás.
+			var ch: ParticleChain = l["chain"]
+			if ch == av.trailing_line:
+				var ultimo := ch.size() - 1   # a ponta da pipa
+				# posição contínua no segmento idx..idx+1 (sem trancos)
+				var sa := float(l.get("s", 0.0))
+				var i0 := int(l["idx"])
+				if i0 < ultimo - 1 or sa > 0.0:
+					sa += (DESCE_BASE + puxando) * h / maxf(ch.rest[mini(i0, ultimo - 1)], 0.05)
+					while sa >= 1.0 and i0 < ultimo - 1:
+						sa -= 1.0
+						i0 += 1
+					if i0 >= ultimo - 1:
+						sa = 0.0
+					l["idx"] = i0
+					l["s"] = sa
 
 
 ## Decepa o pedaço da avoada (linha solta ou rabiola) no segmento indicado:
@@ -692,17 +710,25 @@ func _solve_links() -> void:
 		var seg := int(loc.x)
 		var s := loc.y
 		var p := cchain.pos[seg].lerp(cchain.pos[seg + 1], s)
-		var d := chain.pos[idx] - p
+		# D-167: o ponto na linha da avoada pode estar entre dois pontos (sa)
+		var sa := float(l.get("s", 0.0))
+		var i1 := mini(idx + 1, chain.size() - 1)
+		var q := chain.pos[idx] if sa <= 0.0 else chain.pos[idx].lerp(chain.pos[i1], sa)
+		var d := q - p
 		var dist := d.length()
 		if dist < LINK_SLACK:
 			continue
 		var n := d / dist
-		var wq := chain.inv_mass[idx]
+		var wq := chain.inv_mass[idx] if sa <= 0.0 else chain.inv_mass[idx] * (1.0 - sa) * (1.0 - sa) + chain.inv_mass[i1] * sa * sa
 		var wp := cchain.inv_mass[seg] * (1.0 - s) * (1.0 - s) + cchain.inv_mass[seg + 1] * s * s
 		if wq + wp < 1e-12:
 			continue
 		var dl := -minf(dist - LINK_SLACK, 0.5) / (wq + wp)   # no máximo 0,5 m por passo
-		chain.pos[idx] += n * (wq * dl)
+		if sa <= 0.0:
+			chain.pos[idx] += n * (wq * dl)
+		else:
+			chain.pos[idx] += n * (chain.inv_mass[idx] * (1.0 - sa) * dl)
+			chain.pos[i1] += n * (chain.inv_mass[i1] * sa * dl)
 		cchain.pos[seg] -= n * (cchain.inv_mass[seg] * (1.0 - s) * dl)
 		cchain.pos[seg + 1] -= n * (cchain.inv_mass[seg + 1] * s * dl)
 
@@ -752,6 +778,10 @@ func check_snags(flyers: Array) -> void:
 		var na_mao := p.distance_to(ct.hand_position) < CAPTURE_DISTANCE
 		if cchain == ct.line and float(l["m"]) >= cchain.rest_total() - 0.3:
 			na_mao = true
+		# D-167: presa pela linha dela, só é aparada quando a linha correu até
+		# a pipa (a pipa chega junto na mão)
+		if na_mao and l["chain"] == av.trailing_line and int(l["idx"]) < (l["chain"] as ParticleChain).size() - 2:
+			na_mao = false
 		if na_mao:
 			# D-107: uma aparada é UMA pipa, mesmo embolada pela linha e pela
 			# rabiola (dois embolos): conta e avisa uma vez só
