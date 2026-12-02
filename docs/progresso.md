@@ -1,6 +1,12 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.52.1: fitinhas pela ponta, envergada visível, areia da praia — D-160).
+Atualizado em 2026-12-01 (versão 0.52.2: botão voltar ao lobby — D-161).
+
+## Voltar ao lobby (0.52.2, D-161)
+
+| Item | Situação |
+| --- | --- |
+| Botão "Voltar ao lobby" nas configurações | Feito (dois toques) |
 
 ## Retorno da 0.52.0 (0.52.1, D-160)
 

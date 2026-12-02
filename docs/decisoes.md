@@ -33,6 +33,17 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-161 — Botão "Voltar ao lobby" nas configurações (2026-12-01)
+
+Pedido do Lucas: voltar ao lobby pelas configurações.
+
+- No fim do painel de configurações, "Voltar ao lobby". O primeiro toque muda o
+  texto para "Toque de novo para sair" (3 s), para não sair sem querer; o
+  segundo encerra a partida e recomeça a cena do zero no lobby, como ao abrir o
+  jogo (configurações, mapa e hora ficam salvos). Se já está no lobby, só fecha
+  o painel. Tira a pausa antes de recomeçar.
+- Teste: `test_configuracoes_voltam_ao_lobby`.
+
 ### D-160 — Fitinhas presas pela ponta, pipa que enverga de verdade e areia da praia (2026-12-01)
 
 Retorno do Lucas na 0.52.0 (com print): as fitinhas estavam em "V" (amarradas

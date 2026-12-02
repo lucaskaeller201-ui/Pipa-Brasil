@@ -3252,6 +3252,11 @@ func _criar_interface() -> void:
 	_ajuste(caixa, "Força da puxada (m/s)", 2.0, 10.0, 0.5, forca_puxada, "puxada")
 	_ajuste(caixa, "Balanço do tenteio, para cada lado (°)", 15.0, 90.0, 5.0, balanco_tenteio, "balanco")
 	_ajuste(caixa, "Giro do toque duplo (°)", 15.0, 90.0, 5.0, graus_por_toque, "toque")
+	# D-161: voltar ao lobby (dois toques, para não sair sem querer)
+	_botao_lobby = _botao_capsula(caixa, "Voltar ao lobby", Visual.AZUL)
+	_botao_lobby.name = "VoltarLobby"
+	_botao_lobby.add_to_group("botao_livre")
+	_botao_lobby.pressed.connect(_voltar_ao_lobby)
 
 	_criar_painel_mao(raiz)
 	_criar_lobby(raiz)
@@ -4505,6 +4510,38 @@ func _trocar_hora() -> void:
 	_montar_cenario()
 	_salvar_preferencias()
 	_atualizar_lobby()
+
+
+## D-161: o botão "Voltar ao lobby" das configurações. O primeiro toque pede
+## confirmação (3 s); o segundo encerra a partida e abre o lobby de novo (a
+## cena recomeça do zero, como ao abrir o jogo; as configurações ficam salvas).
+var _botao_lobby: Button
+var _confirma_lobby_ate := 0.0
+
+
+func _voltar_ao_lobby() -> void:
+	var agora := Time.get_ticks_msec() / 1000.0
+	if _no_lobby:
+		_painel_ajustes.visible = false
+		return
+	if agora > _confirma_lobby_ate:
+		_confirma_lobby_ate = agora + 3.0
+		_botao_lobby.text = "Toque de novo para sair"
+		get_tree().create_timer(3.0, true).timeout.connect(func() -> void:
+			if is_instance_valid(_botao_lobby):
+				_botao_lobby.text = "Voltar ao lobby")
+		return
+	_confirma_lobby_ate = 0.0
+	_salvar_preferencias()
+	get_tree().paused = false
+	if get_tree().current_scene == self:
+		get_tree().call_deferred("reload_current_scene")
+	else:
+		# cena montada à mão (testes): abre o lobby aqui mesmo
+		_painel_ajustes.visible = false
+		_painel_pausa.visible = false
+		_no_lobby = true
+		_lobby.visible = true
 
 
 func _jogar() -> void:

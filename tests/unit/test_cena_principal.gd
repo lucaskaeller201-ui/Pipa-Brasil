@@ -513,6 +513,29 @@ func test_zoom_dos_olhos() -> void:
 ## D-157: as configurações (giro, puxada, tenteio, toque) ficam salvas: mudou,
 ## fechou e abriu de novo, continuam como deixou (antes voltavam ao padrão).
 ## E o botão do laboratório de voo saiu (tudo fica em Configurações).
+## D-161: nas configurações tem "Voltar ao lobby"; o primeiro toque só pede
+## confirmação, o segundo volta ao lobby.
+func test_configuracoes_voltam_ao_lobby() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	assert_false(bool(raiz.get("_no_lobby")), "jogando")
+	var painel: Control = raiz.find_children("Ajustes", "PanelContainer", true, false)[0]
+	var bs := painel.find_children("VoltarLobby", "Button", true, false)
+	assert_eq(bs.size(), 1, "botão nas configurações")
+	var b: Button = bs[0]
+	painel.visible = true
+	b.pressed.emit()
+	assert_false(bool(raiz.get("_no_lobby")), "um toque só não sai")
+	assert_true(b.text.contains("de novo"), "pede confirmação")
+	b.pressed.emit()
+	assert_true(bool(raiz.get("_no_lobby")), "dois toques: volta ao lobby")
+	assert_true((raiz.get("_lobby") as Control).visible, "lobby aparece")
+	assert_false(painel.visible, "configurações fecham")
+	raiz.free()
+
+
 func test_configuracoes_ficam_salvas() -> void:
 	var arq := "user://preferencias.json"
 	var antes := FileAccess.get_file_as_string(arq) if FileAccess.file_exists(arq) else ""

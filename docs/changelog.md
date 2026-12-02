@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.52.2 — 2026-12-01
+
+- Botão "Voltar ao lobby" nas configurações (toque duas vezes para sair da partida).
+
 ## 0.52.1 — 2026-12-01
 
 - Fitinhas da rabiola presas pela pontinha no barbante (antes ficavam em "V").
