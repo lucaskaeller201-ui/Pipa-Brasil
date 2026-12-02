@@ -21,7 +21,10 @@ const LILAS := Color(1.0, 0.6, 1.0)
 ## Catálogo (D-064): desenhos originais nossos, inspirados nos TIPOS de pipa;
 ## velocidade (km/h), força (g) e rabiola (m) mudam o voo (FreeMode.kite_for).
 const ESTILOS := [
-	{"nome": "Flechinha", "m": [55, 40, 40, 22, 0, 33], "padrao": "estrela",
+	# D-165: flechinha (= peixinho em outros estados): raia quadrada de 34 × 34
+	# cm voando de canto: as duas varetas do mesmo tamanho (a diagonal, 48 cm),
+	# cruzadas bem no meio. Voa com ou sem rabiola.
+	{"nome": "Flechinha", "m": [48, 48, 48, 24, 0, 24], "padrao": "estrela",
 		"cores": [VERDE, PRETO, AMARELO, BRANCO], "fitas": [VERDE, PRETO], "velocidade": 60, "forca": 52, "rabiola": 4},
 	{"nome": "Pipa", "m": [70, 52, 42, 23, 23, 24], "padrao": "listras_v",
 		"cores": [PRETO, BRANCO, AZUL, BRANCO], "fitas": [PRETO, BRANCO], "velocidade": 49, "forca": 138, "rabiola": 10},
@@ -35,22 +38,10 @@ const ESTILOS := [
 		"cores": [BRANCO, ROSA, AZUL, BRANCO], "fitas": [BRANCO, ROSA], "velocidade": 52, "forca": 120, "rabiola": 5},
 	{"nome": "Patang", "m": [55, 62, 62, 24, 0, 31], "padrao": "x",
 		"cores": [Color(0.6, 0.88, 0.95), VERMELHO, BRANCO, Color(0.6, 0.88, 0.95)], "fitas": [Color(0.6, 0.88, 0.95), VERMELHO], "velocidade": 42, "forca": 130, "rabiola": 0},
-	{"nome": "Pião Treme", "m": [60, 54, 20, 20, 20, 20], "padrao": "olho",
-		"cores": [VERMELHO, PRETO, BRANCO, VERMELHO], "fitas": [VERMELHO, PRETO], "velocidade": 52, "forca": 156, "rabiola": 0},
-	{"nome": "Morcego", "m": [55, 60, 50, 14, 18, 23], "padrao": "olhos",
-		"cores": [PRETO, BRANCO, PRETO, PRETO], "fitas": [PRETO, BRANCO], "velocidade": 57, "forca": 146, "rabiola": 0},
-	{"nome": "Pipa de Praia", "m": [45, 50, 46, 15, 15, 15], "padrao": "olhos",
-		"cores": [VERDE, PRETO, BRANCO, VERDE], "fitas": [VERDE, PRETO], "velocidade": 28, "forca": 35, "rabiola": 0},
 	{"nome": "Jangada", "m": [60, 56, 56, 30, 0, 30], "padrao": "raios",
 		"cores": [Color(1.0, 0.7, 0.85), VERDE, ROSA, Color(1.0, 0.7, 0.85)], "fitas": [Color(1.0, 0.7, 0.85), VERDE], "velocidade": 41, "forca": 143, "rabiola": 0},
-	# D-134: Sputnik de verdade: flechinha (bico comprido, ombros largos, ponta
-	# embaixo), sem rabiola, com duas abas triangulares dos lados que balançam
-	{"nome": "Sputnik", "m": [58, 60, 26, 24, 16, 18], "padrao": "gt", "abas": [0.9, 0.38],
-		"cores": [VERMELHO, AMARELO, Color(1.0, 0.5, 0.08), VERMELHO], "fitas": [VERMELHO, AMARELO], "velocidade": 57, "forca": 120, "rabiola": 0},
 	{"nome": "Tukkal", "m": [60, 64, 40, 22, 18, 20], "padrao": "listras_v",
 		"cores": [Color(0.08, 0.15, 0.55), BRANCO, PRETO, Color(0.08, 0.15, 0.55)], "fitas": [Color(0.08, 0.15, 0.55), BRANCO], "velocidade": 57, "forca": 153, "rabiola": 0},
-	{"nome": "Peixinho", "m": [55, 44, 44, 27, 0, 28], "padrao": "olho",
-		"cores": [Color(1.0, 0.55, 0.45), PRETO, Color(1.0, 0.55, 0.45), Color(1.0, 0.55, 0.45)], "fitas": [Color(1.0, 0.55, 0.45), PRETO], "velocidade": 60, "forca": 65, "rabiola": 4},
 	{"nome": "GT 70", "m": [70, 53, 35, 28.3, 21.8, 19.9], "padrao": "gt",
 		"cores": [VERMELHO, AMARELO, PRETO, BRANCO], "fitas": [VERMELHO, AMARELO], "velocidade": 68, "forca": 42, "rabiola": 4},
 	{"nome": "Cacadeira", "m": [60, 48, 46, 17, 24, 19], "padrao": "diagonal",
@@ -67,20 +58,12 @@ const ESTILOS := [
 		"cores": [PRETO, Color(1.0, 0.5, 0.08), AMARELO, BRANCO], "fitas": [PRETO, Color(1.0, 0.5, 0.08)], "velocidade": 53, "forca": 136, "rabiola": 7},
 	{"nome": "Britt 90", "m": [90, 69, 66, 22, 32, 36], "padrao": "v",
 		"cores": [PRETO, ROXO, VERDE, AZUL], "fitas": [PRETO, ROXO], "velocidade": 49, "forca": 136, "rabiola": 7},
-	{"nome": "Papagaio", "m": [60, 56, 56, 28, 0, 32], "padrao": "raios",
-		"cores": [PRETO, Color(1.0, 0.5, 0.08), AZUL, PRETO], "fitas": [PRETO, Color(1.0, 0.5, 0.08)], "velocidade": 50, "forca": 153, "rabiola": 9},
 	# D-162: raquete de verdade: redonda (aro de fibra) e o cabo (a vareta
 	# central passa do papel e vira o cabo)
 	{"nome": "Raquete", "m": [80, 50, 0, 25, 0, 55], "forma": "raquete", "padrao": "volantim",
 		"cores": [BRANCO, VERDE, ROSA, BRANCO], "fitas": [BRANCO, VERDE], "velocidade": 41, "forca": 81, "rabiola": 3},
-	{"nome": "Pião Raia", "m": [60, 56, 24, 25, 15, 20], "padrao": "v",
-		"cores": [AMARELO, Color(0.08, 0.15, 0.55), AMARELO, AMARELO], "fitas": [AMARELO, Color(0.08, 0.15, 0.55)], "velocidade": 47, "forca": 133, "rabiola": 0},
 	{"nome": "Baruel", "m": [60, 56, 56, 12, 30, 18], "padrao": "borda",
 		"cores": [AMARELO, Color(0.85, 0.7, 0.05), AMARELO, BRANCO], "fitas": [AMARELO, PRETO], "velocidade": 50, "forca": 133, "rabiola": 10},
-	# D-134: Caixão: parecido com o Sputnik (abas dos lados), mas comprido,
-	# bico curto e o corpo descendo quase reto até a base larga
-	{"nome": "Caixão", "m": [82, 52, 40, 12, 48, 22], "padrao": "metades", "abas": [0.75, 0.42],
-		"cores": [PRETO, Color(0.3, 0.3, 0.32), PRETO, BRANCO], "fitas": [PRETO, Color(0.3, 0.3, 0.32)], "velocidade": 38, "forca": 97, "rabiola": 0},
 	{"nome": "Latão 70", "m": [70, 58, 58, 15.8, 39.7, 14.5], "padrao": "grade_larga",
 		"cores": [PRETO, BRANCO, PRETO, BRANCO], "fitas": [PRETO, BRANCO], "velocidade": 50, "forca": 153, "rabiola": 2},
 	{"nome": "Carrapeta 90", "m": [90, 66, 57, 34.8, 21.1, 34.1], "padrao": "v",
@@ -126,14 +109,6 @@ const ESTILOS := [
 	# D-134: mais pipas brasileiras (desenhos nossos, inspirados nos tipos)
 	{"nome": "Capucheta", "m": [38, 38, 38, 19, 0, 19], "padrao": "metades",
 		"cores": [AMARELO, AZUL, AMARELO, BRANCO], "fitas": [AMARELO, AZUL], "velocidade": 60, "forca": 52, "rabiola": 5},
-	{"nome": "Cafifa", "m": [62, 52, 52, 30, 0, 32], "padrao": "estrela",
-		"cores": [Color(0.1, 0.55, 0.35), AMARELO, BRANCO, Color(0.1, 0.55, 0.35)], "fitas": [VERDE, AMARELO], "velocidade": 55, "forca": 94, "rabiola": 6},
-	{"nome": "Papagaio", "m": [70, 60, 60, 26, 18, 26], "padrao": "borda",
-		"cores": [AZUL, BRANCO, VERMELHO, AZUL], "fitas": [AZUL, BRANCO], "velocidade": 50, "forca": 120, "rabiola": 8},
-	{"nome": "Pipa Quadrada", "m": [62, 62, 62, 31, 0, 31], "padrao": "raios",
-		"cores": [LILAS, ROXO, BRANCO, LILAS], "fitas": [LILAS, ROXO], "velocidade": 45, "forca": 133, "rabiola": 10},
-	{"nome": "Morcegão", "m": [56, 70, 36, 18, 14, 24], "padrao": "olho", "abas": [0.7, 0.3],
-		"cores": [PRETO, Color(0.35, 0.05, 0.08), BRANCO, PRETO], "fitas": [PRETO, VERMELHO], "velocidade": 57, "forca": 138, "rabiola": 0},
 	{"nome": "Arraia Pintada", "m": [64, 54, 54, 27, 0, 37], "padrao": "listras_v",
 		"cores": [Color(1.0, 0.5, 0.1), BRANCO, PRETO, Color(1.0, 0.5, 0.1)], "fitas": [Color(1.0, 0.5, 0.1), BRANCO], "velocidade": 55, "forca": 81, "rabiola": 6},
 	# D-150: rabiolas gigantes (10, 20 e 25 m) — a rabiola inteira vai para a física
@@ -199,8 +174,6 @@ const ESTILOS := [
 		"cores": [Color(0.08, 0.15, 0.55), AMARELO, Color(1.0, 0.5, 0.08), BRANCO], "fitas": [Color(0.08, 0.15, 0.55), AMARELO], "velocidade": 59, "forca": 86, "rabiola": 6},
 	{"nome": "Terremoto 50", "m": [50, 36, 34, 15, 14, 21], "padrao": "raio",
 		"cores": [PRETO, AMARELO, PRETO, BRANCO], "fitas": [PRETO, AMARELO], "velocidade": 64, "forca": 52, "rabiola": 8},
-	{"nome": "Morcego 70", "m": [70, 60, 54, 27, 19, 24], "padrao": "olhos",
-		"cores": [PRETO, VERMELHO, PRETO, PRETO], "fitas": [PRETO, VERMELHO], "velocidade": 55, "forca": 140, "rabiola": 0},
 	{"nome": "Batatão 76", "m": [76, 62, 60, 25, 18, 33], "padrao": "volantim",
 		"cores": [Color(0.6, 0.88, 0.95), Color(0.08, 0.15, 0.55), AMARELO, BRANCO], "fitas": [Color(0.6, 0.88, 0.95), Color(0.08, 0.15, 0.55)], "velocidade": 50, "forca": 145, "rabiola": 8},
 	{"nome": "Britt 60", "m": [60, 47, 45, 15, 21, 24], "padrao": "x",
@@ -251,8 +224,6 @@ const ESTILOS := [
 		"cores": [Color(0.78, 0.8, 0.85), Color(0.3, 0.3, 0.32), Color(0.78, 0.8, 0.85), BRANCO], "fitas": [Color(0.78, 0.8, 0.85), Color(0.3, 0.3, 0.32)], "velocidade": 56, "forca": 98, "rabiola": 6},
 	{"nome": "Laminada Ouro 70", "m": [70, 54, 50, 17, 24, 29], "padrao": "sol", "material": "laminado",
 		"cores": [Color(0.85, 0.7, 0.15), AMARELO, PRETO, BRANCO], "fitas": [Color(0.85, 0.7, 0.15), AMARELO], "velocidade": 52, "forca": 120, "rabiola": 8},
-	{"nome": "Transparente 60", "m": [60, 46, 42, 16, 21, 23], "padrao": "seta", "material": "transparente",
-		"cores": [Color(0.6, 0.88, 0.95), AZUL, BRANCO, BRANCO], "fitas": [Color(0.6, 0.88, 0.95), AZUL], "velocidade": 57, "forca": 90, "rabiola": 5},
 	{"nome": "Cristal 55", "m": [55, 42, 39, 13, 19.5, 22.5], "padrao": "asterisco", "material": "transparente",
 		"cores": [BRANCO, ROSA, LILAS, BRANCO], "fitas": [BRANCO, ROSA], "velocidade": 60, "forca": 72, "rabiola": 3},
 	{"nome": "Volantim", "m": [60, 56, 56, 28, 0, 32], "padrao": "volantim",
@@ -284,11 +255,19 @@ static func perfil(estilo: Dictionary) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	match String(estilo.get("forma", "")):
 		"raquete":
+			# D-165: o aro redondo e o cabo de papel (uns 3 cm para cada lado da
+			# vareta, onde a mão segura), até o fim da vareta
 			var d := float(m[1])
 			var r := d * 0.5
+			var cabo := 3.0
 			for k in 17:
 				var y := d * k / 16.0
-				out.append(Vector2(y, sqrt(maxf(r * r - (y - r) * (y - r), 0.0))))
+				var w := sqrt(maxf(r * r - (y - r) * (y - r), 0.0))
+				if y > r:
+					w = maxf(w, cabo)
+				out.append(Vector2(y, w))
+			out.append(Vector2(float(m[0]), cabo))
+			out.append(Vector2(float(m[0]), 0.0))
 			return out
 		"balao":
 			var r2 := float(m[1]) * 0.5

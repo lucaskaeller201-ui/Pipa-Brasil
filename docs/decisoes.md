@@ -33,6 +33,31 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-165 — Tela em 2×, medidor de verdade, carros sem sombra no celular; flechinha quadrada, cabo da raquete, pipas removidas (2026-12-02)
+
+O Lucas: ainda 27 fps no máximo; flechinha e El Tiro com formato errado; o
+cabo da raquete é de papel (~3 cm para cada lado); tirar pião treme,
+morcego(s), pipa de praia, sputnik, peixinho, pião raia, caixão, cafifa,
+papagaio(s), pipa quadrada e transparente.
+
+- A resolução 3D já caía sozinha até 0,4 abaixo de 40 fps e o FPS não subia:
+  o gargalo não é o tamanho do 3D. No iPhone a página tem 3 pontos por ponto
+  de tela (2868 × 1320): a página agora diz ao jogo que são 2 (2,25× menos
+  pontos para pintar e compor); o 3D sobe de escala para ficar com a mesma
+  nitidez (ultra 0,9, alto 0,8, leve 0,65).
+- Carros sem sombra no celular.
+- Medidor na tela: média do quadro = jogo + física + desenho/navegador (o
+  "lógica" do Godot é o pior quadro do segundo e confundia).
+- Flechinha (= peixinho): raia quadrada de 34 × 34 cm voando de canto
+  (varetas de 48 cm cruzadas no meio). Raquete: cabo de papel de 3 cm para
+  cada lado da vareta até o fim. El Tiro: aguardando foto (não há referência
+  confiável).
+- Saíram do catálogo: Pião Treme, Morcego, Morcego 70, Morcegão, Pipa de
+  Praia, Sputnik, Peixinho, Pião Raia, Caixão, Cafifa, Papagaio (as duas),
+  Pipa Quadrada e Transparente 60.
+- Testes: `test_flechinha_quadrada_e_pipas_removidas`, cabo em
+  `test_raquete_redonda_com_cabo`, tela 2× em `test_jogo_da_web_cabe_no_iphone`.
+
 ### D-164 — Desenhos por quadro cortados pela metade, avoadas que acumulavam, vazamento e "três mãos" (2026-12-02)
 
 O Lucas mandou 10 min de vídeo (iPhone 17 Pro Max): 21–25 fps e a página

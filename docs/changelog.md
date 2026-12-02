@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.54.1 — 2026-12-02
+
+- Mais FPS no iPhone: a tela é desenhada em 2× em vez de 3× (bem menos pontos por quadro) e os carros não fazem sombra no celular.
+- Medidor novo na tela: mostra onde vai o tempo de cada quadro (jogo, física e desenho).
+- Flechinha agora é quadrada (raia de 34 × 34 cm); a raquete tem o cabo de papel.
+- Saíram: Pião Treme, Morcego(s), Morcegão, Pipa de Praia, Sputnik, Peixinho, Pião Raia, Caixão, Cafifa, Papagaio, Pipa Quadrada e Transparente.
+
 ## 0.54.0 — 2026-12-02
 
 - Mais FPS: o jogo desenha menos da metade das coisas por quadro (mini mapa, cenário e sombra muito mais leves); a tela de escolha de pipa ficou 30× mais leve.

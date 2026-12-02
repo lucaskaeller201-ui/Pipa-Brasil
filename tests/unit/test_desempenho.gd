@@ -105,6 +105,8 @@ func test_jogo_da_web_cabe_no_iphone() -> void:
 	assert_false(bool(cfg.get_value(web, "progressive_web_app/enabled", true)), "sem app offline na web")
 	assert_true(FileAccess.file_exists("res://tools/web/index.service.worker.js"), "desinstalador do app offline antigo")
 	assert_true(String(cfg.get_value(web, "html/head_include", "")).contains("unregister"), "a página desinstala o app offline antigo")
+	# D-165: a tela do iPhone (3×) é desenhada em 2× (2,25× menos pontos)
+	assert_true(String(cfg.get_value(web, "html/head_include", "")).contains("devicePixelRatio"), "tela limitada a 2×")
 	var total := 0
 	var sem_compressao: Array = []
 	var pilha: Array = ["res://assets", "res://game"]

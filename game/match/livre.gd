@@ -325,6 +325,12 @@ func _montar_cenario() -> void:
 	# D-133: no celular, menos gente e carro (o celular esquentava)
 	var vida := _graficos if not _celular else ("medio" if _graficos == "ultra" else "leve")
 	_trafego.call("montar", vida, Bairro.solidos)
+	if _celular:
+		# D-165: no celular os carros não fazem sombra (cada peça era desenhada
+		# de novo para a sombra do sol)
+		for no in _trafego.find_children("*", "GeometryInstance3D", true, false):
+			if not (no.get_parent() is Skeleton3D):
+				(no as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_natureza = Natureza.new()
 	_natureza.name = "Natureza"
 	_cenario.add_child(_natureza)
@@ -748,21 +754,23 @@ func _aplicar_graficos() -> void:
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-				vp.scaling_3d_scale = 0.65   # D-157: mais FPS (era 0,75)
+				# D-165: a página limita a tela a 2× (era 3× no iPhone): o 3D com
+				# 0,9 de 2× tem a mesma nitidez que 0,65 de 3× (D-157)
+				vp.scaling_3d_scale = 0.9
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X
 				RenderingServer.directional_shadow_atlas_set_size(2048, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 			"alto":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-				vp.scaling_3d_scale = 0.55   # D-157: era 0,6
+				vp.scaling_3d_scale = 0.8   # D-165: (era 0,55 com a tela em 3×)
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X
 				RenderingServer.directional_shadow_atlas_set_size(2048, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 			_:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-				vp.scaling_3d_scale = 0.45
+				vp.scaling_3d_scale = 0.65   # D-165: (era 0,45 com a tela em 3×)
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
 				RenderingServer.directional_shadow_atlas_set_size(1024, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
@@ -951,6 +959,7 @@ var _fps_t := 0.0
 var _tempos := {}
 var _passos := 0
 var _quadros := 0
+var _tempo_quadros := 0.0   ## D-165: soma dos quadros (para a média na tela)
 
 
 func _medir_tempo(nome: String, t0: int) -> int:
@@ -1009,6 +1018,7 @@ func _process(delta: float) -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0])
 	# D-082: quadros por segundo ao lado da versão (para ver se está travando)
 	_fps_t += delta
+	_tempo_quadros += delta
 	if _versao != null and _fps_t > 0.5:
 		_fps_t = 0.0
 		_resolucao_dinamica()
@@ -1016,7 +1026,17 @@ func _process(delta: float) -> void:
 		var fis := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		var logica := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		var des := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-		_versao.text = "PIPA BRASIL %s · build %s · %d fps · física %.1f ms · lógica %.1f ms · %d desenhos" % [ProjectSettings.get_setting("application/config/version", "?"), BuildInfo.COMMIT, Engine.get_frames_per_second(), fis, logica, des]
+		# D-165: médias (o "lógica" do Godot é o PIOR quadro do segundo): o
+		# quadro inteiro, o jogo (o que este script mede), a física, e o resto
+		# é desenhar + o navegador
+		var q0 := maxf(_quadros, 1.0)
+		var quadro_ms := _tempo_quadros / q0 * 1000.0
+		var jogo_ms := 0.0
+		for k0 in ["linhas", "bonecos", "vistas", "câmera", "textos", "tela", "folhas", "som", "trafego", "natureza"]:
+			jogo_ms += int(_tempos.get(k0, 0)) / q0 / 1000.0
+		var fisica_ms := int(_tempos.get("passo", 0)) / q0 / 1000.0
+		_tempo_quadros = 0.0
+		_versao.text = "PIPA BRASIL %s · build %s · %d fps · média: quadro %.0f ms = jogo %.1f + física %.1f + desenho/navegador %.1f · %d desenhos · pior lógica %.0f ms" % [ProjectSettings.get_setting("application/config/version", "?"), BuildInfo.COMMIT, Engine.get_frames_per_second(), quadro_ms, jogo_ms, fisica_ms, maxf(quadro_ms - jogo_ms - fisica_ms, 0.0), des, logica]
 		# D-086: segunda linha com o detalhe (para o Lucas mandar no print)
 		var q := maxf(_quadros, 1.0)
 		var ps := maxf(_passos, 1.0)

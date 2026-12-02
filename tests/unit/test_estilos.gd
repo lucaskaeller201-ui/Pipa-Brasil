@@ -172,13 +172,18 @@ func test_raquete_redonda_com_cabo() -> void:
 	var pf := Estilos.perfil(raquete)
 	var m: Array = raquete["m"]
 	var r := float(m[1]) * 0.5
-	var fundo_papel := pf[pf.size() - 1].x
-	assert_true(fundo_papel < float(m[0]) - 20.0, "o papel acaba antes do fim da vareta: o cabo (%.0f de %.0f cm)" % [fundo_papel, float(m[0])])
+	# a parte redonda acaba antes do fim da vareta: o resto é o cabo
+	assert_true(float(m[1]) < float(m[0]) - 20.0, "aro de %.0f cm e cabo até %.0f cm" % [float(m[1]), float(m[0])])
 	for q in pf:
-		assert_true(absf(Vector2(q.y, q.x - r).length() - r) < 0.5, "o contorno é um círculo")
+		if q.x <= r or q.y > 3.0:
+			if q.x <= float(m[1]):
+				assert_true(absf(Vector2(q.y, q.x - r).length() - r) < 0.5, "o contorno é um círculo")
 	var pb := Estilos.perfil(balao)
 	assert_true(pb[pb.size() - 2].y < pb[8].y * 0.2, "o balão afina embaixo")
-	assert_true(Estilos.ESTILOS.size() >= 110, "catálogo grande (%d pipas)" % Estilos.ESTILOS.size())
+	assert_true(Estilos.ESTILOS.size() >= 95, "catálogo grande (%d pipas)" % Estilos.ESTILOS.size())
+	# D-165: o cabo da raquete tem papel (~3 cm para cada lado da vareta)
+	var ultimo := pf[pf.size() - 2]
+	assert_true(ultimo.x >= float(m[0]) - 0.1 and absf(ultimo.y - 3.0) < 0.01, "cabo de papel até o fim da vareta")
 
 
 ## D-162: estampas e materiais novos aparecem no catálogo.
@@ -195,3 +200,17 @@ func test_estampas_e_materiais_novos() -> void:
 		assert_true(padroes.has(p), "tem a estampa %s" % p)
 	assert_true(materiais.has("laminado") and materiais.has("transparente"), "laminada e transparente")
 	assert_true(grandes >= 4, "pipas de 1 m ou mais (%d)" % grandes)
+
+
+## D-165: a flechinha (= peixinho) é uma raia quadrada: varetas do mesmo
+## tamanho cruzadas no meio. As pipas que o Lucas pediu para tirar saíram.
+func test_flechinha_quadrada_e_pipas_removidas() -> void:
+	var nomes := {}
+	for e in Estilos.ESTILOS:
+		nomes[String(e["nome"])] = e
+	var f: Dictionary = nomes["Flechinha"]
+	var m: Array = f["m"]
+	assert_eq(float(m[1]), float(m[0]), "vareta atravessada do tamanho da central")
+	assert_eq(float(m[3]), float(m[0]) * 0.5, "cruzadas no meio")
+	for fora in ["Pião Treme", "Morcego", "Pipa de Praia", "Sputnik", "Peixinho", "Pião Raia", "Caixão", "Cafifa", "Papagaio", "Pipa Quadrada", "Morcegão", "Transparente 60"]:
+		assert_false(nomes.has(fora), "%s saiu do catálogo" % fora)

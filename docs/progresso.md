@@ -1,6 +1,15 @@
 # Progresso
 
-Atualizado em 2026-12-02 (versão 0.54.0: desenhos por quadro cortados, avoadas acumulando, três mãos — D-164).
+Atualizado em 2026-12-02 (versão 0.54.1: tela em 2×, medidor, flechinha, raquete, pipas removidas — D-165).
+
+## FPS e catálogo (0.54.1, D-165)
+
+| Item | Situação |
+| --- | --- |
+| FPS (27 no máximo) | Tela em 2×, carros sem sombra; medidor novo; aguardando print do Lucas |
+| Flechinha quadrada, cabo da raquete | Feito |
+| El Tiro | Aguardando foto |
+| Pipas removidas | Feito |
 
 ## FPS e recarga aos 10 min (0.54.0, D-164)
 
