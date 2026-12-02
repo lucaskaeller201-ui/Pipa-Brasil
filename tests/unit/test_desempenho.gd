@@ -100,6 +100,11 @@ func test_jogo_da_web_cabe_no_iphone() -> void:
 	assert_true(web != "", "tem a exportação para a web")
 	assert_false(bool(cfg.get_value(web, "vram_texture_compression/for_desktop", true)), "a web não leva o formato de computador (dobrava o tamanho)")
 	assert_true(bool(cfg.get_value(web, "vram_texture_compression/for_mobile", false)), "a web leva o formato de celular")
+	# D-163: sem app offline (service worker): ele guardava o jogo de novo na
+	# memória do Safari ao carregar e abria a versão velha (carga dupla)
+	assert_false(bool(cfg.get_value(web, "progressive_web_app/enabled", true)), "sem app offline na web")
+	assert_true(FileAccess.file_exists("res://tools/web/index.service.worker.js"), "desinstalador do app offline antigo")
+	assert_true(String(cfg.get_value(web, "html/head_include", "")).contains("unregister"), "a página desinstala o app offline antigo")
 	var total := 0
 	var sem_compressao: Array = []
 	var pilha: Array = ["res://assets", "res://game"]
@@ -127,5 +132,5 @@ func test_jogo_da_web_cabe_no_iphone() -> void:
 				if f != null:
 					total += f.get_length()
 	print("      [web] dados do jogo na web: %.0f MB; texturas 3D sem compressão: %d" % [total / 1048576.0, sem_compressao.size()])
-	assert_true(total < 125 * 1048576, "os dados da web cabem no iPhone (era 242 MB na 0.47)")
+	assert_true(total < 75 * 1048576, "os dados da web cabem no iPhone (era 242 MB na 0.47; 90 na 0.53)")
 	assert_eq(sem_compressao.size(), 0, "nenhuma textura 3D sem compressão: %s" % [sem_compressao.slice(0, 5)])

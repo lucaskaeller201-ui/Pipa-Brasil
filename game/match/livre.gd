@@ -296,8 +296,15 @@ func _ready() -> void:
 ## Céu, chão, casas e enfeites do mapa e da hora escolhidos (D-063).
 func _montar_cenario() -> void:
 	if _cenario != null:
+		# D-163: solta o mapa antigo ANTES de montar o novo (com queue_free os
+		# dois ficavam na memória juntos: pico de ~230 MB, o Safari recarregava)
 		remove_child(_cenario)
-		_cenario.queue_free()
+		_trafego = null
+		_natureza = null
+		_folhas = null
+		_no_veiculo = null
+		_cenario.free()
+		_cenario = null
 	_cenario = Node3D.new()
 	_cenario.name = "Cenario"
 	add_child(_cenario)
@@ -814,23 +821,15 @@ func _carregar_preferencias() -> void:
 		var ll: Variant = (dados as Dictionary).get("linha", null)
 		if (ll is float or ll is int) and int(ll) >= 0 and int(ll) < Estilos.LINHAS.size():
 			modo.you_line = int(ll)
-		# D-157: as configurações (giro, puxada, tenteio, toque) ficam salvas
-		var aj: Variant = (dados as Dictionary).get("ajustes", null)
-		if aj is Dictionary:
-			for qual in AJUSTES_LIMITES:
-				var v: Variant = (aj as Dictionary).get(qual, null)
-				if v is float or v is int:
-					var lim: Vector2 = AJUSTES_LIMITES[qual]
-					_definir_ajuste(qual, clampf(float(v), lim.x, lim.y))
+		# D-163: os "ajustes" salvos por versões antigas são ignorados: giro,
+		# puxada, tenteio e toque agora são fixos para todos
 
 
 func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som,
-			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2,
-			"ajustes": {"giro": velocidade_giro_mandando_linha, "puxada": forca_puxada,
-				"balanco": balanco_tenteio, "toque": graus_por_toque}}))
+			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
 ## D-157: limites de cada configuração (os mesmos dos controles).
@@ -3267,10 +3266,8 @@ func _criar_interface() -> void:
 	titulo_aj.add_theme_font_size_override("font_size", 26)
 	titulo_aj.add_theme_color_override("font_color", Visual.AMARELO)
 	caixa.add_child(titulo_aj)
-	_ajuste(caixa, "Giro máximo mandando linha (°/s)", 60.0, 900.0, 20.0, velocidade_giro_mandando_linha, "giro")
-	_ajuste(caixa, "Força da puxada (m/s)", 2.0, 10.0, 0.5, forca_puxada, "puxada")
-	_ajuste(caixa, "Balanço do tenteio, para cada lado (°)", 15.0, 90.0, 5.0, balanco_tenteio, "balanco")
-	_ajuste(caixa, "Giro do toque duplo (°)", 15.0, 90.0, 5.0, graus_por_toque, "toque")
+	# D-163: giro (360°/s), puxada (6 m/s), tenteio (30°) e toque duplo (45°)
+	# são fixos, iguais para todos os jogadores: não aparecem mais aqui
 	# D-161: voltar ao lobby (dois toques, para não sair sem querer)
 	_botao_lobby = _botao_capsula(caixa, "Voltar ao lobby", Visual.AZUL)
 	_botao_lobby.name = "VoltarLobby"

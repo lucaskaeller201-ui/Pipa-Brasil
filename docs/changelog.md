@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.53.1 — 2026-12-02
+
+- Corrigido o site recarregando: o "app offline" guardava o jogo de novo na memória do Safari e abria a versão velha (carregava duas vezes). Saiu, e o que estava guardado é apagado sozinho.
+- Trocar de mapa e voltar ao lobby usam bem menos memória (o mapa antigo sai antes do novo entrar).
+- Jogo menor na web (90 → 65 MB).
+- Giro, puxada, tenteio e toque duplo agora são fixos para todos (360°/s, 6 m/s, 30°, 45°); os controles saíram das configurações.
+
 ## 0.53.0 — 2026-12-01
 
 - Serrada: empurrar o cruzamento das linhas na direção do boneco do rival serra a linha dele. Agora não ganha sempre quem puxa mais; conta o ângulo e o jeito de entrar. A largada no encosto também ficou mais forte com vento fraco.

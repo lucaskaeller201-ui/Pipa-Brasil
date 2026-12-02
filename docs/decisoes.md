@@ -33,6 +33,33 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-163 — Fim das recargas do Safari: sem app offline, mapa antigo solto antes, texturas menores; configurações fixas (2026-12-02)
+
+O Lucas ainda via o site recarregando. Investigação:
+
+- O app offline do Godot (service worker, PWA) guardava o jogo (90 MB) e o
+  motor (40 MB) no cache do Safari. Ao baixar, ele duplicava o arquivo na
+  memória (`response.clone()` + `cache.put`) enquanto o jogo copiava o mesmo
+  arquivo; e servia a versão velha: o jogo abria, montava o mapa, via que
+  havia versão nova (D-084) e recarregava — duas cargas pesadas seguidas a
+  cada versão publicada. Agora: PWA desligado (`progressive_web_app/enabled=
+  false`, sem os cabeçalhos de isolamento, desnecessários sem threads); no
+  lugar do arquivo antigo, um service worker que apaga o cache e se
+  desinstala (`tools/web/index.service.worker.js`, copiado pelo CI); a página
+  também desinstala qualquer service worker e apaga o cache ao abrir.
+- Trocar de mapa (e voltar ao lobby) montava o mapa novo com o antigo ainda na
+  memória (`queue_free`): pico de ~230 MB contra ~160 MB jogando. Agora o
+  antigo é liberado antes (`free`): pico de 177 MB.
+- Texturas de detalhe (relevo, aspereza) limitadas a 256 px e as de cor do
+  chão e das paredes a 512 px (estavam sem limite): dados da web de ~90 para
+  65 MB (memória do arquivo e da placa de vídeo) e −17 MB na memória do jogo.
+- Partida longa (3 min com bots): memória estável (sem vazamento).
+- Configurações: giro 360°/s, puxada 6 m/s, tenteio 30° e toque duplo 45° são
+  fixos para todos (os do print do Lucas); os controles saíram do painel (fica
+  "Voltar ao lobby") e valores salvos por versões antigas são ignorados.
+- Testes: `test_jogo_da_web_cabe_no_iphone` (sem PWA, desinstalador, < 75 MB),
+  `test_configuracoes_fixas_para_todos`.
+
 ### D-162 — Serrada, fatiar linha solta, FPS, raquete redonda e catálogo grande (2026-12-01)
 
 Pedido do Lucas (com as tabelas de medidas da Escola de Pipeiros).

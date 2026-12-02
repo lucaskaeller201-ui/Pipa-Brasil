@@ -1,6 +1,14 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.53.0: serrada, fatiar linha solta, FPS, catálogo — D-162).
+Atualizado em 2026-12-02 (versão 0.53.1: fim das recargas do Safari, configurações fixas — D-163).
+
+## Recargas do Safari e configurações fixas (0.53.1, D-163)
+
+| Item | Situação |
+| --- | --- |
+| Site recarregando | Causa achada (app offline + carga dupla; troca de mapa com dois mapas na memória); corrigido, aguardando teste |
+| Configurações fixas para todos, sem controles | Feito |
+| Testar se dá para cair no embolo | Aguardando teste do Lucas |
 
 ## Serrada, linhas soltas, FPS e pipas (0.53.0, D-162)
 

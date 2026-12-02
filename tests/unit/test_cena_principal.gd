@@ -536,31 +536,31 @@ func test_configuracoes_voltam_ao_lobby() -> void:
 	raiz.free()
 
 
-func test_configuracoes_ficam_salvas() -> void:
+func test_configuracoes_fixas_para_todos() -> void:
+	# D-163: giro, puxada, tenteio e toque são fixos (os do print do Lucas),
+	# mesmo que o arquivo salvo de uma versão antiga tenha outros valores
 	var arq := "user://preferencias.json"
 	var antes := FileAccess.get_file_as_string(arq) if FileAccess.file_exists(arq) else ""
+	var f0 := FileAccess.open(arq, FileAccess.WRITE)
+	f0.store_string(JSON.stringify({"ajustes": {"giro": 520.0, "puxada": 8.5, "balanco": 55.0, "toque": 70.0}}))
+	f0.close()
 	var cena: PackedScene = load("res://scenes/main/main.tscn")
 	var raiz := cena.instantiate()
 	tree.root.add_child(raiz)
-	var rotulo := Label.new()
-	raiz.call("_ao_ajustar", 520.0, "giro", rotulo, "Giro")
-	raiz.call("_ao_ajustar", 8.5, "puxada", rotulo, "Puxada")
-	raiz.call("_ao_ajustar", 55.0, "balanco", rotulo, "Balanço")
-	raiz.call("_ao_ajustar", 70.0, "toque", rotulo, "Toque")
-	raiz.free()
-	var raiz2 := cena.instantiate()
-	tree.root.add_child(raiz2)
-	assert_eq(float(raiz2.get("velocidade_giro_mandando_linha")), 520.0, "giro salvo")
-	assert_eq(float(raiz2.get("forca_puxada")), 8.5, "puxada salva")
-	assert_eq(float(raiz2.get("balanco_tenteio")), 55.0, "tenteio salvo")
-	assert_eq(float(raiz2.get("graus_por_toque")), 70.0, "toque salvo")
-	assert_eq(float((raiz2.get("modo") as FreeMode).your_spin_rate), 520.0, "e aplicado na pipa")
+	assert_eq(float(raiz.get("velocidade_giro_mandando_linha")), 360.0, "giro fixo")
+	assert_eq(float(raiz.get("forca_puxada")), 6.0, "puxada fixa")
+	assert_eq(float(raiz.get("balanco_tenteio")), 30.0, "tenteio fixo")
+	assert_eq(float(raiz.get("graus_por_toque")), 45.0, "toque fixo")
+	assert_eq(float((raiz.get("modo") as FreeMode).your_spin_rate), 360.0, "e aplicado na pipa")
+	var painel: Control = raiz.find_children("Ajustes", "PanelContainer", true, false)[0]
+	assert_eq(painel.find_children("*", "HSlider", true, false).size(), 0, "sem controles para mudar")
+	assert_eq(painel.find_children("VoltarLobby", "Button", true, false).size(), 1, "o painel continua com Voltar ao lobby")
 	var tem_lab := false
-	for b in raiz2.find_children("*", "Button", true, false):
+	for b in raiz.find_children("*", "Button", true, false):
 		if b.get("icone_nome") == "lab" or String(b.get("text")).contains("Laboratório"):
 			tem_lab = true
 	assert_false(tem_lab, "sem botão do laboratório de voo")
-	raiz2.free()
+	raiz.free()
 	if antes != "":
 		var f := FileAccess.open(arq, FileAccess.WRITE)
 		f.store_string(antes)
@@ -569,8 +569,6 @@ func test_configuracoes_ficam_salvas() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(arq))
 
 
-## D-130: equipamento guardado: arquivo antigo (sem pipa/linha) não quebra;
-## o novo guarda a pipa e a linha; índice inválido é ignorado.
 func test_equipamento_salvo_e_migracao() -> void:
 	var cena: PackedScene = load("res://scenes/main/main.tscn")
 	var raiz := cena.instantiate()
