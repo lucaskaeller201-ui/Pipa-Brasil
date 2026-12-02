@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.55.0 — 2026-12-02
+
+- Mais FPS: o céu (principalmente à noite) deixou de ser recalculado pesado a cada quadro; no celular sem brilho e sem MSAA; física com menos contas (mesmo resultado); mini mapa reaproveitado.
+- O boneco anda na mesma velocidade com qualquer FPS.
+- Colocar no alto, tirar do alto, arrebentar a linha do cabresto, enrolar a rabiola e pôr no canto da laje mais rápidos.
+- A pipa enverga mais no tenteio (também subindo).
+- Nas animações dá para olhar em volta com o dedo, sem andar.
+
 ## 0.54.1 — 2026-12-02
 
 - Mais FPS no iPhone: a tela é desenhada em 2× em vez de 3× (bem menos pontos por quadro) e os carros não fazem sombra no celular.

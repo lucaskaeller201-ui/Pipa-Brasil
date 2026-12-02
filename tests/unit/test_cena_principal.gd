@@ -303,7 +303,7 @@ func test_colocar_no_alto_animado_e_lista_rola() -> void:
 			largou_em = t
 	var eu: Flyer = modo.you()
 	print("      [colocar no alto] largou em %.1f s, no alto em %.1f s, linha %.1f m, motivo '%s'" % [largou_em, t, eu.line_length() if eu != null else -1.0, modo.subir_motivo])
-	assert_true(largou_em > 2.5, "antes de largar: amarra e vai até a beira")
+	assert_true(largou_em > 1.5, "antes de largar: amarra e vai até a beira (D-166: mais rápido)")
 	assert_eq(int(raiz.get("_lanc_fase")), 0, "terminou")
 	assert_false(modo.you_on_hand, "a pipa ficou no alto")
 	assert_true(eu.line_length() > 9.0, "com linha dada")

@@ -1,6 +1,15 @@
 # Progresso
 
-Atualizado em 2026-12-02 (versão 0.54.1: tela em 2×, medidor, flechinha, raquete, pipas removidas — D-165).
+Atualizado em 2026-12-02 (versão 0.55.0: céu leve, física mais leve, animações rápidas, olhar nas animações — D-166).
+
+## Fluidez (0.55.0, D-166)
+
+| Item | Situação |
+| --- | --- |
+| Custo fixo de desenho (céu, brilho, MSAA) | Corrigido; aguardando print do medidor |
+| Física 5–17 ms | Contas a menos (mesmo resultado); aguardando print |
+| Boneco às vezes mais lento | Anda igual com qualquer FPS |
+| Animações mais rápidas, olhar com o dedo | Feito |
 
 ## FPS e catálogo (0.54.1, D-165)
 

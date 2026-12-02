@@ -255,7 +255,7 @@ var _assim := 0.0
 
 func envergar(carga: float, assimetria: float, delta: float) -> void:
 	# ângulo da ponta da asa: murcha até ~0,42 rad (24°), britt ~6°
-	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.42
+	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.48   # D-166: murcha enverga mais (era 0,42)
 	# cede rápido e volta um pouco mais devagar (a fibra volta)
 	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
 	_enverga = lerpf(_enverga, quer, k)

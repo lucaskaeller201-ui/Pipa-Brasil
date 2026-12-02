@@ -33,6 +33,34 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-166 — Medidor apontou física e custo fixo de desenho; animações mais rápidas; olhar com o dedo nas animações (2026-12-02)
+
+O vídeo do Lucas com o medidor novo (0.54.1, à noite): quadro ~33–50 ms;
+física 5–17 ms (pipa no alto/enroscada), desenho/navegador 11–24 ms mesmo
+com ~290 desenhos (custo fixo), jogo 2,5–5 ms.
+
+- Céu da noite: o programa do céu usa TIME (nuvens, estrelas), então o Godot
+  recalcula a luz do céu (6 lados) todo quadro com todo o ruído. Agora esse
+  cálculo usa só o degradê (`AT_CUBEMAP_PASS`); sem `return` no meio da
+  função (no navegador o céu ficava preto). O modo "aos poucos" do céu não
+  funciona no renderizador da web (céu preto): não usado.
+- Celular: sem brilho (glow, várias passadas na tela inteira) e sem MSAA
+  (a tela em 2× já alisa as bordas).
+- Física com o mesmo resultado e menos conta: ponto acima do terreno mais alto
+  não consulta o terreno; no combate, laço / se gasta / se pula são calculados
+  uma vez por par (eram a cada passada).
+- Mini mapa: só remonta quando você anda 25 cm ou gira a câmera.
+- O boneco anda igual com qualquer FPS (quadro longo dividido em passos de
+  1/60 s; com passos grandes a colisão segurava mais).
+- Animações mais rápidas: amarrar 0,8 s, ir à beira 0,7, erguer 0,35, pipa
+  chegando 0,55, tirar/arrebentar a linha do cabresto 0,6, enrolar a rabiola
+  0,9, pôr no canto 0,45; a ida ao canto apressada.
+- Envergadura: o tranco do tenteio dura mais e enverga mais (também na subida,
+  onde o pipeiro tenteia); a murcha cede um pouco mais (0,42 → 0,48 rad).
+- Nas animações em primeira pessoa o dedo olha em volta sem andar; soltando,
+  o olhar volta para a pipa.
+- Testes: `test_andar_igual_com_qualquer_fps`, `test_ceu_leve_na_luz_do_ceu`.
+
 ### D-165 — Tela em 2×, medidor de verdade, carros sem sombra no celular; flechinha quadrada, cabo da raquete, pipas removidas (2026-12-02)
 
 O Lucas: ainda 27 fps no máximo; flechinha e El Tiro com formato errado; o

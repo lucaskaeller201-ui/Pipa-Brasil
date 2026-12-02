@@ -744,6 +744,7 @@ func _aplicar_graficos() -> void:
 	# D-083: sombra do sol mais simples no celular (2 faixas, até 70 m; no
 	# Leve, 1 faixa): cada faixa desenha a cena inteira de novo
 	Ambiente.sombra_faixas = 4 if not celular else 1   # D-164: no celular, uma faixa (ver Ambiente)
+	Ambiente.celular_leve = celular   # D-166
 	# D-137: no celular, no máximo 2 passos de física por quadro: quando um
 	# quadro atrasa, não acumula passos (era isso que derrubava para 15 fps:
 	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
@@ -752,7 +753,7 @@ func _aplicar_graficos() -> void:
 		Engine.max_fps = 60   # D-139: tela de 120 Hz não esquenta à toa
 		match _graficos:
 			"ultra":
-				vp.msaa_3d = Viewport.MSAA_2X
+				vp.msaa_3d = Viewport.MSAA_DISABLED   # D-166: no celular a borda fica lisa pela tela em 2× (o MSAA dobrava a memória de desenho)
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 				# D-165: a página limita a tela a 2× (era 3× no iPhone): o 3D com
 				# 0,9 de 2× tem a mesma nitidez que 0,65 de 3× (D-157)
@@ -960,6 +961,7 @@ var _tempos := {}
 var _passos := 0
 var _quadros := 0
 var _tempo_quadros := 0.0   ## D-165: soma dos quadros (para a média na tela)
+var _olhar_anim := Vector2.ZERO   ## D-166: graus (lado, cima) que o dedo girou durante as animações
 
 
 func _medir_tempo(nome: String, t0: int) -> int:
@@ -1250,8 +1252,10 @@ static func carga_da_pipa(fl: Flyer, base: float) -> float:
 	var t := fl.tension
 	var c := clampf((t - 1.5) / 10.0, 0.0, 0.35)
 	c += clampf((t - base) / (0.5 * base + 1.0), 0.0, 1.0)
-	if fl.kite.spin_mode == KiteBody.SpinMode.SPIN_KICK or fl.tenteio_age < 0.25:
-		c += 0.6
+	# D-166: o tranco do tenteio aparece mais (também na subida, quando o
+	# pipeiro tenteia para ela ganhar altura)
+	if fl.kite.spin_mode == KiteBody.SpinMode.SPIN_KICK or fl.tenteio_age < 0.4:
+		c += 0.8
 	if fl.kite.lunge > 0.0:
 		c += 0.3
 	return clampf(c, 0.0, 1.0)
@@ -1902,7 +1906,7 @@ func _guardar_passo(delta: float) -> void:
 			if not chegou:
 				var dir2 := falta.normalized()
 				_guardar_dir = _guardar_dir.slerp(Vector3(dir2.x, 0.0, dir2.y), minf(1.0, delta * 6.0)).normalized()
-				_andar_forcado = dir2 * 0.7   # D-155: caminhada normal (era 0,42: andava muito devagar)
+				_andar_forcado = dir2 * 1.0   # D-166: vai ao canto apressado (era 0,7; antes 0,42)
 			else:
 				_andar_forcado = Vector2.ZERO
 				g["fase"] = 4
@@ -2318,6 +2322,14 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 		if _corpos[0].has_method("esconder_cabeca"):
 			_corpos[0].call("esconder_cabeca", true)   # D-132: sem rosto na frente; a sombra continua com cabeça
 		var olhos_q := _olhos_largada()
+		# D-166: o olhar do dedo por cima da animação (volta devagar ao soltar)
+		if _dedos.is_empty() or _joy != null and _dedos.size() == 1 and _dedos.has(_joy.dedo):
+			_olhar_anim = _olhar_anim.move_toward(Vector2.ZERO, 90.0 * get_process_delta_time())
+		if _olhar_anim != Vector2.ZERO:
+			var b_q := olhos_q.basis
+			b_q = Basis(Vector3.UP, deg_to_rad(_olhar_anim.x)) * b_q
+			b_q = b_q * Basis(Vector3.RIGHT, deg_to_rad(_olhar_anim.y))
+			olhos_q.basis = b_q.orthonormalized()
 		# D-122: andando, a câmera não pode ficar atrasada (atrasada, o corpo
 		# passava à frente dela e aparecia de costas)
 		if imediato or _corpo_em_1p():
@@ -2712,6 +2724,15 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 		return
 	if not _dedos.has(indice):
 		return
+	if (_lanc_fase >= 1 and _lanc_fase <= 3 or _guardar_ativo()) and _primeira_pessoa and not _andar_guardando() and not _no_lobby:
+		# D-166: nas animações (amarrar, ir à beira, erguer, guardar) o dedo
+		# olha em volta sem andar; soltando, o olhar volta para a pipa
+		var ult_a: Vector2 = (_dedos[indice] as Dictionary)["ult"]
+		var rel_a := (posicao - ult_a).limit_length(60.0)
+		_olhar_anim.x = clampf(_olhar_anim.x - rel_a.x * 0.25, -100.0, 100.0)
+		_olhar_anim.y = clampf(_olhar_anim.y - rel_a.y * 0.2, -55.0, 65.0)
+		(_dedos[indice] as Dictionary)["ult"] = posicao
+		return
 	if (modo.you_on_hand or _pode_andar() or _andar_guardando()) and not _no_lobby:
 		# D-077: pipa na mão — arrastar o dedo gira a câmera e olha em volta
 		# D-121: o quanto andou é medido pelo próprio dedo (no navegador o
@@ -2903,6 +2924,10 @@ const MAPA_METROS := 45.0
 
 
 var _lote_mapa := Lote2D.new()
+var _mapa_chave := Vector3.INF   ## D-166: posição e direção do último mini mapa montado
+var _mapa_pts := PackedVector2Array()
+var _mapa_cores := PackedColorArray()
+var _mapa_idx := PackedInt32Array()
 
 
 func _desenhar_mini_mapa(c: Control) -> void:
@@ -2923,70 +2948,79 @@ func _desenhar_mini_mapa(c: Control) -> void:
 	c.draw_circle(C, R, Color(0.11, 0.15, 0.19, 0.9))
 	c.draw_arc(C, 20.0 * k, 0.0, TAU, 48, Color(1, 1, 1, 0.06), 1.0, true)   # 20 m
 	var lote := _lote_mapa   # D-164: ruas e casas num desenho só
-	# ruas: faixa clara, borda (calçada) e a faixa amarela tracejada no meio
-	for r in Bairro._ruas:
-		var rv: Vector4 = r
-		var ao_x := rv.x < -500.0
-		var meio := (rv.z + rv.w) * 0.5 if ao_x else (rv.x + rv.y) * 0.5
-		var larg := (rv.w - rv.z) if ao_x else (rv.y - rv.x)
-		var w0 := Vector2(p.x - 80.0, meio) if ao_x else Vector2(meio, p.z - 80.0)
-		var w1 := Vector2(p.x + 80.0, meio) if ao_x else Vector2(meio, p.z + 80.0)
-		var a0 := C + Vector2((w0 - Vector2(p.x, p.z)).dot(rt), -(w0 - Vector2(p.x, p.z)).dot(fw)) * k
-		var a1 := C + Vector2((w1 - Vector2(p.x, p.z)).dot(rt), -(w1 - Vector2(p.x, p.z)).dot(fw)) * k
-		var d := a1 - a0
-		var f := a0 - C
-		var aa := d.dot(d)
-		var bb := 2.0 * f.dot(d)
-		var cc := f.dot(f) - (R - 1.0) * (R - 1.0)
-		var disc := bb * bb - 4.0 * aa * cc
-		if disc <= 0.0 or aa < 1e-6:
-			continue
-		var t0 := clampf((-bb - sqrt(disc)) / (2.0 * aa), 0.0, 1.0)
-		var t1 := clampf((-bb + sqrt(disc)) / (2.0 * aa), 0.0, 1.0)
-		if t1 - t0 < 1e-3:
-			continue
-		var s0 := a0 + d * t0
-		var s1 := a0 + d * t1
-		lote.linha(s0, s1, Color(0.52, 0.56, 0.62, 0.55), maxf(3.0, (larg + 3.2) * k))   # calçadas
-		lote.linha(s0, s1, Color(0.27, 0.3, 0.35, 1.0), maxf(2.0, larg * k * 0.92))
-		var comp := s0.distance_to(s1)
-		var dir := (s1 - s0) / maxf(comp, 1e-3)
-		var x := 0.0
-		while x < comp:
-			lote.linha(s0 + dir * x, s0 + dir * minf(x + 4.0, comp), Color(1.0, 0.82, 0.25, 0.75), 1.2)
-			x += 9.0
-	# casas e escadas, com contorno
-	var m := Bairro.solidos
-	for i in m.perto(p.x, p.z, MAPA_METROS * 1.05):
-		var sd: Dictionary = m.solidos[i]
-		var mx3: Vector3 = sd["mx"]
-		if mx3.y < 2.5 or int(sd["tipo"]) == MundoSolido.CILINDRO:
-			continue
-		var mn3: Vector3 = sd["mn"]
-		var centro := Vector2((mn3.x + mx3.x) * 0.5, (mn3.z + mx3.z) * 0.5) - Vector2(p.x, p.z)
-		var cs := C + Vector2(centro.dot(rt), -centro.dot(fw)) * k
-		if cs.distance_to(C) > R - 3.0:
-			continue
-		var pol := PackedVector2Array()
-		for q in [Vector2(mn3.x, mn3.z), Vector2(mx3.x, mn3.z), Vector2(mx3.x, mx3.z), Vector2(mn3.x, mx3.z)]:
-			var dq: Vector2 = (q as Vector2) - Vector2(p.x, p.z)
-			var t := C + Vector2(dq.dot(rt), -dq.dot(fw)) * k
-			var dd := t - C
-			if dd.length() > R - 1.5:
-				t = C + dd.normalized() * (R - 1.5)
-			pol.append(t)
-		var area := 0.0
-		for kk in 4:
-			area += pol[kk].cross(pol[(kk + 1) % 4])
-		if absf(area) < 4.0:
-			continue
-		var tipo := int(sd["tipo"])
-		var cor := Color(0.3, 0.34, 0.42) if tipo != MundoSolido.TELHADO else Color(0.42, 0.33, 0.32)
-		if tipo == MundoSolido.RAMPA:
-			cor = Color(0.25, 0.75, 0.95)
-		lote.poligono(pol, cor)
-		lote.contorno(pol, Color(0.62, 0.68, 0.78, 0.55) if tipo != MundoSolido.RAMPA else Color(0.7, 0.95, 1.0, 0.8), 1.0)
-	lote.desenhar(c)
+	# D-166: só remonta quando você anda 25 cm ou gira a câmera; senão usa o pronto
+	var chave_mapa := Vector3(snappedf(p.x, 0.25), snappedf(p.z, 0.25), snappedf(atan2(fw.y, fw.x), 0.02))
+	if chave_mapa != _mapa_chave or _mapa_idx.is_empty():
+		_mapa_chave = chave_mapa
+		# ruas: faixa clara, borda (calçada) e a faixa amarela tracejada no meio
+		for r in Bairro._ruas:
+			var rv: Vector4 = r
+			var ao_x := rv.x < -500.0
+			var meio := (rv.z + rv.w) * 0.5 if ao_x else (rv.x + rv.y) * 0.5
+			var larg := (rv.w - rv.z) if ao_x else (rv.y - rv.x)
+			var w0 := Vector2(p.x - 80.0, meio) if ao_x else Vector2(meio, p.z - 80.0)
+			var w1 := Vector2(p.x + 80.0, meio) if ao_x else Vector2(meio, p.z + 80.0)
+			var a0 := C + Vector2((w0 - Vector2(p.x, p.z)).dot(rt), -(w0 - Vector2(p.x, p.z)).dot(fw)) * k
+			var a1 := C + Vector2((w1 - Vector2(p.x, p.z)).dot(rt), -(w1 - Vector2(p.x, p.z)).dot(fw)) * k
+			var d := a1 - a0
+			var f := a0 - C
+			var aa := d.dot(d)
+			var bb := 2.0 * f.dot(d)
+			var cc := f.dot(f) - (R - 1.0) * (R - 1.0)
+			var disc := bb * bb - 4.0 * aa * cc
+			if disc <= 0.0 or aa < 1e-6:
+				continue
+			var t0 := clampf((-bb - sqrt(disc)) / (2.0 * aa), 0.0, 1.0)
+			var t1 := clampf((-bb + sqrt(disc)) / (2.0 * aa), 0.0, 1.0)
+			if t1 - t0 < 1e-3:
+				continue
+			var s0 := a0 + d * t0
+			var s1 := a0 + d * t1
+			lote.linha(s0, s1, Color(0.52, 0.56, 0.62, 0.55), maxf(3.0, (larg + 3.2) * k))   # calçadas
+			lote.linha(s0, s1, Color(0.27, 0.3, 0.35, 1.0), maxf(2.0, larg * k * 0.92))
+			var comp := s0.distance_to(s1)
+			var dir := (s1 - s0) / maxf(comp, 1e-3)
+			var x := 0.0
+			while x < comp:
+				lote.linha(s0 + dir * x, s0 + dir * minf(x + 4.0, comp), Color(1.0, 0.82, 0.25, 0.75), 1.2)
+				x += 9.0
+		# casas e escadas, com contorno
+		var m := Bairro.solidos
+		for i in m.perto(p.x, p.z, MAPA_METROS * 1.05):
+			var sd: Dictionary = m.solidos[i]
+			var mx3: Vector3 = sd["mx"]
+			if mx3.y < 2.5 or int(sd["tipo"]) == MundoSolido.CILINDRO:
+				continue
+			var mn3: Vector3 = sd["mn"]
+			var centro := Vector2((mn3.x + mx3.x) * 0.5, (mn3.z + mx3.z) * 0.5) - Vector2(p.x, p.z)
+			var cs := C + Vector2(centro.dot(rt), -centro.dot(fw)) * k
+			if cs.distance_to(C) > R - 3.0:
+				continue
+			var pol := PackedVector2Array()
+			for q in [Vector2(mn3.x, mn3.z), Vector2(mx3.x, mn3.z), Vector2(mx3.x, mx3.z), Vector2(mn3.x, mx3.z)]:
+				var dq: Vector2 = (q as Vector2) - Vector2(p.x, p.z)
+				var t := C + Vector2(dq.dot(rt), -dq.dot(fw)) * k
+				var dd := t - C
+				if dd.length() > R - 1.5:
+					t = C + dd.normalized() * (R - 1.5)
+				pol.append(t)
+			var area := 0.0
+			for kk in 4:
+				area += pol[kk].cross(pol[(kk + 1) % 4])
+			if absf(area) < 4.0:
+				continue
+			var tipo := int(sd["tipo"])
+			var cor := Color(0.3, 0.34, 0.42) if tipo != MundoSolido.TELHADO else Color(0.42, 0.33, 0.32)
+			if tipo == MundoSolido.RAMPA:
+				cor = Color(0.25, 0.75, 0.95)
+			lote.poligono(pol, cor)
+			lote.contorno(pol, Color(0.62, 0.68, 0.78, 0.55) if tipo != MundoSolido.RAMPA else Color(0.7, 0.95, 1.0, 0.8), 1.0)
+		_mapa_pts = lote.pts.duplicate()
+		_mapa_cores = lote.cores.duplicate()
+		_mapa_idx = lote.idx.duplicate()
+		lote.limpar()
+	if not _mapa_idx.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), _mapa_idx, _mapa_pts, _mapa_cores)
 	# lajes dos rivais (a cor de cada um)
 	for i in range(1, modo.players.size()):
 		var b: Vector3 = modo.players[i]["base"]
@@ -4270,14 +4304,14 @@ func _fechar_selecao() -> void:
 ## cabresto, vai até a beira da laje, larga — e ela sobe pela física, com o
 ## pipeiro dando linha e tenteando (FreeMode.subir) até uns 20 m. Aí o
 ## controle é seu.
-const LARGADA_AMARRAR := 1.25   ## D-155: mais ágil (era 1,6)
-const LARGADA_ANDAR := 1.0      ## D-155: era 1,2
-const LARGADA_ERGUER := 0.5
+const LARGADA_AMARRAR := 0.8    ## D-166: mais ágil (era 1,25; antes 1,6)
+const LARGADA_ANDAR := 0.7      ## D-166: era 1,0
+const LARGADA_ERGUER := 0.35    ## D-166: era 0,5
 ## D-106: pipa chegando na mão → tirar a linha ou a rabiola → canto da laje.
-const GUARDAR_CHEGAR := 0.8
-const GUARDAR_TIRAR := 1.0   ## D-155: mais ágil (era 1,4)
-const ENROLAR := 1.5   ## D-141: s para enrolar a rabiola na pipa; D-155: era 2,2
-const GUARDAR_POR := 0.7   ## D-155: era 1,0
+const GUARDAR_CHEGAR := 0.55   ## D-166: era 0,8
+const GUARDAR_TIRAR := 0.6     ## D-166: arrebentar a linha do cabresto mais rápido (era 1,0)
+const ENROLAR := 0.9           ## D-141: s para enrolar a rabiola na pipa; D-166: era 1,5
+const GUARDAR_POR := 0.45      ## D-166: era 0,7
 const PILHA_MAX := 12
 var _guardar_fila: Array = []     ## [{v, def, rabiola, sua, origem}]
 var _guardando := {}              ## a da vez (+ "t", "fase", "na_mao")

@@ -30,6 +30,7 @@ static func criar_por_do_sol(pai: Node3D, com_marcos := true) -> void:
 ## D-083: quantas faixas de sombra o sol usa (4 no computador, menos no
 ## celular — a cena escolhe pela qualidade dos gráficos).
 static var sombra_faixas := 4
+static var celular_leve := false   ## D-166: no celular, sem brilho (glow) e céu atualizado aos poucos
 
 
 static var _ceus_info := {}
@@ -103,7 +104,7 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	# Brilho (glow) só no pôr do sol: de dia ele estourava as cores claras.
-	env.glow_enabled = bool(h.get("brilho", true))
+	env.glow_enabled = bool(h.get("brilho", true)) and not celular_leve   # D-166: o brilho borra a tela inteira várias vezes por quadro
 	env.ambient_light_energy = float(h["ambiente"])
 	env.ambient_light_sky_contribution = 0.7 if foto.is_empty() else 0.55
 	env.tonemap_exposure = 0.95 if foto.is_empty() else 0.85

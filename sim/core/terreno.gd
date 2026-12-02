@@ -10,6 +10,9 @@ var passo := 4.0               ## m entre pontos
 var nx := 0
 var nz := 0
 var alturas := PackedFloat32Array()   ## nz linhas de nx pontos
+## D-166: a maior altura da grade (ponto acima dela não precisa consultar o
+## terreno: o resultado é o mesmo e poupa a conta em cada subpasso)
+var mais_alto := INF
 
 
 ## Monta a grade amostrando `altura(x, z) -> y` de `mn` até `mx`.
@@ -23,6 +26,9 @@ static func de_funcao(altura: Callable, mn: Vector2, mx: Vector2, passo_m := 4.0
 	for j in t.nz:
 		for i in t.nx:
 			t.alturas[j * t.nx + i] = float(altura.call(mn.x + i * passo_m, mn.y + j * passo_m))
+	t.mais_alto = -INF
+	for a in t.alturas:
+		t.mais_alto = maxf(t.mais_alto, a)
 	return t
 
 

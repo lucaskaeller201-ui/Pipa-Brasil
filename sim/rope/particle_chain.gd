@@ -294,8 +294,11 @@ func solve_max_reach() -> void:
 func solve_ground(terreno: Terreno = null) -> void:
 	if terreno != null:
 		# D-152: chão em declive (morro): mesma regra, na altura do terreno
+		var teto := terreno.mais_alto
 		for i in pos.size():
 			var p := pos[i]
+			if p.y >= teto:
+				continue   # D-166: acima do ponto mais alto do terreno (mesmo resultado)
 			var g := terreno.altura(p.x, p.z)
 			if p.y < g:
 				var q := prev[i]

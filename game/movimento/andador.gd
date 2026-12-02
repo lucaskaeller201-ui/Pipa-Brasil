@@ -46,9 +46,22 @@ static func velocidade_para(forca: float) -> float:
 
 
 ## direcao: no plano xz (x, z), comprimento = força do dedo (0..1).
+## D-166: quadro longo (FPS baixo) é dividido em passos de até 1/60 s: o
+## boneco anda igual com qualquer FPS (com passos grandes a colisão com
+## degraus e bordas segurava mais e ele parecia mais lento às vezes).
 func passo(direcao: Vector2, dt: float) -> void:
 	if dt <= 0.0:
 		return
+	var n := int(ceil(dt / (1.0 / 60.0) - 1e-6))
+	if n <= 1:
+		_passo_um(direcao, dt)
+		return
+	n = mini(n, 6)
+	for k in n:
+		_passo_um(direcao, dt / n)
+
+
+func _passo_um(direcao: Vector2, dt: float) -> void:
 	var forca := clampf(direcao.length(), 0.0, 1.0)
 	var alvo := Vector2.ZERO
 	if forca > 0.001:

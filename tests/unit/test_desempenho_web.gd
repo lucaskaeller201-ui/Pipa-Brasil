@@ -102,3 +102,26 @@ func test_combate_esquece_pipa_removida() -> void:
 	assert_false(w.combat._cut_acc.has(b))
 	assert_true(w.combat._embolo_formando.is_empty(), "embolo em formação esquecido")
 	assert_true(w.combat._tangle.is_empty(), "enrosco esquecido")
+
+
+## D-166: o boneco anda a mesma distância com 60 ou 20 quadros por segundo
+## (quadro longo é dividido em passos curtos).
+func test_andar_igual_com_qualquer_fps() -> void:
+	var Andador: GDScript = load("res://game/movimento/andador.gd")
+	var distancias: Array = []
+	for fps in [60.0, 20.0]:
+		var a = Andador.new(MundoSolido.new(), Vector3.ZERO)
+		for k in roundi(2.0 * fps):
+			a.passo(Vector2(0.0, -1.0), 1.0 / fps)
+		distancias.append(absf((a.pos as Vector3).z))
+	print("      [andar] 60 fps: %.2f m · 20 fps: %.2f m em 2 s" % [distancias[0], distancias[1]])
+	assert_true(absf(float(distancias[0]) - float(distancias[1])) < 0.05 * float(distancias[0]), "mesma distância")
+
+
+## D-166: a luz do céu (calculada a cada quadro porque as nuvens andam) usa só
+## o degradê; sem "return" no meio (no navegador o céu ficava preto).
+func test_ceu_leve_na_luz_do_ceu() -> void:
+	var cod := FileAccess.get_file_as_string("res://game/world/shaders/ceu.gdshader")
+	assert_true(cod.contains("AT_CUBEMAP_PASS"), "o cálculo da luz do céu é simples")
+	var sky := cod.substr(cod.find("void sky()"))
+	assert_false(sky.contains("return"), "sem return na função do céu")

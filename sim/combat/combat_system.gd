@@ -159,18 +159,39 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		e["f"] = 0.0
 	contacts_last_step = 0
 	max_contact_force = 0.0
+	# D-166: o que não muda entre as passadas (laço, se gasta, se pula) é
+	# calculado uma vez por par, não a cada passada (mesmo resultado, menos conta)
+	var np := _pairs.size()
+	var par_laco: Array = []
+	par_laco.resize(np)
+	var par_ok := PackedByteArray()
+	par_ok.resize(np)
+	var par_gasta := PackedByteArray()
+	par_gasta.resize(np)
+	for k in np:
+		var p: Array = _pairs[k]
+		var a0: ParticleChain = _chains[p[0]]
+		var b0: ParticleChain = _chains[p[2]]
+		var ok := 1
+		# D-162: pedaço recém-cortado não gruda na linha de pipeiro (cai livre)
+		if not _sem_grudar.is_empty() and (_owners[p[0]] == null or _owners[p[2]] == null) \
+				and (float(_sem_grudar.get(a0.get_instance_id(), -1.0)) > _clock or float(_sem_grudar.get(b0.get_instance_id(), -1.0)) > _clock):
+			ok = 0
+		par_ok[k] = ok
+		var laco0 = lacadas.get(Vector2i(a0.get_instance_id(), b0.get_instance_id())) if not lacadas.is_empty() else null
+		par_laco[k] = laco0
+		# Linhas laçadas: o desgaste é calculado no laço (quem corre gasta a outra).
+		# Rabiola não corta linha (só enrosca); linhas laçadas gastam no laço.
+		par_gasta[k] = 1 if (laco0 == null and a0.kind != ParticleChain.Kind.TAIL and b0.kind != ParticleChain.Kind.TAIL) else 0
 	for it in CONTACT_ITERATIONS:
-		for p in _pairs:
+		for k in np:
+			if par_ok[k] == 0:
+				continue
+			var p: Array = _pairs[k]
 			var a: ParticleChain = _chains[p[0]]
 			var b: ParticleChain = _chains[p[2]]
-			# D-162: pedaço recém-cortado não gruda na linha de pipeiro (cai livre)
-			if not _sem_grudar.is_empty() and (_owners[p[0]] == null or _owners[p[2]] == null) \
-					and (float(_sem_grudar.get(a.get_instance_id(), -1.0)) > _clock or float(_sem_grudar.get(b.get_instance_id(), -1.0)) > _clock):
-				continue
-			var laco = lacadas.get(Vector2i(a.get_instance_id(), b.get_instance_id()))
-			# Linhas laçadas: o desgaste é calculado no laço (quem corre gasta a outra).
-			# Rabiola não corta linha (só enrosca); linhas laçadas gastam no laço.
-			var gasta := it == 0 and laco == null and a.kind != ParticleChain.Kind.TAIL and b.kind != ParticleChain.Kind.TAIL
+			var laco = par_laco[k]
+			var gasta := it == 0 and par_gasta[k] == 1
 			var force := LineContact.solve_pair(a, p[1], b, p[3], CONTACT_RADIUS, h, wear_rate if gasta else 0.0)
 			if laco != null and it == 0:
 				laco["f"] = maxf(float(laco["f"]), force)
