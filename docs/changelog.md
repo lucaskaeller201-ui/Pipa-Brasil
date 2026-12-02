@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.56.0 — 2026-12-02
+
+- Pipa de outro arriou perto de você: botão "PEGAR A PIPA" (arrebenta a linha e vai para o estoque) ou deixe ali. Os bots também podem pegar a sua quando ela arria na laje deles.
+
 ## 0.55.1 — 2026-12-02
 
 - A pipa aparada vem junto quando você puxa (a linha dela corre pela sua até a pipa chegar), sem ficar para trás e pular para a mão.

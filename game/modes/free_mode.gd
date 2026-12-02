@@ -266,6 +266,7 @@ func update(dt: float) -> void:
 	_ver_largada()
 	for e in world.combat.take_events():
 		_evento(e)
+	_bots_roubam(dt)   # D-168
 	for i in players.size():
 		var p: Dictionary = players[i]
 		# Pipa caída no chão (sem cortar) por muito tempo: o pipeiro sobe outra.
@@ -1152,6 +1153,102 @@ func limite_de_linha() -> float:
 	if linha_na_mao.is_empty():
 		return INF
 	return float(linha_na_mao.get("max", INF))
+
+
+# ---------------- D-168: pegar a pipa que arriou na sua laje ----------------
+
+const ROUBO_ALCANCE := 2.0       ## m (no plano) da mão até a pipa arriada
+const ROUBO_BOT_LAJE := 4.0      ## m: o bot vai até a pipa que arriou na laje dele
+const ROUBO_BOT_ESPERA := 2.5    ## s com a pipa parada ali até o bot decidir (e chegar)
+const ROUBO_BOT_CHANCE := 0.5    ## metade dos bots pega; os outros deixam ali
+
+## Pipa de outro (ainda na linha do dono, ou no aparo de outra pessoa) arriada
+## ao alcance de `mao`: o pipeiro `quem` pode arrebentar a linha e ficar com
+## ela, ou deixar. Só estado do jogo, como a xepa: a física continua a mesma.
+func roubavel(mao: Vector3, quem := 0, alcance := ROUBO_ALCANCE) -> Flyer:
+	if quem == 0 and _you_bot:
+		return null
+	var minha: Flyer = players[quem]["flyer"]
+	for f in world.flyers:
+		var fl: Flyer = f
+		if fl == minha or fl.captured or fl.lost:
+			continue
+		var alheia := (fl.cut and fl.caught_by != null and fl.caught_by != minha) or (not fl.cut and fl.tag >= 0 and fl.tag != quem)
+		if not alheia:
+			continue
+		var k := fl.kite.position
+		if Vector2(k.x - mao.x, k.z - mao.z).length() < alcance and k.y > mao.y - 2.2 and k.y < mao.y + 1.0:
+			return fl
+	return null
+
+
+## Você arrebenta a linha da pipa arriada perto da sua mão e ela vai para o
+## seu estoque. Retorna true se pegou.
+func roubar(mao: Vector3) -> bool:
+	var fl := roubavel(mao)
+	if fl == null:
+		return false
+	_roubar(fl, 0)
+	return true
+
+
+func _roubar(fl: Flyer, ladrao: int) -> void:
+	var dono := fl.tag if (not fl.cut and fl.tag >= 0) else -1
+	var nome_dono := _nome(dono) if dono >= 0 else ""
+	var de_quem := -1
+	if fl.cut and fl.caught_by != null:
+		de_quem = fl.caught_by.tag
+	if dono >= 0:
+		players[dono]["flyer"] = null
+		players[dono]["losses"] = int(players[dono]["losses"]) + 1
+		players[dono]["streak"] = 0
+		fl.tag = -1
+	world.combat.forget(fl)
+	fl.captured = true
+	players[ladrao]["stock"] = int(players[ladrao]["stock"]) + 1
+	for r in _remocoes.duplicate():
+		if r[0] == fl:
+			_remocoes.erase(r)
+	if ladrao == 0:
+		screen_events.append({"type": "aparada", "quem": 0, "xepa": true})
+		guardar.append([fl, false, false, true])
+	world.remove_flyer(fl)
+	if dono == 0 and not _you_bot:
+		you_on_hand = true
+		linha_na_mao = {}
+		_messages.append("%s arrebentou a sua linha e pegou a sua pipa!" % _nome(ladrao))
+	elif dono > 0:
+		_relancar(dono)
+		_messages.append("%s arrebentou a linha de %s e pegou a pipa." % [_nome(ladrao), nome_dono] if ladrao > 0 else "Você arrebentou a linha de %s e pegou a pipa (estoque: %d)." % [nome_dono, int(players[0]["stock"])])
+	elif ladrao == 0:
+		_messages.append("Você pegou a pipa do aparo de %s (estoque: %d)." % [_nome(de_quem), int(players[0]["stock"])] if de_quem >= 0 else "Você pegou a pipa (estoque: %d)." % int(players[0]["stock"]))
+	else:
+		_messages.append("%s pegou a pipa que arriou na laje dele." % _nome(ladrao))
+
+
+## Bots: pipa arriada na laje deles (parada ali uns segundos) — metade pega,
+## metade deixa (cada bot decide uma vez por pipa).
+func _bots_roubam(dt: float) -> void:
+	for i in range(1, players.size()):
+		var p: Dictionary = players[i]
+		var mao: Vector3 = (p["base"] as Vector3) + Vector3(0.0, 1.15, 0.0)
+		var fl := roubavel(mao, i, ROUBO_BOT_LAJE)
+		if fl == null:
+			p["roubo_t"] = 0.0
+			continue
+		var decidiu: Dictionary = p.get("roubo_decidiu", {})
+		p["roubo_decidiu"] = decidiu
+		if decidiu.has(fl):
+			continue
+		p["roubo_t"] = float(p.get("roubo_t", 0.0)) + dt
+		if float(p["roubo_t"]) < ROUBO_BOT_ESPERA:
+			continue
+		p["roubo_t"] = 0.0
+		var chance := ROUBO_BOT_CHANCE + (0.3 if p["profile"] == "doido" else 0.0)
+		if _rng.randf() < chance:
+			_roubar(fl, i)
+			return
+		decidiu[fl] = true
 
 
 func _xepa(av: Flyer) -> void:

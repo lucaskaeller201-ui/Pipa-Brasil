@@ -33,6 +33,25 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-168 — Pegar a pipa que arriou na sua laje (ou deixar) (2026-12-02)
+
+Pedido do Lucas: na vida real, quando a pipa de outro (ainda na linha do
+dono, ou no aparo de outra pessoa) arria na sua laje, você escolhe: arrebenta
+a linha e fica com ela, ou deixa ali. E o mesmo pode acontecer com a sua.
+
+- Com a pipa de outro ao alcance da mão (2 m), aparece o botão "PEGAR A
+  PIPA". Tocando, a linha arrebenta e a pipa vai para o seu estoque; o dono
+  fica sem ela (conta como perdida). Sem tocar, ela fica lá. A do aparo de
+  outro não é xepa automática: é escolha.
+- Bots: pipa arriada na laje deles (até 4 m, o tamanho da laje), parada uns
+  2,5 s: metade pega (o "doido" pega mais), a outra metade deixa (cada bot
+  decide uma vez por pipa). Se for a sua, você fica com a pipa na mão para
+  subir outra.
+- Só estado do jogo, como a xepa (D-119); a física não muda.
+- Teste: `test_roubar_pipa.gd`.
+- Ainda não: a linha (sem a pipa) caída numa laje ser recolhida pelo dono
+  da casa.
+
 ### D-167 — A avoada aparada vem junto quando você puxa (2026-12-02)
 
 Vídeo do Lucas: aparando a avoada pela linha dela e puxando rápido, a pipa

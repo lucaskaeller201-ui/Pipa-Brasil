@@ -1641,6 +1641,13 @@ func _roupas(delta: float) -> void:
 	Bairro.mat_roupa.set_shader_parameter("desde_contato", _contato_roupa)
 
 
+## D-168: arrebenta a linha da pipa arriada perto da mão e leva para o estoque.
+func _roubar_pipa() -> void:
+	if modo.has_method("roubar") and modo.roubar(_mao_roubo):
+		Input.vibrate_handheld(60)
+		_botao_roubar.visible = false
+
+
 func _pular() -> void:
 	if _andador != null and _pode_andar():
 		_andador.pular()
@@ -1705,6 +1712,15 @@ func _andar(delta: float) -> void:
 		var fez: String = modo.xepar(mao)
 		if fez != "":
 			Input.vibrate_handheld(60)
+	# D-168: pipa de outro arriada ao alcance: pegar (arrebenta a linha) ou deixar
+	if _botao_roubar != null:
+		var pode_roubar := false
+		if _pode_andar() and modo.has_method("roubavel"):
+			_mao_roubo = nova + Vector3(0.0, 1.15, 0.0)
+			if eu != null and eu.pilot != null:
+				_mao_roubo = eu.pilot.hand_position
+			pode_roubar = modo.roubavel(_mao_roubo) != null
+		_botao_roubar.visible = pode_roubar
 	if not _corpos.is_empty() and _corpos[0].has_method("andar"):
 		_corpos[0].call("andar", _andador.vel, delta)
 		_corpos[0].set("sem_linha", eu == null or eu.cut)
@@ -2243,6 +2259,8 @@ func _guardar_ponto() -> Vector3:
 
 var _ultimo_toque_ms := -100000
 var _botao_pular: Button
+var _botao_roubar: Button   ## D-168
+var _mao_roubo := Vector3.ZERO
 var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro andando
 
 
@@ -3222,6 +3240,26 @@ func _criar_interface() -> void:
 	_botao_pular.button_down.connect(_pular)
 	_botao_pular.visible = false
 	raiz.add_child(_botao_pular)
+	# D-168: pegar a pipa de outro que arriou ao seu alcance (ou deixar ali)
+	_botao_roubar = Button.new()
+	_botao_roubar.name = "Roubar"
+	_botao_roubar.text = "PEGAR\nA PIPA"
+	_botao_roubar.focus_mode = Control.FOCUS_NONE
+	_botao_roubar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_botao_roubar.offset_left = -150.0
+	_botao_roubar.offset_right = -50.0
+	_botao_roubar.offset_top = -440.0
+	_botao_roubar.offset_bottom = -340.0
+	_botao_roubar.add_theme_font_size_override("font_size", 16)
+	var er := ep.duplicate() as StyleBoxFlat
+	er.border_color = Color(1.0, 0.8, 0.2, 0.9)
+	_botao_roubar.add_theme_stylebox_override("normal", er)
+	_botao_roubar.add_theme_stylebox_override("hover", er)
+	_botao_roubar.add_theme_stylebox_override("pressed", ep2)
+	_botao_roubar.add_to_group("botao_livre")
+	_botao_roubar.pressed.connect(_roubar_pipa)
+	_botao_roubar.visible = false
+	raiz.add_child(_botao_roubar)
 
 	_sobreposicao = Control.new()
 	_sobreposicao.name = "Sobreposicao"
