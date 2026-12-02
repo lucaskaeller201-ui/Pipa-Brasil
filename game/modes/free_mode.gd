@@ -913,7 +913,12 @@ func _evento(e: Dictionary) -> void:
 		"embolo_firme":
 			if _dono(int(e["catcher"])) == 0:
 				_messages.append("EMBOLO FIRME! Pode trazer rápido.")
+		"fatiou_solta":
+			# D-162: pedaço solto fatiado (a tela mostra o estalo no ponto)
+			screen_events.append({"type": "fatia", "pos": e["position"]})
 		"decepou":
+			if e.has("position"):
+				screen_events.append({"type": "fatia", "pos": e["position"]})
 			var quem := _dono(int(e["catcher"]))
 			if quem >= 0:
 				var parte := "rabiola" if bool(e["tail"]) else "linha"

@@ -14,30 +14,37 @@ func _draw() -> void:
 	if estilo.is_empty():
 		return
 	var m: Array = estilo["m"]
+	# D-162: o contorno vem do perfil (pipas comuns, raquete, balão)
+	var pf := Estilos.perfil(estilo)
+	var largura := 0.0
+	for q in pf:
+		largura = maxf(largura, q.y * 2.0)
 	var area := size
-	var escala := minf((area.y - 10.0) / float(m[0]), (area.x - 10.0) / maxf(float(m[1]), float(m[2])))
+	var escala := minf((area.y - 10.0) / float(m[0]), (area.x - 10.0) / maxf(largura, 1.0))
 	var cx := area.x * 0.5
 	var y0 := (area.y - float(m[0]) * escala) * 0.5
-	var ys := [0.0, float(m[3]), float(m[3]) + float(m[4]), float(m[0])]
-	var ws := [0.0, float(m[1]) * 0.5, float(m[2]) * 0.5, 0.0]
 	var tb := float(m[3]) / float(m[0])
 	var tc := (float(m[3]) + float(m[4])) / float(m[0])
-	var meia := maxf(float(m[1]), float(m[2])) * 0.5
-	var aberto := Estilos.aberto(estilo)
-	var faixas := [8, 8, 8]
-	for fx in range(1 if aberto else 0, 3):
-		if float(ys[fx + 1]) - float(ys[fx]) < 0.01:
+	var meia := largura * 0.5
+	var inicio := 1 if Estilos.aberto(estilo) else 0
+	for fx in range(inicio, pf.size() - 1):
+		var y_a := pf[fx].x
+		var y_b := pf[fx + 1].x
+		if y_b - y_a < 0.01 or (pf[fx].y < 0.001 and pf[fx + 1].y < 0.001):
 			continue
-		for j in faixas[fx]:
-			var ya := lerpf(float(ys[fx]), float(ys[fx + 1]), j / float(faixas[fx]))
-			var yb := lerpf(float(ys[fx]), float(ys[fx + 1]), (j + 1) / float(faixas[fx]))
-			var wa := lerpf(float(ws[fx]), float(ws[fx + 1]), j / float(faixas[fx]))
-			var wb := lerpf(float(ws[fx]), float(ws[fx + 1]), (j + 1) / float(faixas[fx]))
+		var nf := 8 if pf.size() <= 4 else 2
+		for j in nf:
+			var ya := lerpf(y_a, y_b, j / float(nf))
+			var yb := lerpf(y_a, y_b, (j + 1) / float(nf))
+			var wa := lerpf(pf[fx].y, pf[fx + 1].y, j / float(nf))
+			var wb := lerpf(pf[fx].y, pf[fx + 1].y, (j + 1) / float(nf))
 			for i in 14:
 				var u0 := lerpf(-1.0, 1.0, i / 14.0)
 				var u1 := lerpf(-1.0, 1.0, (i + 1) / 14.0)
 				var cxm := (u0 + u1) * 0.25 * (wa + wb)
-				var cor := Estilos.cor(estilo, cxm / meia, (ya + yb) * 0.5 / float(m[0]), tb, tc)
+				var cor := Estilos.cor(estilo, cxm / maxf(meia, 0.01), (ya + yb) * 0.5 / float(m[0]), tb, tc)
+				if Estilos.material(estilo) == "transparente":
+					cor.a = 0.6
 				var pts := PackedVector2Array([
 					Vector2(cx + u0 * wa * escala, y0 + ya * escala), Vector2(cx + u1 * wa * escala, y0 + ya * escala),
 					Vector2(cx + u1 * wb * escala, y0 + yb * escala), Vector2(cx + u0 * wb * escala, y0 + yb * escala)])
@@ -47,13 +54,22 @@ func _draw() -> void:
 					pts = PackedVector2Array([pts[0], pts[1], pts[2]])
 				draw_colored_polygon(pts, cor)
 	var topo := Vector2(cx, y0)
-	var ys1: float = y0 + float(ys[1]) * escala
-	var ws1: float = float(ws[1]) * escala
-	if aberto:
+	var marrom := Color(0.35, 0.22, 0.1, 0.8)
+	if Estilos.aberto(estilo):
+		var ys1: float = y0 + pf[1].x * escala
+		var ws1: float = pf[1].y * escala
 		draw_line(topo, Vector2(cx - ws1, ys1), Color(0.95, 0.95, 0.95), 1.5)
 		draw_line(topo, Vector2(cx + ws1, ys1), Color(0.95, 0.95, 0.95), 1.5)
-	var marrom := Color(0.35, 0.22, 0.1, 0.8)
 	draw_line(topo, Vector2(cx, y0 + float(m[0]) * escala), marrom, 1.5)
-	for k in [1, 2]:
-		var y: float = y0 + float(ys[k]) * escala
-		draw_line(Vector2(cx - float(ws[k]) * escala, y), Vector2(cx + float(ws[k]) * escala, y), marrom, 1.5)
+	if Estilos.tem_aro(estilo):
+		# o aro de fibra e a vareta atravessada no meio
+		for k in pf.size() - 1:
+			for lado in [-1.0, 1.0]:
+				draw_line(Vector2(cx + lado * pf[k].y * escala, y0 + pf[k].x * escala), Vector2(cx + lado * pf[k + 1].y * escala, y0 + pf[k + 1].x * escala), marrom, 1.5)
+		var yv: float = y0 + float(m[3]) * escala
+		var wv := float(m[1]) * 0.5 * escala
+		draw_line(Vector2(cx - wv, yv), Vector2(cx + wv, yv), marrom, 1.5)
+	else:
+		for k in [1, 2]:
+			var y: float = y0 + pf[k].x * escala
+			draw_line(Vector2(cx - pf[k].y * escala, y), Vector2(cx + pf[k].y * escala, y), marrom, 1.5)

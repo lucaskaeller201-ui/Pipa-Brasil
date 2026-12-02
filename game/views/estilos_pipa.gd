@@ -69,7 +69,9 @@ const ESTILOS := [
 		"cores": [PRETO, ROXO, VERDE, AZUL], "fitas": [PRETO, ROXO], "velocidade": 49, "forca": 136, "rabiola": 7},
 	{"nome": "Papagaio", "m": [60, 56, 56, 28, 0, 32], "padrao": "raios",
 		"cores": [PRETO, Color(1.0, 0.5, 0.08), AZUL, PRETO], "fitas": [PRETO, Color(1.0, 0.5, 0.08)], "velocidade": 50, "forca": 153, "rabiola": 9},
-	{"nome": "Raquete", "m": [70, 40, 10, 8, 22, 40], "padrao": "cruz",
+	# D-162: raquete de verdade: redonda (aro de fibra) e o cabo (a vareta
+	# central passa do papel e vira o cabo)
+	{"nome": "Raquete", "m": [80, 50, 0, 25, 0, 55], "forma": "raquete", "padrao": "volantim",
 		"cores": [BRANCO, VERDE, ROSA, BRANCO], "fitas": [BRANCO, VERDE], "velocidade": 41, "forca": 81, "rabiola": 3},
 	{"nome": "Pião Raia", "m": [60, 56, 24, 25, 15, 20], "padrao": "v",
 		"cores": [AMARELO, Color(0.08, 0.15, 0.55), AMARELO, AMARELO], "fitas": [AMARELO, Color(0.08, 0.15, 0.55)], "velocidade": 47, "forca": 133, "rabiola": 0},
@@ -141,6 +143,122 @@ const ESTILOS := [
 		"cores": [VERMELHO, BRANCO, AZUL, VERMELHO], "fitas": [VERMELHO, BRANCO], "velocidade": 46, "forca": 145, "rabiola": 20},
 	{"nome": "Rabiolão 25 m", "m": [94, 86, 84, 37, 20, 37], "padrao": "estrela", "gigante": true,
 		"cores": [ROXO, AMARELO, PRETO, ROXO], "fitas": [ROXO, AMARELO, BRANCO], "velocidade": 44, "forca": 156, "rabiola": 25},
+	# D-162: as pipas da tabela da Escola de Pipeiros (medidas em cm, enviadas
+	# pelo Lucas), pipas de 1 m ou mais (com rabiola grande), laminadas,
+	# transparentes e estampas novas (seta, T, asterisco, volantim e desenhos
+	# próprios do jogo: carinha, caveira, robô, gatinho, onça, chamas, raio...)
+	{"nome": "Charuto Paulista 62", "m": [62, 48, 43, 13, 32, 17], "padrao": "faixas_h",
+		"cores": [PRETO, AMARELO, VERMELHO, PRETO], "fitas": [PRETO, AMARELO], "velocidade": 54, "forca": 104, "rabiola": 8},
+	{"nome": "Mucha 1 m", "m": [100, 73, 68, 22, 35, 43], "padrao": "raios", "gigante": true,
+		"cores": [BRANCO, ROSA, AZUL, BRANCO], "fitas": [BRANCO, ROSA], "velocidade": 44, "forca": 150, "rabiola": 15},
+	{"nome": "Lápis Mucha 57", "m": [57, 42, 40, 16, 16, 25], "padrao": "seta",
+		"cores": [PRETO, VERMELHO, AMARELO, BRANCO], "fitas": [PRETO, VERMELHO], "velocidade": 62, "forca": 70, "rabiola": 3},
+	{"nome": "Latão de Biqueira 60", "m": [60, 45, 40, 14.5, 31, 14.5], "padrao": "quadrantes",
+		"cores": [Color(0.3, 0.3, 0.32), VERDE, PRETO, BRANCO], "fitas": [Color(0.3, 0.3, 0.32), VERDE], "velocidade": 52, "forca": 118, "rabiola": 8},
+	{"nome": "Biquinho 60", "m": [60, 48, 44, 12, 31.5, 16.5], "padrao": "carinha",
+		"cores": [AZUL, AMARELO, PRETO, BRANCO], "fitas": [AZUL, AMARELO], "velocidade": 55, "forca": 96, "rabiola": 8},
+	{"nome": "Charutão Paulista 80", "m": [80, 63, 57, 13, 45, 22], "padrao": "cruz",
+		"cores": [Color(0.3, 0.3, 0.32), Color(0.85, 0.7, 0.15), PRETO, BRANCO], "fitas": [Color(0.3, 0.3, 0.32), Color(0.85, 0.7, 0.15)], "velocidade": 48, "forca": 150, "rabiola": 8},
+	{"nome": "Britt 70", "m": [70, 54, 50, 17, 24, 29], "padrao": "v",
+		"cores": [Color(0.05, 0.5, 0.2), AMARELO, PRETO, BRANCO], "fitas": [Color(0.05, 0.5, 0.2), AMARELO], "velocidade": 53, "forca": 120, "rabiola": 8},
+	{"nome": "Latão 57", "m": [57, 45, 42, 12, 37, 8], "padrao": "grade_larga",
+		"cores": [ROXO, ROSA, Color(0.85, 0.7, 0.15), BRANCO], "fitas": [ROXO, ROSA], "velocidade": 54, "forca": 110, "rabiola": 8},
+	{"nome": "Latão 70", "m": [70, 53, 50, 15, 39, 16], "padrao": "xadrez",
+		"cores": [PRETO, Color(0.3, 0.3, 0.32), PRETO, BRANCO], "fitas": [PRETO, Color(0.3, 0.3, 0.32)], "velocidade": 50, "forca": 140, "rabiola": 8},
+	{"nome": "Paulistinha 62", "m": [62, 51, 46, 12, 27.5, 22.5], "padrao": "t",
+		"cores": [PRETO, VERMELHO, BRANCO, BRANCO], "fitas": [PRETO, VERMELHO], "velocidade": 55, "forca": 108, "rabiola": 8},
+	{"nome": "Quadrado 80", "m": [80, 62, 59, 14, 45, 21], "padrao": "asterisco",
+		"cores": [PRETO, AMARELO, VERMELHO, BRANCO], "fitas": [PRETO, AMARELO], "velocidade": 47, "forca": 155, "rabiola": 8},
+	{"nome": "Pião 72", "m": [72, 55, 50, 20, 22, 30], "padrao": "t",
+		"cores": [Color(0.08, 0.15, 0.55), BRANCO, VERMELHO, BRANCO], "fitas": [Color(0.08, 0.15, 0.55), BRANCO], "velocidade": 56, "forca": 125, "rabiola": 8},
+	{"nome": "Carrapetinha 45", "m": [45, 39, 30, 13.5, 13.5, 18], "padrao": "metades",
+		"cores": [Color(1.0, 0.5, 0.08), PRETO, Color(1.0, 0.5, 0.08), BRANCO], "fitas": [Color(1.0, 0.5, 0.08), PRETO], "velocidade": 66, "forca": 45, "rabiola": 2},
+	{"nome": "Biquinho Carioca 60", "m": [60, 48, 46, 14, 21, 25], "padrao": "caveira",
+		"cores": [PRETO, BRANCO, VERMELHO, BRANCO], "fitas": [PRETO, BRANCO], "velocidade": 58, "forca": 90, "rabiola": 6},
+	{"nome": "Carrapeta Rio 60", "m": [60, 46, 31, 22, 21.5, 16.5], "padrao": "chamas",
+		"cores": [PRETO, VERMELHO, AMARELO, BRANCO], "fitas": [PRETO, VERMELHO], "velocidade": 60, "forca": 85, "rabiola": 4},
+	{"nome": "Charuto Envergado 65", "m": [65, 50, 40, 18, 27, 20], "padrao": "raio",
+		"cores": [Color(0.08, 0.15, 0.55), AMARELO, Color(0.85, 0.7, 0.15), BRANCO], "fitas": [Color(0.08, 0.15, 0.55), AMARELO], "velocidade": 57, "forca": 98, "rabiola": 3},
+	{"nome": "Carrapeta 70", "m": [70, 55, 41, 23, 20, 27], "padrao": "losangos",
+		"cores": [BRANCO, AZUL, Color(0.08, 0.15, 0.55), BRANCO], "fitas": [BRANCO, AZUL], "velocidade": 56, "forca": 110, "rabiola": 8},
+	{"nome": "Charuto Curvo 70", "m": [70, 55, 46, 20, 29, 21], "padrao": "onca",
+		"cores": [Color(0.85, 0.7, 0.15), PRETO, Color(1.0, 0.5, 0.08), BRANCO], "fitas": [Color(0.85, 0.7, 0.15), PRETO], "velocidade": 55, "forca": 112, "rabiola": 4},
+	{"nome": "Batata 65", "m": [65, 53, 50, 14, 35, 16], "padrao": "estrela",
+		"cores": [AZUL, BRANCO, PRETO, BRANCO], "fitas": [AZUL, BRANCO], "velocidade": 52, "forca": 118, "rabiola": 8},
+	{"nome": "Britt 80", "m": [80, 60, 59, 20, 29, 31], "padrao": "listras_v",
+		"cores": [PRETO, BRANCO, VERDE, BRANCO], "fitas": [PRETO, BRANCO], "velocidade": 48, "forca": 148, "rabiola": 8},
+	{"nome": "Carrapeta Quadradinha 62", "m": [62, 47, 39, 21.5, 17, 23.5], "padrao": "tabuleiro",
+		"cores": [ROSA, BRANCO, PRETO, BRANCO], "fitas": [ROSA, BRANCO], "velocidade": 58, "forca": 92, "rabiola": 8},
+	{"nome": "Invernada 63", "m": [63, 60, 60, 8, 28, 27], "padrao": "faixas_h",
+		"cores": [Color(1.0, 0.5, 0.08), PRETO, Color(1.0, 0.5, 0.08), BRANCO], "fitas": [Color(1.0, 0.5, 0.08), PRETO], "velocidade": 50, "forca": 135, "rabiola": 8},
+	{"nome": "Latão 72", "m": [72, 54, 50, 15.5, 40, 16.5], "padrao": "robo",
+		"cores": [AMARELO, PRETO, Color(0.3, 0.3, 0.32), BRANCO], "fitas": [AMARELO, PRETO], "velocidade": 50, "forca": 142, "rabiola": 8},
+	{"nome": "Viuvinha 53", "m": [53, 40, 34, 17, 21, 15], "padrao": "caveira",
+		"cores": [PRETO, BRANCO, ROSA, BRANCO], "fitas": [PRETO, BRANCO], "velocidade": 63, "forca": 62, "rabiola": 3},
+	{"nome": "Carrapeta 60", "m": [60, 45, 34, 20, 21, 19], "padrao": "sol",
+		"cores": [Color(0.08, 0.15, 0.55), AMARELO, Color(1.0, 0.5, 0.08), BRANCO], "fitas": [Color(0.08, 0.15, 0.55), AMARELO], "velocidade": 59, "forca": 86, "rabiola": 6},
+	{"nome": "Terremoto 50", "m": [50, 36, 34, 15, 14, 21], "padrao": "raio",
+		"cores": [PRETO, AMARELO, PRETO, BRANCO], "fitas": [PRETO, AMARELO], "velocidade": 64, "forca": 52, "rabiola": 8},
+	{"nome": "Morcego 70", "m": [70, 60, 54, 27, 19, 24], "padrao": "olhos",
+		"cores": [PRETO, VERMELHO, PRETO, PRETO], "fitas": [PRETO, VERMELHO], "velocidade": 55, "forca": 140, "rabiola": 0},
+	{"nome": "Batatão 76", "m": [76, 62, 60, 25, 18, 33], "padrao": "volantim",
+		"cores": [Color(0.6, 0.88, 0.95), Color(0.08, 0.15, 0.55), AMARELO, BRANCO], "fitas": [Color(0.6, 0.88, 0.95), Color(0.08, 0.15, 0.55)], "velocidade": 50, "forca": 145, "rabiola": 8},
+	{"nome": "Britt 60", "m": [60, 47, 45, 15, 21, 24], "padrao": "x",
+		"cores": [VERMELHO, AMARELO, BRANCO, BRANCO], "fitas": [VERMELHO, AMARELO], "velocidade": 56, "forca": 100, "rabiola": 8},
+	{"nome": "Latão 55", "m": [55, 44, 42, 10, 34, 11], "padrao": "gatinho",
+		"cores": [ROSA, BRANCO, PRETO, BRANCO], "fitas": [ROSA, BRANCO], "velocidade": 55, "forca": 100, "rabiola": 8},
+	{"nome": "Batata 66", "m": [66, 54, 52, 21, 15, 30], "padrao": "triangulos",
+		"cores": [Color(1.0, 0.5, 0.08), PRETO, AZUL, BRANCO], "fitas": [Color(1.0, 0.5, 0.08), PRETO], "velocidade": 53, "forca": 120, "rabiola": 8},
+	{"nome": "Viúva Negra 70", "m": [70, 54, 40, 18, 28, 24], "padrao": "coroa",
+		"cores": [PRETO, Color(0.85, 0.7, 0.15), PRETO, BRANCO], "fitas": [PRETO, Color(0.85, 0.7, 0.15)], "velocidade": 55, "forca": 112, "rabiola": 3},
+	{"nome": "Charuto 80", "m": [80, 59, 51, 23, 31, 26], "padrao": "lua_estrelas",
+		"cores": [Color(0.08, 0.15, 0.55), AMARELO, Color(0.78, 0.8, 0.85), BRANCO], "fitas": [Color(0.08, 0.15, 0.55), AMARELO], "velocidade": 49, "forca": 145, "rabiola": 8},
+	{"nome": "Charuto 90", "m": [90, 62, 53, 27, 32.5, 30.5], "padrao": "faixas_h",
+		"cores": [Color(0.05, 0.5, 0.2), BRANCO, AMARELO, BRANCO], "fitas": [Color(0.05, 0.5, 0.2), AMARELO], "velocidade": 46, "forca": 160, "rabiola": 8},
+	{"nome": "Lápis Míssil 60", "m": [60, 42, 39, 15, 17, 28], "padrao": "seta",
+		"cores": [AZUL, BRANCO, VERMELHO, BRANCO], "fitas": [AZUL, BRANCO], "velocidade": 64, "forca": 72, "rabiola": 3},
+	{"nome": "Mucha 55", "m": [55, 42, 39, 13, 19.5, 22.5], "padrao": "carinha",
+		"cores": [ROSA, AMARELO, PRETO, BRANCO], "fitas": [ROSA, AMARELO], "velocidade": 60, "forca": 72, "rabiola": 3},
+	{"nome": "Mucha 70", "m": [70, 54, 52, 18, 24, 28], "padrao": "raios",
+		"cores": [LILAS, ROXO, BRANCO, LILAS], "fitas": [LILAS, ROXO], "velocidade": 52, "forca": 118, "rabiola": 8},
+	{"nome": "Batata Carrapeta 70", "m": [70, 53, 45, 28, 23, 19], "padrao": "losango_circulo",
+		"cores": [VERDE, AMARELO, AZUL, BRANCO], "fitas": [VERDE, AMARELO], "velocidade": 54, "forca": 116, "rabiola": 8},
+	{"nome": "Britt 50", "m": [50, 38, 35, 13, 17, 20], "padrao": "v_listras",
+		"cores": [VERMELHO, BRANCO, PRETO, BRANCO], "fitas": [VERMELHO, BRANCO], "velocidade": 62, "forca": 55, "rabiola": 3},
+	{"nome": "Charuto 50", "m": [50, 39, 31, 14, 18, 18], "padrao": "asterisco",
+		"cores": [BRANCO, VERMELHO, PRETO, BRANCO], "fitas": [BRANCO, VERMELHO], "velocidade": 61, "forca": 58, "rabiola": 3},
+	{"nome": "Francesinha 50", "m": [50, 38, 33, 17, 15, 18], "padrao": "v_listras",
+		"cores": [BRANCO, AZUL, VERMELHO, BRANCO], "fitas": [BRANCO, AZUL], "velocidade": 60, "forca": 58, "rabiola": 3},
+	{"nome": "Morão 75", "m": [75, 56, 50, 23, 18, 34], "padrao": "chamas",
+		"cores": [PRETO, VERMELHO, AMARELO, BRANCO], "fitas": [PRETO, VERMELHO], "velocidade": 50, "forca": 140, "rabiola": 8},
+	{"nome": "Vanda 55", "m": [55, 39, 36, 19, 16, 20], "padrao": "grade",
+		"cores": [Color(0.6, 0.88, 0.95), PRETO, PRETO, BRANCO], "fitas": [Color(0.6, 0.88, 0.95), PRETO], "velocidade": 58, "forca": 70, "rabiola": 3},
+	{"nome": "Mucha 90", "m": [90, 64, 60, 22, 33, 35], "padrao": "onca",
+		"cores": [Color(0.85, 0.7, 0.15), PRETO, Color(1.0, 0.5, 0.08), BRANCO], "fitas": [Color(0.85, 0.7, 0.15), PRETO], "velocidade": 46, "forca": 158, "rabiola": 8},
+	{"nome": "Charuto de Biqueira 82", "m": [82, 60, 51, 21, 40, 21], "padrao": "robo", "gigante": true,
+		"cores": [AZUL, BRANCO, PRETO, BRANCO], "fitas": [AZUL, BRANCO], "velocidade": 46, "forca": 160, "rabiola": 20},
+	{"nome": "Vareta Reta 1 m", "m": [100, 70, 62, 21, 30, 49], "padrao": "seta", "gigante": true,
+		"cores": [VERMELHO, BRANCO, PRETO, BRANCO], "fitas": [VERMELHO, BRANCO], "velocidade": 44, "forca": 170, "rabiola": 20},
+	{"nome": "Invernada 82", "m": [82, 80, 72, 12, 31, 39], "padrao": "tabuleiro", "gigante": true,
+		"cores": [Color(1.0, 0.5, 0.08), PRETO, Color(1.0, 0.5, 0.08), BRANCO], "fitas": [Color(1.0, 0.5, 0.08), PRETO], "velocidade": 45, "forca": 165, "rabiola": 15},
+	{"nome": "Pipa Balão", "m": [90, 56, 0, 28, 0, 62], "padrao": "faixas_h", "forma": "balao",
+		"cores": [VERMELHO, AMARELO, AZUL, BRANCO], "fitas": [VERMELHO, AMARELO], "velocidade": 42, "forca": 120, "rabiola": 4},
+	{"nome": "Raião 1,20 m", "m": [120, 110, 110, 55, 0, 65], "padrao": "volantim", "gigante": true,
+		"cores": [Color(0.08, 0.15, 0.55), AMARELO, VERMELHO, Color(0.08, 0.15, 0.55)], "fitas": [Color(0.08, 0.15, 0.55), AMARELO], "velocidade": 42, "forca": 175, "rabiola": 18},
+	{"nome": "Pipão 1,50 m", "m": [150, 112, 104, 40, 50, 60], "padrao": "asterisco", "gigante": true,
+		"cores": [PRETO, AMARELO, VERMELHO, BRANCO], "fitas": [PRETO, AMARELO], "velocidade": 40, "forca": 190, "rabiola": 25},
+	{"nome": "Laminada Prata 60", "m": [60, 48, 44, 15, 22, 23], "padrao": "losangos", "material": "laminado",
+		"cores": [Color(0.78, 0.8, 0.85), Color(0.3, 0.3, 0.32), Color(0.78, 0.8, 0.85), BRANCO], "fitas": [Color(0.78, 0.8, 0.85), Color(0.3, 0.3, 0.32)], "velocidade": 56, "forca": 98, "rabiola": 6},
+	{"nome": "Laminada Ouro 70", "m": [70, 54, 50, 17, 24, 29], "padrao": "sol", "material": "laminado",
+		"cores": [Color(0.85, 0.7, 0.15), AMARELO, PRETO, BRANCO], "fitas": [Color(0.85, 0.7, 0.15), AMARELO], "velocidade": 52, "forca": 120, "rabiola": 8},
+	{"nome": "Transparente 60", "m": [60, 46, 42, 16, 21, 23], "padrao": "seta", "material": "transparente",
+		"cores": [Color(0.6, 0.88, 0.95), AZUL, BRANCO, BRANCO], "fitas": [Color(0.6, 0.88, 0.95), AZUL], "velocidade": 57, "forca": 90, "rabiola": 5},
+	{"nome": "Cristal 55", "m": [55, 42, 39, 13, 19.5, 22.5], "padrao": "asterisco", "material": "transparente",
+		"cores": [BRANCO, ROSA, LILAS, BRANCO], "fitas": [BRANCO, ROSA], "velocidade": 60, "forca": 72, "rabiola": 3},
+	{"nome": "Volantim", "m": [60, 56, 56, 28, 0, 32], "padrao": "volantim",
+		"cores": [VERMELHO, BRANCO, AZUL, VERMELHO], "fitas": [VERMELHO, BRANCO], "velocidade": 54, "forca": 110, "rabiola": 0},
+	{"nome": "Volantim Estrela", "m": [58, 58, 58, 29, 0, 29], "padrao": "estrela",
+		"cores": [AZUL, BRANCO, VERMELHO, AZUL], "fitas": [AZUL, BRANCO], "velocidade": 55, "forca": 105, "rabiola": 0},
 ]
 
 
@@ -151,8 +269,56 @@ const ESTILOS := [
 ## O bico (acima da vareta de cima) sem papel: pipas de caixa (com as duas
 ## varetas separadas). Raias e losangos (caixa 0) têm papel no corpo todo.
 static func aberto(estilo: Dictionary) -> bool:
+	if estilo.has("forma"):
+		return false
 	var m: Array = estilo["m"]
 	return float(m[4]) > 0.0
+
+
+## D-162: contorno do lado direito, de cima para baixo: pontos (altura em cm
+## a partir da ponta de cima, meia largura em cm). Pipas comuns: ponta,
+## vareta de cima, vareta de baixo, ponta de baixo. "raquete": redonda (aro)
+## e o cabo sem papel; "balao": cabeça redonda afinando até embaixo.
+static func perfil(estilo: Dictionary) -> PackedVector2Array:
+	var m: Array = estilo["m"]
+	var out := PackedVector2Array()
+	match String(estilo.get("forma", "")):
+		"raquete":
+			var d := float(m[1])
+			var r := d * 0.5
+			for k in 17:
+				var y := d * k / 16.0
+				out.append(Vector2(y, sqrt(maxf(r * r - (y - r) * (y - r), 0.0))))
+			return out
+		"balao":
+			var r2 := float(m[1]) * 0.5
+			for k in 9:
+				var y2 := r2 * k / 8.0
+				out.append(Vector2(y2, sqrt(maxf(r2 * r2 - (y2 - r2) * (y2 - r2), 0.0))))
+			# do meio da cabeça, afina até a ponta de baixo (boca do balão)
+			var alto := float(m[0])
+			for k in range(1, 7):
+				var q := k / 6.0
+				var y3 := lerpf(r2, alto * 0.94, q)
+				out.append(Vector2(y3, lerpf(r2, alto * 0.035, pow(q, 0.8))))
+			out.append(Vector2(alto, 0.0))
+			return out
+	out.append(Vector2(0.0, 0.0))
+	out.append(Vector2(float(m[3]), float(m[1]) * 0.5))
+	out.append(Vector2(float(m[3]) + float(m[4]), float(m[2]) * 0.5))
+	out.append(Vector2(float(m[0]), 0.0))
+	return out
+
+
+## D-162: pipa com contorno curvo (aro de fibra em volta).
+static func tem_aro(estilo: Dictionary) -> bool:
+	return estilo.has("forma")
+
+
+## D-162: material: "seda" (padrão), "laminado" (brilho metálico) ou
+## "transparente" (plástico que deixa ver o céu).
+static func material(estilo: Dictionary) -> String:
+	return String(estilo.get("material", "seda"))
 
 
 static func cor(estilo: Dictionary, x: float, t: float, tb: float, tc: float) -> Color:
@@ -277,6 +443,150 @@ static func cor(estilo: Dictionary, x: float, t: float, tb: float, tc: float) ->
 			return a if (x < 0.0) == (f < 0.5) else b
 		"cruz":
 			return b if ax < 0.12 or absf(f - 0.35) < 0.08 else a
+		# ---- D-162: estampas novas ----
+		"seta":
+			if f > 0.08 and f < 0.46 and ax < (f - 0.08) * 1.5:
+				return b if ax < (f - 0.08) * 1.5 - 0.1 else k
+			if f >= 0.46 and ax < 0.15:
+				return b
+			return a
+		"t":
+			if f < 0.24:
+				return b if f < 0.2 else k
+			if ax < 0.2:
+				return b if ax < 0.16 else k
+			return a
+		"asterisco":
+			var pa := Vector2(x, (f - 0.45) * 1.6)
+			if pa.length() < 0.13:
+				return k
+			for ang in [PI * 0.5, PI / 6.0, PI * 5.0 / 6.0]:
+				var dir := Vector2.from_angle(ang)
+				if absf(pa.cross(dir)) < 0.11 and pa.length() < 0.85:
+					return b
+			return a
+		"volantim":
+			var dv := ax + absf(yc) * 0.9
+			if dv < 0.2:
+				return k
+			return b if floori(dv * 3.4) % 2 == 1 else a
+		"carinha":
+			var pc := Vector2(x, yc * 1.1)
+			var rc := pc.length()
+			if rc > 0.8:
+				return a
+			if Vector2(absf(x) - 0.28, yc * 1.1 + 0.25).length() < 0.11:
+				return PRETO
+			if absf(rc - 0.45) < 0.07 and yc > 0.05:
+				return PRETO
+			return b
+		"caveira":
+			var cab := Vector2(x / 0.72, (yc + 0.2) / 0.62).length()
+			var queixo := ax < 0.42 and yc > 0.2 and yc < 0.62
+			if cab > 1.0 and not queixo:
+				return a
+			if Vector2(absf(x) - 0.26, yc + 0.18).length() < 0.17:
+				return k
+			if yc > 0.08 and yc < 0.26 and ax < 0.09 - (yc - 0.08) * 0.3:
+				return k
+			if queixo and yc > 0.38 and fposmod(x * 7.0, 1.0) < 0.15:
+				return k
+			return b
+		"robo":
+			if absf(x) < 0.06 and yc < -0.55 and yc > -0.85:
+				return k
+			if Vector2(x, yc + 0.88).length() < 0.08:
+				return k
+			if ax < 0.62 and yc > -0.55 and yc < 0.55:
+				if absf(ax - 0.27) < 0.12 and absf(yc + 0.15) < 0.12:
+					return k
+				if ax < 0.35 and absf(yc - 0.3) < 0.08 and fposmod(x * 6.0, 1.0) > 0.3:
+					return k
+				return b
+			return a
+		"gatinho":
+			var pg := Vector2(x, yc * 1.1 - 0.05)
+			var orelha := yc < -0.35 and yc > -0.85 and absf(ax - 0.45) < (yc + 0.85) * 0.45
+			if pg.length() > 0.72 and not orelha:
+				return a
+			if Vector2(absf(x) - 0.25, yc + 0.1).length() < 0.1:
+				return k
+			if Vector2(x, yc - 0.15).length() < 0.06:
+				return VERMELHO
+			if absf(yc - 0.22) < 0.02 and ax > 0.2 and ax < 0.6:
+				return k
+			return b
+		"onca":
+			var cel := Vector2(x * 3.2, f * 6.0)
+			var ci := Vector2(floorf(cel.x), floorf(cel.y))
+			var h := fposmod(sin(ci.x * 12.9898 + ci.y * 78.233) * 43758.5453, 1.0)
+			var centro := ci + Vector2(0.5 + (h - 0.5) * 0.4, 0.5 + (fposmod(h * 7.0, 1.0) - 0.5) * 0.4)
+			var dd := (cel - centro).length()
+			if dd < 0.18:
+				return b
+			if dd < 0.32:
+				return k
+			return a
+		"chamas":
+			if f > 0.78 + 0.08 * sin(x * 13.0 + 1.0):
+				return k
+			if f > 0.5 + 0.14 * sin(x * 9.0) + 0.06 * sin(x * 21.0):
+				return b
+			return a
+		"raio":
+			var zz := 0.3 - f * 0.6 + (0.35 if f > 0.45 else 0.0)
+			if absf(x - zz) < 0.14 and f > 0.05 and f < 0.92:
+				return b
+			if absf(x - zz) < 0.2 and f > 0.05 and f < 0.92:
+				return k
+			return a
+		"coroa":
+			if f > 0.3 and f < 0.62 and ax < 0.62:
+				var dente := f < 0.45 and fposmod((x + 0.62) * 2.4, 1.0) > 0.5
+				if f >= 0.45 or not dente:
+					return b
+			if f > 0.3 and f < 0.36 and fposmod((x + 0.62) * 2.4, 1.0) > 0.5 and ax < 0.62:
+				return k
+			return a
+		"losangos":
+			var u := fposmod(x * 2.0 + f * 3.0, 1.0)
+			var v := fposmod(-x * 2.0 + f * 3.0, 1.0)
+			return b if (u < 0.5) != (v < 0.5) else a
+		"faixas_h":
+			var fi := floori(f * 6.0)
+			if fi % 3 == 0:
+				return b
+			if fi % 3 == 1:
+				return k
+			return a
+		"sol":
+			var ps := Vector2(x, (f - 0.45) * 1.5)
+			if ps.length() < 0.3:
+				return b
+			if ps.length() < 0.36:
+				return k
+			if fposmod(atan2(ps.y, ps.x) * 6.0 / PI, 2.0) < 0.7 and ps.length() < 0.8:
+				return b
+			return a
+		"lua_estrelas":
+			var pl := Vector2(x + 0.15, (f - 0.4) * 1.5)
+			if pl.length() < 0.42 and Vector2(x + 0.0, (f - 0.36) * 1.5).length() > 0.36:
+				return b
+			var cel2 := Vector2(x * 5.0, f * 8.0)
+			var c2 := Vector2(floorf(cel2.x), floorf(cel2.y))
+			var h2 := fposmod(sin(c2.x * 39.3 + c2.y * 11.7) * 43758.5, 1.0)
+			if h2 > 0.7 and (cel2 - c2 - Vector2(0.5, 0.5)).length() < 0.12:
+				return k
+			return a
+		"losango_circulo":
+			if Vector2(x, (f - 0.45) * 1.5).length() < 0.3:
+				return k
+			if ax + absf(f - 0.45) * 1.6 < 0.75:
+				return b
+			return a
+		"tabuleiro":
+			var q2 := floori((x + f) * 4.0) + floori((x - f) * 4.0 + 8.0)
+			return a if q2 % 2 == 0 else b
 	return a
 
 

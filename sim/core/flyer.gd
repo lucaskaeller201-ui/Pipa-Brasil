@@ -40,6 +40,9 @@ var line_rate := 0.0
 var cut_age := 0.0
 ## Maior tensão recente (N), caindo devagar: diz se houve pressão antes de soltar.
 var tension_memo := 0.0
+## D-162: força normal da linha (média de ~3 s): a largada conta a puxada em
+## relação a ela (com vento fraco a puxada não passa de 8 N)
+var tension_media := 0.0
 ## Segundos desde o último tenteio (para o relô: o tenteio serra a linha).
 var tenteio_age := 99.0
 var pull_age := 99.0     ## s desde a última puxada forte
@@ -129,6 +132,7 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 		k.kick_base_shift = input.kick_base_shift
 	# Memória da pressão: para a largada (puxa, e solta de uma vez no relô).
 	tension_memo = maxf(tension, tension_memo - 6.0 * h)
+	tension_media = lerpf(tension_media, tension, 1.0 - exp(-h / 3.0)) if tension_media > 0.0 else tension
 	tenteio_age = 0.0 if k.spin_mode == KiteBody.SpinMode.SPIN_KICK else tenteio_age + h
 	k.since_kick = tenteio_age
 	if cut:

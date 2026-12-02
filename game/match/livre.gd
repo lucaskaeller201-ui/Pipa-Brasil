@@ -3004,7 +3004,26 @@ func _desenhar_carretilha(c: Control, tela: Vector2) -> void:
 	c.draw_circle(cabo, 11.0, Color(0.25, 0.15, 0.08))
 
 
+var _fatias: Array = []   ## D-162: [posição, quando] dos últimos fatiados
+
+
 func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> void:
+	# D-162: estalo branco curto onde uma linha foi fatiada
+	var agora_f := Time.get_ticks_msec() / 1000.0
+	for fz in _fatias.duplicate():
+		var idade := agora_f - float(fz[1])
+		if idade > 0.45:
+			_fatias.erase(fz)
+			continue
+		var pz: Vector3 = fz[0]
+		if _camera.is_position_behind(pz):
+			continue
+		var sz := _camera.unproject_position(pz)
+		var raio := 6.0 + 40.0 * idade
+		var alfa := 1.0 - idade / 0.45
+		for k in 8:
+			var ang := k * PI / 4.0 + 0.3
+			c.draw_line(sz + Vector2.from_angle(ang) * raio * 0.5, sz + Vector2.from_angle(ang) * raio, Color(1, 1, 1, alfa), 2.0)
 	# Faísca nos pontos em que as linhas estão laçadas.
 	for p in modo.world.combat.contact_points:
 		if _camera.is_position_behind(p):
@@ -3438,6 +3457,11 @@ func _tratar_acontecimentos() -> void:
 					_mostrar_banner("AVOOU! Sua linha foi cortada.")
 					_estatisticas["perdidas"] = int(_estatisticas["perdidas"]) + 1
 					_salvar_estatisticas()
+			"fatia":
+				# D-162: estalo onde a linha foi fatiada (as pontas se separam)
+				_fatias.append([e["pos"], Time.get_ticks_msec() / 1000.0])
+				if _fatias.size() > 12:
+					_fatias.pop_front()
 			"aparada":
 				if int(e["quem"]) == 0:
 					# D-133: pegar avoada na mão (xepa) não é aparar

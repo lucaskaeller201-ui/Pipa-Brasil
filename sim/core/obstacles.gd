@@ -27,6 +27,11 @@ const FIO_RAIO := 0.08
 const FIO_ATRITO := 0.15
 var altura_max := 0.0
 var _grade := {}         ## Vector2i -> Array de [tipo (0 caixa, 1 bola, 2 haste), índice]
+## D-162 (FPS): topo de tudo o que há em cada célula; ponto acima dele não
+## encosta em nada ali (mesmo resultado, sem testar forma por forma)
+var _topo := {}          ## Vector2i -> altura máxima das formas da célula
+var _grade_fios := {}    ## Vector2i -> Array de índices de fios
+var _topo_fios := {}     ## Vector2i -> altura máxima dos fios (com folga)
 
 
 func vazio() -> bool:
@@ -79,6 +84,12 @@ func _registrar(tipo: int, i: int, mn: Vector3, mx: Vector3) -> void:
 			if not _grade.has(k):
 				_grade[k] = []
 			(_grade[k] as Array).append([tipo, i])
+			_topo[k] = maxf(float(_topo.get(k, -INF)), mx.y)
+			if tipo == 4:
+				if not _grade_fios.has(k):
+					_grade_fios[k] = []
+				(_grade_fios[k] as Array).append(i)
+				_topo_fios[k] = maxf(float(_topo_fios.get(k, -INF)), mx.y)
 
 
 ## Contato de um ponto: [normal, profundidade, atrito], ou [] se está fora.
@@ -86,7 +97,10 @@ func _registrar(tipo: int, i: int, mn: Vector3, mx: Vector3) -> void:
 func contato(p: Vector3) -> Array:
 	if p.y > altura_max:
 		return []
-	var lista = _grade.get(Vector2i(floori(p.x / CELULA), floori(p.z / CELULA)))
+	var kc := Vector2i(floori(p.x / CELULA), floori(p.z / CELULA))
+	if p.y > float(_topo.get(kc, -INF)):
+		return []
+	var lista = _grade.get(kc)
 	if lista == null:
 		return []
 	var melhor: Array = []
@@ -183,15 +197,16 @@ func contato_segmento_fio(a: Vector3, b: Vector3, pa := Vector3.INF, pb := Vecto
 	if minf(a.y, b.y) > fios_altura_max:
 		return []
 	var meio := (a + b) * 0.5
-	var lista = _grade.get(Vector2i(floori(meio.x / CELULA), floori(meio.z / CELULA)))
+	var kf := Vector2i(floori(meio.x / CELULA), floori(meio.z / CELULA))
+	if minf(a.y, b.y) > float(_topo_fios.get(kf, -INF)):
+		return []
+	var lista = _grade_fios.get(kf)
 	if lista == null:
 		return []
 	var melhor: Array = []
 	var fundo := 0.0
-	for item in lista:
-		if int(item[0]) != 4:
-			continue
-		var f: Array = fios[int(item[1])]
+	for fi in lista:
+		var f: Array = fios[int(fi)]
 		var r := _mais_perto_segmentos(a, b, f[0], f[1])
 		var d: Vector3 = (r[2] as Vector3) - (r[3] as Vector3)
 		var n := d.normalized() if d.length() > 1e-6 else Vector3.UP

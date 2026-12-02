@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.53.0 — 2026-12-01
+
+- Serrada: empurrar o cruzamento das linhas na direção do boneco do rival serra a linha dele. Agora não ganha sempre quem puxa mais; conta o ângulo e o jeito de entrar. A largada no encosto também ficou mais forte com vento fraco.
+- Fatiar linha de pipa avoada ficou fácil (puxando por cima) e os pedaços soltos também são fatiados; as pontas se separam e caem.
+- Mais FPS: rabiolas de longe custam bem menos e a linha testa menos as casas.
+- Raquete redonda com cabo e Pipa Balão.
+- +56 pipas: medidas da tabela da Escola de Pipeiros, pipas de 1 m a 1,50 m com rabiola grande, laminadas, transparentes, volantins e estampas novas (seta, T, asterisco, carinha, caveira, robô, gatinho, onça, chamas, raio...).
+
 ## 0.52.2 — 2026-12-01
 
 - Botão "Voltar ao lobby" nas configurações (toque duas vezes para sair da partida).

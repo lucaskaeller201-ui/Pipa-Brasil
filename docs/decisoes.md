@@ -33,6 +33,39 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-162 — Serrada, fatiar linha solta, FPS, raquete redonda e catálogo grande (2026-12-01)
+
+Pedido do Lucas (com as tabelas de medidas da Escola de Pipeiros).
+
+- Serrada (combate virtual, só regra do jogo): no laço, o ponto de encontro
+  correndo pela linha do rival na direção da mão dele conta como serrar a
+  linha dele (peso 1,6 × a velocidade), somado à linha que corre (puxada,
+  largada). Correndo igual pelas duas linhas (paralelas) ninguém serra. Assim
+  não ganha sempre quem puxa mais: conta como as linhas entram e se mexem.
+  A largada agora vale com a pressão relativa à força normal da linha (média
+  de 3 s, `Flyer.tension_media`): com vento fraco a puxada não passava de 8 N.
+- Linhas avoadas e pedaços soltos: fora do aparo, puxando (acima de 1,5 m/s)
+  em cima da linha da avoada, ela é fatiada com 0,2 m de linha puxada (antes
+  3 m acima de 4,5 m/s, e só 4 s depois do corte; agora 1,5 s). Pedaço solto
+  encostando na linha de quem está voando é fatiado. As pontas cortadas
+  recuam para lados opostos (3 m/s) e por 0,6 s não grudam em linha de
+  pipeiro; na tela, um estalo branco no ponto.
+- FPS: fitinhas com menos pedaços conforme ficam pequenas na tela (2,6 →
+  0,8 ms por rabiola de 25 m de perto, 0,3 ms de média distância);
+  obstáculos com o topo de cada célula do mapa (ponto acima não testa forma
+  por forma; resultado idêntico): 0,72 → 0,35 ms por subpasso.
+- Formatos: contorno por perfil (`Estilos.perfil`). Raquete redonda com aro
+  de fibra e cabo sem papel; Pipa Balão. Sputnik e Caixão: aguardando foto
+  do Lucas para acertar as abas.
+- Catálogo: +56 pipas (as medidas da tabela, 1 m ou mais com rabiola grande,
+  laminadas, transparentes, volantins) e estampas novas: seta, pião de T,
+  asterisco, volantim, faixas, losangos, sol, lua e estrelas, chamas, raio,
+  coroa, onça, e desenhos próprios do jogo (carinha, caveira, robô,
+  gatinho). Personagens de desenho com dono (Goku, Simpsons) não entram.
+- Testes: `test_serrada.gd`, `test_puxando_fatia_a_linha_da_avoada_fora_do_aparo`,
+  `test_pedaco_solto_e_fatiado_e_as_pontas_se_separam`,
+  `test_raquete_redonda_com_cabo`, `test_estampas_e_materiais_novos`.
+
 ### D-161 — Botão "Voltar ao lobby" nas configurações (2026-12-01)
 
 Pedido do Lucas: voltar ao lobby pelas configurações.

@@ -1,6 +1,17 @@
 # Progresso
 
-Atualizado em 2026-12-01 (versão 0.52.2: botão voltar ao lobby — D-161).
+Atualizado em 2026-12-01 (versão 0.53.0: serrada, fatiar linha solta, FPS, catálogo — D-162).
+
+## Serrada, linhas soltas, FPS e pipas (0.53.0, D-162)
+
+| Item | Situação |
+| --- | --- |
+| Serrada e corte pelo ângulo/jeito de entrar | Feito (testes de serrada) |
+| Fatiar linha de avoada e pedaços soltos, pontas se separando | Feito |
+| Mais FPS | Fitinhas e obstáculos mais leves; aguardando teste no iPhone |
+| Raquete redonda com cabo, Pipa Balão | Feito |
+| Sputnik e Caixão com abas certas | Aguardando foto do Lucas |
+| +56 pipas, estampas e materiais novos | Feito |
 
 ## Voltar ao lobby (0.52.2, D-161)
 

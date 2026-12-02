@@ -47,6 +47,19 @@ const CUT_RATE := 5.5          ## m/s de linha puxada acima dos quais o contato 
 const DECEPAR_GRACE := 4.0     ## s depois do corte em que a avoada não decepa (dá tempo de aparar)
 const LARGADA_PRESSAO := 8.0  ## N: pressão (puxada) acima do voo parado que arma a largada
 const LINK_SLACK := 0.3        ## m de folga no ponto embolado (pêndulo)
+## D-162: serrada. O ponto de encontro escorregando pela linha do rival, na
+## direção da mão dele, serra a linha dele (quem empurra o cruzamento para o
+## boneco do outro leva vantagem). Conta junto com a linha que corre (puxada,
+## largada): para segurar uma serrada o outro precisa correr bem mais linha.
+const SERRA_PESO := 1.6
+const SERRA_MAX := 12.0        ## m/s: acima disso é pulo do ponto, não serrada
+## D-162: fatiar linha de avoada e pedaços soltos (estava "grudento")
+const FATIAR_AVOADA_RAPIDO := 1.5   ## m/s: puxando acima disso em cima da linha da avoada (fora do aparo)
+const FATIAR_AVOADA_GRACA := 1.5    ## s depois do corte (antes disso a linha ainda está caindo de quem cortou)
+const FATIAR_AVOADA_METROS := 0.2   ## m de linha puxada em contato para fatiar (encostou puxando, fatia)
+const FATIAR_SOLTA_METROS := 0.35   ## m de movimento da sua linha em contato com um pedaço solto
+const RECUO_PONTA := 3.0            ## m/s: as pontas cortadas recuam (a linha estava esticada)
+const SEM_GRUDAR := 0.6             ## s: os pedaços recém-cortados não grudam na linha de quem cortou
 
 ## Enroscos ativos. Cada um: {"avoada": Flyer, "chain": ParticleChain (da
 ## avoada), "idx": int (partícula enroscada), "catcher": Flyer, "cchain":
@@ -73,6 +86,9 @@ var _tangle := {}              ## [avoada, pipeiro, pedaço] -> embolo em forma�
 ## "cchain": linha ou rabiola dela, "m": ponto no material, "t": idade}.
 var embolos: Array = []
 var _embolo_formando := {}     ## [a, b] -> s em contato girando
+var _pedaco_want := {}         ## D-162: pedaço solto -> [segmento, quem encostou]
+var _pedaco_acc := {}
+var _sem_grudar := {}          ## D-162: id da cadeia -> até quando não gruda em linha de pipeiro
 const EMBOLO_TEMPO := 0.5      ## s em contato, girando, para a rabiola enroscar
 const EMBOLO_TENSAO := 6.0     ## N: acima disso, puxando, as linhas vão se gastando no embolo
 const EMBOLO_DESGASTE := 0.25  ## desgaste por segundo com as duas linhas bem esticadas (1 = linha comum rompe)
@@ -147,6 +163,10 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		for p in _pairs:
 			var a: ParticleChain = _chains[p[0]]
 			var b: ParticleChain = _chains[p[2]]
+			# D-162: pedaço recém-cortado não gruda na linha de pipeiro (cai livre)
+			if not _sem_grudar.is_empty() and (_owners[p[0]] == null or _owners[p[2]] == null) \
+					and (float(_sem_grudar.get(a.get_instance_id(), -1.0)) > _clock or float(_sem_grudar.get(b.get_instance_id(), -1.0)) > _clock):
+				continue
 			var laco = lacadas.get(Vector2i(a.get_instance_id(), b.get_instance_id()))
 			# Linhas laçadas: o desgaste é calculado no laço (quem corre gasta a outra).
 			# Rabiola não corta linha (só enrosca); linhas laçadas gastam no laço.
@@ -161,6 +181,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 				b.last_contact = _owners[p[0]]
 				_maybe_snag(p[0], p[1], p[2], p[3])
 				_maybe_engage(p[0], p[1], p[2], p[3])
+				_maybe_fatiar_solta(p[0], p[1], p[2], p[3])
 		_solve_links()
 		_solve_embolos()
 		_solve_engagements(h, wear_rate if it == 0 else 0.0)
@@ -179,7 +200,8 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 	for av in _cut_want:
 		var quem: Flyer = (_cut_want[av] as Array)[2]
 		_cut_acc[av] = float(_cut_acc.get(av, 0.0)) + quem.line_rate * h
-		if float(_cut_acc[av]) >= DECEPAR_METROS * firmeza(av):
+		var precisa := float((_cut_want[av] as Array)[3]) if (_cut_want[av] as Array).size() > 3 else DECEPAR_METROS * firmeza(av)
+		if float(_cut_acc[av]) >= precisa:
 			var c: Array = _cut_want[av]
 			_pending_cuts.append([av, c[0], c[1], c[2]])
 			_cut_acc.erase(av)
@@ -212,6 +234,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 			if rab == dono.tail and rab.size() >= 3 and _clock - float(_last_cut.get(dono, -10.0)) >= 0.5:
 				_last_cut[dono] = _clock
 				var pedaco := rab.split(clampi(int(fw[1]), 0, rab.size() - 2))
+				_separar(rab, pedaco)
 				loose.append(pedaco)
 				events.append({"type": "fatiou", "flyer": dono.id, "catcher": quem2.id, "tail": true, "voando": true})
 	_fatia_want.clear()
@@ -222,6 +245,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		_last_cut[av] = _clock
 		_decepar(av, c[1], int(c[2]), c[3], loose)
 	_pending_cuts.clear()
+	_fatiar_soltas(loose, h)
 
 
 ## Aparar (D-029): a linha ou a rabiola de uma avoada encosta na linha ou na
@@ -278,6 +302,12 @@ func _maybe_snag(ia: int, i: int, ib: int, j: int) -> void:
 			continue
 		if not (cchain == ct.line or cchain == ct.tail):
 			continue
+		# D-162: fora do aparo, puxando por cima da linha (ou rabiola) da
+		# avoada, ela é fatiada fácil: não gruda
+		if av.caught_by == null and ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK \
+				and ct.line_rate > FATIAR_AVOADA_RAPIDO and cchain == ct.line and av.cut_age > FATIAR_AVOADA_GRACA and not av.lost:
+			_cut_want[av] = [chain, av_seg, ct, FATIAR_AVOADA_METROS]
+			return
 		if abracando(ct):
 			if av.caught_by == ct and _tem_link(av, chain):
 				continue   # o próprio embolo (já preso neste pedaço) é tratado pelos links
@@ -385,6 +415,7 @@ func _decepar(av: Flyer, chain: ParticleChain, seg: int, ct: Flyer, loose: Array
 	av.caught_by = null
 	seg = clampi(seg, 0, chain.size() - 2)
 	var pedaco := chain.split(seg)
+	_separar(chain, pedaco)
 	if chain == av.trailing_line:
 		# a ponta presa à pipa fica com ela; o resto da linha cai
 		av.trailing_line = pedaco
@@ -392,8 +423,80 @@ func _decepar(av: Flyer, chain: ParticleChain, seg: int, ct: Flyer, loose: Array
 	else:
 		loose.append(pedaco)
 	if avisar:
-		events.append({"type": "decepou", "flyer": av.id, "catcher": ct.id, "tail": chain == av.tail})
+		events.append({"type": "decepou", "flyer": av.id, "catcher": ct.id, "tail": chain == av.tail, "position": pedaco.pos[0]})
 		events.append({"type": "fatiou", "flyer": av.id, "catcher": ct.id, "tail": chain == av.tail, "voando": false})
+
+
+## D-162: pedaço solto (linha de pipa perdida, rabiola fatiada) encostando na
+## linha de um pipeiro que está se mexendo: é fatiado no ponto de contato.
+func _maybe_fatiar_solta(ia: int, i: int, ib: int, j: int) -> void:
+	for ordem in 2:
+		var solta_idx := ia if ordem == 0 else ib
+		var outro_idx := ib if ordem == 0 else ia
+		if _owners[solta_idx] != null or _owners[outro_idx] == null:
+			continue
+		var f: Flyer = _owners[outro_idx]
+		if f.cut or _chains[outro_idx] != f.line:
+			continue
+		var solta: ParticleChain = _chains[solta_idx]
+		# linha presa nas pontas (varal, linha esticada fixa) não é pedaço caindo
+		if solta.inv_mass[0] == 0.0 or solta.inv_mass[solta.inv_mass.size() - 1] == 0.0:
+			continue
+		_pedaco_want[solta] = [i if ordem == 0 else j, f]
+
+
+func _fatiar_soltas(loose: Array, h: float) -> void:
+	for c in _pedaco_acc.keys():
+		if not _pedaco_want.has(c):
+			_pedaco_acc.erase(c)
+	for c in _pedaco_want.keys():
+		var ch: ParticleChain = c
+		var w: Array = _pedaco_want[c]
+		var f: Flyer = w[1]
+		# a sua linha correndo (puxada, largada) ou varrendo (a pipa andando)
+		_pedaco_acc[c] = float(_pedaco_acc.get(c, 0.0)) + (f.line_rate + 0.3 * f.kite.velocity.length()) * h
+		if float(_pedaco_acc[c]) >= FATIAR_SOLTA_METROS and ch.size() >= 4 and loose.has(ch):
+			_pedaco_acc.erase(c)
+			var seg := clampi(int(w[0]), 0, ch.size() - 2)
+			var onde := ch.pos[seg].lerp(ch.pos[seg + 1], 0.5)
+			var resto := ch.split(seg)
+			_separar(ch, resto)
+			loose.append(resto)
+			events.append({"type": "fatiou_solta", "position": onde, "by": f.id})
+	_pedaco_want.clear()
+
+
+## D-162: as duas pontas do corte recuam, cada uma para o seu lado (a linha
+## estava esticada), e por um instante não grudam em linha de pipeiro: dá
+## para ver a linha se separando e caindo.
+func _separar(a: ParticleChain, b: ParticleChain) -> void:
+	var na := a.pos.size()
+	if na >= 2:
+		var da := (a.pos[na - 2] - a.pos[na - 1])
+		if da.length_squared() > 1e-8:
+			da = da.normalized()
+			for k in mini(4, na - 1):
+				var i := na - 1 - k
+				if a.inv_mass[i] > 0.0:
+					a.vel[i] += da * RECUO_PONTA * (1.0 - 0.25 * k)
+			a.pos[na - 1] += da * 0.03
+			a.prev[na - 1] = a.pos[na - 1]
+	var nb := b.pos.size()
+	if nb >= 2:
+		var db := (b.pos[1] - b.pos[0])
+		if db.length_squared() > 1e-8:
+			db = db.normalized()
+			for k in mini(4, nb - 1):
+				if b.inv_mass[k] > 0.0:
+					b.vel[k] += db * RECUO_PONTA * (1.0 - 0.25 * k)
+			b.pos[0] += db * 0.03
+			b.prev[0] = b.pos[0]
+	_sem_grudar[a.get_instance_id()] = _clock + SEM_GRUDAR
+	_sem_grudar[b.get_instance_id()] = _clock + SEM_GRUDAR
+	if _sem_grudar.size() > 64:
+		for k in _sem_grudar.keys():
+			if float(_sem_grudar[k]) < _clock:
+				_sem_grudar.erase(k)
 
 
 ## Mantém cada ponto enroscado preso ao seu lugar no material da outra linha.
@@ -809,19 +912,45 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 			# Cada tenteio no relô também serra (D-035).
 			var corre_a := fa.line_rate * _largada(fa) + (2.0 if fa.tenteio_age < 0.3 else 0.0)
 			var corre_b := fb.line_rate * _largada(fb) + (2.0 if fb.tenteio_age < 0.3 else 0.0)
+			# D-162: serrada de cada lado (ponto correndo para a mão do outro)
+			corre_a += SERRA_PESO * float(e.get("serra_a", 0.0))
+			corre_b += SERRA_PESO * float(e.get("serra_b", 0.0))
 			var base := 0.15 * (corre_a + corre_b) + 0.05
 			# Integridade de cada linha neste laço (não espalha pelo comprimento).
 			e["wa"] = float(e.get("wa", 0.0)) + wear_k * f * (corre_b + base) * h
 			e["wb"] = float(e.get("wb", 0.0)) + wear_k * f * (corre_a + base) * h
 		e["ia"] = bi
 		e["ib"] = bj
-		contact_points.append(a.pos[bi].lerp(a.pos[bi + 1], bst.x))
+		var cp := a.pos[bi].lerp(a.pos[bi + 1], bst.x)
+		_medir_serrada(e, a, bi, b, bj, cp, h)
+		contact_points.append(cp)
+
+
+## D-162: quanto o ponto de encontro está correndo pela linha de cada um, na
+## direção da mão (índice 0 é a mão). Correr pela linha de B para a mão de B
+## é A serrando B (serra_a), e vice-versa. Só geometria: não importa quem
+## aperta mais o botão, e sim como as linhas entram e se mexem.
+func _medir_serrada(e: Dictionary, a: ParticleChain, ia: int, b: ParticleChain, ib: int, cp: Vector3, h: float) -> void:
+	if e.has("cp") and h > 0.0:
+		var v: Vector3 = (cp - (e["cp"] as Vector3)) / h
+		if v.length() < SERRA_MAX:
+			var ta := a.pos[ia] - a.pos[ia + 1]
+			var tb := b.pos[ib] - b.pos[ib + 1]
+			var para_mao_a := maxf(0.0, v.dot(ta.normalized())) if ta.length_squared() > 1e-8 else 0.0
+			var para_mao_b := maxf(0.0, v.dot(tb.normalized())) if tb.length_squared() > 1e-8 else 0.0
+			var k := 1.0 - exp(-h / 0.12)
+			# correndo igual pelas duas (linhas paralelas) ninguém serra
+			e["serra_a"] = lerpf(float(e.get("serra_a", 0.0)), maxf(0.0, para_mao_b - para_mao_a), k)
+			e["serra_b"] = lerpf(float(e.get("serra_b", 0.0)), maxf(0.0, para_mao_a - para_mao_b), k)
+	e["cp"] = cp
 
 
 ## Largada (D-034): puxou (linha com pressão) e soltou de uma vez no relô —
 ## a linha corre com força e serra a outra: desgaste em dobro.
 func _largada(f: Flyer) -> float:
-	if f.kite.lunge > 0.0 or (f.kite.spin_mode == KiteBody.SpinMode.SPIN_GIVE and f.tension_memo > LARGADA_PRESSAO and f.line_rate > 1.5):
+	# D-162: pressão acima de 8 N ou bem acima da força normal daquela hora
+	var pressao := f.tension_memo > LARGADA_PRESSAO or (f.tension_memo > 3.0 and f.tension_memo > 1.6 * f.tension_media)
+	if f.kite.lunge > 0.0 or (f.kite.spin_mode == KiteBody.SpinMode.SPIN_GIVE and pressao and f.line_rate > 1.5):
 		return 2.0
 	return 1.0
 

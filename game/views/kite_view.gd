@@ -18,7 +18,7 @@ var _meia := 0.25
 ## pipões e lápis também cedem; a britt é dura).
 static func flexibilidade_de(estilo: Dictionary) -> float:
 	var nome := String(estilo.get("nome", ""))
-	if nome.contains("Murcha"):
+	if nome.contains("Murcha") or nome.contains("Mucha"):
 		return 1.0
 	if nome.contains("Lápis") or nome.contains("Raia") or nome.contains("Pião") or nome.contains("Raião"):
 		return 0.7
@@ -43,13 +43,17 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 			st.set_color(Color(0.90, 0.18, 0.15) if tri < 2 else Color(1.0, 0.82, 0.20))
 			st.set_uv(Vector2(def.triangles[i].x, -def.triangles[i].y))
 			st.add_vertex(def.triangles[i])
+	elif Estilos.tem_aro(estilo):
+		_vela_perfil(st, def, estilo)   # D-162: raquete, balão (contorno curvo)
 	else:
 		_vela_estampada(st, def, estilo)
 	st.generate_normals()
 	st.generate_tangents()
 	# D-075: papel de seda (fibra, amassado, luz atravessando, varetas por dentro)
 	var vela_material := ShaderMaterial.new()
-	vela_material.shader = load("res://game/world/shaders/seda.gdshader")
+	var mat_nome := Estilos.material(estilo) if not estilo.is_empty() else "seda"
+	vela_material.shader = load("res://game/world/shaders/seda_transparente.gdshader" if mat_nome == "transparente" else "res://game/world/shaders/seda.gdshader")
+	vela_material.set_shader_parameter("laminado", 1.0 if mat_nome == "laminado" else 0.0)
 	var y_sup := def.corners[2].y
 	var y_inf := def.corners[2].y - 0.15
 	if not estilo.is_empty():
@@ -152,6 +156,18 @@ func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 		var sup: Vector3 = c[1]
 		var inf: Vector3 = c[2]
 		pares = [[c[0], c[3]], [Vector3(-sup.x, sup.y, 0.0), sup], [Vector3(-inf.x, inf.y, 0.0), inf]]
+		if Estilos.tem_aro(estilo):
+			# D-162: o aro de fibra em volta do contorno curvo
+			pares = [[c[0], c[3]], [Vector3(-sup.x, sup.y, 0.0), sup]]
+			var m_a: Array = estilo["m"]
+			var s_a := (def.corners[0].y - def.corners[1].y) / float(m_a[0])
+			var pf := Estilos.perfil(estilo)
+			for lado_a in [-1.0, 1.0]:
+				for q in pf.size() - 1:
+					var pa := Vector3(lado_a * pf[q].y * s_a, def.corners[0].y - pf[q].x * s_a, 0.0)
+					var pb := Vector3(lado_a * pf[q + 1].y * s_a, def.corners[0].y - pf[q + 1].x * s_a, 0.0)
+					if pa.distance_to(pb) > 1e-4 and (pf[q].y > 0.0 or pf[q + 1].y > 0.0):
+						pares.append([pa, pb, true])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_color(Color(0.72, 0.58, 0.36))
@@ -160,7 +176,7 @@ func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 		var a: Vector3 = par[0]
 		var b: Vector3 = par[1]
 		# vareta atravessada verga um pouco (como na pipa de verdade)
-		var passos := 6
+		var passos := 1 if par.size() > 2 else 6
 		for k in passos:
 			var t0 := float(k) / passos
 			var t1 := float(k + 1) / passos
@@ -171,7 +187,7 @@ func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 			# (a envergadura): as pontas vão para trás do meio
 			p0.z = -0.004
 			p1.z = -0.004
-			if absf(a.y - b.y) < 0.01:
+			if absf(a.y - b.y) < 0.01 and par.size() < 3:
 				p0.z -= p0.x * p0.x * 0.45
 				p1.z -= p1.x * p1.x * 0.45
 			var d := (p1 - p0).normalized()
@@ -333,6 +349,41 @@ func _vela_estampada(st: SurfaceTool, def: KiteDefinition, estilo: Dictionary) -
 					st.add_vertex(p)
 
 
+## D-162: vela pelo perfil (contorno curvo): faixas entre os pontos do
+## perfil; na raquete o cabo (abaixo do aro) não tem papel.
+func _vela_perfil(st: SurfaceTool, def: KiteDefinition, estilo: Dictionary) -> void:
+	var m: Array = estilo["m"]
+	var top := def.corners[0]
+	var bottom := def.corners[1]
+	var comprimento := top.y - bottom.y
+	var s := comprimento / float(m[0])
+	var pf := Estilos.perfil(estilo)
+	var meia := 0.0
+	for q in pf:
+		meia = maxf(meia, q.y * s)
+	var tb := float(m[3]) / float(m[0])
+	var nu := 16
+	for k in pf.size() - 1:
+		var ya := top.y - pf[k].x * s
+		var yb := top.y - pf[k + 1].x * s
+		var wa := pf[k].y * s
+		var wb := pf[k + 1].y * s
+		if ya - yb < 1e-5 or (wa < 1e-5 and wb < 1e-5):
+			continue
+		for i in nu:
+			var u0 := lerpf(-1.0, 1.0, float(i) / nu)
+			var u1 := lerpf(-1.0, 1.0, float(i + 1) / nu)
+			var p00 := Vector3(u0 * wa, ya, 0.0)
+			var p10 := Vector3(u1 * wa, ya, 0.0)
+			var p11 := Vector3(u1 * wb, yb, 0.0)
+			var p01 := Vector3(u0 * wb, yb, 0.0)
+			var c := (p00 + p10 + p11 + p01) * 0.25
+			st.set_color(Estilos.cor(estilo, c.x / maxf(meia, 1e-4), (top.y - c.y) / comprimento, 0.0, tb))
+			for p in [p00, p10, p11, p00, p11, p01]:
+				st.set_uv(Vector2(p.x, -p.y))
+				st.add_vertex(p)
+
+
 ## Pontos do contorno (lado direito): [ponta de cima, vareta de cima, vareta
 ## de baixo, ponta de baixo], na escala da pipa da física.
 static func contorno(def: KiteDefinition, estilo: Dictionary) -> Array:
@@ -342,4 +393,6 @@ static func contorno(def: KiteDefinition, estilo: Dictionary) -> Array:
 	var s := (top.y - bottom.y) / float(m[0])
 	var sup := Vector3(float(m[1]) * 0.5 * s, top.y - float(m[3]) * s, 0.0)
 	var inf := Vector3(float(m[2]) * 0.5 * s, top.y - (float(m[3]) + float(m[4])) * s, 0.0)
+	if Estilos.tem_aro(estilo):
+		inf = sup   # D-162: raquete e balão: uma vareta atravessada (no meio do aro)
 	return [Vector3(0.0, top.y, 0.0), sup, inf, Vector3(0.0, bottom.y, 0.0)]

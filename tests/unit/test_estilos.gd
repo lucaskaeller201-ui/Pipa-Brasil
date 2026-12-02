@@ -19,7 +19,16 @@ func test_todos_os_desenhos_montam_a_pipa() -> void:
 		var m0: Array = estilo["m"]
 		if float(m0[4]) <= 0.0:
 			faixas = 3   # losango: bico e rabeta com papel (a caixa tem altura 0)
-		assert_eq(tris, faixas * 16 * 6 * 2, "%s: vela em grade" % estilo["nome"])
+		if Estilos.tem_aro(estilo):
+			# D-162: contorno curvo: uma faixa por pedaço do perfil (com papel)
+			var com_papel := 0
+			var pf := Estilos.perfil(estilo)
+			for q in pf.size() - 1:
+				if pf[q + 1].x - pf[q].x > 1e-5 and (pf[q].y > 1e-5 or pf[q + 1].y > 1e-5):
+					com_papel += 1
+			assert_eq(tris, com_papel * 16 * 2, "%s: vela pelo contorno" % estilo["nome"])
+		else:
+			assert_eq(tris, faixas * 16 * 6 * 2, "%s: vela em grade" % estilo["nome"])
 		var m: Array = estilo["m"]
 		assert_true(absf(float(m[3]) + float(m[4]) + float(m[5]) - float(m[0])) < 1.0, "%s: medidas somam a vareta central" % estilo["nome"])
 		# a estampa usa mais de uma cor na caixa e na rabeta
@@ -35,7 +44,7 @@ func test_todos_os_desenhos_montam_a_pipa() -> void:
 
 func test_rabiola_tem_fitinhas() -> void:
 	var l: MeshInstance3D = LinesView.new()
-	l.set("camera_position", Vector3(0.0, 0.0, 10.0))
+	l.set("camera_position", Vector3(0.0, -1.0, 2.0))   # de perto: fita com todos os pedaços
 	var pontos := PackedVector3Array()
 	for i in 11:
 		pontos.append(Vector3(0.0, -0.2 * i, 0.0))
@@ -45,8 +54,8 @@ func test_rabiola_tem_fitinhas() -> void:
 	assert_eq(im.get_surface_count(), 1)
 	var vertices: PackedVector3Array = im.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	# D-160: uma fita a cada ~8,5 cm (2 m de rabiola: ~23), presa pela
-	# pontinha: uma tira só de 7 pedaços (2 triângulos cada) por nó
-	var por_fita := 7 * 2 * 3
+	# pontinha: uma tira só de 6 pedaços (2 triângulos cada) por nó
+	var por_fita := 6 * 2 * 3
 	var fitas := vertices.size() / por_fita
 	print("      [rabiola] %d fitas em 2 m" % fitas)
 	assert_true(fitas >= 22 and fitas <= 25, "uma fita a cada ~8,5 cm")
@@ -148,3 +157,41 @@ func test_puxada_vira_carga_com_vento_fraco() -> void:
 	print("      [enverga] carga parada %.2f, puxando %.2f (%.1f N → %.1f N)" % [parada, maior, base, fl.tension])
 	assert_true(parada < 0.25, "parada quase não enverga")
 	assert_true(maior > 0.7, "puxando enverga bem")
+
+
+## D-162: a raquete é redonda (larga no meio do aro, estreita perto das
+## pontas) e tem cabo sem papel; o balão afina até embaixo.
+func test_raquete_redonda_com_cabo() -> void:
+	var raquete: Dictionary = {}
+	var balao: Dictionary = {}
+	for e in Estilos.ESTILOS:
+		if e["nome"] == "Raquete":
+			raquete = e
+		elif e["nome"] == "Pipa Balão":
+			balao = e
+	var pf := Estilos.perfil(raquete)
+	var m: Array = raquete["m"]
+	var r := float(m[1]) * 0.5
+	var fundo_papel := pf[pf.size() - 1].x
+	assert_true(fundo_papel < float(m[0]) - 20.0, "o papel acaba antes do fim da vareta: o cabo (%.0f de %.0f cm)" % [fundo_papel, float(m[0])])
+	for q in pf:
+		assert_true(absf(Vector2(q.y, q.x - r).length() - r) < 0.5, "o contorno é um círculo")
+	var pb := Estilos.perfil(balao)
+	assert_true(pb[pb.size() - 2].y < pb[8].y * 0.2, "o balão afina embaixo")
+	assert_true(Estilos.ESTILOS.size() >= 110, "catálogo grande (%d pipas)" % Estilos.ESTILOS.size())
+
+
+## D-162: estampas e materiais novos aparecem no catálogo.
+func test_estampas_e_materiais_novos() -> void:
+	var padroes := {}
+	var materiais := {}
+	var grandes := 0
+	for e in Estilos.ESTILOS:
+		padroes[String(e["padrao"])] = true
+		materiais[Estilos.material(e)] = true
+		if float((e["m"] as Array)[0]) >= 100.0:
+			grandes += 1
+	for p in ["seta", "t", "asterisco", "volantim", "carinha", "caveira", "robo", "gatinho", "onca", "chamas", "raio"]:
+		assert_true(padroes.has(p), "tem a estampa %s" % p)
+	assert_true(materiais.has("laminado") and materiais.has("transparente"), "laminada e transparente")
+	assert_true(grandes >= 4, "pipas de 1 m ou mais (%d)" % grandes)

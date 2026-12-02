@@ -539,3 +539,69 @@ func test_a_sua_aparada_nao_briga_com_voce() -> void:
 		for e in w.combat.engagements:
 			assert_false(KiteCombatSystem.piloto(e, "a") == KiteCombatSystem.piloto(e, "b"), "sem laço consigo mesmo")
 	assert_true(b.caught_by == a)
+
+
+## D-162: fora do aparo, puxando (recolhendo) por cima da linha da avoada, ela
+## é fatiada logo (não fica grudada) e o pedaço de fora cai separado.
+func test_puxando_fatia_a_linha_da_avoada_fora_do_aparo() -> void:
+	var w := _montagem()
+	var a: Flyer = w.flyers[0]
+	var b: Flyer = w.flyers[1]
+	b.cut_line(12)
+	var soltos0 := w.loose_chains.size()
+	var fatiou := false
+	var puxou := 0.0
+	for i in roundi(14.0 / DT):
+		w.step(DT)
+		if b.cut_age > KiteCombatSystem.FATIAR_AVOADA_GRACA and w.combat.contacts_last_step > 0:
+			a.input.haul_speed = 3.0
+		if a.input.haul_speed > 0.0:
+			puxou += DT
+		if not _eventos_do_tipo(w.combat.take_events(), "decepou").is_empty():
+			fatiou = true
+			break
+		if puxou > 2.0:
+			break
+	a.input.clear()
+	print("      [fatiar avoada] fatiou: %s depois de %.2f s puxando" % [fatiou, puxou])
+	assert_true(fatiou, "puxando em cima da linha da avoada, fatia")
+	assert_true(puxou < 1.0, "fatia rápido (não gruda)")
+	assert_true(b.caught_by == null, "não aparou")
+	assert_true(w.loose_chains.size() > soltos0, "o pedaço de fora caiu solto")
+
+
+## D-162: um pedaço de linha solto caindo em cima da sua linha (com a pipa
+## voando) é fatiado em dois e as pontas se separam.
+func test_pedaco_solto_e_fatiado_e_as_pontas_se_separam() -> void:
+	var w := SimWorld.new()
+	w.wind = WindField.new(5.0)
+	var a := w.add_flyer(KiteDefinition.raia_laboratorio(), Vector3.ZERO, 30.0, 30.0, 0.0, true)
+	for i in roundi(10.0 / DT):
+		w.step(DT)
+	var m := a.line.pos.size() / 2
+	var p := a.line.pos[m]
+	var t := (a.line.pos[m + 1] - a.line.pos[m - 1]).normalized()
+	var lado := t.cross(Vector3.UP).normalized()
+	var solta := ParticleChain.new(ParticleChain.Kind.LINE, p + Vector3.UP * 0.06 - lado * 2.0, p + Vector3.UP * 0.06 + lado * 2.0, 16, 0.004, 0.0, a.line.thickness, a.line.drag_coefficient)
+	w.loose_chains.append(solta)
+	a.input.haul_speed = 2.0
+	var fatias := 0
+	for i in roundi(3.0 / DT):
+		w.step(DT)
+		for e in w.combat.take_events():
+			if e["type"] == "fatiou_solta":
+				fatias += 1
+		if fatias > 0:
+			break
+	a.input.clear()
+	print("      [pedaço solto] fatias: %d, pedaços soltos: %d" % [fatias, w.loose_chains.size()])
+	assert_true(fatias > 0, "o pedaço solto foi fatiado")
+	assert_true(w.loose_chains.size() >= 2, "virou dois pedaços")
+	# as pontas se separam (cada uma recua para o seu lado)
+	for k in roundi(0.3 / DT):
+		w.step(DT)
+	var c0: ParticleChain = w.loose_chains[0]
+	var c1: ParticleChain = w.loose_chains[1]
+	var gap := c0.pos[c0.pos.size() - 1].distance_to(c1.pos[0])
+	print("      [pedaço solto] pontas separadas %.2f m depois de 0,3 s" % gap)
+	assert_true(gap > 0.15, "as pontas se separaram")

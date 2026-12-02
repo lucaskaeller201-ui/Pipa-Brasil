@@ -143,10 +143,13 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 	if pontos.size() < 2 or cores.is_empty():
 		return
 	_marcar()
-	var p := suavizar(pontos, 3) if pontos.size() >= 3 else pontos
+	# D-162: de longe a curva não precisa de pontos extras
+	var perto := pontos[0].distance_squared_to(camera_position) < 400.0
+	var p := suavizar(pontos, 3) if pontos.size() >= 3 and perto else pontos
 	var passo := 0.085   # uma fita a cada ~8,5 cm, como na foto
 	var falta := passo * 0.5
 	var k := 0
+	var nc := cores.size()
 	for i in range(1, p.size()):
 		var a := p[i - 1]
 		var b := p[i]
@@ -162,7 +165,14 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 			var para_camera := camera_position - c
 			# de longe a fita some (fica só o barbante), como na vida real
 			var px := min_width_per_meter * 0.5 * para_camera.length()
-			if comp < 3.2 * px:
+			var tam := 2.0 * comp / maxf(px, 1e-6)   # tamanho da fita na tela (em "pontos")
+			if tam < 6.4:
+				k += 1
+				continue
+			# D-162 (FPS): fita pequena na tela tem menos pedaços; bem pequena,
+			# metade das fitas (a rabiola de longe parece igual)
+			var n := 1 if tam < 22.0 else (2 if tam < 45.0 else (4 if tam < 90.0 else 6))
+			if n == 1 and k % 2 == 1:
 				k += 1
 				continue
 			var lado := dir.cross(para_camera)
@@ -170,13 +180,13 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 				k += 1
 				continue
 			lado = lado.normalized()
-			var normal := lado.cross(dir).normalized()
-			var cf: Color = cores[k % cores.size()]
+			var normal := lado.cross(dir)
+			var cf: Color = cores[k % nc]
 			var h := fposmod(k * 0.618, 1.0)
 			# D-160: uma tira só, amarrada pela pontinha no barbante; o vento
 			# leva a tira inteira para trás (ora para um lado, ora para o outro)
 			var metade := -1.0 if k % 2 == 0 else 1.0
-			_fita(c, dir, lado * metade, normal, 2.0 * comp * (0.85 + 0.3 * h), cf, tempo, k)
+			_fita(c, dir, lado * metade, normal, 2.0 * comp * (0.85 + 0.3 * h), cf, tempo, k, n)
 			k += 1
 		falta -= (seg - andou)
 
@@ -184,32 +194,47 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 ## Uma fita: presa pela ponta no nó, vai para trás com o barbante (o vento leva)
 ## abrindo um pouco para o lado, torce em volta de si mesma (larga quando
 ## está de frente, fininha quando de lado, um brilho nas torções) e tremula.
-func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int) -> void:
-	var n := 7
+## `n` pedaços (D-162: menos pedaços quando a fita é pequena na tela).
+func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int, n := 6) -> void:
 	var ant_a := Vector3.ZERO
 	var ant_b := Vector3.ZERO
 	var ant_c := cor
 	var torce0 := float(semente) * 2.399
 	var voltas := 1.2 + 0.6 * fposmod(semente * 0.37, 1.0)
+	var f1 := tempo * 15.0 + semente * 1.7
+	var f2 := tempo * 11.0 + semente * 0.9
+	var corpo := dir * (comp * 0.94) + saida * (comp * 0.16)
+	var branco := Color(1, 1, 1, cor.a)
 	for j in n + 1:
 		var s := float(j) / n
-		var treme := sin(tempo * 15.0 + semente * 1.7 + s * 5.0) * s
-		var treme2 := cos(tempo * 11.0 + semente * 0.9 + s * 3.0) * s
+		var treme := sin(f1 + s * 5.0) * s
+		var treme2 := cos(f2 + s * 3.0) * s
 		# corpo da fita: para trás (dir), um pouco para fora (saida), com o vento
-		var pos := c + dir * (comp * s * 0.94) + saida * (comp * 0.16 * s) \
-			+ saida * (comp * 0.10 * treme) + normal * (comp * 0.12 * treme2)
+		var pos := c + corpo * s + saida * (comp * 0.10 * treme) + normal * (comp * 0.12 * treme2)
 		# torção: a fita gira em volta do comprimento
 		var ang := torce0 + s * TAU * voltas + tempo * 6.0 * s
-		var largura := 0.005 * (1.0 - 0.35 * s)
-		var w := (saida * cos(ang) + normal * sin(ang)) * largura
-		var face := absf(cos(ang))
-		var brilho := pow(absf(sin(ang)), 10.0) * 0.28   # reflexo do plástico na torção
-		var cor_j := cor.darkened(0.25 * (1.0 - face)).lerp(Color(1, 1, 1, cor.a), brilho)
+		var ca := cos(ang)
+		var sa := sin(ang)
+		var w := (saida * ca + normal * sa) * (0.005 * (1.0 - 0.35 * s))
+		var cor_j := cor.darkened(0.25 * (1.0 - absf(ca)))
+		if n > 2:
+			var s2 := sa * sa
+			cor_j = cor_j.lerp(branco, s2 * s2 * s2 * s2 * s2 * 0.28)   # reflexo do plástico na torção
 		var pa := pos - w
 		var pb := pos + w
 		if j > 0:
-			_tri(ant_a, ant_b, pb, ant_c)
-			_tri(ant_a, pb, pa, cor_j)
+			_tv.append(ant_a)
+			_tv.append(ant_b)
+			_tv.append(pb)
+			_tv.append(ant_a)
+			_tv.append(pb)
+			_tv.append(pa)
+			_tc.append(ant_c)
+			_tc.append(ant_c)
+			_tc.append(ant_c)
+			_tc.append(cor_j)
+			_tc.append(cor_j)
+			_tc.append(cor_j)
 		ant_a = pa
 		ant_b = pb
 		ant_c = cor_j
