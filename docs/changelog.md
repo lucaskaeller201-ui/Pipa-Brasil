@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.54.0 — 2026-12-02
+
+- Mais FPS: o jogo desenha menos da metade das coisas por quadro (mini mapa, cenário e sombra muito mais leves); a tela de escolha de pipa ficou 30× mais leve.
+- Pipas caídas em telhados e árvores não se acumulam mais no céu (deixavam o jogo mais lento com o tempo); pipas removidas não ficam mais guardadas na memória.
+- Sentado em primeira pessoa não aparecem mais três mãos.
+
 ## 0.53.1 — 2026-12-02
 
 - Corrigido o site recarregando: o "app offline" guardava o jogo de novo na memória do Safari e abria a versão velha (carregava duas vezes). Saiu, e o que estava guardado é apagado sozinho.

@@ -13,6 +13,9 @@ var estilo: Dictionary = {}:
 func _draw() -> void:
 	if estilo.is_empty():
 		return
+	# D-164: tudo num lote de triângulos (eram ~300 desenhos por miniatura; a
+	# tela de escolha tem 113 delas)
+	var lote := Lote2D.new()
 	var m: Array = estilo["m"]
 	# D-162: o contorno vem do perfil (pipas comuns, raquete, balão)
 	var pf := Estilos.perfil(estilo)
@@ -52,24 +55,25 @@ func _draw() -> void:
 					pts = PackedVector2Array([pts[0], pts[2], pts[3]])
 				elif wb < 0.001:
 					pts = PackedVector2Array([pts[0], pts[1], pts[2]])
-				draw_colored_polygon(pts, cor)
+				lote.poligono(pts, cor)
 	var topo := Vector2(cx, y0)
 	var marrom := Color(0.35, 0.22, 0.1, 0.8)
 	if Estilos.aberto(estilo):
 		var ys1: float = y0 + pf[1].x * escala
 		var ws1: float = pf[1].y * escala
-		draw_line(topo, Vector2(cx - ws1, ys1), Color(0.95, 0.95, 0.95), 1.5)
-		draw_line(topo, Vector2(cx + ws1, ys1), Color(0.95, 0.95, 0.95), 1.5)
-	draw_line(topo, Vector2(cx, y0 + float(m[0]) * escala), marrom, 1.5)
+		lote.linha(topo, Vector2(cx - ws1, ys1), Color(0.95, 0.95, 0.95), 1.5)
+		lote.linha(topo, Vector2(cx + ws1, ys1), Color(0.95, 0.95, 0.95), 1.5)
+	lote.linha(topo, Vector2(cx, y0 + float(m[0]) * escala), marrom, 1.5)
 	if Estilos.tem_aro(estilo):
 		# o aro de fibra e a vareta atravessada no meio
 		for k in pf.size() - 1:
 			for lado in [-1.0, 1.0]:
-				draw_line(Vector2(cx + lado * pf[k].y * escala, y0 + pf[k].x * escala), Vector2(cx + lado * pf[k + 1].y * escala, y0 + pf[k + 1].x * escala), marrom, 1.5)
+				lote.linha(Vector2(cx + lado * pf[k].y * escala, y0 + pf[k].x * escala), Vector2(cx + lado * pf[k + 1].y * escala, y0 + pf[k + 1].x * escala), marrom, 1.5)
 		var yv: float = y0 + float(m[3]) * escala
 		var wv := float(m[1]) * 0.5 * escala
-		draw_line(Vector2(cx - wv, yv), Vector2(cx + wv, yv), marrom, 1.5)
+		lote.linha(Vector2(cx - wv, yv), Vector2(cx + wv, yv), marrom, 1.5)
 	else:
 		for k in [1, 2]:
 			var y: float = y0 + pf[k].x * escala
-			draw_line(Vector2(cx - pf[k].y * escala, y), Vector2(cx + pf[k].y * escala, y), marrom, 1.5)
+			lote.linha(Vector2(cx - pf[k].y * escala, y), Vector2(cx + pf[k].y * escala, y), marrom, 1.5)
+	lote.desenhar(self)

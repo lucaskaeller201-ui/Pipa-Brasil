@@ -142,7 +142,9 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	# D-140: no celular a sombra ia só até 55 m e o limite andava junto com o
 	# pipeiro (onde tinha sombra virava sol). Agora vai até 85 m, as faixas se
 	# misturam e a borda some devagar (sem "linha" de sombra aparecendo)
-	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else 85.0
+	# D-164: no celular, uma faixa só (até 60 m): cada faixa desenha de novo
+	# tudo o que faz sombra (eram ~370 desenhos a mais por quadro no iPhone)
+	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else (85.0 if sombra_faixas == 2 else 60.0)
 	sol.directional_shadow_blend_splits = true
 	sol.directional_shadow_fade_start = 0.7
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if sombra_faixas >= 4 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sombra_faixas == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL)

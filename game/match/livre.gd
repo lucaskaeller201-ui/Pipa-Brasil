@@ -65,6 +65,7 @@ var _busca_arg := false
 var _sentar_arg := false
 var _pipa_arg := -1
 var _automatico := false
+var _celular_arg := false   ## D-164: --celular simula as configurações do celular (para medir)
 var _primeira_pessoa := true
 var _camera: Camera3D
 var _maos: Node3D               # D-089: as duas mãos em primeira pessoa
@@ -203,6 +204,8 @@ func _ready() -> void:
 			_escolha_linha_arg = true
 		elif arg.begins_with("--pipa="):
 			_pipa_arg = arg.trim_prefix("--pipa=").to_int()   # D-151: captura com um desenho de pipa
+		elif arg == "--celular":
+			_celular_arg = true   # D-164: medir aqui com as configurações do celular
 		elif arg == "--sentar":
 			_sentar_arg = true   # D-150: captura sentado na cadeira da laje
 		elif arg.begins_with("--olhar="):
@@ -729,12 +732,12 @@ func _aplicar_graficos() -> void:
 	# D-082: no navegador do celular a tela tem 3× mais pontos (iPhone): o 3D
 	# é desenhado numa resolução menor e ampliado — quase não se nota e pesa
 	# bem menos para a placa de vídeo.
-	var celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
+	var celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile") or _celular_arg
 	_celular = celular
 	Bairro.celular = celular
 	# D-083: sombra do sol mais simples no celular (2 faixas, até 70 m; no
 	# Leve, 1 faixa): cada faixa desenha a cena inteira de novo
-	Ambiente.sombra_faixas = 4 if not celular else (2 if _graficos != "leve" else 1)
+	Ambiente.sombra_faixas = 4 if not celular else 1   # D-164: no celular, uma faixa (ver Ambiente)
 	# D-137: no celular, no máximo 2 passos de física por quadro: quando um
 	# quadro atrasa, não acumula passos (era isso que derrubava para 15 fps:
 	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
@@ -1174,6 +1177,9 @@ func _process(delta: float) -> void:
 	if eu != null:
 		_giro_carretilha += eu.input.haul_speed * delta * 3.0
 	_painel_mao.visible = _no_veiculo == null and modo.you_on_hand and not _no_lobby and not _selecao.visible and _lanc_fase == 0 and not _guardar_ativo() and _guardar_fila.is_empty()
+	# D-164: a tela de escolha cobre tudo: não desenha o 3D atrás dela (o jogo
+	# continua; só não gasta a placa de vídeo com o que ninguém vê)
+	get_viewport().disable_3d = _selecao.visible and _selecao.modulate.a > 0.99
 	if modo.you_on_hand:
 		_atualizar_painel_mao()
 	tq = Time.get_ticks_usec()
@@ -1207,6 +1213,8 @@ func _atualizar_vistas() -> void:
 			_vistas.erase(fl)
 			_estilo_de.erase(fl)
 			_cor_de.erase(fl)
+			_tensao_base.erase(fl)   # D-164: guardava a pipa removida para sempre
+			_som_cortadas.erase(fl)
 	for fl in _tomadas.keys():
 		if not vivos.has(fl):
 			_tomadas.erase(fl)
@@ -2461,6 +2469,9 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	var mostrar := _primeira_pessoa and not _no_lobby and (_no_veiculo == null or no_carro) \
 		and not (_olhando_os_pes() and not ocupado)
 	_maos.visible = mostrar
+	# D-164: com as mãos da tela aparecendo, as do corpo somem (eram 3 mãos)
+	if not _corpos.is_empty() and _corpos[0].has_method("esconder_bracos"):
+		_corpos[0].call("esconder_bracos", mostrar and _primeira_pessoa and _no_veiculo == null)
 	if not mostrar:
 		return
 	var estado := {"modo": "voo"}
@@ -2871,6 +2882,9 @@ const MAPA_RAIO := 74.0
 const MAPA_METROS := 45.0
 
 
+var _lote_mapa := Lote2D.new()
+
+
 func _desenhar_mini_mapa(c: Control) -> void:
 	# D-139: mini mapa moderno (estilo app de mapa): fundo escuro translúcido,
 	# ruas claras com faixa no meio, casas com contorno, cone de visão, norte,
@@ -2888,6 +2902,7 @@ func _desenhar_mini_mapa(c: Control) -> void:
 	c.draw_circle(C, R + 3.0, Color(0.05, 0.07, 0.1, 0.92))
 	c.draw_circle(C, R, Color(0.11, 0.15, 0.19, 0.9))
 	c.draw_arc(C, 20.0 * k, 0.0, TAU, 48, Color(1, 1, 1, 0.06), 1.0, true)   # 20 m
+	var lote := _lote_mapa   # D-164: ruas e casas num desenho só
 	# ruas: faixa clara, borda (calçada) e a faixa amarela tracejada no meio
 	for r in Bairro._ruas:
 		var rv: Vector4 = r
@@ -2912,13 +2927,13 @@ func _desenhar_mini_mapa(c: Control) -> void:
 			continue
 		var s0 := a0 + d * t0
 		var s1 := a0 + d * t1
-		c.draw_line(s0, s1, Color(0.52, 0.56, 0.62, 0.55), maxf(3.0, (larg + 3.2) * k))   # calçadas
-		c.draw_line(s0, s1, Color(0.27, 0.3, 0.35, 1.0), maxf(2.0, larg * k * 0.92))
+		lote.linha(s0, s1, Color(0.52, 0.56, 0.62, 0.55), maxf(3.0, (larg + 3.2) * k))   # calçadas
+		lote.linha(s0, s1, Color(0.27, 0.3, 0.35, 1.0), maxf(2.0, larg * k * 0.92))
 		var comp := s0.distance_to(s1)
 		var dir := (s1 - s0) / maxf(comp, 1e-3)
 		var x := 0.0
 		while x < comp:
-			c.draw_line(s0 + dir * x, s0 + dir * minf(x + 4.0, comp), Color(1.0, 0.82, 0.25, 0.75), 1.2)
+			lote.linha(s0 + dir * x, s0 + dir * minf(x + 4.0, comp), Color(1.0, 0.82, 0.25, 0.75), 1.2)
 			x += 9.0
 	# casas e escadas, com contorno
 	var m := Bairro.solidos
@@ -2949,9 +2964,9 @@ func _desenhar_mini_mapa(c: Control) -> void:
 		var cor := Color(0.3, 0.34, 0.42) if tipo != MundoSolido.TELHADO else Color(0.42, 0.33, 0.32)
 		if tipo == MundoSolido.RAMPA:
 			cor = Color(0.25, 0.75, 0.95)
-		c.draw_colored_polygon(pol, cor)
-		pol.append(pol[0])
-		c.draw_polyline(pol, Color(0.62, 0.68, 0.78, 0.55) if tipo != MundoSolido.RAMPA else Color(0.7, 0.95, 1.0, 0.8), 1.0, true)
+		lote.poligono(pol, cor)
+		lote.contorno(pol, Color(0.62, 0.68, 0.78, 0.55) if tipo != MundoSolido.RAMPA else Color(0.7, 0.95, 1.0, 0.8), 1.0)
+	lote.desenhar(c)
 	# lajes dos rivais (a cor de cada um)
 	for i in range(1, modo.players.size()):
 		var b: Vector3 = modo.players[i]["base"]

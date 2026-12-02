@@ -246,6 +246,22 @@ var _cabeca_escondida := false
 var _cabeca_orig: Array = []   ## [MeshInstance3D, superfície (-1 = override), material original]
 
 
+## D-164: em primeira pessoa, com as mãos da tela aparecendo, os antebraços
+## do corpo (e as mãos dele) somem: senão, sentado ou olhando para baixo,
+## apareciam três mãos (as duas da tela e a do corpo no joelho).
+var _bracos_escondidos := false
+
+
+func esconder_bracos(sim: bool) -> void:
+	if sim == _bracos_escondidos or _esq == null:
+		return
+	_bracos_escondidos = sim
+	for k in ["cot_d", "cot_e"]:
+		var b := int(_ossos.get(k, -1))
+		if b >= 0:
+			_esq.set_bone_pose_scale(b, Vector3.ONE * (0.001 if sim else 1.0))
+
+
 func esconder_cabeca(sim: bool) -> void:
 	if sim == _cabeca_escondida or _modelo == null:
 		return
@@ -426,7 +442,7 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	# outro e o peito ia e voltava a cada quadro (o boneco "tremia"). Agora
 	# a conta é direta (do ombro em pé até a mão, menos o braço) e o corpo vai
 	# até lá alisado.
-	if _ossos["ombro_d"] >= 0 and _braco_len < 0.0:
+	if _ossos["ombro_d"] >= 0 and _braco_len < 0.0 and not _bracos_escondidos:
 		var a0 := _global(_ossos["ombro_d"]).origin
 		var b0 := _global(_ossos["cot_d"]).origin
 		var c0 := _global(_ossos["mao_d"]).origin

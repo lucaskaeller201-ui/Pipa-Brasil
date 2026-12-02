@@ -499,6 +499,34 @@ func _separar(a: ParticleChain, b: ParticleChain) -> void:
 				_sem_grudar.erase(k)
 
 
+## D-164: esquece tudo o que guardava desta pipa (ela saiu do mundo). Sem
+## isso, cada pipa removida continuava na memória (com linha e rabiola) e as
+## contas iam ficando mais lentas numa partida longa.
+func esquecer(f: Flyer) -> void:
+	var cadeias := {}
+	for c in f.chains():
+		cadeias[c] = true
+	for d in [_tangle, _embolo_formando, _pedaco_want, _pedaco_acc, _cut_want, _fatia_want, _fatia_acc, _fatia_last, _cut_acc, _solta_acc, _chao, _last_cut]:
+		for k in (d as Dictionary).keys():
+			var fora := false
+			if k is Flyer or k is ParticleChain:
+				fora = k == f or cadeias.has(k)
+			elif k is Array:
+				for x in k:
+					if x == f or (x is ParticleChain and cadeias.has(x)):
+						fora = true
+			if not fora:
+				var v = d[k]
+				if v is Array:
+					for x in v:
+						if x is Object and (x == f or cadeias.has(x)):
+							fora = true
+			if fora:
+				(d as Dictionary).erase(k)
+	for c in cadeias:
+		_sem_grudar.erase((c as Object).get_instance_id())
+
+
 ## Mantém cada ponto enroscado preso ao seu lugar no material da outra linha.
 ## D-150: pipas no embolo estão voando presas uma à outra?
 func _emboladas(a: Flyer, b: Flyer) -> bool:
@@ -823,6 +851,7 @@ func forget(f: Flyer) -> void:
 				(l["catcher"] as Flyer).holding = maxi(0, (l["catcher"] as Flyer).holding - 1)
 			if l["avoada"] != f:
 				(l["avoada"] as Flyer).caught_by = null
+	esquecer(f)   # D-164: e o resto (embolos em formação, pedaços, fatias)
 
 
 ## D-152: quem comanda esta linha no relô. A linha de uma pipa em voo é do

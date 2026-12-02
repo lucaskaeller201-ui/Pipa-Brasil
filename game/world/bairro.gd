@@ -2910,22 +2910,32 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 		if mi.visibility_range_end > 0.0 or not mi.visible:
 			continue
 		var m := mi.mesh
-		if m == null or not (m is PrimitiveMesh or m is ArrayMesh) or m.get_surface_count() != 1:
+		if m == null or not (m is PrimitiveMesh or m is ArrayMesh) or m.get_surface_count() < 1:
 			continue
-		if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+		# D-164: malhas de várias partes também (cada parte no grupo do seu material)
+		var ok_m := true
+		var mats_m: Array = []
+		for sf in m.get_surface_count():
+			if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(sf) != Mesh.PRIMITIVE_TRIANGLES:
+				ok_m = false
+			var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
+			if mat == null:
+				mat = m.surface_get_material(sf)
+			if mat == null or not _material_juntavel(mat):
+				ok_m = false
+			mats_m.append(mat)
+		if not ok_m:
 			continue
-		var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(0)
-		if mat == null:
-			mat = m.surface_get_material(0)
-		if mat == null or not _material_juntavel(mat):
-			continue
-		var chave := [mat, mi.cast_shadow, _bloco_de(mi.transform.origin)]   # D-158: por bloco do chão
-		if not grupos.has(chave):
-			grupos[chave] = Juntador.new()
-		var g: Juntador = grupos[chave]
-		g.juntar(m.surface_get_arrays(0), mi.transform)
-		g.n += 1
-		tirar.append([mi, chave])
+		for sf in m.get_surface_count():
+			var comum := _material_comum(mats_m[sf])   # D-164: materiais iguais (menos a cor) viram um só
+			var chave := [comum[0], mi.cast_shadow, _bloco_de(mi.transform.origin)]   # D-158: por bloco do chão
+			if not grupos.has(chave):
+				grupos[chave] = Juntador.new()
+			var g: Juntador = grupos[chave]
+			g.juntar(m.surface_get_arrays(sf), mi.transform, comum[1], comum[2])
+			g.n += 1 if m.get_surface_count() == 1 else 2
+			if sf == 0:
+				tirar.append([mi, chave])
 	# as partes dos modelos importados leves (as casas de verdade: dezenas de
 	# pedacinhos cada) também se juntam; os pesados (luminária, engradado,
 	# cadeira...) ficam como estão (o Godot diminui o detalhe de longe)
@@ -2963,11 +2973,12 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 			var mat: Material = mi.material_override if mi.material_override != null else mi.get_surface_override_material(sf)
 			if mat == null:
 				mat = m.surface_get_material(sf)
-			var chave := [mat, mi.cast_shadow, _bloco_de(t.origin)]   # D-158
+			var comum2 := _material_comum(mat)   # D-164
+			var chave := [comum2[0], mi.cast_shadow, _bloco_de(t.origin)]   # D-158
 			if not grupos.has(chave):
 				grupos[chave] = Juntador.new()
 			var g: Juntador = grupos[chave]
-			g.juntar(m.surface_get_arrays(sf), t)
+			g.juntar(m.surface_get_arrays(sf), t, comum2[1], comum2[2])
 			g.n += 2   # parte de modelo: sempre junta
 		tirar_partes.append(mi)
 	for chave in grupos:
@@ -2996,7 +3007,42 @@ static func _bloco_de(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / BLOCO_JUNTAS), floori(p.z / BLOCO_JUNTAS))
 
 
-const BLOCO_JUNTAS := 32.0   ## D-158: blocos das peças juntadas (64 m quase não tirava desenhos e desenhava mais triângulos)
+## D-158: blocos das peças juntadas. D-164: 64 m (com 32 m eram ~800 peças:
+## no Safari cada peça é um desenho, e era isso que derrubava o FPS)
+const BLOCO_JUNTAS := 128.0
+
+
+## D-164: materiais de cor lisa (sem textura, opacos) iguais em tudo menos na
+## cor viram um material só, com a cor gravada nos pontos da malha: cada
+## material diferente era mais um desenho em cada bloco.
+static var _comuns := {}
+
+
+static func _material_comum(mat: Material) -> Array:
+	if not (mat is StandardMaterial3D):
+		return [mat, Color.WHITE, 0]
+	var sm := mat as StandardMaterial3D
+	if sm.emission_enabled or sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.albedo_color.a < 1.0 \
+			or sm.detail_enabled or sm.refraction_enabled or sm.rim_enabled or sm.clearcoat_enabled:
+		return [mat, Color.WHITE, 0]
+	var tex := func(t: Texture2D) -> String: return t.resource_path if t != null else "-"
+	var assinatura := "%d|%d|%.2f|%.2f|%.2f|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d|%.2f" % [sm.shading_mode, sm.cull_mode, sm.roughness, sm.metallic,
+		sm.metallic_specular, int(sm.disable_receive_shadows), sm.diffuse_mode, sm.specular_mode,
+		tex.call(sm.albedo_texture), tex.call(sm.normal_texture) if sm.normal_enabled else "-", tex.call(sm.roughness_texture),
+		tex.call(sm.metallic_texture), tex.call(sm.ao_texture) if sm.ao_enabled else "-", str(sm.uv1_scale), str(sm.uv1_offset),
+		int(sm.uv1_triplanar), int(sm.vertex_color_use_as_albedo), int(sm.vertex_color_is_srgb), sm.normal_scale]
+	if not _comuns.has(assinatura):
+		var c := sm.duplicate() as StandardMaterial3D
+		c.albedo_color = Color.WHITE
+		c.vertex_color_use_as_albedo = true
+		if not sm.vertex_color_use_as_albedo:
+			c.vertex_color_is_srgb = true   # a cor gravada é a mesma do material (sRGB)
+		_comuns[assinatura] = c
+	if sm.vertex_color_use_as_albedo:
+		# já usava a cor dos pontos: multiplica (no espaço em que o material lia)
+		var tinta := sm.albedo_color if sm.vertex_color_is_srgb else sm.albedo_color.srgb_to_linear()
+		return [_comuns[assinatura], tinta, 2]
+	return [_comuns[assinatura], sm.albedo_color, 1]
 
 
 ## D-157: junta superfícies (já na posição do mundo) em listas simples.
@@ -3010,7 +3056,9 @@ class Juntador:
 	var idx := PackedInt32Array()
 	var tem_cor := false
 
-	func juntar(arr: Array, t: Transform3D) -> void:
+	## D-164: modo 0 = mantém as cores; 1 = a cor de cada ponto vira `tinta`;
+	## 2 = multiplica a cor de cada ponto por `tinta`.
+	func juntar(arr: Array, t: Transform3D, tinta := Color.WHITE, modo := 0) -> void:
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var base := v.size()
 		var nb := t.basis.inverse().transposed()
@@ -3022,7 +3070,9 @@ class Juntador:
 		var tem_t: bool = ts != null and (ts as PackedFloat32Array).size() == vs.size() * 4
 		var tem_u: bool = us != null and (us as PackedVector2Array).size() == vs.size()
 		var tem_c: bool = cs != null and (cs as PackedColorArray).size() == vs.size()
-		if tem_c and not tem_cor:
+		if modo == 1:
+			tem_c = false   # D-164: a cor do material vira a cor de cada ponto
+		if (tem_c or modo != 0) and not tem_cor:
 			tem_cor = true
 			for k in v.size():
 				cor.append(Color.WHITE)
@@ -3037,7 +3087,7 @@ class Juntador:
 				tan.append_array([1.0, 0.0, 0.0, 1.0])
 			uv.append((us as PackedVector2Array)[k] if tem_u else Vector2.ZERO)
 			if tem_cor:
-				cor.append((cs as PackedColorArray)[k] if tem_c else Color.WHITE)
+				cor.append(((cs as PackedColorArray)[k] * (tinta if modo == 2 else Color.WHITE)) if tem_c else tinta)
 		var ii = arr[Mesh.ARRAY_INDEX]
 		if ii != null and (ii as PackedInt32Array).size() > 0:
 			for x in (ii as PackedInt32Array):

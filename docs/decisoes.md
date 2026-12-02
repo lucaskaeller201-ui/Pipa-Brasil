@@ -33,6 +33,39 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-164 — Desenhos por quadro cortados pela metade, avoadas que acumulavam, vazamento e "três mãos" (2026-12-02)
+
+O Lucas mandou 10 min de vídeo (iPhone 17 Pro Max): 21–25 fps e a página
+recarregou aos 10 min, logo depois da tela de escolha de pipa.
+
+- O número "lógica" da tela é o quadro MAIS LENTO de cada segundo (o Godot
+  guarda o máximo), não a média: a média do jogo era ~4 ms + ~6 ms de física.
+  O tempo ia em DESENHAR: 2139 desenhos por quadro no morro (o Safari paga
+  caro por cada um).
+- Mini mapa: cada rua, faixa e casa era um desenho (~800 por quadro). Agora
+  tudo num lote de triângulos (`Lote2D`): um desenho.
+- Tela "Escolha a sua pipa": 6641 desenhos (113 miniaturas com ~300
+  polígonos cada, e o 3D atrás). Miniaturas num lote cada e o 3D desligado
+  enquanto a tela cobre tudo: 197.
+- Cenário: materiais iguais em tudo menos na cor (com ou sem textura) viram
+  um só (a cor vai nos pontos da malha); malhas de várias partes também se
+  juntam; blocos de 128 m (eram 32 m): peças juntadas 766 → 247 e malhas
+  soltas 527 → 81 (um pouco mais de triângulos: 1,15 → 1,35 milhão).
+- Sombra do sol no celular: uma faixa até 60 m (eram 2 até 85 m; cada faixa
+  desenha de novo tudo o que faz sombra).
+- Resultado no morro com a configuração do celular: 2139 → ~850 desenhos.
+- Avoadas paradas em telhado ou árvore nunca saíam (só no chão viravam
+  "perdidas"): agora saem depois de 40 s paradas, e no máximo 8 avoadas
+  soltas ao mesmo tempo. A média de força da linha da envergadura (D-160)
+  guardava cada pipa removida para sempre; o combate também guardava pipas
+  em formação de embolo e enroscos: agora tudo é esquecido quando a pipa sai.
+- Em primeira pessoa, com as mãos da tela aparecendo, os antebraços do corpo
+  somem (sentado apareciam três mãos).
+- `--celular` simula as configurações do celular para medir aqui.
+- Testes: `test_desempenho_web.gd` (lote 2D, poucas peças, materiais,
+  avoada parada e limite, combate esquece) e
+  `test_esconder_bracos_em_primeira_pessoa`.
+
 ### D-163 — Fim das recargas do Safari: sem app offline, mapa antigo solto antes, texturas menores; configurações fixas (2026-12-02)
 
 O Lucas ainda via o site recarregando. Investigação:

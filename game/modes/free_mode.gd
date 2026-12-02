@@ -18,6 +18,13 @@ const PIPA_NOVA_APOS := 3.0      ## s depois do corte
 const SOME_APARADA := 4.0        ## s até a avoada aparada sair do céu
 const SOME_PERDIDA := 25.0       ## s até a avoada perdida sumir do chão (D-119: dá tempo de ir xepar; era 6)
 const RAIO_MAXIMO := 450.0
+## D-164: avoada parada (em telhado, árvore, fio) não vira "perdida" (isso é
+## só no chão) e ficava para sempre: com 10 min de jogo o céu acumulava pipas
+## (física, linha, rabiola e desenho de cada uma) e o FPS caía. Parada este
+## tempo sem ninguém aparar, ela sai; e há um limite de avoadas soltas.
+const PARADA_SOME := 40.0
+const MAX_AVOADAS := 8
+var _parada := {}                 ## avoada -> s parada
 const RECOLHER_LINHA := Pilot.MIN_LINE + 0.5   ## m: linha toda recolhida, a pipa chega na mão (D-037)
 ## Escolhas antes de subir a pipa (D-037). As pipas brasileiras novas entram
 ## aqui quando chegarem as fotos; por enquanto, a do Rio em três montagens.
@@ -312,6 +319,30 @@ func update(dt: float) -> void:
 			_remocoes.append([fl, world.time + SOME_PERDIDA])
 		elif Vector2(fl.kite.position.x, fl.kite.position.z).length() > RAIO_MAXIMO:
 			_remocoes.append([fl, world.time])
+	# D-164: avoadas paradas saem; e no máximo MAX_AVOADAS soltas (as mais
+	# velhas saem primeiro; as que alguém está aparando ficam)
+	var soltas: Array = []
+	for f in world.flyers:
+		var fl: Flyer = f
+		if fl.tag >= 0 or not fl.cut or fl.captured or fl.caught_by != null or _agendada(fl):
+			_parada.erase(fl)
+			continue
+		if fl.kite.velocity.length() < 0.4:
+			_parada[fl] = float(_parada.get(fl, 0.0)) + dt
+			if float(_parada[fl]) > PARADA_SOME:
+				_parada.erase(fl)
+				_remocoes.append([fl, world.time])
+				continue
+		else:
+			_parada.erase(fl)
+		soltas.append(fl)
+	if soltas.size() > MAX_AVOADAS:
+		soltas.sort_custom(func(a, b): return (a as Flyer).cut_age > (b as Flyer).cut_age)
+		for k in soltas.size() - MAX_AVOADAS:
+			_remocoes.append([soltas[k], world.time])
+	for fl_p in _parada.keys():
+		if not world.flyers.has(fl_p):
+			_parada.erase(fl_p)
 	# Pedaços de linha soltos (cortes e decepadas): guarda só os mais novos.
 	while world.loose_chains.size() > 10:
 		world.loose_chains.remove_at(0)

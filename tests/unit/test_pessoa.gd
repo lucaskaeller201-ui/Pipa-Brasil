@@ -111,3 +111,20 @@ func test_parado_nao_treme() -> void:
 		assert_true(trocas <= 2, "o tronco não vai e volta")
 		assert_true(maior < 0.01, "e não dá trancos")
 	p.free()
+
+
+## D-164: em primeira pessoa, com as mãos da tela aparecendo, as mãos do corpo
+## somem (sentado apareciam três mãos); e voltam quando as da tela somem.
+func test_esconder_bracos_em_primeira_pessoa() -> void:
+	var p := _pessoa(0)
+	var esq: Skeleton3D = p.get("_esq")
+	var ossos: Dictionary = p.get("_ossos")
+	var cot := int(ossos["cot_d"])
+	var mao := int(ossos["mao_d"])
+	var antes := esq.get_bone_global_pose(mao).origin.distance_to(esq.get_bone_global_pose(cot).origin)
+	p.call("esconder_bracos", true)
+	var escondido := esq.get_bone_global_pose(mao).origin.distance_to(esq.get_bone_global_pose(cot).origin)
+	assert_true(escondido < antes * 0.05, "o antebraço some (%.3f → %.3f m)" % [antes, escondido])
+	p.call("esconder_bracos", false)
+	var volta := esq.get_bone_global_pose(mao).origin.distance_to(esq.get_bone_global_pose(cot).origin)
+	assert_true(absf(volta - antes) < 0.01, "e volta")

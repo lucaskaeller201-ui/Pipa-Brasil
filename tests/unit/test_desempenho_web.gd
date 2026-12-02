@@ -1,0 +1,104 @@
+extends "res://tests/test_case.gd"
+## D-164: o que derrubava o FPS e a memória no iPhone: desenhos demais (mini
+## mapa, miniaturas, peças do cenário, faixas de sombra), avoadas paradas que
+## nunca saíam e pipas removidas que ficavam guardadas.
+
+const Bairro := preload("res://game/world/bairro.gd")
+
+
+## O lote 2D junta polígonos e linhas em triângulos (um desenho só).
+func test_lote_2d_junta_em_triangulos() -> void:
+	var l := Lote2D.new()
+	l.poligono(PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)]), Color.RED)
+	l.linha(Vector2(0, 0), Vector2(5, 5), Color.WHITE, 2.0)
+	l.circulo(Vector2(20, 20), 4.0, Color.BLUE, 12)
+	assert_eq(l.idx.size(), (2 + 2 + 10) * 3, "quadrado, linha e círculo viram triângulos")
+	assert_eq(l.pts.size(), l.cores.size(), "uma cor por ponto")
+
+
+## O morro monta com poucas peças: materiais iguais (menos a cor) juntos e
+## blocos de 128 m (eram ~800 peças: cada uma um desenho no navegador).
+func test_cenario_com_poucas_pecas() -> void:
+	Bairro.celular = true
+	var raiz := Node3D.new()
+	tree.root.add_child(raiz)
+	Bairro.criar(raiz, 7, 7, "morro")
+	var juntas := raiz.find_children("Juntas*", "MeshInstance3D", true, false).size()
+	var soltas := 0
+	for no in raiz.find_children("*", "MeshInstance3D", true, false):
+		if String(no.name).begins_with("@"):
+			soltas += 1
+	print("      [cenário] peças juntadas %d, malhas soltas %d" % [juntas, soltas])
+	assert_true(juntas < 320, "poucas peças juntadas (eram ~770)")
+	assert_true(soltas < 150, "poucas malhas soltas (eram ~530)")
+	raiz.free()
+	Bairro.celular = false
+
+
+## Cor lisa e textura repetida viram um material só (a cor vai nos pontos).
+func test_materiais_iguais_menos_a_cor_viram_um() -> void:
+	var a := StandardMaterial3D.new()
+	a.albedo_color = Color.RED
+	var b := StandardMaterial3D.new()
+	b.albedo_color = Color.BLUE
+	var ra: Array = Bairro._material_comum(a)
+	var rb: Array = Bairro._material_comum(b)
+	assert_true(ra[0] == rb[0], "um material só")
+	assert_eq(ra[1], Color.RED, "a cor de cada um vai nos pontos")
+	var t := StandardMaterial3D.new()
+	t.albedo_color = Color.RED
+	t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	assert_true(Bairro._material_comum(t)[0] == t, "transparente fica como está")
+
+
+## A avoada parada em cima de uma laje (não vira "perdida": isso é só no
+## chão) sai depois de PARADA_SOME; e há limite de avoadas soltas.
+func test_avoada_parada_sai_e_ha_limite() -> void:
+	var modo := FreeMode.new(1, 7, true)
+	modo.world.obstacles = Obstacles.new()
+	for k in 600:
+		modo.update(1.0 / 60.0)
+	# uma laje grande embaixo de onde as pipas estão
+	var bot: Flyer = modo.players[1]["flyer"]
+	var p := bot.kite.position
+	modo.world.obstacles.add_caixa(Vector3(p.x, 3.0, p.z), Vector3(60.0, 6.0, 60.0))
+	bot.cut_line(2)
+	bot.tag = -1   # vira avoada de ninguém (no jogo, quando o dono sobe outra)
+	modo.players[1]["flyer"] = null
+	var saiu := false
+	var parada_max := 0.0
+	for k in roundi((FreeMode.PARADA_SOME + 40.0) * 60.0):
+		modo.update(1.0 / 60.0)
+		parada_max = maxf(parada_max, float(modo._parada.get(bot, 0.0)))
+		if not modo.world.flyers.has(bot):
+			saiu = true
+			break
+	print("      [parada] saiu: %s (parada no máximo %.0f s; perdida %s)" % [saiu, parada_max, bot.lost])
+	assert_true(saiu, "a avoada parada na laje saiu")
+	# limite de soltas
+	for k in FreeMode.MAX_AVOADAS + 3:
+		var av := modo.world.add_flyer(KiteDefinition.pipa_rio(), Vector3(5.0 + k * 3.0, 0.0, 5.0), 20.0)
+		av.tag = -1
+		av.cut_line(2)
+	for k in 30:
+		modo.update(1.0 / 60.0)
+	var soltas := 0
+	for f in modo.world.flyers:
+		if (f as Flyer).tag < 0 and not modo._agendada(f):
+			soltas += 1
+	assert_true(soltas <= FreeMode.MAX_AVOADAS, "no máximo %d avoadas soltas (%d)" % [FreeMode.MAX_AVOADAS, soltas])
+
+
+## O combate esquece a pipa removida (antes ficava guardada para sempre).
+func test_combate_esquece_pipa_removida() -> void:
+	var w := SimWorld.new()
+	w.wind = WindField.new(5.0)
+	var a := w.add_flyer(KiteDefinition.pipa_rio(), Vector3.ZERO, 20.0)
+	var b := w.add_flyer(KiteDefinition.pipa_rio(), Vector3(3, 0, 0), 20.0)
+	w.combat._cut_acc[b] = 1.0
+	w.combat._embolo_formando[[a, b]] = 0.5
+	w.combat._tangle[[b, a, b.line]] = 0.3
+	w.remove_flyer(b)
+	assert_false(w.combat._cut_acc.has(b))
+	assert_true(w.combat._embolo_formando.is_empty(), "embolo em formação esquecido")
+	assert_true(w.combat._tangle.is_empty(), "enrosco esquecido")

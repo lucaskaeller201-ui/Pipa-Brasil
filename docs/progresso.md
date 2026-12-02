@@ -1,6 +1,14 @@
 # Progresso
 
-Atualizado em 2026-12-02 (versão 0.53.1: fim das recargas do Safari, configurações fixas — D-163).
+Atualizado em 2026-12-02 (versão 0.54.0: desenhos por quadro cortados, avoadas acumulando, três mãos — D-164).
+
+## FPS e recarga aos 10 min (0.54.0, D-164)
+
+| Item | Situação |
+| --- | --- |
+| FPS baixo | Desenhos por quadro 2139 → ~850 no morro; tela de escolha 6641 → 197; aguardando teste |
+| Recarga aos 10 min | Avoadas acumulando e pipas removidas guardadas: corrigido; aguardando teste |
+| Três mãos sentado | Corrigido |
 
 ## Recargas do Safari e configurações fixas (0.53.1, D-163)
 
