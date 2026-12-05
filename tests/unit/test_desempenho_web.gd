@@ -226,3 +226,26 @@ func test_ultra_eficiente_e_classico() -> void:
 	Engine.max_fps = 0
 	Engine.max_physics_steps_per_frame = 3
 	raiz.queue_free()
+
+
+## D-171 fase 3: com a tela de escolha cobrindo tudo, trânsito e bichos param
+## (o 3D já não era desenhado); a física das pipas continua.
+func test_tela_de_escolha_para_transito_e_bichos() -> void:
+	var raiz: Node = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
+	raiz.call("_process", 0.016)
+	var tr: Node = raiz.get("_trafego")
+	var sel: Control = raiz.get("_selecao")
+	assert_true(tr.is_processing(), "jogando: o trânsito anda")
+	sel.visible = true
+	sel.modulate.a = 1.0
+	var modo: FreeMode = raiz.get("modo")
+	var t0 := modo.world.time
+	raiz.call("_physics_process", 1.0 / 60.0)
+	raiz.call("_process", 0.016)
+	assert_false(tr.is_processing(), "tela de escolha cobrindo: trânsito parado")
+	assert_true(modo.world.time > t0, "a física continua")
+	sel.visible = false
+	raiz.call("_process", 0.016)
+	assert_true(tr.is_processing(), "voltou: o trânsito anda")
+	raiz.queue_free()

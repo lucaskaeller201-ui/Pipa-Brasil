@@ -33,6 +33,25 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-171 — Otimização de energia, fase 3: tela de escolha sem trânsito; o que foi medido e descartado (2026-12-04)
+
+- Com a tela de escolha cobrindo tudo (o 3D já não era desenhado, D-164),
+  trânsito, pedestres, cães e bichos param; voltam ao fechar. A física das
+  pipas continua (o jogo não pausa). Economia na tela de escolha: o custo
+  de trânsito + natureza (~1,7 + 0,3 ms por quadro medidos no computador).
+- Medido e descartado: conferir "quem está na frente" dos veículos longe 1
+  quadro em 3 não mudou nada (1,03–1,06 ms antes e depois). O custo do
+  trânsito no computador é pedestres 0,51 ms (animação), veículos 0,40,
+  conversas 0,06, cães 0,06 por quadro; a animação de longe já é reduzida
+  (D-133/D-137). Com 30 FPS (D-170) esse custo por segundo cai pela metade.
+- Não feito nesta fase, com o motivo: sombra (as casas além de 60 m já não
+  entram na sombra; tirar as de perto muda o visual); linhas (custo cai
+  com menos avoadas e 30 FPS; reaproveitar listas não tem ganho provado).
+- Próxima fase, depois de medir no iPhone: física mais rápida com o mesmo
+  resultado (forças, contato, chão) validada pelas trajetórias de
+  referência, e investigar o custo fixo de desenho (~12 ms) no iPhone.
+- Teste: `test_tela_de_escolha_para_transito_e_bichos`.
+
 ### D-170 — Otimização de energia, fase 2: Ultra eficiente (30 FPS) e Clássico (2026-12-04)
 
 Medição no iPhone (auditoria): com o aparelho frio, Ultra a 50 FPS, jogo +

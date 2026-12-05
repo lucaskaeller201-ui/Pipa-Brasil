@@ -1222,6 +1222,12 @@ func _process(delta: float) -> void:
 	# D-164: a tela de escolha cobre tudo: não desenha o 3D atrás dela (o jogo
 	# continua; só não gasta a placa de vídeo com o que ninguém vê)
 	get_viewport().disable_3d = _selecao.visible and _selecao.modulate.a > 0.99
+	# D-171: com o 3D escondido, trânsito, pedestres e bichos também param (a
+	# física das pipas continua: o jogo não pausa)
+	var mundo_visivel := not get_viewport().disable_3d
+	for no_v in [_trafego, _natureza]:
+		if no_v != null and is_instance_valid(no_v) and no_v.is_processing() != mundo_visivel:
+			no_v.set_process(mundo_visivel)
 	if modo.you_on_hand:
 		_atualizar_painel_mao()
 	tq = Time.get_ticks_usec()

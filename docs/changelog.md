@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.59.0 — 2026-12-04
+
+- Na tela de escolha de pipa, trânsito, pessoas e bichos param enquanto ela cobre a tela (economia de bateria); as pipas continuam no céu.
+
 ## 0.58.0 — 2026-12-04
 
 - Gráficos "ULTRA eficiente" (padrão no celular): o mesmo visual do Ultra a 30 FPS travados, para esquentar menos. A física das pipas continua igual (60 passos por segundo). "Clássico" volta ao Ultra de antes, a 60 FPS.
