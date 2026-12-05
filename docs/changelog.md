@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.58.0 — 2026-12-04
+
+- Gráficos "ULTRA eficiente" (padrão no celular): o mesmo visual do Ultra a 30 FPS travados, para esquentar menos. A física das pipas continua igual (60 passos por segundo). "Clássico" volta ao Ultra de antes, a 60 FPS.
+
 ## 0.57.0 — 2026-12-04
 
 - Menos calor (fase 1 da auditoria): as avoadas não se acumulam mais. No máximo 5 no jogo (contando as do aparo dos bots); presa em fio, telhado ou parada sai em 20 s; pedaços de linha soltos saem em 30 s. A do seu aparo, embolada na sua linha ou na sua mão nunca sai.

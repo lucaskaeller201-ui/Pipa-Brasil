@@ -189,9 +189,9 @@ func test_pagina_inicial_mapa_e_hora() -> void:
 	# D-066: começa em ULTRA (antisserrilhado ligado) e troca de qualidade
 	assert_eq(String(raiz.get("_graficos")), "ultra")
 	assert_eq(raiz.get_viewport().msaa_3d, Viewport.MSAA_4X, "ULTRA liga o antisserrilhado")
-	for k in 3:
+	for k in 4:
 		raiz.call("_trocar_graficos")
-	assert_eq(String(raiz.get("_graficos")), "ultra", "volta ao ULTRA")
+	assert_eq(String(raiz.get("_graficos")), "ultra", "volta ao ULTRA (D-169: 4 opções com o Clássico)")
 	raiz.set("_mapa", "praia")
 	raiz.call("_montar_cenario")
 	var cenario: Node3D = raiz.get("_cenario")

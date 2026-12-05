@@ -202,3 +202,27 @@ func test_linha_solta_sai_com_o_tempo() -> void:
 	print("      [linhas soltas] saiu em %.1f s" % saiu_em)
 	assert_true(saiu_em > FreeMode.LINHA_SOLTA_SOME - 1.0, "fica um tempo para ser vista")
 	assert_true(saiu_em > 0.0, "e depois sai")
+
+
+## D-169 fase 2: Ultra eficiente (30 FPS no celular) e Clássico (o Ultra de
+## antes, 60 FPS). O limite é só do desenho: a física continua a 60 passos
+## por segundo (2 por quadro, com folga de 3 para compensar atraso).
+func test_ultra_eficiente_e_classico() -> void:
+	var raiz: Node = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
+	raiz.set("_celular_arg", true)
+	raiz.set("_graficos", "ultra")
+	raiz.call("_aplicar_graficos")
+	assert_eq(Engine.max_fps, 30, "Ultra eficiente: 30 FPS no celular")
+	assert_eq(Engine.max_physics_steps_per_frame, 3)
+	assert_eq(Engine.physics_ticks_per_second, 60, "física com a mesma frequência")
+	assert_near(raiz.get_viewport().scaling_3d_scale, 0.9, 1e-4, "mesma resolução do Ultra")
+	raiz.set("_graficos", "classico")
+	raiz.call("_aplicar_graficos")
+	assert_eq(Engine.max_fps, 60, "Clássico: 60 FPS como antes")
+	assert_eq(Engine.max_physics_steps_per_frame, 2, "Clássico: como antes")
+	assert_near(raiz.get_viewport().scaling_3d_scale, 0.9, 1e-4, "mesmo visual do Ultra")
+	assert_eq(String(raiz.call("_nivel")), "ultra")
+	Engine.max_fps = 0
+	Engine.max_physics_steps_per_frame = 3
+	raiz.queue_free()

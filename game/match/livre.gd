@@ -147,8 +147,10 @@ var _botao_mapa: Button
 var _botao_hora: Button
 var _botao_graficos: Button
 ## D-066: qualidade dos gráficos (ULTRA por padrão).
-const GRAFICOS := ["ultra", "alto", "leve"]
-const NOMES_GRAFICOS := {"ultra": "ULTRA", "alto": "Alto", "leve": "Leve (celular fraco)"}
+const GRAFICOS := ["ultra", "classico", "alto", "leve"]
+## D-169: "ultra" = Ultra eficiente (no celular, 30 FPS travados: a física
+## continua com 60 passos por segundo); "classico" = o Ultra de antes (60 FPS)
+const NOMES_GRAFICOS := {"ultra": "ULTRA eficiente", "classico": "Clássico (Ultra a 60 FPS)", "alto": "Alto", "leve": "Leve (celular fraco)"}
 var _graficos := "ultra"
 var _titulo_pipa: Control
 const ARQUIVO_PREFERENCIAS := "user://preferencias.json"
@@ -323,7 +325,7 @@ func _montar_cenario() -> void:
 	_trafego.name = "Trafego"
 	_cenario.add_child(_trafego)
 	# D-133: no celular, menos gente e carro (o celular esquentava)
-	var vida := _graficos if not _celular else ("medio" if _graficos == "ultra" else "leve")
+	var vida := _nivel() if not _celular else ("medio" if _nivel() == "ultra" else "leve")
 	_trafego.call("montar", vida, Bairro.solidos)
 	if _celular:
 		# D-165: no celular os carros não fazem sombra (cada peça era desenhada
@@ -465,9 +467,11 @@ func _resolucao_dinamica() -> void:
 	if _escala_base < 0.0:
 		_escala_base = vp.scaling_3d_scale
 	var fps := Engine.get_frames_per_second()
-	if fps < 40.0 and vp.scaling_3d_scale > maxf(0.45, _escala_base - 0.25):
+	# D-169: relativo ao limite (com 30 FPS travados, 30 é o normal, não lento)
+	var alvo := float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
+	if fps < alvo * 0.67 and vp.scaling_3d_scale > maxf(0.45, _escala_base - 0.25):
 		vp.scaling_3d_scale -= 0.05
-	elif fps > 55.0 and vp.scaling_3d_scale < _escala_base:
+	elif fps > alvo * 0.92 and vp.scaling_3d_scale < _escala_base:
 		vp.scaling_3d_scale = minf(_escala_base, vp.scaling_3d_scale + 0.05)
 
 
@@ -729,8 +733,20 @@ func _otimizar_desenho(raiz: Node) -> void:
 
 ## D-066: suavização das bordas (antisserrilhado), sombras nítidas e
 ## texturas nítidas de longe. É isso que tira o "pixelado"/serrilhado.
+## D-169: o Clássico é o Ultra (mesmo visual), só sem o limite de 30 FPS.
+func _nivel() -> String:
+	return "ultra" if _graficos == "classico" else _graficos
+
+
+## D-169: limite de FPS do celular: 30 no Ultra eficiente, Alto e Leve (metade
+## do trabalho de desenho; a física não muda: 2 passos de 1/60 s por quadro),
+## 60 no Clássico.
+func _fps_celular() -> int:
+	return 60 if _graficos == "classico" else 30
+
+
 func _aplicar_graficos() -> void:
-	Bairro.qualidade = _graficos   # D-100: quantas árvores e detalhes no cenário
+	Bairro.qualidade = _nivel()   # D-100: quantas árvores e detalhes no cenário
 	_escala_base = -1.0
 	var vp := get_viewport()
 	if vp == null:
@@ -749,9 +765,13 @@ func _aplicar_graficos() -> void:
 	# quadro atrasa, não acumula passos (era isso que derrubava para 15 fps:
 	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
 	Engine.max_physics_steps_per_frame = 2 if celular else 3
+	# D-169: a 30 FPS são 2 passos por quadro; com 3 de folga, um quadro que
+	# atrasa um pouco é compensado e a física continua com 60 passos por segundo
+	if celular and _fps_celular() == 30:
+		Engine.max_physics_steps_per_frame = 3
 	if celular:
-		Engine.max_fps = 60   # D-139: tela de 120 Hz não esquenta à toa
-		match _graficos:
+		Engine.max_fps = _fps_celular()   # D-139 / D-169
+		match _nivel():
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_DISABLED   # D-166: no celular a borda fica lisa pela tela em 2× (o MSAA dobrava a memória de desenho)
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
@@ -776,7 +796,7 @@ func _aplicar_graficos() -> void:
 				RenderingServer.directional_shadow_atlas_set_size(1024, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 		return
-	match _graficos:
+	match _nivel():
 		"ultra":
 			vp.msaa_3d = Viewport.MSAA_4X
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA

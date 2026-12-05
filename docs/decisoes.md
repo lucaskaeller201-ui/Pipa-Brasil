@@ -33,6 +33,27 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-170 — Otimização de energia, fase 2: Ultra eficiente (30 FPS) e Clássico (2026-12-04)
+
+Medição no iPhone (auditoria): com o aparelho frio, Ultra a 50 FPS, jogo +
+física eram só 3 ms de um quadro de 21 ms; o resto é desenho. Desenhar 30
+quadros por segundo em vez de ~50 corta ~40% do trabalho da placa de vídeo e
+pela metade os custos por quadro (linhas, trânsito, bonecos, câmera).
+
+- Gráficos: "ULTRA eficiente" (padrão; quem tinha "ultra" salvo passa para
+  ele) = visual do Ultra, celular travado em 30 FPS. "Clássico (Ultra a 60
+  FPS)" = exatamente o Ultra de antes (60 FPS, 2 passos por quadro). Alto e
+  Leve também ficam em 30 FPS no celular. No computador nada muda.
+- O limite é só do desenho: a física continua com 60 passos de 1/60 s por
+  segundo (medido: 300 quadros em 10,00 s = 30 FPS e a física avançou
+  10,00 s = 60 passos/s). Com 30 FPS o máximo de passos por quadro vai para
+  3, para compensar um quadro atrasado sem a física ficar lenta.
+- Resolução dinâmica relativa ao limite (baixa abaixo de 67% do limite,
+  sobe acima de 92%; com 60 continua 40/55 como antes).
+- Teste: `test_ultra_eficiente_e_classico`.
+- A medir no iPhone: FPS estável em 30, desenho/navegador por quadro,
+  calor em 10 min contra os prints da auditoria.
+
 ### D-169 — Otimização de energia, fase 1: avoadas e linhas soltas não se acumulam (2026-12-04)
 
 Auditoria (doc "PIPA BRASIL — Auditoria de desempenho e energia",
