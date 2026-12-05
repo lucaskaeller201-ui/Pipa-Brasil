@@ -67,7 +67,7 @@ func test_avoada_parada_sai_e_ha_limite() -> void:
 	modo.players[1]["flyer"] = null
 	var saiu := false
 	var parada_max := 0.0
-	for k in roundi((FreeMode.PARADA_SOME + 40.0) * 60.0):
+	for k in roundi((maxf(FreeMode.PARADA_SOME, FreeMode.SOME_PERDIDA) + 40.0) * 60.0):
 		modo.update(1.0 / 60.0)
 		parada_max = maxf(parada_max, float(modo._parada.get(bot, 0.0)))
 		if not modo.world.flyers.has(bot):
@@ -125,3 +125,80 @@ func test_ceu_leve_na_luz_do_ceu() -> void:
 	assert_true(cod.contains("AT_CUBEMAP_PASS"), "o cálculo da luz do céu é simples")
 	var sky := cod.substr(cod.find("void sky()"))
 	assert_false(sky.contains("return"), "sem return na função do céu")
+
+
+## D-169: avoadas no aparo dos bots contam no limite, e a presa balançando no
+## vento (sem sair de PARADA_RAIO) conta como parada e sai depois de
+## PARADA_SOME. A do seu aparo fica.
+func test_avoadas_nao_se_acumulam() -> void:
+	var modo := FreeMode.new(3, 7, false)
+	for k in 300:
+		modo.update(1.0 / 60.0)
+	var bot: Flyer = modo.players[1]["flyer"]
+	var avs: Array = []
+	for k in FreeMode.MAX_AVOADAS + 3:
+		var av := modo.world.add_flyer(KiteDefinition.pipa_rio(), Vector3(5.0 + k * 3.0, 0.0, 5.0), 20.0)
+		av.tag = -1
+		av.cut_line(2)
+		av.caught_by = bot   # no aparo do bot
+		avs.append(av)
+	for k in 30:
+		modo.update(1.0 / 60.0)
+	var no_jogo := 0
+	for av in avs:
+		if modo.world.flyers.has(av) and not modo._agendada(av):
+			no_jogo += 1
+	print("      [avoadas] no aparo dos bots: %d de %d ficaram (limite %d)" % [no_jogo, avs.size(), FreeMode.MAX_AVOADAS])
+	assert_true(no_jogo <= FreeMode.MAX_AVOADAS, "as do aparo dos bots contam no limite")
+
+
+func test_presa_balancando_sai() -> void:
+	var modo := FreeMode.new(1, 7, false)
+	var av := modo.world.add_flyer(KiteDefinition.pipa_rio(), Vector3(5.0, 0.0, 5.0), 20.0)
+	av.tag = -1
+	av.cut_line(2)
+	var centro := av.kite.position
+	var saiu_em := -1.0
+	for k in roundi((FreeMode.PARADA_SOME + 5.0) * 60.0):
+		# presa num fio: balança 1 m para os lados, rápido, sem sair do lugar
+		var t := k / 60.0
+		av.kite.reset_pose(centro + Vector3(sin(t * 6.0), 0.0, 0.0), Quaternion.IDENTITY)
+		modo.update(1.0 / 60.0)
+		if not modo.world.flyers.has(av):
+			saiu_em = t
+			break
+	print("      [avoadas] presa balançando saiu em %.1f s" % saiu_em)
+	assert_true(saiu_em > 0.0 and saiu_em < FreeMode.PARADA_SOME + 3.0, "presa balançando sai")
+
+
+func test_sua_aparada_nao_sai() -> void:
+	var modo := FreeMode.new(1, 7, false)
+	var eu: Flyer = modo.you()
+	if eu == null:
+		return
+	var av := modo.world.add_flyer(KiteDefinition.pipa_rio(), Vector3(5.0, 0.0, 5.0), 20.0)
+	av.tag = -1
+	av.cut_line(2)
+	av.caught_by = eu
+	var centro := av.kite.position
+	for k in roundi((FreeMode.PARADA_SOME + 5.0) * 60.0):
+		av.kite.reset_pose(centro, Quaternion.IDENTITY)
+		modo.update(1.0 / 60.0)
+	assert_true(modo.world.flyers.has(av), "a do seu aparo fica")
+
+
+
+## D-169: pedaços de linha soltos saem depois de LINHA_SOLTA_SOME.
+func test_linha_solta_sai_com_o_tempo() -> void:
+	var modo := FreeMode.new(1, 7, false)
+	var c := ParticleChain.new(ParticleChain.Kind.LINE, Vector3(0, 10, 0), Vector3(5, 10, 0), 5, 0.001, 0.0, 0.001, 1.0)
+	modo.world.loose_chains.append(c)
+	var saiu_em := -1.0
+	for k in roundi((FreeMode.LINHA_SOLTA_SOME + 5.0) * 60.0):
+		modo.update(1.0 / 60.0)
+		if not modo.world.loose_chains.has(c):
+			saiu_em = k / 60.0
+			break
+	print("      [linhas soltas] saiu em %.1f s" % saiu_em)
+	assert_true(saiu_em > FreeMode.LINHA_SOLTA_SOME - 1.0, "fica um tempo para ser vista")
+	assert_true(saiu_em > 0.0, "e depois sai")

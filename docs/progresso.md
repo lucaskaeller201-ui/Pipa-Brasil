@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-12-02 (versão 0.56.0: pegar a pipa arriada na laje, D-168; antes 0.55.1: aparada vem junto, D-167; antes 0.55.0: céu leve, física mais leve, animações rápidas, olhar nas animações — D-166).
+Atualizado em 2026-12-04 (versão 0.57.0: fase 1 da otimização de energia, avoadas e linhas soltas não se acumulam, D-169; antes 0.56.0: pegar a pipa arriada na laje, D-168; antes 0.55.1: aparada vem junto, D-167; antes 0.55.0: céu leve, física mais leve, animações rápidas, olhar nas animações — D-166).
 
 ## Fluidez (0.55.0, D-166)
 

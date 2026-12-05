@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.57.0 — 2026-12-04
+
+- Menos calor (fase 1 da auditoria): as avoadas não se acumulam mais. No máximo 5 no jogo (contando as do aparo dos bots); presa em fio, telhado ou parada sai em 20 s; pedaços de linha soltos saem em 30 s. A do seu aparo, embolada na sua linha ou na sua mão nunca sai.
+
 ## 0.56.0 — 2026-12-02
 
 - Pipa de outro arriou perto de você: botão "PEGAR A PIPA" (arrebenta a linha e vai para o estoque) ou deixe ali. Os bots também podem pegar a sua quando ela arria na laje deles.

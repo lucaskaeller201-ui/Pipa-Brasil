@@ -33,6 +33,38 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-169 — Otimização de energia, fase 1: avoadas e linhas soltas não se acumulam (2026-12-04)
+
+Auditoria (doc "PIPA BRASIL — Auditoria de desempenho e energia",
+https://claude.ai/artifact/MUcnL2wXDUnsMpwDYsw3qs), medida no iPhone 17 Pro
+Max, Safari, 6 bots: a física foi de 0,8 → 13,7 ms por quadro em 10 min no
+Leve e de 1,7 → 9,0 ms no Ultra, com os mesmos bots: as avoadas se
+acumulavam (o limite de 8 só contava as soltas; as do aparo dos bots não
+contavam; a presa num fio balançando nunca ficava "parada"). Cada avoada é
+pipa + linha inteiras na física. O Lucas autorizou tirar avoadas e linhas
+depois de um tempo. Ponto de retorno: ramo `backup-0.56.0`.
+
+Regras:
+
+| Avoada | Regra |
+| --- | --- |
+| Solta no ar, andando | física completa; conta no limite de 5 |
+| Presa em telhado, fio, árvore ou parada (não sai de um raio de 3 m, mesmo balançando) | sai depois de 20 s (era 40, e só valia abaixo de 0,4 m/s) |
+| Caída no chão (perdida) | igual a antes: sai em 25 s (dá tempo de xepar) |
+| No aparo de um bot | conta no limite de 5 (as mais velhas saem primeiro) |
+| Com você (no seu aparo, embolada na sua linha, ou você segurando a linha dela) | nunca sai |
+| Pedaço de linha solto | no máximo 6 (eram 10) e cada um sai em 30 s |
+
+- Não muda: física das pipas, tenteio, puxão, arrancão, largada, desbico,
+  combate, bots, interação entre linhas (só `free_mode.gd`, camada de jogo).
+- Testes: `test_avoadas_nao_se_acumulam`, `test_presa_balancando_sai`,
+  `test_sua_aparada_nao_sai`, `test_linha_solta_sai_com_o_tempo`; as
+  trajetórias de referência continuam passando.
+- Próximas fases (cada uma num commit): 2) sem mudança visual: lobby sem
+  física/redesenho, linhas sem listas novas por quadro, trânsito longe
+  atualizando menos, casas longe sem sombra; 3) Ultra eficiente (30 FPS no
+  desenho, física igual a 60 passos/s) e Ultra clássico.
+
 ### D-168 — Pegar a pipa que arriou na sua laje (ou deixar) (2026-12-02)
 
 Pedido do Lucas: na vida real, quando a pipa de outro (ainda na linha do

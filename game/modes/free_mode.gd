@@ -22,9 +22,29 @@ const RAIO_MAXIMO := 450.0
 ## só no chão) e ficava para sempre: com 10 min de jogo o céu acumulava pipas
 ## (física, linha, rabiola e desenho de cada uma) e o FPS caía. Parada este
 ## tempo sem ninguém aparar, ela sai; e há um limite de avoadas soltas.
-const PARADA_SOME := 40.0
-const MAX_AVOADAS := 8
+const PARADA_SOME := 20.0      ## D-169: s presa/parada (fio, telhado, laje) até sair (era 40)
+const MAX_AVOADAS := 5         ## D-169: avoadas no jogo, contando as do aparo dos bots (era 8, só as soltas)
+const PARADA_RAIO := 3.0       ## D-169: m — balançando no vento sem sair deste raio conta como parada
 var _parada := {}                 ## avoada -> s parada
+var _parada_em := {}              ## D-169: avoada -> onde ficou parada
+const MAX_LINHAS_SOLTAS := 6     ## D-169: pedaços de linha soltos (eram 10)
+const LINHA_SOLTA_SOME := 30.0   ## D-169: s até o pedaço de linha solto sair
+var _solta_desde := {}           ## D-169: pedaço -> quando apareceu
+
+
+## D-169: avoada que está numa interação com você (no seu aparo, embolada
+## na sua linha, ou você segurando a linha dela): nunca sai.
+func _com_voce(fl: Flyer, eu: Flyer) -> bool:
+	if eu != null and fl.caught_by == eu:
+		return true
+	if not linha_na_mao.is_empty() and linha_na_mao.get("av") == fl:
+		return true
+	if eu != null:
+		for e in world.combat.embolos:
+			var d: Dictionary = e
+			if (d.get("a") == fl and d.get("b") == eu) or (d.get("b") == fl and d.get("a") == eu):
+				return true
+	return false
 const RECOLHER_LINHA := Pilot.MIN_LINE + 0.5   ## m: linha toda recolhida, a pipa chega na mão (D-037)
 ## Escolhas antes de subir a pipa (D-037). As pipas brasileiras novas entram
 ## aqui quando chegarem as fotos; por enquanto, a do Rio em três montagens.
@@ -322,19 +342,31 @@ func update(dt: float) -> void:
 			_remocoes.append([fl, world.time])
 	# D-164: avoadas paradas saem; e no máximo MAX_AVOADAS soltas (as mais
 	# velhas saem primeiro; as que alguém está aparando ficam)
+	# D-169 (auditoria de energia): cada avoada tem pipa e linha inteiras na
+	# física; elas se acumulavam (presas no aparo dos bots não contavam, e as
+	# presas num fio balançando no vento nunca ficavam "paradas") e a física
+	# ficava 8× mais cara em 10 min. Agora conta a do aparo dos bots e parada
+	# é não sair de um raio de PARADA_RAIO (mesmo balançando). A sua aparada
+	# (no seu aparo) nunca sai.
+	var eu_av := you()
 	var soltas: Array = []
 	for f in world.flyers:
 		var fl: Flyer = f
-		if fl.tag >= 0 or not fl.cut or fl.captured or fl.caught_by != null or _agendada(fl):
+		if fl.tag >= 0 or not fl.cut or fl.captured or _agendada(fl) or _com_voce(fl, eu_av):
 			_parada.erase(fl)
+			_parada_em.erase(fl)
 			continue
-		if fl.kite.velocity.length() < 0.4:
+		var onde: Vector3 = _parada_em.get(fl, fl.kite.position)
+		if fl.kite.position.distance_to(onde) < PARADA_RAIO:
+			_parada_em[fl] = onde
 			_parada[fl] = float(_parada.get(fl, 0.0)) + dt
 			if float(_parada[fl]) > PARADA_SOME:
 				_parada.erase(fl)
+				_parada_em.erase(fl)
 				_remocoes.append([fl, world.time])
 				continue
 		else:
+			_parada_em[fl] = fl.kite.position
 			_parada.erase(fl)
 		soltas.append(fl)
 	if soltas.size() > MAX_AVOADAS:
@@ -344,9 +376,22 @@ func update(dt: float) -> void:
 	for fl_p in _parada.keys():
 		if not world.flyers.has(fl_p):
 			_parada.erase(fl_p)
+	for fl_p in _parada_em.keys():
+		if not world.flyers.has(fl_p):
+			_parada_em.erase(fl_p)
 	# Pedaços de linha soltos (cortes e decepadas): guarda só os mais novos.
-	while world.loose_chains.size() > 10:
+	# D-169: e cada pedaço sai depois de LINHA_SOLTA_SOME (dá tempo de cair e
+	# ser visto; depois é só física sem ninguém usar)
+	while world.loose_chains.size() > MAX_LINHAS_SOLTAS:
 		world.loose_chains.remove_at(0)
+	for c in world.loose_chains.duplicate():
+		if not _solta_desde.has(c):
+			_solta_desde[c] = world.time
+		elif world.time - float(_solta_desde[c]) > LINHA_SOLTA_SOME:
+			world.loose_chains.erase(c)
+	for c in _solta_desde.keys():
+		if not world.loose_chains.has(c):
+			_solta_desde.erase(c)
 	for r in _remocoes.duplicate():
 		if world.time >= float(r[1]):
 			world.remove_flyer(r[0])
