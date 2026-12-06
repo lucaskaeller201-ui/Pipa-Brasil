@@ -1361,7 +1361,7 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 		var cc: Array = KiteView.contorno(fl.kite.definition, est)
 		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
 			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
-			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0}
+			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point}
 	var item := {"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
 		"estilo_i": Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0]))}
 	if sua:
@@ -1942,7 +1942,11 @@ func _guardar_canto(k: int, laje: int) -> Transform3D:
 	var x := b.x + 3.0 + 0.06 * float(k % 3)
 	var z := b.z - 2.3 + 0.05 * float(k % 2)
 	var piso := Bairro.solidos.chao(x, z, b.y + Bairro.ALTURA_LAJE + 0.5) if Bairro.solidos != null else b.y + Bairro.ALTURA_LAJE
-	return Transform3D(giro * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, piso + 0.04 + 0.03 * float(k), z))
+	# D-184: deitada de costas; o papel desenhado (30% maior em volta do
+	# cabresto, D-176) fica ~8 cm atrás do plano da física: sobe isso para não
+	# entrar no piso
+	var costas := (KiteView.ESCALA_DESENHO - 1.0) * KiteDefinition.pipa_rio().tow_point.z
+	return Transform3D(giro * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, piso + 0.04 + costas + 0.03 * float(k), z))
 
 
 ## D-123: fora da laje de pipeiro a pipa vai para as costas do pipeiro
@@ -2381,6 +2385,13 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 ## bico de cima ao bico de baixo e de volta, dando a volta em cada bico; as
 ## idas ficam lado a lado, juntinhas da vareta, e as fitinhas ficam penduradas.
 func _volta_local(rab: Dictionary, i: int, n: int) -> Vector3:
+	# D-184: a pipa é desenhada 30% maior em volta do cabresto (D-176): as
+	# voltas vão no mesmo tamanho, senão ficavam na frente do papel
+	var tow: Vector3 = rab.get("tow", Vector3.ZERO)
+	return tow + (_volta_local_fisica(rab, i, n) - tow) * KiteView.ESCALA_DESENHO
+
+
+func _volta_local_fisica(rab: Dictionary, i: int, n: int) -> Vector3:
 	var topo: Vector3 = rab.get("topo", rab["sup"])
 	var base: Vector3 = rab.get("base", rab["inf"])
 	# D-144: a volta de cima é na ponta da vareta (no bico), não no cabresto
@@ -3715,6 +3726,16 @@ func _animar_bonecos(delta: float) -> void:
 			if _andador != null:
 				corpo.call("andar", _andador.vel, dt_b)
 			continue
+		if i > 0:
+			# D-186: o bot anda/corre (no Campo, atrás das avoadas): o corpo vai junto
+			corpo.position = base
+			if corpo.has_method("andar"):
+				var vb: Vector3 = modo.players[i].get("vel", Vector3.ZERO)
+				corpo.call("andar", vb, dt_b)
+				corpo.set("sem_linha", fl == null or fl.cut)
+				if vb.length() > 0.3 and (fl == null or fl.cut or fl.line == null):
+					corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4), base + vb.normalized() * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt_b)
+					continue
 		if fl == null or fl.cut or fl.line == null:
 			var olha := base + Vector3(0.0, 10.0, -20.0)
 			if i == 0 and _andador != null and _andador.rapidez() > 0.2:

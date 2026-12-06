@@ -33,6 +33,38 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-186 — Campo: bots no gramado e correndo atrás das avoadas (2026-12-06)
+
+- No mapa do Campo os bots ficavam nas lajes das casas. Agora ficam no
+  gramado (a metade de perto do campo, em fileiras, longe da lojinha), no
+  chão. Você continua na sua laje. Nos outros mapas nada muda.
+- Sem pipa no alto (cortaram ou esperando a vez), o bot corre a pé até a
+  avoada mais perto dentro do campo, na velocidade do jogador (5,2 m/s,
+  aceleração 9 m/s²), e pega a pipa ou a linha que ela arrasta com a mão
+  (alcance da xepa do jogador + pulo de 0,9 m). Vai para o estoque dele.
+  Enquanto corre, não sobe pipa nova; desiste depois de 20 s atrás da mesma.
+  O corpo dele corre junto (animação de corrida). Só usa o que se vê: onde a
+  avoada e a linha dela estão. Sem teletransporte.
+
+### D-185 — Bots profissionais no relô (2026-12-06)
+
+Lucas: "eu não avoo para eles nunca". Medido (6 relôs de cada): o bot puxava
+a 4 m/s e descarregava a 3,5 m/s e perdia todos para quem só puxa. Matriz de
+estratégias: puxar forte e por mais tempo ganha. Agora, no relô, o bot usa os
+MESMOS limites do jogador: abraça a 6 m/s por 1 s, descarrega a 4 m/s por
+0,4–0,65 s e repete, tenteando; começa puxando. O "difícil" usa 85% disso.
+Resultado (o jogador reagindo como gente, 0,3 s depois do encosto): o bot
+ganha 16 de 16; um jogador rápido (0,15 s) puxando ganha 6 de 8. Também:
+você é o alvo preferido (caçador 80%, os outros 50%) e o bot parte para cima
+a partir de 30 m (era 20 m). Física não muda.
+
+### D-184 — Rabiola enrolada atrás do papel de novo (2026-12-06)
+
+Desde a D-176 a pipa é desenhada 30% maior em volta do cabresto, que fica na
+frente da pipa. As voltas da rabiola (guardar, D-140) continuavam no tamanho
+da física: ficavam na frente do papel. Agora as voltas usam a mesma escala
+do desenho.
+
 ### D-183 — Comprar na tela de escolha (a pipa não subia) (2026-12-06)
 
 Lucas: "escolho a pipa e clico e não vai". Escolhendo uma pipa ou linha que

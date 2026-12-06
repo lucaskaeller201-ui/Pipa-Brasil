@@ -120,7 +120,7 @@ var _semente_partida := 1
 func _novo_jogador(i: int, seed_ := 1) -> void:
 	var p := {
 		"name": "Você" if i == 0 else String(_nomes[(i - 1) % _nomes.size()]),
-		"base": (Bairro.LAJES[i] as Vector3) + Vector3(0.0, Bairro.ALTURA_LAJE, 0.0),
+		"base": Bairro.base_pipeiro(i),   # D-186: no Campo, os bots ficam no gramado
 		"flyer": null, "bot": null, "cuts": 0, "catches": 0, "losses": 0, "respawn": -1.0, "stock": 0,
 		"streak": 0, "profile": "jogador" if i == 0 else String(PERFIS[(i - 1 + (seed_ - 1 if variar_partida else 0)) % PERFIS.size()]),   # D-149: no jogo, cada partida embaralha os jeitos
 		"style": 0 if i == 0 else (i * 7 + seed_) % 48,
@@ -146,7 +146,7 @@ func realinhar_lajes() -> void:
 		var p: Dictionary = players[i]
 		if i >= Bairro.LAJES.size():
 			break
-		var nova := (Bairro.LAJES[i] as Vector3) + Vector3(0.0, Bairro.ALTURA_LAJE, 0.0)
+		var nova := Bairro.base_pipeiro(i)
 		if (p["base"] as Vector3).distance_to(nova) < 0.01:
 			continue
 		p["base"] = nova
@@ -289,6 +289,7 @@ func update(dt: float) -> void:
 	for e in world.combat.take_events():
 		_evento(e)
 	_bots_roubam(dt)   # D-168
+	_bots_correm(dt)   # D-186: no Campo, sem pipa no alto, correm atrás das avoadas
 	for i in players.size():
 		var p: Dictionary = players[i]
 		# Pipa caída no chão (sem cortar) por muito tempo: o pipeiro sobe outra.
@@ -622,7 +623,10 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	# alvo: o caçador prefere você; os outros, a pipa mais perto (ou ao acaso)
 	var alvo := -1
 	if humor == "ataque":
-		if perfil == "cacador" and players[0]["flyer"] != null and _rng.randf() < 0.6:
+		# D-185: você é o alvo preferido (o caçador quase sempre; os outros, metade das vezes)
+		var vc: Flyer = players[0]["flyer"]
+		var voce_no_alto := vc != null and not vc.cut and i != 0
+		if voce_no_alto and _rng.randf() < (0.8 if perfil == "cacador" else 0.5):
 			alvo = 0
 		elif perfil == "doido":
 			alvo = _rng.randi_range(0, players.size() - 1)
@@ -676,7 +680,7 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	if o == null or o.cut:
 		return
 	var d := o.kite.position.distance_to(f.kite.position)
-	if d < 20.0 and _rng.randf() < dt / 1.0:   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
+	if d < 30.0 and _rng.randf() < dt / 0.8:   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
 		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
 		p["rajada"] = _rng.randf_range(1.0, 2.6)
 		p["rajada_v"] = 2.5 if perfil == "tecnico" and _rng.randf() < 0.5 else -2.5
@@ -687,8 +691,13 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 ## como um pipeiro atento); aí briga como se briga: puxa um instante para
 ## dar pressão e descarrega de uma vez (largada), tenteando enquanto a linha
 ## corre, e repete. De vez em quando ainda erra (puxa na hora errada).
-const RELO_PUXA := 0.22        ## s puxando para dar pressão antes de soltar
-const RELO_SOLTA := Vector2(0.7, 1.3)   ## s descarregando em cada largada
+const RELO_PUXA := 1.0         ## s abraçando (puxando) antes de soltar (D-185: era 0,22)
+const RELO_SOLTA := Vector2(0.4, 0.65)  ## s descarregando em cada largada (D-185: era 0,7–1,3)
+## D-185: no relô o bot usa a mão inteira, como o jogador: puxa até 6 m/s
+## (abraçando) e descarrega a 4 m/s (o máximo de dar linha do jogador). Antes
+## puxava a 4 e soltava a 3,5 e perdia sempre de quem só puxa (medido: 0 de 6).
+const RELO_PUXA_V := 6.0
+const RELO_SOLTA_V := 4.0
 const RELO_TENTEIO := 0.28     ## s entre os toques enquanto descarrega
 
 
@@ -700,7 +709,7 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 		if perfil == "tecnico" or perfil == "cacador":
 			reage = _rng.randf_range(0.06, 0.15)
 		p["relo_reage"] = reage
-		p["relo_fase"] = 0
+		p["relo_fase"] = 1   # D-185: o ciclo começa puxando (abraçando)
 		p["relo_fim"] = 0.0
 		t = 0.0
 	t += dt
@@ -720,10 +729,17 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 		# erro de vez em quando: troca a fase (puxa quando devia soltar)
 		if _rng.randf() < (0.03 if perfil == "tecnico" else 0.06):
 			p["relo_fase"] = 1 - fase
+	# o difícil um pouco menos de mão que o profissional
+	var mao := 1.0
+	var bot_p: BotPilot = p.get("bot")
+	if bot_p != null and bot_p.difficulty.level == BotDifficulty.Level.DIFICIL:
+		mao = 0.85
 	if int(p["relo_fase"]) == 0:
-		e.haul_speed = 4.0
+		e.haul_speed = RELO_PUXA_V * mao
+		if f.line != null and f.line_length() < 12.0:
+			e.haul_speed = -RELO_SOLTA_V * mao   # pouca linha: não dá para puxar mais
 	else:
-		e.haul_speed = -3.5 if perfil != "fujao" else -4.0
+		e.haul_speed = -RELO_SOLTA_V * mao
 		# tenteia enquanto a linha corre
 		if world.time - float(p.get("relo_toque", -10.0)) > RELO_TENTEIO * (0.8 if perfil == "doido" else 1.0):
 			p["relo_toque"] = world.time
@@ -1358,6 +1374,118 @@ func _bots_roubam(dt: float) -> void:
 			_roubar(fl, i)
 			return
 		decidiu[fl] = true
+
+
+# ---------------- D-186: bots correm atrás das avoadas (no Campo) ----------------
+
+const CORRIDA_BOT := 5.2          ## m/s: o mesmo correr do jogador (Andador.CORRER)
+const CORRIDA_ACELERA := 9.0      ## m/s² (o do jogador)
+const CORRIDA_DESISTE := 20.0     ## s atrás da mesma avoada sem pegar: desiste
+const CORRIDA_RAIO := 70.0        ## m: só vai atrás do que está perto
+const CORRIDA_X := 32.0           ## m: no gramado (as arquibancadas começam em 34)
+const CORRIDA_PULO := 0.9         ## m a mais de alcance (pula para pegar, como o jogador)
+
+
+## No Campo os bots ficam no chão: quem está sem pipa no alto (cortaram ou
+## esperando a vez) corre até a avoada mais perto, a pé, na velocidade do
+## jogador, e pega a pipa (ou a linha que arrasta) com a mão — como a xepa
+## do jogador. Só vê o que se vê: onde a avoada e a linha dela estão.
+func _bots_correm(dt: float) -> void:
+	if not Bairro.no_campo:
+		return
+	var z_min := Bairro.CAMPO_CENTRO.z - Bairro.CAMPO_TAM.y * 0.5 - 4.0
+	var z_max := Bairro.CAMPO_CENTRO.z + Bairro.CAMPO_TAM.y * 0.5 + 4.0
+	for i in range(1, players.size()):
+		var p: Dictionary = players[i]
+		var f: Flyer = p["flyer"]
+		var vel: Vector3 = p.get("vel", Vector3.ZERO)
+		var base: Vector3 = p["base"]
+		var sem_pipa := (f == null or f.cut) and not bool(p.get("sub", false))
+		var alvo := Vector3.INF
+		var av_alvo: Flyer = null
+		if sem_pipa:
+			var melhor := CORRIDA_RAIO
+			for fo in world.flyers:
+				var av: Flyer = fo
+				if not _avoada_livre(av) or av.lost or (p.get("desistiu", {}) as Dictionary).has(av):
+					continue
+				var ponto := _ponto_de_pegar(av)
+				if absf(ponto.x) > CORRIDA_X or ponto.z < z_min or ponto.z > z_max:
+					continue   # fora do campo (nas casas, nas arquibancadas)
+				var d := Vector2(ponto.x - base.x, ponto.z - base.z).length()
+				if d < melhor:
+					melhor = d
+					alvo = ponto
+					av_alvo = av
+		var quer := Vector3.ZERO
+		if av_alvo != null:
+			if p.get("corre_av") != av_alvo:
+				p["corre_av"] = av_alvo
+				p["corre_t"] = 0.0
+			p["corre_t"] = float(p.get("corre_t", 0.0)) + dt
+			if float(p["corre_t"]) > CORRIDA_DESISTE:
+				var des: Dictionary = p.get("desistiu", {})
+				des[av_alvo] = true
+				p["desistiu"] = des
+			# correndo atrás: ainda não sobe pipa nova
+			if float(p["respawn"]) >= 0.0:
+				p["respawn"] = maxf(float(p["respawn"]), 0.5)
+			if float(p.get("espera", -1.0)) >= 0.0:
+				p["espera"] = maxf(float(p["espera"]), 0.5)
+			var dir := Vector3(alvo.x - base.x, 0.0, alvo.z - base.z)
+			if dir.length() > 0.4:
+				quer = dir.normalized() * minf(CORRIDA_BOT, dir.length() * 3.0)
+		vel = vel.move_toward(quer, CORRIDA_ACELERA * dt)
+		base += vel * dt
+		base.x = clampf(base.x, -CORRIDA_X, CORRIDA_X)
+		base.z = clampf(base.z, z_min, z_max)
+		p["base"] = base
+		p["vel"] = vel
+		if f != null and f.pilot != null:
+			f.pilot.base = base
+		if av_alvo != null and _bot_pega(av_alvo, base + Vector3(0.0, 1.15 + CORRIDA_PULO, 0.0)):
+			_xepa_bot(av_alvo, i)
+			p["corre_av"] = null
+			p["vel"] = Vector3.ZERO
+
+
+## Onde dá para pegar a avoada do chão: a pipa, se está baixa; senão o ponto
+## mais baixo da linha que ela arrasta.
+func _ponto_de_pegar(av: Flyer) -> Vector3:
+	var k := av.kite.position
+	var melhor := k
+	if av.trailing_line != null:
+		var tl := av.trailing_line
+		for j in tl.size():
+			if tl.pos[j].y < melhor.y:
+				melhor = tl.pos[j]
+	return melhor
+
+
+func _bot_pega(av: Flyer, mao: Vector3) -> bool:
+	var k := av.kite.position
+	if Vector2(k.x - mao.x, k.z - mao.z).length() < XEPA_ALCANCE and k.y > mao.y - 2.2 and k.y < mao.y + 1.0:
+		return true
+	if av.trailing_line != null:
+		var tl := av.trailing_line
+		for j in tl.size():
+			var q := tl.pos[j]
+			if Vector2(q.x - mao.x, q.z - mao.z).length() < LINHA_ALCANCE and q.y > mao.y - 2.2 and q.y < mao.y + 1.1:
+				return true
+	return false
+
+
+func _xepa_bot(av: Flyer, i: int) -> void:
+	world.combat.forget(av)
+	av.captured = true
+	players[i]["catches"] = int(players[i]["catches"]) + 1
+	players[i]["stock"] = int(players[i]["stock"]) + 1
+	screen_events.append({"type": "aparada", "quem": i, "xepa": true})
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	world.remove_flyer(av)
+	_messages.append("%s correu e pegou a avoada!" % _nome(i))
 
 
 func _xepa(av: Flyer) -> void:

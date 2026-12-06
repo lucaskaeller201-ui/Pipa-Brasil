@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.64.0 — 2026-12-06
+
+- Bots profissionais no relô: puxam e descarregam com a mão inteira (os mesmos limites do jogador) e atacam mais você.
+- No Campo os bots ficam no gramado e correm atrás das avoadas para pegar.
+- A rabiola volta a ser enrolada atrás do papel ao guardar a pipa.
+
 ## 0.63.2 — 2026-12-06
 
 - Corrigido: escolher uma pipa ou linha que ainda não é sua travava a largada. Agora o botão mostra o preço e compra ali mesmo.

@@ -47,6 +47,19 @@ const CAMPO_TAM := Vector2(60.0, 100.0)     ## m: largura (x) e comprimento (z) 
 const LOJA_POS := Vector3(0.0, 0.0, -128.0) ## a lojinha no círculo central
 const ARQUIBANCADA := Vector2(6.0, 6.0)     ## m: fundo e altura de cada arquibancada (a lateral toda)
 static var no_campo := false
+
+
+## D-186: onde fica o pipeiro i. Você (0) na sua laje; no Campo os bots ficam
+## no gramado (a metade de perto do campo, fora da lojinha), no chão.
+static func base_pipeiro(i: int) -> Vector3:
+	if no_campo and i > 0:
+		var k := i - 1
+		var cols := [-24.0, -16.0, -8.0, 8.0, 16.0, 24.0]
+		var linha := k / cols.size()
+		var x: float = cols[k % cols.size()] + (2.0 if linha % 2 == 1 else 0.0)
+		var z := CAMPO_CENTRO.z + CAMPO_TAM.y * 0.5 - 6.0 - 10.0 * linha
+		return Vector3(x, 0.0, z)
+	return (LAJES[i] as Vector3) + Vector3(0.0, ALTURA_LAJE, 0.0)
 ## D-150: no "morro" o bairro fica no alto (um platô na encosta, como o
 ## Vidigal ou o Pavão-Pavãozinho): a frente desce até a praia lá embaixo, atrás
 ## o morro continua subindo cheio de casas, e de longe o Dois Irmãos e o Cristo.
