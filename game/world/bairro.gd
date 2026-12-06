@@ -1696,16 +1696,37 @@ static func piso_morro(x: float, z: float) -> float:
 
 
 ## Onde se anda no morro: dentro do platô ou em cima do asfalto (com a calçada).
+const MORRO_DESCIDA := 25.0   ## D-173: m de rua que dá para descer além da beira do platô
+
+
+## D-173: o ponto do meio da rua onde ela passa por z = fundo (onde o pipeiro
+## para de descer).
+static func _fim_da_rua(fundo: float) -> Vector2:
+	for k in range(1, ESTRADA_MORRO.size()):
+		var p0: Vector2 = ESTRADA_MORRO[k - 1]
+		var p1: Vector2 = ESTRADA_MORRO[k]
+		if p0.y >= fundo and p1.y < fundo:
+			return p0.lerp(p1, (p0.y - fundo) / maxf(p0.y - p1.y, 1e-6))
+	return ESTRADA_MORRO[0]
+
+
 static func ajustar_morro(c: Vector2) -> Vector2:
 	var r := Rect2(-110.0, MORRO_PLATO.position.y + 0.5, 225.0, 75.0 - MORRO_PLATO.position.y - 0.5)
 	if r.has_point(c):
 		return c
 	var e := estrada_perto(c.x, c.y)
 	var meia := ESTRADA_LARGURA * 0.5 + 0.7
+	# D-173: desce a rua só até MORRO_DESCIDA m além da beira (não vai mais
+	# até os prédios da praia: lá embaixo é só paisagem)
+	var fundo_rua := r.position.y - MORRO_DESCIDA
+	if c.y < fundo_rua:
+		return _fim_da_rua(fundo_rua)
 	if float(e[0]) <= meia:
 		return c
 	var eixo: Vector2 = e[2]
 	var na_estrada := eixo + (c - eixo).normalized() * meia
+	if na_estrada.y < fundo_rua:
+		na_estrada = _fim_da_rua(fundo_rua)   # D-173
 	var no_plato := Vector2(clampf(c.x, r.position.x, r.end.x), clampf(c.y, r.position.y, r.end.y))
 	return na_estrada if na_estrada.distance_to(c) < no_plato.distance_to(c) else no_plato
 

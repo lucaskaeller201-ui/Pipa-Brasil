@@ -5,6 +5,14 @@ extends Node3D
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 
 var _cabresto: ImmediateMesh
+const ESCALA_DESENHO := 1.3   ## D-176: a pipa desenhada 30% maior que a da física (só visual)
+var _tow := Vector3.ZERO
+
+
+## D-176: ponto do modelo da física já no tamanho desenhado (o cabresto fica
+## no lugar; o resto cresce em volta dele).
+func no_desenho(p_local: Vector3) -> Vector3:
+	return _tow + (p_local - _tow) * ESCALA_DESENHO
 
 
 ## `estilo` (de estilos_pipa.gd) muda só o desenho: forma e estampa (D-043).
@@ -24,7 +32,7 @@ static func flexibilidade_de(estilo: Dictionary) -> float:
 		return 0.7
 	if nome.contains("Britt") or nome.contains("Caixão") or nome.contains("Sputnik"):
 		return 0.25
-	return 0.45
+	return 0.55   # D-176: vareta de fibra (era 0,45)
 
 
 func construir(def: KiteDefinition, estilo := {}) -> void:
@@ -131,6 +139,14 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	estrutura.mesh = linhas
 	add_child(estrutura)
 	_cabresto = linhas
+	# D-176: pipas maiores no desenho (pedido do Lucas). Só o desenho cresce,
+	# em volta do ponto do cabresto (onde a linha prende): a física (tamanho,
+	# área, peso, voo) continua a mesma.
+	_tow = def.tow_point
+	var cresce := Transform3D(Basis.from_scale(Vector3.ONE * ESCALA_DESENHO), def.tow_point * (1.0 - ESCALA_DESENHO))
+	for filho in get_children():
+		if not (filho as Node).is_queued_for_deletion() and filho is Node3D:
+			(filho as Node3D).transform = cresce * (filho as Node3D).transform
 
 
 ## Tubo fino de a até b (barbante do cabresto).
@@ -255,7 +271,9 @@ var _assim := 0.0
 
 func envergar(carga: float, assimetria: float, delta: float) -> void:
 	# ângulo da ponta da asa: murcha até ~0,42 rad (24°), britt ~6°
-	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.48   # D-166: murcha enverga mais (era 0,42)
+	# D-166: 0,42 → 0,48; D-176: 0,62 — varetas de fibra são moles, a pipa
+	# murcha (cede nas pontas) bem mais na puxada
+	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.62
 	# cede rápido e volta um pouco mais devagar (a fibra volta)
 	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
 	_enverga = lerpf(_enverga, quer, k)

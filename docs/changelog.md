@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.60.0 — 2026-12-05
+
+- As linhas não grudam mais: encostou e subiu, elas se separam (como de verdade). O relô continua cortando enquanto elas se apertam.
+- Aparo: puxando rápido, a avoada continua desenhada presa na sua linha.
+- Sem a faísca nas linhas e sem a barra verde/vermelha do relô.
+- Pipas 30% maiores (só no desenho) e murchando mais (varetas de fibra).
+- Colocar no alto mais rápido, e a pipa sai da mão.
+- Menos calor: sem passo extra de física quando o quadro atrasa; no Morro a rua desce só um trecho.
+
 ## 0.59.0 — 2026-12-04
 
 - Na tela de escolha de pipa, trânsito, pessoas e bichos param enquanto ela cobre a tela (economia de bateria); as pipas continuam no céu.

@@ -765,10 +765,9 @@ func _aplicar_graficos() -> void:
 	# quadro atrasa, não acumula passos (era isso que derrubava para 15 fps:
 	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
 	Engine.max_physics_steps_per_frame = 2 if celular else 3
-	# D-169: a 30 FPS são 2 passos por quadro; com 3 de folga, um quadro que
-	# atrasa um pouco é compensado e a física continua com 60 passos por segundo
-	if celular and _fps_celular() == 30:
-		Engine.max_physics_steps_per_frame = 3
+	# D-170: a 30 FPS são 2 passos por quadro. D-173: sem a folga de 3: no
+	# iPhone, num lugar pesado, ela fazia 2,5 passos por quadro (17,9 ms de
+	# física) e o FPS afundava para 19 (cada passo extra atrasa o próximo quadro)
 	if celular:
 		Engine.max_fps = _fps_celular()   # D-139 / D-169
 		match _nivel():
@@ -1161,6 +1160,8 @@ func _process(delta: float) -> void:
 			cor = _cor_de[fl]
 		if fl.line != null and fl.tag == 0 and _linha_com_no(fl, cor):
 			pass
+		elif fl.line != null and fl.tag == 0 and _saida_t < SAIDA_DA_MAO:
+			pass   # D-176: a pipa ainda saindo da mão (a linha aparece quando ela chega)
 		elif fl.line != null:
 			# D-142: linha de rival longe (mais de 50 m da câmera até a pipa):
 			# desenha só pelos pontos da física (sem pontos extras de curva)
@@ -1237,6 +1238,7 @@ func _process(delta: float) -> void:
 
 
 func _atualizar_vistas() -> void:
+	_saida_t += get_process_delta_time()
 	for g in modo.take_guardar():
 		_tomar(g[0], bool(g[1]), bool(g[2]), g.size() > 3 and bool(g[3]))
 	var vivos := {}
@@ -1253,6 +1255,11 @@ func _atualizar_vistas() -> void:
 			v.call("construir", fl.kite.definition, estilo)
 			_vistas[fl] = v
 		(_vistas[fl] as Node3D).call("atualizar", fl.kite)
+		if _saida_t < SAIDA_DA_MAO and fl == modo.you():
+			# D-176: saindo da mão: o desenho vai da mão até a pipa da física
+			var vs: Node3D = _vistas[fl]
+			var u := smoothstep(0.0, 1.0, _saida_t / SAIDA_DA_MAO)
+			vs.global_transform = _saida_de.interpolate_with(vs.global_transform, u)
 		(_vistas[fl] as Node3D).call("envergar", _carga_suave(fl, get_process_delta_time()), clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
 	for fl in _vistas.keys():
 		if not vivos.has(fl):
@@ -2176,6 +2183,8 @@ func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 
 ## D-123: ponta da rabiola na pipa.
 func _rabiola_ancora(v: Node3D, def: KiteDefinition) -> Vector3:
+	if v.has_method("no_desenho"):
+		return v.global_transform * (v.call("no_desenho", def.tail_attach) as Vector3)   # D-176
 	return v.global_transform * def.tail_attach
 
 
@@ -2648,6 +2657,16 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 func _linha_da_mao(pos: PackedVector3Array) -> PackedVector3Array:
 	if _maos == null or not _maos.visible or not _primeira_pessoa or pos.size() < 3:
 		return pos
+	# D-175: avoada no seu aparo: a linha desenhada passa sempre pelo ponto
+	# onde ela está presa (antes, puxando rápido, esse trecho perto e abaixo
+	# da mão era pulado e a avoada aparecia separada da sua linha)
+	var ate_aparo := pos.size()
+	var eu := modo.you() if modo != null else null
+	if eu != null and eu.line != null and eu.line.pos.size() == pos.size():
+		for l in modo.world.combat.links:
+			var lk: Dictionary = l
+			if lk["cchain"] == eu.line and not bool(lk["captured"]):
+				ate_aparo = mini(ate_aparo, int(eu.line.locate_material(float(lk["m"])).x))
 	var inicio: Vector3 = _maos.call("ponto_linha_no_mundo", _camera, 1.5)
 	var out := PackedVector3Array([inicio])
 	var olho := _camera.global_position
@@ -2659,7 +2678,7 @@ func _linha_da_mao(pos: PackedVector3Array) -> PackedVector3Array:
 		# voltava pelo meio). Junta onde a linha já aparece acima da mão.
 		var perto := pos[i].distance_to(olho) < 4.0
 		var abaixo := pos[i].distance_to(olho) < 25.0 and (_camera.is_position_behind(pos[i]) or _camera.unproject_position(pos[i]).y > y_mao)
-		if not achou and (perto or abaixo) and i < pos.size() - 2:
+		if not achou and (perto or abaixo) and i < pos.size() - 2 and i < ate_aparo:
 			continue
 		achou = true
 		out.append(pos[i])
@@ -3136,16 +3155,7 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 		for k in 8:
 			var ang := k * PI / 4.0 + 0.3
 			c.draw_line(sz + Vector2.from_angle(ang) * raio * 0.5, sz + Vector2.from_angle(ang) * raio, Color(1, 1, 1, alfa), 2.0)
-	# Faísca nos pontos em que as linhas estão laçadas.
-	for p in modo.world.combat.contact_points:
-		if _camera.is_position_behind(p):
-			continue
-		var s := _camera.unproject_position(p)
-		var brilho := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.03)
-		for k in 6:
-			var a := k * PI / 3.0 + Time.get_ticks_msec() * 0.005
-			c.draw_line(s, s + Vector2.from_angle(a) * (10.0 + 6.0 * brilho), Color(1.0, 0.85, 0.3, brilho), 2.0)
-		c.draw_circle(s, 4.0, Color(1.0, 1.0, 0.8, brilho))
+	# D-172: sem a faísca nos pontos em que as linhas se tocam (pedido do Lucas)
 
 	var eu := modo.you()
 	for f in modo.world.flyers:
@@ -3641,28 +3651,9 @@ func _salvar_estatisticas() -> void:
 		f.store_string(JSON.stringify(_estatisticas))
 
 
-## Barra do relô (verde = você está ganhando; vermelho = sua linha vai
-## estourar, descarregue!) e indicador de vento.
-func _desenhar_relo_e_vento(c: Control, tela: Vector2) -> void:
-	var fonte := ThemeDB.fallback_font
-	var r := modo.your_relo()
-	if not r.is_empty():
-		var forca: float = maxf(0.01, float(r["strength"]))
-		var eu := clampf(float(r["you"]) / forca, 0.0, 1.0)
-		var ele := clampf(float(r["them"]) / forca, 0.0, 1.0)
-		var largura := 420.0
-		var x0 := (tela.x - largura) * 0.5
-		var y0 := 150.0
-		Visual.pilula(c, Rect2(x0 - 10, y0 - 8, largura + 20, 38))
-		# metade esquerda: quanto a SUA linha já gastou; direita: a dele
-		c.draw_rect(Rect2(x0, y0, largura * 0.5 * eu, 22), Color(0.95, 0.2, 0.15))
-		c.draw_rect(Rect2(x0 + largura * 0.5, y0, largura * 0.5 * ele, 22), Color(0.2, 0.85, 0.3))
-		c.draw_line(Vector2(x0 + largura * 0.5, y0 - 4), Vector2(x0 + largura * 0.5, y0 + 26), Color.WHITE, 2.0)
-		var nome := String(modo.players[int(r["other"])]["name"]) if int(r["other"]) >= 0 else "rival"
-		var aviso := "RELÔ com %s — você está ganhando!" % nome if ele >= eu else "RELÔ com %s — sua linha vai estourar, descarregue!" % nome
-		var cor := Color(0.4, 1.0, 0.5) if ele >= eu else Color(1.0, 0.45, 0.35)
-		c.draw_string_outline(fonte, Vector2(x0, y0 + 50), aviso, HORIZONTAL_ALIGNMENT_CENTER, largura, 18, 6, Color(0, 0, 0, 0.85))
-		c.draw_string(fonte, Vector2(x0, y0 + 50), aviso, HORIZONTAL_ALIGNMENT_CENTER, largura, 18, cor)
+## D-172: a barra do relô (verde/vermelho) saiu; o vento é desenhado no HUD.
+func _desenhar_relo_e_vento(_c: Control, _tela: Vector2) -> void:
+	pass   # D-172: sem a barra verde/vermelha do relô (pedido do Lucas)
 
 
 # ---------------- interface nova (D-094) ----------------
@@ -4368,9 +4359,12 @@ func _fechar_selecao() -> void:
 ## cabresto, vai até a beira da laje, larga — e ela sobe pela física, com o
 ## pipeiro dando linha e tenteando (FreeMode.subir) até uns 20 m. Aí o
 ## controle é seu.
-const LARGADA_AMARRAR := 0.8    ## D-166: mais ágil (era 1,25; antes 1,6)
-const LARGADA_ANDAR := 0.7      ## D-166: era 1,0
-const LARGADA_ERGUER := 0.35    ## D-166: era 0,5
+const LARGADA_AMARRAR := 0.5    ## D-176: mais ágil (era 0,8; antes 1,25 e 1,6)
+const LARGADA_ANDAR := 0.45     ## D-176: era 0,7 (antes 1,0)
+const LARGADA_ERGUER := 0.25    ## D-176: era 0,35 (antes 0,5)
+const SAIDA_DA_MAO := 0.35      ## D-176: s do desenho da pipa indo da mão até a física
+var _saida_t := 99.0
+var _saida_de := Transform3D()
 ## D-106: pipa chegando na mão → tirar a linha ou a rabiola → canto da laje.
 const GUARDAR_CHEGAR := 0.55   ## D-166: era 0,8
 const GUARDAR_TIRAR := 0.6     ## D-166: arrebentar a linha do cabresto mais rápido (era 1,0)
@@ -4480,6 +4474,10 @@ func _largada_passo(delta: float) -> void:
 		3:
 			if _lanc_t >= LARGADA_ERGUER:
 				if _pipa_mao != null:
+					# D-176: a pipa sai da mão (o desenho voa da mão até onde a
+					# física começa, a 5 m; a física não muda)
+					_saida_de = _pipa_mao.global_transform
+					_saida_t = 0.0
 					_pipa_mao.queue_free()
 					_pipa_mao = null
 				modo.launch_you(modo.you_style, modo.you_line, true)

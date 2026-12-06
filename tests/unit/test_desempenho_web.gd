@@ -214,7 +214,7 @@ func test_ultra_eficiente_e_classico() -> void:
 	raiz.set("_graficos", "ultra")
 	raiz.call("_aplicar_graficos")
 	assert_eq(Engine.max_fps, 30, "Ultra eficiente: 30 FPS no celular")
-	assert_eq(Engine.max_physics_steps_per_frame, 3)
+	assert_eq(Engine.max_physics_steps_per_frame, 2, "D-173: sem passo extra (afundava o FPS)")
 	assert_eq(Engine.physics_ticks_per_second, 60, "física com a mesma frequência")
 	assert_near(raiz.get_viewport().scaling_3d_scale, 0.9, 1e-4, "mesma resolução do Ultra")
 	raiz.set("_graficos", "classico")
@@ -249,3 +249,18 @@ func test_tela_de_escolha_para_transito_e_bichos() -> void:
 	raiz.call("_process", 0.016)
 	assert_true(tr.is_processing(), "voltou: o trânsito anda")
 	raiz.queue_free()
+
+
+## D-173: no morro dá para descer a rua só um trecho (não até os prédios da
+## praia lá embaixo).
+func test_morro_desce_a_rua_so_um_trecho() -> void:
+	var antes := Bairro.no_morro
+	Bairro.no_morro = true
+	var fim: Vector2 = Bairro.ESTRADA_MORRO[Bairro.ESTRADA_MORRO.size() - 1]
+	var c := Bairro.ajustar_morro(fim)
+	var limite := Bairro.MORRO_PLATO.position.y - Bairro.MORRO_DESCIDA
+	print("      [morro] fim da rua z=%.0f → fica em z=%.1f (limite %.0f)" % [fim.y, c.y, limite])
+	assert_true(c.y >= limite - 0.01, "não desce até a praia")
+	var meio := Vector2(Bairro.ESTRADA_MORRO[0])
+	assert_eq(Bairro.ajustar_morro(meio), meio, "no começo da rua anda normal")
+	Bairro.no_morro = antes

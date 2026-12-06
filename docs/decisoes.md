@@ -33,6 +33,80 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-176 — Pipas maiores no desenho, murcha mais (fibra), largada mais rápida saindo da mão (2026-12-05)
+
+- A pipa desenhada fica 30% maior (`KiteView.ESCALA_DESENHO = 1.3`), em
+  volta do ponto do cabresto, onde a linha prende. A física (tamanho, área,
+  peso, voo) não muda; a rabiola sai da ponta da pipa desenhada.
+- Murcha mais: as varetas são de fibra (mais moles). Ângulo máximo da ponta
+  0,48 → 0,62 × flexibilidade; pipa comum 0,45 → 0,55 (a murcha continua
+  1,0, britt 0,25). Os vídeos de referência mostram a pipa pequena demais no
+  céu para medir a envergadura quadro a quadro; o ajuste segue a descrição
+  do Lucas (fibra mole).
+- Largada mais rápida (amarrar 0,5 s, ir à beira 0,45 s, erguer 0,25 s; era
+  0,8 / 0,7 / 0,35) e a pipa sai da mão: o desenho vai da mão até onde a
+  física começa (a 5 m, como antes) em 0,35 s, e a sua linha aparece quando
+  ela chega. Nos vídeos de referência a pipa é segurada pela ponta, bem perto
+  da câmera, e em ~1 s já está no alto.
+- Testes: `test_pipa_maior_so_no_desenho`, a saída da mão no teste de
+  colocar no alto, limites da envergadura em `test_estilos`.
+
+### D-175 — Aparo: a sua linha desenhada passa pela avoada (2026-12-05)
+
+Puxando rápido, a avoada aparecia separada da sua linha. Na física ela fica a
+0,3 m (medido a 2 e 4 m/s de puxada). O problema era o desenho: em primeira
+pessoa, o trecho da sua linha perto da câmera e abaixo da mão é pulado (D-090),
+e com a avoada perto da mão o ponto do aparo caía nesse trecho. Agora a linha
+desenhada nunca pula o ponto onde há uma avoada no seu aparo.
+Teste: `test_linha_desenhada_passa_pelo_aparo` (sem aparo o trecho é pulado; com
+aparo, não).
+
+### D-174 — Linhas não grudam: o laço não é mais um ímã (2026-12-05)
+
+Pedido do Lucas (com vídeo do Manda Busca de referência): passando por cima ou
+por baixo da linha do rival e subindo de novo, as linhas ficavam grudadas até
+uma cortar. Causa: depois do primeiro toque (laço), `hold_pair` puxava as
+duas linhas de volta uma para a outra a cada subpasso, sempre. Na vida real o
+contato só empurra: as linhas ficam juntas enquanto se apertam (tensão,
+cruzamento) e se separam quando uma pipa sobe, desbica ou puxa.
+
+- O laço não puxa mais as linhas: só o contato normal (que só empurra) age.
+- O desgaste do relô continua com as mesmas regras (quem corre, largada,
+  tenteio, serrada D-162), mas só com as linhas encostadas (até 3 cm além do
+  raio): a força no cruzamento é a do contato ou, no mínimo, 0,15 × a soma das
+  tensões (o solver só vê a penetração de cada subpasso, que quase some).
+  Linhas cruzadas de verdade: quem descarrega corta a parada em ~1,3 s
+  (`test_cruzadas_quem_descarrega_corta_a_parada`, laço feito pelo contato).
+- Separadas mais de 15 cm, o laço para de gastar; depois de 1 s separadas é
+  esquecido (evento `laco_soltou`). Um encosta-solta rápido não zera o relô.
+- Testes que dependiam do ímã foram refeitos: `test_laco` agora cruza as
+  linhas de verdade (o antigo "não se soltam até alguém cortar" é exatamente o
+  comportamento que saiu); os dois de relô com a linha da aparada (D-152)
+  conferem a regra (quem comanda, quem rompe, o aviso) no laço gasto, porque
+  na montagem deles a linha de C também cruza a de A; `test_serrada_vence...`
+  encosta as linhas. Novo: `test_laco_nao_gruda_as_linhas`. Trajetórias de
+  referência passam.
+
+### D-173 — Energia, fase 4: sem passo extra de física; morro só até um trecho da rua (2026-12-05)
+
+Print do iPhone (0.59.0, Ultra eficiente): 30 FPS na maior parte do tempo
+(calor 3 de 5 em 10 min, era desconfortável), mas descendo a rua do morro
+olhando a praia: 19 FPS, 2,5 passos de física por quadro (17,9 ms). A folga de
+3 passos por quadro (D-170) fazia a física cobrar ainda mais quando o quadro
+atrasava. Volta a 2 (como o D-137 já tinha decidido).
+
+- Morro: a rua desce só 25 m além da beira do platô (não vai mais até os
+  prédios da praia, que continuam na paisagem). Menos cenário pesado na
+  frente da câmera; a memória não muda (o cenário é o mesmo).
+- Teste: `test_morro_desce_a_rua_so_um_trecho`; `test_ultra_eficiente_e_classico`
+  agora confere 2 passos por quadro.
+
+### D-172 — Sem faísca nas linhas e sem a barra verde/vermelha do relô (2026-12-05)
+
+Pedido do Lucas: tirar a faísca amarela nos pontos em que as linhas se tocam e
+a barra que mostrava quem estava ganhando o relô. O relô continua igual por
+dentro; só não aparece mais na tela.
+
 ### D-171 — Otimização de energia, fase 3: tela de escolha sem trânsito; o que foi medido e descartado (2026-12-04)
 
 - Com a tela de escolha cobrindo tudo (o 3D já não era desenhado, D-164),
