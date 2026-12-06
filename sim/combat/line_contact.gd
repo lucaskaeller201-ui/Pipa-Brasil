@@ -168,19 +168,42 @@ static func crossed_between(a: ParticleChain, i: int, b: ParticleChain, j: int) 
 ## Broad phase: grade espacial. Devolve pares [índice da cadeia A, seg i,
 ## índice da cadeia B, seg j] de cadeias com `group` diferente cujos
 ## segmentos (caixas envolventes, com margem) se tocam.
+##
+## D-187: antes da grade, a caixa de cada cadeia em CÉLULAS (a soma das
+## células dos segmentos). Um segmento só entra na grade se as células dele
+## tocam a caixa de alguma cadeia de outro grupo: os que ficam de fora nunca
+## dividiriam célula com ninguém (não formam par). A lista de pares sai
+## IDÊNTICA, na mesma ordem (o resto da grade é o mesmo); só faz menos conta.
+## Chave da célula num inteiro (mais rápido que Vector3i no dicionário).
 static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -> Array:
-	var grid := {}
-	var pairs: Array = []
-	var seen := {}
-	for ci in chains.size():
+	var nch := chains.size()
+	# 1) células de cada segmento e a caixa (em células) de cada cadeia
+	var celulas: Array = []          ## por cadeia: PackedInt32Array [cx0,cy0,cz0,cx1,cy1,cz1, ...] (vazio = fora)
+	var caixa := PackedInt32Array()  ## por cadeia: cx0,cy0,cz0,cx1,cy1,cz1
+	caixa.resize(nch * 6)
+	var tem := PackedByteArray()
+	tem.resize(nch)
+	var m := Vector3.ONE * margin
+	for ci in nch:
 		var c: ParticleChain = chains[ci]
-		for i in c.pos.size() - 1:
-			var lo := c.pos[i].min(c.pos[i + 1]) - Vector3.ONE * margin
-			var hi := c.pos[i].max(c.pos[i + 1]) + Vector3.ONE * margin
+		var n := c.pos.size() - 1
+		var cel := PackedInt32Array()
+		cel.resize(maxi(n, 0) * 6)
+		var bx0 := 2147483647
+		var by0 := 2147483647
+		var bz0 := 2147483647
+		var bx1 := -2147483647
+		var by1 := -2147483647
+		var bz1 := -2147483647
+		for i in n:
+			var lo := c.pos[i].min(c.pos[i + 1]) - m
+			var hi := c.pos[i].max(c.pos[i + 1]) + m
 			# D-151: um pedaço gigante (física estourada) cobriria milhões de
 			# células e travaria o jogo: fica fora do contato neste passo
 			var ext := hi - lo
 			if ext.x > 60.0 or ext.y > 60.0 or ext.z > 60.0 or not ext.is_finite():
+				cel[i * 6] = 1
+				cel[i * 6 + 3] = 0   # x1 < x0: marca "fora"
 				continue
 			var cx0 := floori(lo.x / CELL)
 			var cy0 := floori(lo.y / CELL)
@@ -188,13 +211,77 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 			var cx1 := floori(hi.x / CELL)
 			var cy1 := floori(hi.y / CELL)
 			var cz1 := floori(hi.z / CELL)
+			cel[i * 6] = cx0
+			cel[i * 6 + 1] = cy0
+			cel[i * 6 + 2] = cz0
+			cel[i * 6 + 3] = cx1
+			cel[i * 6 + 4] = cy1
+			cel[i * 6 + 5] = cz1
+			bx0 = mini(bx0, cx0)
+			by0 = mini(by0, cy0)
+			bz0 = mini(bz0, cz0)
+			bx1 = maxi(bx1, cx1)
+			by1 = maxi(by1, cy1)
+			bz1 = maxi(bz1, cz1)
+		celulas.append(cel)
+		tem[ci] = 1 if bx0 <= bx1 else 0
+		caixa[ci * 6] = bx0
+		caixa[ci * 6 + 1] = by0
+		caixa[ci * 6 + 2] = bz0
+		caixa[ci * 6 + 3] = bx1
+		caixa[ci * 6 + 4] = by1
+		caixa[ci * 6 + 5] = bz1
+	# 2) para cada cadeia, as cadeias de outro grupo cuja caixa toca a dela
+	var vizinhas: Array = []
+	vizinhas.resize(nch)
+	for ci in nch:
+		var lista := PackedInt32Array()
+		if tem[ci] == 1:
+			for cj in nch:
+				if cj == ci or tem[cj] == 0 or groups[cj] == groups[ci]:
+					continue
+				if caixa[ci * 6] > caixa[cj * 6 + 3] or caixa[cj * 6] > caixa[ci * 6 + 3]:
+					continue
+				if caixa[ci * 6 + 1] > caixa[cj * 6 + 4] or caixa[cj * 6 + 1] > caixa[ci * 6 + 4]:
+					continue
+				if caixa[ci * 6 + 2] > caixa[cj * 6 + 5] or caixa[cj * 6 + 2] > caixa[ci * 6 + 5]:
+					continue
+				lista.append(cj)
+		vizinhas[ci] = lista
+	# 3) a grade, como antes, só com os segmentos que podem formar par
+	var grid := {}
+	var pairs: Array = []
+	var seen := {}
+	for ci in nch:
+		var viz: PackedInt32Array = vizinhas[ci]
+		if viz.is_empty():
+			continue
+		var cel: PackedInt32Array = celulas[ci]
+		for i in cel.size() / 6:
+			var cx0 := cel[i * 6]
+			var cx1 := cel[i * 6 + 3]
+			if cx1 < cx0:
+				continue
+			var cy0 := cel[i * 6 + 1]
+			var cz0 := cel[i * 6 + 2]
+			var cy1 := cel[i * 6 + 4]
+			var cz1 := cel[i * 6 + 5]
+			var toca := false
+			for cj in viz:
+				if cx0 <= caixa[cj * 6 + 3] and caixa[cj * 6] <= cx1 \
+						and cy0 <= caixa[cj * 6 + 4] and caixa[cj * 6 + 1] <= cy1 \
+						and cz0 <= caixa[cj * 6 + 5] and caixa[cj * 6 + 2] <= cz1:
+					toca = true
+					break
+			if not toca:
+				continue
 			var key_seg := ci * 100000 + i
 			for x in range(cx0, cx1 + 1):
 				for y in range(cy0, cy1 + 1):
 					for z in range(cz0, cz1 + 1):
-						var key := Vector3i(x, y, z)
-						if grid.has(key):
-							var cell: Array = grid[key]
+						var key := ((x + 1048576) << 42) | ((y + 1048576) << 21) | (z + 1048576)
+						var cell = grid.get(key)
+						if cell != null:
 							for other: int in cell:
 								var oc: int = other / 100000
 								if groups[oc] == groups[ci]:
@@ -205,7 +292,7 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 								seen[pk] = true
 								var oi: int = other % 100000
 								pairs.append([oc, oi, ci, i])
-							cell.append(key_seg)
+							(cell as Array).append(key_seg)
 						else:
 							grid[key] = [key_seg]
 	return pairs

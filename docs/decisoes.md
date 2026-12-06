@@ -33,6 +33,27 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-187 — Física mais leve com resultado idêntico (2026-12-06)
+
+Print do Lucas (iPhone, 19 bots): 22 FPS, física 21,9 ms por quadro (2
+passos de 11 ms: forças ~3, contato 3,4, restrições 2,0, chão 0,9). Medido no
+computador com a mesma configuração do celular (19 bots saindo da mão,
+3 subpassos, modo leve): 9,87 → 8,77 ms por passo (−11%), com a "impressão
+digital" das posições de todas as pipas e linhas idêntica bit a bit.
+
+- Contato (3,51 → 2,82 ms): antes da grade, a caixa de cada linha/rabiola em
+  células; linha sem vizinha de outro grupo e segmento que não toca a caixa
+  de nenhuma vizinha ficam fora da grade (nunca formariam par). Chave da
+  célula num inteiro. Lista de pares idêntica e na mesma ordem.
+- Vento (forças 3,48 → 3,09 ms): os modos da turbulência em vetores tipados
+  e a parte que só depende do tempo (omega·t + fase) calculada uma vez por
+  instante. Mesmas contas, mesma ordem.
+- Testes: tests/unit/test_otimizacao_d187.gd guarda as versões antigas e
+  compara bit a bit (30 cenários de pares, 2000 amostras de vento).
+
+O maior custo continua sendo o número de bots: cada um tem linha e rabiola
+com física completa (com 6 bots a física custa cerca de um terço).
+
 ### D-186 — Campo: bots no gramado e correndo atrás das avoadas (2026-12-06)
 
 - No mapa do Campo os bots ficavam nas lajes das casas. Agora ficam no

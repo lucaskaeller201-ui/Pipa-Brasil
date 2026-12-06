@@ -19,6 +19,15 @@ var gust_end := INF                    ## s
 var gust_speed := 0.0                  ## m/s a 10 m durante a rajada
 
 var _modes: Array = []  # cada modo: [direção: Vector3, omega: float, fase: float, número de onda: Vector3]
+# D-187: os mesmos modos em vetores tipados (leitura rápida) e a parte que só
+# depende do tempo (omega·t + fase) calculada uma vez por instante. As contas
+# são as mesmas, na mesma ordem: o vento sai idêntico.
+var _m_dir := PackedVector3Array()
+var _m_k := PackedVector3Array()
+var _m_omega := PackedFloat64Array()
+var _m_fase := PackedFloat64Array()
+var _arg_t := NAN
+var _arg := PackedFloat64Array()
 
 
 func _init(p_speed := 5.0, p_turbulence := 0.0, p_seed := 1) -> void:
@@ -32,6 +41,11 @@ func _init(p_speed := 5.0, p_turbulence := 0.0, p_seed := 1) -> void:
 		var phase := rng.randf_range(0.0, TAU)
 		var k := Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(-0.05, 0.05), rng.randf_range(-0.05, 0.05))
 		_modes.append([d, omega, phase, k])
+		_m_dir.append(d)
+		_m_k.append(k)
+		_m_omega.append(omega)
+		_m_fase.append(phase)
+	_arg.resize(_m_omega.size())
 
 
 ## Rajada temporária (ou permanente, se duration for INF) a partir de start.
@@ -53,10 +67,12 @@ func sample(pos: Vector3, t: float) -> Vector3:
 	var s := base_speed(t) * pow(h / ALTURA_REFERENCIA, EXPOENTE_PERFIL)
 	var v := direction.normalized() * s
 	if turbulence > 0.0:
+		if t != _arg_t:
+			for i in _m_omega.size():
+				_arg[i] = _m_omega[i] * t + _m_fase[i]
+			_arg_t = t
 		var d := Vector3.ZERO
-		for m in _modes:
-			var dir_m: Vector3 = m[0]
-			var k_m: Vector3 = m[3]
-			d += dir_m * sin(float(m[1]) * t + float(m[2]) + k_m.dot(pos))
+		for i in _m_dir.size():
+			d += _m_dir[i] * sin(_arg[i] + _m_k[i].dot(pos))
 		v += d * (turbulence * s / 1.7)
 	return v

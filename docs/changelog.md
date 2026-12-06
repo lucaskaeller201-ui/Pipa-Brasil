@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.64.2 — 2026-12-06
+
+- Física 11% mais leve (contato entre linhas e vento), com o resultado idêntico.
+
 ## 0.64.1 — 2026-12-06
 
 - No Campo dá para ver os bots no gramado lá da sua laje.
