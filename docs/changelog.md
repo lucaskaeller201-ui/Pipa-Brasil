@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.63.0 — 2026-12-06
+
+- Mapa novo: Campo de futebol grande, com grama de verdade, linhas brancas, traves, arquibancadas nas laterais inteiras, refletores e casas ao fundo.
+- Lojinha com vendedor no meio do campo: pipas (R$ 0,70), linhas com carretilha (preço por corte e proteção) e rabiolas.
+- Missões com dinheiro e barulhinho de missão concluída.
+- Linhas novas: Navalha e Escudo; o corte da linha muda o desgaste na outra.
+
 ## 0.62.0 — 2026-12-06
 
 - Aparar é como na vida real: embola girando a sua pipa em volta da linha ou rabiola da avoada (não gruda com um toque); de sorte, a rabiola enrosca na sua linha com a avoada girando.

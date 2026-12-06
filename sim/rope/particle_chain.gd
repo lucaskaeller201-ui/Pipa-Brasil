@@ -32,6 +32,7 @@ var drag_coefficient := 1.0
 const WEAR_BIN := 0.05
 var wear_bins := {}   ## faixa (int) -> desgaste acumulado (float)
 var strength := 1.0   ## desgaste em que a linha rompe
+var corte := 1.0      ## D-181: quanto esta linha gasta a outra no relô (1 = normal)
 
 var _forces := PackedVector3Array()
 
@@ -161,31 +162,32 @@ func weakest_segment() -> int:
 ## e a cadeia devolvida fica com o resto, com a ponta solta no começo.
 func split(segment: int) -> ParticleChain:
 	var n := pos.size()
-	var corte := clampi(segment, 0, n - 2)
-	var meio := pos[corte].lerp(pos[corte + 1], 0.5)
-	var vel_meio := vel[corte].lerp(vel[corte + 1], 0.5)
-	var metade := rest[corte] * 0.5
+	var seg_c := clampi(segment, 0, n - 2)
+	var meio := pos[seg_c].lerp(pos[seg_c + 1], 0.5)
+	var vel_meio := vel[seg_c].lerp(vel[seg_c + 1], 0.5)
+	var metade := rest[seg_c] * 0.5
 
 	var resto := ParticleChain.new(kind, meio, pos[n - 1], 1, mass_per_particle, compliance_per_meter, thickness, drag_coefficient)
 	resto.strength = strength
+	resto.corte = corte   # D-181
 	resto.rest_length = rest_length
 	resto.mass_per_particle = mass_per_particle
-	resto.pos = PackedVector3Array([meio]) + pos.slice(corte + 1)
-	resto.prev = PackedVector3Array([meio]) + prev.slice(corte + 1)
-	resto.vel = PackedVector3Array([vel_meio]) + vel.slice(corte + 1)
-	resto.inv_mass = PackedFloat64Array([1.0 / mass_per_particle]) + inv_mass.slice(corte + 1)
-	resto.rest = PackedFloat64Array([metade]) + rest.slice(corte + 1)
+	resto.pos = PackedVector3Array([meio]) + pos.slice(seg_c + 1)
+	resto.prev = PackedVector3Array([meio]) + prev.slice(seg_c + 1)
+	resto.vel = PackedVector3Array([vel_meio]) + vel.slice(seg_c + 1)
+	resto.inv_mass = PackedFloat64Array([1.0 / mass_per_particle]) + inv_mass.slice(seg_c + 1)
+	resto.rest = PackedFloat64Array([metade]) + rest.slice(seg_c + 1)
 	resto._forces.resize(resto.pos.size())
 
-	pos = pos.slice(0, corte + 1)
+	pos = pos.slice(0, seg_c + 1)
 	pos.append(meio)
-	prev = prev.slice(0, corte + 1)
+	prev = prev.slice(0, seg_c + 1)
 	prev.append(meio)
-	vel = vel.slice(0, corte + 1)
+	vel = vel.slice(0, seg_c + 1)
 	vel.append(vel_meio)
-	inv_mass = inv_mass.slice(0, corte + 1)
+	inv_mass = inv_mass.slice(0, seg_c + 1)
 	inv_mass.append(1.0 / mass_per_particle)
-	rest = rest.slice(0, corte)
+	rest = rest.slice(0, seg_c)
 	rest.append(metade)
 	_forces.resize(pos.size())
 	# Depois da ruptura o desgaste deixa de importar: os dois pedaços recomeçam.

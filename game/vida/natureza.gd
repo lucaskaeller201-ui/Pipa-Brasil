@@ -107,6 +107,8 @@ func _flores(leve: bool) -> void:
 		var c0 := Vector3(_rng.randf_range(-100.0, 108.0), 0.0, _rng.randf_range(-118.0, 68.0))
 		if Bairro._na_rua(c0.x, c0.z, 1.0, 1.0) or (Bairro.solidos != null and Bairro.solidos.dentro_de_algo(c0, 0.6, 0.3)):
 			continue
+		if Bairro.no_campo and Bairro._no_campo(c0.x, c0.z, 1.0, 1.0):
+			continue   # D-181: o gramado do campo fica limpo
 		var cor_m: Color = CORES_FLOR[_rng.randi() % CORES_FLOR.size()]
 		for j in _rng.randi_range(3, 7):
 			lista.append([c0 + Vector3(_rng.randf_range(-0.6, 0.6), 0.0, _rng.randf_range(-0.6, 0.6)), cor_m, _rng.randf_range(0.14, 0.3)])
@@ -156,6 +158,8 @@ func _grama(leve: bool) -> void:
 		var c0 := Vector3(_rng.randf_range(-100.0, 108.0), 0.0, _rng.randf_range(-118.0, 68.0))
 		if Bairro._na_rua(c0.x, c0.z, 1.0, 1.0):
 			continue
+		if Bairro.no_campo and Bairro._no_campo(c0.x, c0.z, 2.0, 2.0):
+			continue   # D-181
 		for j in _rng.randi_range(3, 8):
 			var q := c0 + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.5, 1.5))
 			if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(q, 0.15, 0.3):

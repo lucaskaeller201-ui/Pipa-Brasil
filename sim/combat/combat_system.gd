@@ -1030,8 +1030,9 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 			corre_b += SERRA_PESO * float(e.get("serra_b", 0.0))
 			var base := 0.15 * (corre_a + corre_b) + 0.05
 			# Integridade de cada linha neste laço (não espalha pelo comprimento).
-			e["wa"] = float(e.get("wa", 0.0)) + wear_k * f * (corre_b + base) * h
-			e["wb"] = float(e.get("wb", 0.0)) + wear_k * f * (corre_a + base) * h
+			# D-181: a linha que corre gasta a outra conforme o "corte" dela
+			e["wa"] = float(e.get("wa", 0.0)) + wear_k * f * (corre_b * b.corte + base) * h
+			e["wb"] = float(e.get("wb", 0.0)) + wear_k * f * (corre_a * a.corte + base) * h
 		e["ia"] = bi
 		e["ib"] = bj
 		var cp := a.pos[bi].lerp(a.pos[bi + 1], bst.x)

@@ -33,6 +33,29 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-181 — Mapa do Campo, lojinha, missões e dinheiro (2026-12-06)
+
+- Mapa novo "Campo": campo de várzea de 60 × 100 m com grama de verdade
+  (foto CC0, faixas de corte claro/escuro), linhas brancas (contorno, meio,
+  círculo, grande e pequena área), traves 6 × 2,2 m, arquibancadas de 6 m de
+  altura em degraus ocupando as duas laterais inteiras, 4 refletores de 18 m
+  e casas ao fundo. Pedido do Lucas: campo e arquibancada bem maiores.
+- No círculo central, uma lojinha com vendedor (gesticula quando você chega).
+  Perto dela aparece "LOJINHA": pipas, linhas (cada linha vem com a sua
+  carretilha) e rabiolas.
+- Dinheiro em centavos, salvo no aparelho (user://carteira.json). Começa com
+  R$ 2,00. Cada pipa custa R$ 0,70. Linha: preço pela resistência (proteção)
+  e pelo corte, como no Manda Busca; linhas novas Navalha (corta mais,
+  protege menos) e Escudo (protege mais, corta menos). Item não comprado
+  aparece com cadeado e não pode ser escolhido.
+- Corte da linha é física de verdade: o campo `corte` da ParticleChain
+  multiplica o desgaste que a SUA linha correndo causa na outra (teste:
+  0,058 → 0,078 com corte 1,4). Só o desgaste muda; contato e forças iguais.
+- 22 missões em sequência (3 abertas por vez), com "plim" sintetizado e
+  dinheiro: pôr no alto, mandar X m de linha, tentear, puxão, carinho no
+  cachorro, cortar, fatiar, aparar, pegar avoada, amarrar a linha da avoada,
+  ficar X s no alto, comprar pipa/linha/rabiola.
+
 ### D-180 — Linhas mais leves de desenhar (2026-12-06)
 
 Print do iPhone (0.60.0): "linhas" 3,0 ms por quadro. O desvio das linhas

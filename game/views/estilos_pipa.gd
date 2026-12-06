@@ -577,26 +577,44 @@ static func cor(estilo: Dictionary, x: float, t: float, tb: float, tc: float) ->
 ## nomes de vitrine são próprios do jogo (inspirados nas numerações que o
 ## pipeiro conhece, como linha 10 e 24, sem marca de fabricante). "cores":
 ## uma, duas ou três cores da linha (aparecem na carretilha e no céu);
+## "corte" (D-181): quanto a linha gasta a outra no relô (1 = normal).
 ## "carretilha": o modelo desenhado (0 compacta, 1 catraca esportiva,
 ## 2 manivela clássica, 3 titanium, 4 raiada).
 const LINHAS := [
-	{"nome": "Linha 4 Branca", "vitrine": "Clássica Neve", "cor": Color(0.97, 0.97, 0.95), "cores": [Color(0.97, 0.97, 0.95)], "carretilha": 0, "resistencia": 0.85, "peso": 0.75, "grossura": 0.75},
-	{"nome": "Linha 4 Preta", "vitrine": "Clássica Noite", "cor": Color(0.1, 0.1, 0.1), "cores": [Color(0.1, 0.1, 0.1)], "carretilha": 0, "resistencia": 0.85, "peso": 0.75, "grossura": 0.75},
-	{"nome": "Linha 10 Amarela", "vitrine": "Dez Sol", "cor": Color(1.0, 0.86, 0.1), "cores": [Color(1.0, 0.86, 0.1)], "carretilha": 2, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Linha 10 Verde", "vitrine": "Dez Mata", "cor": Color(0.3, 1.0, 0.25), "cores": [Color(0.3, 1.0, 0.25)], "carretilha": 2, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Linha 10 Rosa", "vitrine": "Dez Flamingo", "cor": Color(1.0, 0.25, 0.6), "cores": [Color(1.0, 0.25, 0.6)], "carretilha": 1, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Linha 10 Laranja", "vitrine": "Dez Brasa", "cor": Color(1.0, 0.55, 0.1), "cores": [Color(1.0, 0.55, 0.1)], "carretilha": 1, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Linha 10 Azul", "vitrine": "Dez Oceano", "cor": Color(0.2, 0.5, 1.0), "cores": [Color(0.2, 0.5, 1.0)], "carretilha": 4, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Carretilha Neon", "vitrine": "Neon Vórtice", "cor": Color(0.6, 1.0, 0.1), "cores": [Color(0.6, 1.0, 0.1)], "carretilha": 1, "resistencia": 1.1, "peso": 1.1, "grossura": 1.1},
-	{"nome": "Linha 24 Vermelha", "vitrine": "Vinte e Quatro Rubi", "cor": Color(0.9, 0.1, 0.1), "cores": [Color(0.9, 0.1, 0.1)], "carretilha": 3, "resistencia": 1.3, "peso": 1.5, "grossura": 1.4},
-	{"nome": "Linha 24 Roxa", "vitrine": "Vinte e Quatro Ametista", "cor": Color(0.55, 0.2, 0.9), "cores": [Color(0.55, 0.2, 0.9)], "carretilha": 3, "resistencia": 1.3, "peso": 1.5, "grossura": 1.4},
+	{"nome": "Linha 4 Branca", "vitrine": "Clássica Neve", "cor": Color(0.97, 0.97, 0.95), "cores": [Color(0.97, 0.97, 0.95)], "carretilha": 0, "resistencia": 0.85, "corte": 0.9, "peso": 0.75, "grossura": 0.75},
+	{"nome": "Linha 4 Preta", "vitrine": "Clássica Noite", "cor": Color(0.1, 0.1, 0.1), "cores": [Color(0.1, 0.1, 0.1)], "carretilha": 0, "resistencia": 0.85, "corte": 0.9, "peso": 0.75, "grossura": 0.75},
+	{"nome": "Linha 10 Amarela", "vitrine": "Dez Sol", "cor": Color(1.0, 0.86, 0.1), "cores": [Color(1.0, 0.86, 0.1)], "carretilha": 2, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Linha 10 Verde", "vitrine": "Dez Mata", "cor": Color(0.3, 1.0, 0.25), "cores": [Color(0.3, 1.0, 0.25)], "carretilha": 2, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Linha 10 Rosa", "vitrine": "Dez Flamingo", "cor": Color(1.0, 0.25, 0.6), "cores": [Color(1.0, 0.25, 0.6)], "carretilha": 1, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Linha 10 Laranja", "vitrine": "Dez Brasa", "cor": Color(1.0, 0.55, 0.1), "cores": [Color(1.0, 0.55, 0.1)], "carretilha": 1, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Linha 10 Azul", "vitrine": "Dez Oceano", "cor": Color(0.2, 0.5, 1.0), "cores": [Color(0.2, 0.5, 1.0)], "carretilha": 4, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Carretilha Neon", "vitrine": "Neon Vórtice", "cor": Color(0.6, 1.0, 0.1), "cores": [Color(0.6, 1.0, 0.1)], "carretilha": 1, "resistencia": 1.1, "corte": 1.1, "peso": 1.1, "grossura": 1.1},
+	{"nome": "Linha 24 Vermelha", "vitrine": "Vinte e Quatro Rubi", "cor": Color(0.9, 0.1, 0.1), "cores": [Color(0.9, 0.1, 0.1)], "carretilha": 3, "resistencia": 1.3, "corte": 1.2, "peso": 1.5, "grossura": 1.4},
+	{"nome": "Linha 24 Roxa", "vitrine": "Vinte e Quatro Ametista", "cor": Color(0.55, 0.2, 0.9), "cores": [Color(0.55, 0.2, 0.9)], "carretilha": 3, "resistencia": 1.3, "corte": 1.2, "peso": 1.5, "grossura": 1.4},
 	# novas (D-130): combinações de cores; atributos iguais aos das faixas que já existem
-	{"nome": "Linha Maré", "vitrine": "Maré", "desc_cores": "azul e branco", "cor": Color(0.2, 0.5, 1.0), "cores": [Color(0.2, 0.5, 1.0), Color(0.97, 0.97, 0.95)], "carretilha": 4, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Linha Eclipse", "vitrine": "Eclipse", "desc_cores": "preto e vermelho", "cor": Color(0.1, 0.1, 0.1), "cores": [Color(0.1, 0.1, 0.1), Color(0.9, 0.1, 0.1)], "carretilha": 3, "resistencia": 1.3, "peso": 1.5, "grossura": 1.4},
-	{"nome": "Linha Canarinho", "vitrine": "Canarinho", "desc_cores": "verde e amarelo", "cor": Color(0.3, 1.0, 0.25), "cores": [Color(0.15, 0.75, 0.25), Color(1.0, 0.86, 0.1)], "carretilha": 2, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Linha Aurora", "vitrine": "Aurora", "desc_cores": "roxo e rosa", "cor": Color(0.55, 0.2, 0.9), "cores": [Color(0.55, 0.2, 0.9), Color(1.0, 0.35, 0.7)], "carretilha": 1, "resistencia": 1.1, "peso": 1.1, "grossura": 1.1},
-	{"nome": "Linha Farol", "vitrine": "Farol", "desc_cores": "vermelho e branco", "cor": Color(0.9, 0.1, 0.1), "cores": [Color(0.9, 0.1, 0.1), Color(0.97, 0.97, 0.95)], "carretilha": 0, "resistencia": 0.85, "peso": 0.75, "grossura": 0.75},
-	{"nome": "Linha Tigre", "vitrine": "Tigre", "desc_cores": "laranja e preto", "cor": Color(1.0, 0.55, 0.1), "cores": [Color(1.0, 0.55, 0.1), Color(0.1, 0.1, 0.1)], "carretilha": 1, "resistencia": 1.0, "peso": 1.0, "grossura": 1.0},
-	{"nome": "Linha Tricolor", "vitrine": "Tricolor", "desc_cores": "azul, branco e vermelho", "cor": Color(0.2, 0.4, 0.95), "cores": [Color(0.2, 0.4, 0.95), Color(0.97, 0.97, 0.95), Color(0.9, 0.1, 0.1)], "carretilha": 3, "resistencia": 1.3, "peso": 1.5, "grossura": 1.4},
-	{"nome": "Linha Prisma", "vitrine": "Prisma", "desc_cores": "verde, azul e amarelo", "cor": Color(0.2, 0.8, 0.4), "cores": [Color(0.2, 0.8, 0.4), Color(0.2, 0.5, 1.0), Color(1.0, 0.86, 0.1)], "carretilha": 4, "resistencia": 1.1, "peso": 1.1, "grossura": 1.1},
+	{"nome": "Linha Maré", "vitrine": "Maré", "desc_cores": "azul e branco", "cor": Color(0.2, 0.5, 1.0), "cores": [Color(0.2, 0.5, 1.0), Color(0.97, 0.97, 0.95)], "carretilha": 4, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Linha Eclipse", "vitrine": "Eclipse", "desc_cores": "preto e vermelho", "cor": Color(0.1, 0.1, 0.1), "cores": [Color(0.1, 0.1, 0.1), Color(0.9, 0.1, 0.1)], "carretilha": 3, "resistencia": 1.3, "corte": 1.2, "peso": 1.5, "grossura": 1.4},
+	{"nome": "Linha Canarinho", "vitrine": "Canarinho", "desc_cores": "verde e amarelo", "cor": Color(0.3, 1.0, 0.25), "cores": [Color(0.15, 0.75, 0.25), Color(1.0, 0.86, 0.1)], "carretilha": 2, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Linha Aurora", "vitrine": "Aurora", "desc_cores": "roxo e rosa", "cor": Color(0.55, 0.2, 0.9), "cores": [Color(0.55, 0.2, 0.9), Color(1.0, 0.35, 0.7)], "carretilha": 1, "resistencia": 1.1, "corte": 1.1, "peso": 1.1, "grossura": 1.1},
+	{"nome": "Linha Farol", "vitrine": "Farol", "desc_cores": "vermelho e branco", "cor": Color(0.9, 0.1, 0.1), "cores": [Color(0.9, 0.1, 0.1), Color(0.97, 0.97, 0.95)], "carretilha": 0, "resistencia": 0.85, "corte": 0.9, "peso": 0.75, "grossura": 0.75},
+	{"nome": "Linha Tigre", "vitrine": "Tigre", "desc_cores": "laranja e preto", "cor": Color(1.0, 0.55, 0.1), "cores": [Color(1.0, 0.55, 0.1), Color(0.1, 0.1, 0.1)], "carretilha": 1, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0},
+	{"nome": "Linha Tricolor", "vitrine": "Tricolor", "desc_cores": "azul, branco e vermelho", "cor": Color(0.2, 0.4, 0.95), "cores": [Color(0.2, 0.4, 0.95), Color(0.97, 0.97, 0.95), Color(0.9, 0.1, 0.1)], "carretilha": 3, "resistencia": 1.3, "corte": 1.2, "peso": 1.5, "grossura": 1.4},
+	{"nome": "Linha Prisma", "vitrine": "Prisma", "desc_cores": "verde, azul e amarelo", "cor": Color(0.2, 0.8, 0.4), "cores": [Color(0.2, 0.8, 0.4), Color(0.2, 0.5, 1.0), Color(1.0, 0.86, 0.1)], "carretilha": 4, "resistencia": 1.1, "corte": 1.1, "peso": 1.1, "grossura": 1.1},
+	# D-181: linhas da lojinha (números do jogo): uma que corta mais e protege
+	# menos, outra que protege mais e corta menos
+	{"nome": "Linha Navalha", "vitrine": "Navalha", "desc_cores": "prata e preto", "cor": Color(0.8, 0.82, 0.85), "cores": [Color(0.8, 0.82, 0.85), Color(0.1, 0.1, 0.1)], "carretilha": 3, "resistencia": 0.9, "corte": 1.4, "peso": 1.0, "grossura": 0.9},
+	{"nome": "Linha Escudo", "vitrine": "Escudo", "desc_cores": "azul-marinho e dourado", "cor": Color(0.1, 0.15, 0.45), "cores": [Color(0.1, 0.15, 0.45), Color(0.95, 0.75, 0.2)], "carretilha": 4, "resistencia": 1.6, "corte": 0.9, "peso": 1.4, "grossura": 1.4}
+]
+
+
+## D-181: rabiolas da lojinha (as fitinhas da sua pipa). A 0 usa as cores da
+## própria pipa.
+const RABIOLAS := [
+	{"nome": "Da pipa", "cores": [], "preco": 0},
+	{"nome": "Branca", "cores": [Color(0.97, 0.97, 0.95)], "preco": 0},
+	{"nome": "Arco-íris", "cores": [Color(0.9, 0.1, 0.1), Color(1.0, 0.55, 0.1), Color(1.0, 0.86, 0.1), Color(0.2, 0.8, 0.3), Color(0.2, 0.5, 1.0), Color(0.55, 0.2, 0.9)], "preco": 50},
+	{"nome": "Brasil", "cores": [Color(0.1, 0.65, 0.25), Color(1.0, 0.86, 0.1)], "preco": 50},
+	{"nome": "Fogo", "cores": [Color(0.9, 0.1, 0.05), Color(1.0, 0.5, 0.05), Color(1.0, 0.85, 0.1)], "preco": 80},
+	{"nome": "Noite", "cores": [Color(0.08, 0.08, 0.1), Color(0.75, 0.78, 0.82)], "preco": 80},
+	{"nome": "Neon", "cores": [Color(0.6, 1.0, 0.1), Color(1.0, 0.2, 0.7), Color(0.1, 0.9, 1.0)], "preco": 100},
 ]

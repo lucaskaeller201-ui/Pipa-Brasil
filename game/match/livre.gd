@@ -59,6 +59,22 @@ const CORES := [Color(0.97, 0.97, 0.97), Color(1.0, 0.82, 0.25), Color(0.45, 0.8
 	Color(0.6, 1.0, 0.5), Color(1.0, 0.55, 0.8), Color(0.85, 0.7, 1.0), Color(1.0, 0.6, 0.3), Color(0.7, 0.7, 0.7)]
 
 var modo: FreeMode
+## D-181: dinheiro, lojinha e missões
+var economia := Economia.new()
+var missoes := Missoes.new()
+var _som_plim: AudioStreamPlayer
+var _som_moeda: AudioStreamPlayer
+var _dinheiro: Button
+var _painel_missoes: PanelContainer
+var _lista_missoes: VBoxContainer
+var _botao_loja: Button
+var _painel_loja: PanelContainer
+var _loja_aba := "pipa"
+var _loja_grade: VBoxContainer
+var _loja_saldo: Label
+var _vendedor: Node3D
+var _no_alto_contou := false
+var _tempo_alto_acc := 0.0
 
 var _semente := 1
 var _semente_dada := false
@@ -260,6 +276,7 @@ func _ready() -> void:
 	_carregar_estatisticas()
 	_aplicar_giro()
 	_carregar_preferencias()
+	_iniciar_economia()
 	if Bairro.MAPAS.has(_mapa_arg):
 		_mapa = _mapa_arg
 	if Ambiente.HORAS.has(_hora_arg):
@@ -338,6 +355,15 @@ func _montar_cenario() -> void:
 	cao_laje.set("piso", base_c.y)
 	cao_laje.position = base_c + Vector3(1.2, 0.0, 0.8)
 	(_trafego.get("caes") as Array).append({"c": cao_laje})
+	# D-181: o vendedor da lojinha (no Campo)
+	if Bairro.no_campo and _trafego.has_method("_pessoa"):
+		var mods: Dictionary = _trafego.call("_modelos_disponiveis")
+		if not (mods["homens"] as Array).is_empty():
+			_vendedor = _trafego.call("_pessoa", String(mods["homens"][0]))
+			_vendedor.name = "Vendedor"
+			_vendedor.position = Bairro.LOJA_POS + Vector3(0.0, 0.0, 0.0)
+			_vendedor.look_at(Bairro.LOJA_POS + Vector3(0.0, 0.0, 5.0), Vector3.UP)
+			_vendedor.set("conversando", 1.0)
 	if _celular:
 		# D-165: no celular os carros não fazem sombra (cada peça era desenhada
 		# de novo para a sombra do sol)
@@ -1028,6 +1054,7 @@ func _conferir_versao_nova() -> void:
 
 
 func _process(delta: float) -> void:
+	_economia_por_quadro(delta)
 	# D-103: custo de desenho (chamadas, triângulos, objetos) para comparar
 	# versões nas capturas do CI (o FPS de lá não vale: não tem placa de vídeo)
 	_quadros_medidos += 1
@@ -1189,7 +1216,10 @@ func _process(delta: float) -> void:
 			# que um ponto da tela: não desenha
 			if fl.tag == 0 or fl.kite.position.distance_squared_to(_camera.global_position) < 4900.0:
 				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else 2)   # D-150: barbante da rabiola mais liso
-				_linhas.call("desenhar_fitinhas", fl.tail.pos, estilo["fitas"], Time.get_ticks_msec() / 1000.0)
+				var fitas: Array = estilo["fitas"]
+				if fl.tag == 0 and economia.rabiola > 0 and economia.rabiola < Estilos.RABIOLAS.size():
+					fitas = Estilos.RABIOLAS[economia.rabiola]["cores"]   # D-181: a rabiola comprada
+				_linhas.call("desenhar_fitinhas", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0)
 	_desenhar_soltos()
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
@@ -1729,6 +1759,7 @@ func _fazer_carinho() -> void:
 		_cao_perto.call("carinho", _andador.pos if _andador != null else Vector3.ZERO)
 		Input.vibrate_handheld(40)
 		carinhos += 1
+		missoes.notar("carinho")   # D-181
 
 
 var carinhos := 0   ## D-179: quantos carinhos (para as missões)
@@ -2080,6 +2111,7 @@ func _atualizar_amarrar(delta: float) -> void:
 		elif _no_t >= NO_DURACAO:
 			_fim_do_no()
 			if modo.amarrar_na_linha():
+				missoes.notar("amarrar")   # D-181
 				_tremor = 0.2
 				_mostrar_banner("NÓ DADO! A avoada está na sua linha.")
 
@@ -2887,6 +2919,8 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 func _tentear() -> void:
 	if _lanc_fase > 0:
 		return
+	if modo.you() != null:
+		missoes.notar("tenteio")   # D-181
 	var agora := Time.get_ticks_msec() / 1000.0
 	if _eh_toque_duplo(agora):
 		# 2º toque do duplo: a direção anda 30° (D-050). Duplos seguidos
@@ -2944,6 +2978,8 @@ func _ver_toque_pendente() -> void:
 
 
 func _puxao() -> void:
+	if modo.you() != null:
+		missoes.notar("puxao")   # D-181
 	var eu := modo.you()
 	if eu == null or eu.cut or eu.line == null:
 		return
@@ -3320,6 +3356,7 @@ func _criar_interface() -> void:
 	_botao_amarrar.visible = false
 	_botao_amarrar.pressed.connect(_amarrar_avoada)
 	raiz.add_child(_botao_amarrar)
+	_criar_loja_e_missoes(raiz)   # D-181
 	# D-121: botão de pular (some com a pipa no alto)
 	_botao_pular = Button.new()
 	_botao_pular.name = "Pular"
@@ -3660,6 +3697,7 @@ func _tratar_acontecimentos() -> void:
 		match e["type"]:
 			"corte":
 				if int(e["autor"]) == 0:
+					missoes.notar("corte")   # D-181
 					_tremor = 1.0
 					_camera_lenta(0.3)
 					var seq := int(modo.players[0]["streak"])
@@ -3673,12 +3711,15 @@ func _tratar_acontecimentos() -> void:
 					_estatisticas["perdidas"] = int(_estatisticas["perdidas"]) + 1
 					_salvar_estatisticas()
 			"fatia":
+				if int(e.get("autor", -1)) == 0:
+					missoes.notar("fatia")   # D-181
 				# D-162: estalo onde a linha foi fatiada (as pontas se separam)
 				_fatias.append([e["pos"], Time.get_ticks_msec() / 1000.0])
 				if _fatias.size() > 12:
 					_fatias.pop_front()
 			"aparada":
 				if int(e["quem"]) == 0:
+					missoes.notar("pegar" if bool(e.get("xepa", false)) else "aparar")   # D-181
 					# D-133: pegar avoada na mão (xepa) não é aparar
 					_mostrar_banner("PEGOU A AVOADA! Foi para o estoque." if bool(e.get("xepa", false)) else "APAROU! A pipa foi para o estoque.")
 					_estatisticas["aparadas"] = int(_estatisticas["aparadas"]) + 1
@@ -4293,6 +4334,8 @@ func _abrir_pipas() -> void:
 		caixa.add_child(previa)
 		previa.set("estilo", e)
 		_linha_info(caixa, String(e["nome"]), true)
+		if not economia.tem_pipa(i):
+			_linha_info(caixa, "🔒 %s" % Economia.reais(Economia.PRECO_PIPA))   # D-181
 		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
 	_marcar_sem_toque(clampi(modo.you_style, 0, Estilos.ESTILOS.size() - 1))
@@ -4326,7 +4369,9 @@ func _abrir_linhas() -> void:
 		c.set("modelo", int(l.get("carretilha", 0)))
 		caixa.add_child(c)
 		_linha_info(caixa, String(l.get("vitrine", l["nome"])), true)
-		_linha_info(caixa, "Resistência %d%%" % roundi(float(l["resistencia"]) * 100.0))
+		_linha_info(caixa, "Resistência %d%% · corte %d%%" % [roundi(float(l["resistencia"]) * 100.0), roundi(float(l.get("corte", 1.0)) * 100.0)])
+		if not economia.tem_linha(i):
+			_linha_info(caixa, "🔒 %s" % Economia.reais(Economia.preco_linha(i)))
 		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
 	_marcar_sem_toque(clampi(modo.you_line, 0, Estilos.LINHAS.size() - 1))
@@ -4404,6 +4449,12 @@ func _marcar_sem_toque(i: int) -> void:
 ## EQUIPAR: confirma com as mesmas funções de antes.
 func _equipar() -> void:
 	_rolou = false
+	# D-181: o que ainda não é seu se compra na lojinha (mapa Campo)
+	var tipo := "pipa" if _sel_modo == "pipa" else "linha"
+	var preco := economia.preco(tipo, _sel_marcada)
+	if preco > 0:
+		_avisar("Essa %s custa %s: compre na lojinha do Campo." % ["pipa" if tipo == "pipa" else "linha", Economia.reais(preco)])
+		return
 	if _sel_modo == "pipa":
 		_escolheu_pipa(_sel_marcada)
 	else:
@@ -4802,3 +4853,285 @@ func _desenhar_pipinha() -> void:
 		_titulo_pipa.draw_line(p, q, Color(1, 1, 1, 0.8), 1.5)
 		_titulo_pipa.draw_line(q + Vector2(-5.0, 0.0), q + Vector2(5.0, 0.0), [Color(0.95, 0.2, 0.15), Color(1.0, 0.85, 0.15)][k % 2], 3.0)
 		p = q
+
+
+
+# ---------------- D-181: dinheiro, lojinha do Campo e missões ----------------
+
+func _iniciar_economia() -> void:
+	var novo := not FileAccess.file_exists(Economia.ARQUIVO)
+	economia.carregar()
+	missoes.carregar(economia.missoes)
+	if novo:
+		# quem já jogava fica com a pipa e a linha que usava
+		economia.pipas[modo.you_style] = true
+		economia.linhas[modo.you_line] = true
+		economia.salvar()
+	if not economia.tem_pipa(modo.you_style):
+		modo.you_style = 0
+	if not economia.tem_linha(modo.you_line):
+		modo.you_line = 2
+
+
+func _economia_por_quadro(delta: float) -> void:
+	if _vendedor != null and is_instance_valid(_vendedor) and _vendedor.visible:
+		_vendedor.call("andar", Vector3.ZERO, delta)   # parado, de pé (sem a pose em T)
+		var frente := -_vendedor.global_basis.z
+		_vendedor.call("atualizar", _vendedor.global_transform * Vector3(0.2, 0.95, -0.1), _vendedor.global_position + frente * 5.0 + Vector3(0.0, 1.5, 0.0), 0.0, delta)
+		# chegando perto da lojinha, ele fala (gesticula)
+		var perto_v := _andador != null and _andador.pos.distance_to(_vendedor.global_position) < 6.0
+		_vendedor.set("falando", 0.8 if perto_v else 0.0)
+	var eu := modo.you() if modo != null else null
+	if eu != null and not eu.cut and eu.line != null and _lanc_fase == 0:
+		missoes.medir("linha_m", eu.line.rest_total())
+		var base: Vector3 = modo.players[0]["base"]
+		if eu.kite.position.y - base.y > 8.0:
+			if not _no_alto_contou:
+				_no_alto_contou = true
+				missoes.notar("no_alto")
+			_tempo_alto_acc += delta
+			if _tempo_alto_acc >= 1.0:
+				missoes.notar("tempo_no_alto", _tempo_alto_acc)
+				_tempo_alto_acc = 0.0
+	else:
+		_no_alto_contou = false
+	if not missoes.concluidas_agora.is_empty():
+		var c: Array = missoes.concluidas_agora.pop_front()
+		economia.missoes = missoes.para_salvar()
+		economia.ganhar(int(c[2]))
+		_mostrar_banner("MISSÃO CUMPRIDA! +%s" % Economia.reais(int(c[2])))
+		_avisar("%s ✔" % String(c[1]))
+		if _som_plim != null:
+			_som_plim.play()
+		_atualizar_missoes()
+	if _dinheiro != null:
+		_dinheiro.text = "%s · MISSÕES" % Economia.reais(economia.centavos)
+	if _botao_loja != null:
+		var perto := Bairro.no_campo and _andador != null and Vector2(_andador.pos.x - Bairro.LOJA_POS.x, _andador.pos.z - (Bairro.LOJA_POS.z + 1.8)).length() < 3.2
+		_botao_loja.visible = perto and _pode_andar() and (_painel_loja == null or not _painel_loja.visible)
+		if not perto and _painel_loja != null and _painel_loja.visible:
+			_painel_loja.visible = false
+
+
+func _estilo_painel() -> StyleBoxFlat:
+	var e := StyleBoxFlat.new()
+	e.bg_color = Color(0.06, 0.09, 0.16, 0.94)
+	e.set_corner_radius_all(18)
+	e.border_color = Color(0.3, 0.85, 1.0, 0.5)
+	e.set_border_width_all(2)
+	e.content_margin_left = 18
+	e.content_margin_right = 18
+	e.content_margin_top = 14
+	e.content_margin_bottom = 14
+	return e
+
+
+func _botao_simples(texto: String, cor := Color(1.0, 0.84, 0.22)) -> Button:
+	var b := Button.new()
+	b.text = texto
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_color_override("font_color", Color(0.05, 0.08, 0.12))
+	var e := StyleBoxFlat.new()
+	e.bg_color = cor
+	e.set_corner_radius_all(14)
+	e.content_margin_left = 14
+	e.content_margin_right = 14
+	e.content_margin_top = 6
+	e.content_margin_bottom = 6
+	b.add_theme_stylebox_override("normal", e)
+	b.add_theme_stylebox_override("hover", e)
+	b.add_theme_stylebox_override("pressed", e)
+	return b
+
+
+func _criar_loja_e_missoes(raiz: Control) -> void:
+	_som_plim = AudioStreamPlayer.new()
+	_som_plim.stream = Economia.som_plim()
+	_som_plim.volume_db = -4.0
+	add_child(_som_plim)
+	_som_moeda = AudioStreamPlayer.new()
+	_som_moeda.stream = Economia.som_plim([1568.0, 2093.0], 0.07)
+	_som_moeda.volume_db = -6.0
+	add_child(_som_moeda)
+	# dinheiro + missões (embaixo do vento, à direita)
+	_dinheiro = _botao_simples("R$ 0,00 · MISSÕES", Color(0.3, 0.85, 0.45))
+	_dinheiro.name = "Dinheiro"
+	_dinheiro.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_dinheiro.offset_left = -300.0
+	_dinheiro.offset_right = -16.0
+	_dinheiro.offset_top = 150.0
+	_dinheiro.offset_bottom = 190.0
+	_dinheiro.add_to_group("botao_livre")
+	_dinheiro.pressed.connect(func() -> void:
+		_painel_missoes.visible = not _painel_missoes.visible
+		_atualizar_missoes())
+	raiz.add_child(_dinheiro)
+	_painel_missoes = PanelContainer.new()
+	_painel_missoes.name = "Missoes"
+	_painel_missoes.add_theme_stylebox_override("panel", _estilo_painel())
+	_painel_missoes.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_painel_missoes.offset_left = -470.0
+	_painel_missoes.offset_right = -16.0
+	_painel_missoes.offset_top = 198.0
+	_painel_missoes.visible = false
+	_lista_missoes = VBoxContainer.new()
+	_lista_missoes.add_theme_constant_override("separation", 8)
+	_painel_missoes.add_child(_lista_missoes)
+	raiz.add_child(_painel_missoes)
+	# botão da lojinha (perto do vendedor, no Campo)
+	_botao_loja = _botao_simples("LOJINHA")
+	_botao_loja.name = "BotaoLoja"
+	_botao_loja.add_theme_font_size_override("font_size", 22)
+	_botao_loja.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_botao_loja.offset_left = -110.0
+	_botao_loja.offset_right = 110.0
+	_botao_loja.offset_top = -250.0
+	_botao_loja.offset_bottom = -196.0
+	_botao_loja.add_to_group("botao_livre")
+	_botao_loja.visible = false
+	_botao_loja.pressed.connect(_abrir_loja)
+	raiz.add_child(_botao_loja)
+	_painel_loja = PanelContainer.new()
+	_painel_loja.name = "Loja"
+	_painel_loja.add_theme_stylebox_override("panel", _estilo_painel())
+	_painel_loja.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_painel_loja.offset_left = 60.0
+	_painel_loja.offset_right = -60.0
+	_painel_loja.offset_top = 40.0
+	_painel_loja.offset_bottom = -40.0
+	_painel_loja.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_painel_loja.add_child(v)
+	var topo := HBoxContainer.new()
+	var titulo := Label.new()
+	titulo.text = "Lojinha do Seu Zé"
+	titulo.add_theme_font_size_override("font_size", 26)
+	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	topo.add_child(titulo)
+	_loja_saldo = Label.new()
+	_loja_saldo.add_theme_font_size_override("font_size", 22)
+	_loja_saldo.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
+	topo.add_child(_loja_saldo)
+	var fechar := _botao_simples("FECHAR", Color(0.85, 0.85, 0.9))
+	fechar.pressed.connect(func() -> void: _painel_loja.visible = false)
+	topo.add_child(fechar)
+	v.add_child(topo)
+	var abas := HBoxContainer.new()
+	abas.add_theme_constant_override("separation", 8)
+	for aba in [["pipa", "PIPAS"], ["linha", "LINHAS E CARRETILHAS"], ["rabiola", "RABIOLAS"]]:
+		var b := _botao_simples(String(aba[1]), Color(0.3, 0.85, 1.0))
+		b.pressed.connect(func() -> void:
+			_loja_aba = String(aba[0])
+			_preencher_loja())
+		abas.add_child(b)
+	v.add_child(abas)
+	var rolagem := ScrollContainer.new()
+	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_loja_grade = VBoxContainer.new()
+	_loja_grade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_loja_grade.add_theme_constant_override("separation", 6)
+	rolagem.add_child(_loja_grade)
+	v.add_child(rolagem)
+	raiz.add_child(_painel_loja)
+	_atualizar_missoes()
+
+
+func _atualizar_missoes() -> void:
+	if _lista_missoes == null:
+		return
+	for f in _lista_missoes.get_children():
+		_lista_missoes.remove_child(f)
+		f.queue_free()
+	var t := Label.new()
+	t.text = "MISSÕES · %d de %d feitas" % [missoes.feitas.size(), Missoes.LISTA.size()]
+	t.add_theme_font_size_override("font_size", 20)
+	t.add_theme_color_override("font_color", Color(1.0, 0.84, 0.22))
+	_lista_missoes.add_child(t)
+	var abertas := missoes.abertas()
+	if abertas.is_empty():
+		var l0 := Label.new()
+		l0.text = "Todas feitas! Mestre da laje."
+		_lista_missoes.add_child(l0)
+	for m in abertas:
+		var l := Label.new()
+		l.text = "• %s — %s  (+%s)" % [String(m[1]), missoes.texto_progresso(m), Economia.reais(int(m[4]))]
+		l.add_theme_font_size_override("font_size", 17)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(400.0, 0.0)
+		_lista_missoes.add_child(l)
+
+
+func _abrir_loja() -> void:
+	_painel_loja.visible = true
+	_preencher_loja()
+
+
+func _preencher_loja() -> void:
+	_loja_saldo.text = "Você tem %s   " % Economia.reais(economia.centavos)
+	for f in _loja_grade.get_children():
+		_loja_grade.remove_child(f)
+		f.queue_free()
+	var itens: Array = []
+	match _loja_aba:
+		"pipa":
+			for i in Estilos.ESTILOS.size():
+				itens.append([i, String(Estilos.ESTILOS[i]["nome"]), "%d km · %d g" % [int(Estilos.ESTILOS[i]["velocidade"]), int(Estilos.ESTILOS[i]["forca"])], i == modo.you_style])
+		"linha":
+			for i in Estilos.LINHAS.size():
+				var l: Dictionary = Estilos.LINHAS[i]
+				itens.append([i, String(l.get("vitrine", l["nome"])), "corte %d%% · proteção %d%%" % [roundi(float(l.get("corte", 1.0)) * 100.0), roundi(float(l["resistencia"]) * 100.0)], i == modo.you_line])
+		"rabiola":
+			for i in Estilos.RABIOLAS.size():
+				itens.append([i, String(Estilos.RABIOLAS[i]["nome"]), "fitinhas", i == economia.rabiola])
+	for it in itens:
+		var linha := HBoxContainer.new()
+		linha.add_theme_constant_override("separation", 10)
+		var nome := Label.new()
+		nome.text = "%s  ·  %s" % [String(it[1]), String(it[2])]
+		nome.add_theme_font_size_override("font_size", 18)
+		nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		linha.add_child(nome)
+		var i: int = it[0]
+		var preco := economia.preco(_loja_aba, i)
+		var b: Button
+		if bool(it[3]):
+			b = _botao_simples("USANDO", Color(0.5, 0.55, 0.6))
+		elif preco > 0:
+			b = _botao_simples("COMPRAR %s" % Economia.reais(preco))
+			b.pressed.connect(_comprar.bind(_loja_aba, i))
+		else:
+			b = _botao_simples("USAR", Color(0.3, 0.85, 1.0))
+			b.pressed.connect(_usar.bind(_loja_aba, i))
+		linha.add_child(b)
+		_loja_grade.add_child(linha)
+
+
+func _comprar(tipo: String, i: int) -> void:
+	var erro := economia.comprar(tipo, i)
+	if erro != "":
+		_avisar("%s para comprar." % erro)
+		return
+	if _som_moeda != null:
+		_som_moeda.play()
+	missoes.notar("comprar_" + tipo)
+	economia.missoes = missoes.para_salvar()
+	economia.salvar()
+	_usar(tipo, i)
+
+
+func _usar(tipo: String, i: int) -> void:
+	match tipo:
+		"pipa":
+			modo.you_style = i
+			_avisar("Pipa escolhida: vale para a próxima que você colocar no alto.")
+		"linha":
+			modo.you_line = i
+			_avisar("Linha escolhida: vale para a próxima que você colocar no alto.")
+		"rabiola":
+			economia.rabiola = i
+			economia.salvar()
+	_salvar_preferencias()
+	_preencher_loja()

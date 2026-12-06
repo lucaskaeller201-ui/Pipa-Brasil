@@ -37,8 +37,16 @@ const RUAS := [Vector4(-1000.0, 1000.0, 26.0, 34.0), Vector4(-1000.0, 1000.0, -6
 ## Na praia a rua de baixo vira a avenida da orla (D-063).
 const RUAS_PRAIA := [Vector4(-1000.0, 1000.0, 26.0, 34.0), Vector4(-1000.0, 1000.0, -29.0, -21.0),
 	Vector4(-60.0, -52.0, -21.0, 1000.0), Vector4(62.0, 70.0, -21.0, 1000.0)]
-const MAPAS := ["bairro", "praia", "morro"]
-const NOMES_MAPAS := {"bairro": "Bairro", "praia": "Praia", "morro": "Morro"}
+const MAPAS := ["bairro", "praia", "morro", "campo"]
+const NOMES_MAPAS := {"bairro": "Bairro", "praia": "Praia", "morro": "Morro", "campo": "Campo"}
+## D-181: campo de futebol de várzea na frente das lajes (para onde as pipas
+## vão), com mini arquibancadas nas laterais, traves, refletores e a lojinha
+## no meio do campo.
+const CAMPO_CENTRO := Vector3(0.0, 0.0, -128.0)
+const CAMPO_TAM := Vector2(60.0, 100.0)     ## m: largura (x) e comprimento (z) — campo grande de várzea
+const LOJA_POS := Vector3(0.0, 0.0, -128.0) ## a lojinha no círculo central
+const ARQUIBANCADA := Vector2(6.0, 6.0)     ## m: fundo e altura de cada arquibancada (a lateral toda)
+static var no_campo := false
 ## D-150: no "morro" o bairro fica no alto (um platô na encosta, como o
 ## Vidigal ou o Pavão-Pavãozinho): a frente desce até a praia lá embaixo, atrás
 ## o morro continua subindo cheio de casas, e de longe o Dois Irmãos e o Cristo.
@@ -131,6 +139,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	cadeiras.clear()
 	var praia := mapa == "praia"
 	no_morro = mapa == "morro"
+	no_campo = mapa == "campo"
 	_ruas = RUAS_PRAIA if praia else RUAS
 	# D-152: no morro o chão desce em declive; as lajes ficam na altura dele
 	LAJES = LAJES_PLANO.duplicate()
@@ -176,6 +185,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 			continue
 		if no_morro and z - fundo * 0.5 < MORRO_PLATO.position.y + 3.0:
 			continue   # D-150: no morro, depois da beira é encosta
+		if no_campo and _no_campo(x, z, largura * 0.5 + 6.0, fundo * 0.5 + 6.0):
+			continue   # D-181: o campo e as arquibancadas ficam livres
 		# D-137: casa não entra em outra casa (antes umas ficavam dentro das outras)
 		if not _lote_livre(x, z, largura, fundo, 1.0 if not no_morro else 0.35):
 			continue
@@ -214,6 +225,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 			continue
 		if not _lote_livre(pos.x, pos.z, 1.0, 1.0, 1.2):
 			continue   # D-137: árvore não nasce dentro de casa
+		if no_campo and _no_campo(pos.x, pos.z, 4.0, 4.0):
+			continue
 		# D-139: nem no asfalto de outra rua (perto dos cruzamentos a calçada de
 		# uma rua cai no meio da outra)
 		var no_asfalto := false
@@ -241,12 +254,144 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		_vista_do_morro(raiz)
 	else:
 		_morro(raiz)
+	if no_campo:
+		_campo_de_futebol(raiz)
 	_mais_arvores(raiz, praia, lajes)
 	if not no_morro:
 		_escadas_das_casas(lajes)   # D-152: no morro as casas ficam na encosta (sem escada por fora)
 	_fechar_detalhes(raiz)
 	_juntar_malhas(raiz)   # D-152: menos desenhos por quadro (FPS no celular)
 	solidos = _montar_solidos(praia)
+
+
+## D-181: (x, z) dentro do campo (com folga)?
+static func _no_campo(x: float, z: float, fx: float, fz: float) -> bool:
+	var meia := CAMPO_TAM * 0.5 + Vector2(4.0 + ARQUIBANCADA.x + 2.0, 4.0)   # + arquibancadas e refletores
+	return absf(x - CAMPO_CENTRO.x) < meia.x + fx and absf(z - CAMPO_CENTRO.z) < meia.y + fz
+
+
+## D-181: campo de várzea: grama, linhas brancas, traves, duas mini
+## arquibancadas (7 m × 5 m de altura) nas laterais, 4 refletores e a lojinha.
+static func _campo_de_futebol(pai: Node3D) -> void:
+	var c := CAMPO_CENTRO
+	var w := CAMPO_TAM.x
+	var l := CAMPO_TAM.y
+	var no := Node3D.new()
+	no.name = "Campo"
+	pai.add_child(no)
+	# grama (um pouco maior que o campo) e terra batida em volta
+	var terra := _caixa(no, c + Vector3(0.0, 0.015, 0.0), Vector3(w + 2.0 * (4.0 + ARQUIBANCADA.x + 3.0), 0.03, l + 8.0), Color(0.55, 0.43, 0.3), 0.95)
+	terra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# grama de verdade (foto CC0) em faixas de corte claro/escuro, como campo aparado
+	var faixas := 10
+	var mat_g1 := Texturas.material("grama", Color(0.24, 0.42, 0.15), 3.0)
+	var mat_g2 := Texturas.material("grama", Color(0.2, 0.36, 0.12), 3.0)
+	for k in faixas:
+		var zf := c.z - (l + 3.0) * 0.5 + (l + 3.0) * (k + 0.5) / faixas
+		var gr := _caixa(no, Vector3(c.x, 0.035, zf), Vector3(w + 3.0, 0.03, (l + 3.0) / faixas), Color(0.22, 0.4, 0.15), 0.95)
+		gr.material_override = mat_g1 if k % 2 == 0 else mat_g2
+		gr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# linhas (12 cm, brancas): contorno, meio, círculo central, áreas, traves
+	var lb := 0.15
+	var b := Color(0.96, 0.96, 0.93)
+	var mat_cal := StandardMaterial3D.new()   # cal branca: não escurece com a sombra
+	mat_cal.albedo_color = b
+	mat_cal.emission_enabled = true
+	mat_cal.emission = Color(0.35, 0.35, 0.33)
+	mat_cal.roughness = 1.0
+	var y := 0.06
+	var faixa := func(p0: Vector3, p1: Vector3) -> void:
+		var d := p1 - p0
+		var f := _caixa(no, Vector3((p0.x + p1.x) * 0.5, y, (p0.z + p1.z) * 0.5), Vector3(lb, 0.02, d.length() + lb), b, 0.9)
+		f.material_override = mat_cal
+		f.rotation.y = atan2(d.x, d.z)
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var x0 := c.x - w * 0.5
+	var x1 := c.x + w * 0.5
+	var z0 := c.z - l * 0.5
+	var z1 := c.z + l * 0.5
+	faixa.call(Vector3(x0, 0, z0), Vector3(x1, 0, z0))
+	faixa.call(Vector3(x0, 0, z1), Vector3(x1, 0, z1))
+	faixa.call(Vector3(x0, 0, z0), Vector3(x0, 0, z1))
+	faixa.call(Vector3(x1, 0, z0), Vector3(x1, 0, z1))
+	faixa.call(Vector3(x0, 0, c.z), Vector3(x1, 0, c.z))
+	var raio := 9.0
+	for k in 24:
+		var a1 := TAU * k / 24.0
+		var a2 := TAU * (k + 1) / 24.0
+		faixa.call(c + Vector3(cos(a1), 0, sin(a1)) * raio, c + Vector3(cos(a2), 0, sin(a2)) * raio)
+	for lado in [-1.0, 1.0]:
+		var zg: float = c.z + lado * l * 0.5
+		var za: float = zg - lado * 16.0
+		faixa.call(Vector3(c.x - 20.0, 0, zg), Vector3(c.x - 20.0, 0, za))
+		faixa.call(Vector3(c.x + 20.0, 0, zg), Vector3(c.x + 20.0, 0, za))
+		faixa.call(Vector3(c.x - 20.0, 0, za), Vector3(c.x + 20.0, 0, za))
+		var zp: float = zg - lado * 5.5
+		faixa.call(Vector3(c.x - 9.0, 0, zg), Vector3(c.x - 9.0, 0, zp))
+		faixa.call(Vector3(c.x + 9.0, 0, zg), Vector3(c.x + 9.0, 0, zp))
+		faixa.call(Vector3(c.x - 9.0, 0, zp), Vector3(c.x + 9.0, 0, zp))
+		# trave (6 m × 2,2 m)
+		var cor_t := Color(0.96, 0.96, 0.96)
+		for px in [-3.0, 3.0]:
+			_cilindro(no, Vector3(c.x + px, 0.0, zg), 0.06, 0.06, 2.2, cor_t, 6)
+			obstaculos.add_haste(Vector3(c.x + px, 0.0, zg), Vector3(c.x + px, 2.2, zg), 0.08, 0.4)
+		_caixa(no, Vector3(c.x, 2.2, zg), Vector3(6.12, 0.12, 0.12), cor_t, 0.5)
+		obstaculos.add_caixa(Vector3(c.x, 2.2, zg), Vector3(6.12, 0.12, 0.12))
+	# arquibancadas ocupando a lateral toda (esquerda e direita), em degraus
+	var degraus := 6
+	for lado in [-1.0, 1.0]:
+		var xb: float = c.x + lado * (w * 0.5 + 4.0)
+		var prof := ARQUIBANCADA.x / degraus
+		for k in degraus:
+			var alt := ARQUIBANCADA.y * (k + 1) / degraus
+			var xk: float = xb + lado * (k * prof + prof * 0.5)
+			var cor := Color(0.62, 0.62, 0.6) if k % 2 == 0 else Color(0.56, 0.56, 0.55)
+			var bx := _caixa(no, Vector3(xk, alt * 0.5, c.z), Vector3(prof, alt, l), cor, 0.9)
+			bx.material_override = Texturas.material("concreto", cor, 1.5)
+			obstaculos.add_caixa(Vector3(xk, alt * 0.5, c.z), Vector3(prof, alt, l))
+			# assento colorido em cada degrau
+			_caixa(no, Vector3(xk - lado * prof * 0.2, alt + 0.05, c.z), Vector3(prof * 0.45, 0.1, l - 0.6), [Color(0.1, 0.4, 0.85), Color(0.95, 0.8, 0.1)][k % 2], 0.6)
+		# mureta na frente da arquibancada
+		_caixa(no, Vector3(xb - lado * 0.1, 0.6, c.z), Vector3(0.2, 1.2, l), Color(0.85, 0.85, 0.82), 0.9)
+	# casas ao fundo (atrás do gol do fundo)
+	var rng_c := RandomNumberGenerator.new()
+	rng_c.seed = 4242
+	for k in 9:
+		var xc := -48.0 + k * 12.0
+		var tam := Vector3(rng_c.randf_range(7.0, 10.0), rng_c.randi_range(1, 3) * 3.0, rng_c.randf_range(7.0, 9.0))
+		_casa(no, Vector3(xc, 0.0, c.z - l * 0.5 - 14.0), tam, CORES_PAREDE[rng_c.randi() % CORES_PAREDE.size()], rng_c.randf() < 0.4, rng_c)
+	# refletores nos 4 cantos (postes de 14 m com a cabeça de luz)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var base := Vector3(c.x + sx * (w * 0.5 + 4.0 + ARQUIBANCADA.x + 1.5), 0.0, c.z + sz * (l * 0.5 - 2.0))
+			_cilindro(no, base, 0.3, 0.18, 18.0, Color(0.55, 0.55, 0.55), 8)
+			obstaculos.add_haste(base, base + Vector3(0.0, 18.0, 0.0), 0.3, 0.4)
+			var cab := _caixa(no, base + Vector3(-sx * 0.4, 18.2, 0.0), Vector3(1.4, 1.1, 3.0), Color(0.2, 0.2, 0.22), 0.6)
+			cab.rotation.z = sx * 0.35
+			var luz := _caixa(no, base + Vector3(-sx * 0.85, 18.0, 0.0), Vector3(0.1, 0.9, 2.8), Color(1.0, 0.97, 0.85), 0.2)
+			var ml := StandardMaterial3D.new()
+			ml.albedo_color = Color(1.0, 0.97, 0.85)
+			ml.emission_enabled = true
+			ml.emission = Color(1.0, 0.95, 0.8)
+			ml.emission_energy_multiplier = 2.0
+			luz.material_override = ml
+			luz.rotation.z = sx * 0.35
+			obstaculos.add_bola(base + Vector3(-sx * 0.4, 18.2, 0.0), 1.4, 0.3)
+	# lojinha no meio do campo: balcão, telhado de lona e as pipas penduradas
+	var lj := LOJA_POS
+	var madeira := Color(0.55, 0.36, 0.2)
+	_caixa(no, lj + Vector3(0.0, 0.55, 0.9), Vector3(3.0, 1.1, 0.6), madeira, 0.8)    # balcão (virado para as lajes, +z)
+	_caixa(no, lj + Vector3(0.0, 1.25, -0.9), Vector3(3.0, 2.5, 0.15), Color(0.95, 0.85, 0.55), 0.8)   # fundo
+	for px2 in [-1.45, 1.45]:
+		for pz2 in [-1.0, 0.9]:
+			_cilindro(no, lj + Vector3(px2, 0.0, pz2), 0.05, 0.05, 2.7, madeira, 6)
+	var lona := _caixa(no, lj + Vector3(0.0, 2.75, 0.05), Vector3(3.4, 0.08, 2.4), Color(0.9, 0.2, 0.15), 0.7)
+	lona.rotation.x = 0.12
+	for k in 5:
+		var cor_p: Color = [Color(1.0, 0.86, 0.1), Color(0.2, 0.5, 1.0), Color(0.9, 0.1, 0.1), Color(0.3, 1.0, 0.25), Color(1.0, 0.25, 0.6)][k]
+		var pp := _caixa(no, lj + Vector3(-1.2 + k * 0.6, 2.0, -0.8), Vector3(0.42, 0.42, 0.02), cor_p, 0.6)
+		pp.rotation.z = PI * 0.25
+	obstaculos.add_caixa(lj + Vector3(0.0, 1.4, 0.0), Vector3(3.4, 2.8, 2.4))
 
 
 ## D-118: sólidos para andar. Casas, telhados, postes e troncos vêm das mesmas
@@ -256,6 +401,8 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 	var m := MundoSolido.new()
 	if praia:
 		m.limites = Rect2(-60.0, -91.0, 120.0, 136.0)   # D-160: areia até a beira do mar; D-179: mapa de andar menor (era 225 × 171 m)
+	elif no_campo:
+		m.limites = Rect2(-60.0, CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0, 120.0, 45.0 - (CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0))   # D-181: até o fundo do campo
 	elif no_morro:
 		m.limites = Rect2(-60.0, MORRO_PLATO.position.y + 2.0, 120.0, 45.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro; D-179: menor
 		# D-151: e desce o morro pelo asfalto
@@ -508,6 +655,8 @@ static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 			break
 		var p := Vector3(rng.randf_range(-100.0, 108.0), 0.0, rng.randf_range(-14.0, 70.0) if praia else rng.randf_range(-118.0, 68.0))
 		var ok := not (no_morro and p.z < MORRO_PLATO.position.y + 3.0)
+		if no_campo and _no_campo(p.x, p.z, 4.0, 4.0):
+			ok = false   # D-181: árvore não nasce no campo
 		for r in _ruas:
 			var rr: Vector4 = r
 			if p.x > rr.x - 4.0 and p.x < rr.y + 4.0 and p.z > rr.z - 4.0 and p.z < rr.w + 4.0:

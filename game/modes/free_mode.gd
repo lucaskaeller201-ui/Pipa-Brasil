@@ -980,6 +980,7 @@ static func apply_line(f: Flyer, k: int, estilo_i := -1) -> void:
 	var grossura: float = float(l["grossura"])
 	var peso: float = float(l["peso"])
 	f.line.strength *= forca
+	f.line.corte = float(l.get("corte", 1.0))   # D-181
 	f.line.thickness *= grossura
 	f.line.mass_per_particle *= peso
 	for j in f.line.inv_mass.size():
@@ -1055,10 +1056,10 @@ func _evento(e: Dictionary) -> void:
 				_messages.append("EMBOLO FIRME! Pode trazer rápido.")
 		"fatiou_solta":
 			# D-162: pedaço solto fatiado (a tela mostra o estalo no ponto)
-			screen_events.append({"type": "fatia", "pos": e["position"]})
+			screen_events.append({"type": "fatia", "pos": e["position"], "autor": _dono(int(e.get("by", -1)))})
 		"decepou":
 			if e.has("position"):
-				screen_events.append({"type": "fatia", "pos": e["position"]})
+				screen_events.append({"type": "fatia", "pos": e["position"], "autor": _dono(int(e.get("by", -1)))})
 			var quem := _dono(int(e["catcher"]))
 			if quem >= 0:
 				var parte := "rabiola" if bool(e["tail"]) else "linha"
