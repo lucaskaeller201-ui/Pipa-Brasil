@@ -33,6 +33,15 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-183 — Comprar na tela de escolha (a pipa não subia) (2026-12-06)
+
+Lucas: "escolho a pipa e clico e não vai". Escolhendo uma pipa ou linha que
+ainda não era sua (D-181), o EQUIPAR só avisava "compre na lojinha", e o aviso
+ficava atrás da tela de escolha: parecia que o botão não fazia nada. Agora o
+botão diz "COMPRAR PIPA · R$ 0,70" (ou o preço da linha) e compra ali mesmo,
+seguindo para a linha e para a largada. Sem dinheiro, o próprio botão diz
+quanto falta. As 12 primeiras pipas e as linhas comuns continuam de graça.
+
 ### D-182 — Carinho com o corpo: abaixa e passa a mão na cabeça (2026-12-06)
 
 Pedido do Lucas: não havia animação do personagem abaixando e passando a mão

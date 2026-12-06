@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.63.2 — 2026-12-06
+
+- Corrigido: escolher uma pipa ou linha que ainda não é sua travava a largada. Agora o botão mostra o preço e compra ali mesmo.
+
 ## 0.63.1 — 2026-12-06
 
 - Carinho no cachorro com animação: o personagem se abaixa e passa a mão na cabeça dele.

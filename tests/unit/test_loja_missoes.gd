@@ -130,14 +130,17 @@ func test_na_tela_dinheiro_missoes_e_loja() -> void:
 	var modo: FreeMode = raiz.get("modo")
 	eco.centavos = 500
 	assert_not_null(raiz.get("_dinheiro"), "botão do dinheiro e das missões")
-	# pipa que não é sua: não equipa pela tela de escolha
+	# pipa que não é sua e sem dinheiro: não equipa (D-183: com dinheiro, compra ali)
 	var trancada := Economia.PIPAS_GRATIS + 5
 	eco.pipas.erase(trancada)
 	var antes := modo.you_style
+	eco.centavos = 10
 	raiz.set("_sel_modo", "pipa")
 	raiz.set("_sel_marcada", trancada)
 	raiz.call("_equipar")
-	assert_eq(modo.you_style, antes, "trancada: precisa comprar")
+	assert_eq(modo.you_style, antes, "trancada e sem dinheiro: não equipa")
+	assert_true((raiz.get("_sel_equipar") as Button).text.begins_with("FALTA"), "o botão diz quanto falta")
+	eco.centavos = 500
 	# comprar na lojinha: paga, fica sua e já usa
 	raiz.call("_comprar", "pipa", trancada)
 	assert_true(eco.tem_pipa(trancada))
@@ -149,4 +152,28 @@ func test_na_tela_dinheiro_missoes_e_loja() -> void:
 	m.notar("no_alto")
 	raiz.call("_economia_por_quadro", 0.016)
 	assert_eq(eco.centavos, 480, "+R$ 0,50 da missão")
+	raiz.queue_free()
+
+
+## D-183: escolhendo uma pipa que ainda não é sua, o botão diz COMPRAR com o
+## preço e compra ali mesmo (antes não fazia nada e a pipa não subia).
+func test_escolher_pipa_trancada_compra_e_segue() -> void:
+	var raiz: Node = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
+	raiz.call("_jogar")
+	var eco := Economia.new("user://teste_carteira_d183.json")
+	raiz.set("economia", eco)
+	var trancada := Economia.PIPAS_GRATIS + 3
+	raiz.call("_abrir_pipas")
+	raiz.call("_marcar_sem_toque", trancada)
+	var botao: Button = raiz.get("_sel_equipar")
+	assert_true(botao.text.begins_with("COMPRAR"), "o botão diz comprar (%s)" % botao.text)
+	raiz.call("_equipar")
+	assert_true(eco.tem_pipa(trancada), "comprou")
+	assert_eq(eco.centavos, Economia.INICIAL - Economia.PRECO_PIPA, "pagou R$ 0,70")
+	assert_eq(String(raiz.get("_sel_modo")), "linha", "seguiu para a linha")
+	raiz.call("_marcar_sem_toque", 0)
+	raiz.call("_equipar")
+	assert_true(int(raiz.get("_lanc_fase")) >= 1, "começou a colocar no alto")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://teste_carteira_d183.json"))
 	raiz.queue_free()

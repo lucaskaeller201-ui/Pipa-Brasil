@@ -4475,6 +4475,7 @@ func _marcar(i: int) -> void:
 
 func _marcar_sem_toque(i: int) -> void:
 	_sel_marcada = i
+	_texto_equipar()
 	for k in _sel_grade.get_child_count():
 		var b := _sel_grade.get_child(k) as Button
 		var marcado := k == i
@@ -4538,15 +4539,36 @@ func _marcar_sem_toque(i: int) -> void:
 func _equipar() -> void:
 	_rolou = false
 	# D-181: o que ainda não é seu se compra na lojinha (mapa Campo)
+	# D-183: compra ali mesmo (antes mandava para a lojinha e o botão parecia
+	# não fazer nada: o aviso ficava atrás da tela de escolha)
 	var tipo := "pipa" if _sel_modo == "pipa" else "linha"
 	var preco := economia.preco(tipo, _sel_marcada)
 	if preco > 0:
-		_avisar("Essa %s custa %s: compre na lojinha do Campo." % ["pipa" if tipo == "pipa" else "linha", Economia.reais(preco)])
-		return
+		var erro := economia.comprar(tipo, _sel_marcada)
+		if erro != "":
+			_sel_equipar.text = "%s · faça missões" % erro.to_upper()
+			return
+		if _som_moeda != null:
+			_som_moeda.play()
+		missoes.notar("comprar_" + tipo)
+		economia.missoes = missoes.para_salvar()
+		economia.salvar()
 	if _sel_modo == "pipa":
 		_escolheu_pipa(_sel_marcada)
 	else:
 		_escolheu_linha(_sel_marcada)
+
+
+## D-183: o botão diz o que vai acontecer: equipar, ou comprar (com o preço).
+func _texto_equipar() -> void:
+	if _sel_equipar == null or economia == null:
+		return
+	var tipo := "pipa" if _sel_modo == "pipa" else "linha"
+	var preco := economia.preco(tipo, _sel_marcada)
+	if preco > 0:
+		_sel_equipar.text = "COMPRAR %s · %s" % ["PIPA" if tipo == "pipa" else "LINHA", Economia.reais(preco)]
+	else:
+		_sel_equipar.text = "EQUIPAR PIPA" if tipo == "pipa" else "EQUIPAR LINHA"
 
 
 func _voltar_selecao() -> void:
