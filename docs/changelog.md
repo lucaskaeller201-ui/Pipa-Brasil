@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.64.1 — 2026-12-06
+
+- No Campo dá para ver os bots no gramado lá da sua laje.
+
 ## 0.64.0 — 2026-12-06
 
 - Bots profissionais no relô: puxam e descarregam com a mão inteira (os mesmos limites do jogador) e atacam mais você.

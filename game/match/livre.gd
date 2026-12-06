@@ -3675,8 +3675,9 @@ func _animar_bonecos(delta: float) -> void:
 		var dt_b := delta
 		if i > 0 and _camera != null:
 			var dcam := corpo.global_position.distance_to(_camera.global_position)
-			corpo.visible = dcam < 75.0   # D-143: lá longe o boneco é um risquinho
-			if dcam > 75.0:
+			var longe := 150.0 if Bairro.no_campo else 75.0   # D-186: no Campo os bots ficam a ~100 m da sua laje
+			corpo.visible = dcam < longe   # D-143: lá longe o boneco é um risquinho
+			if dcam > longe:
 				continue
 			if dcam > 45.0:
 				if (Engine.get_process_frames() + i) % 3 != 0:

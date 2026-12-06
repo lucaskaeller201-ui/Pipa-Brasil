@@ -45,6 +45,8 @@ topo da seção correspondente. A especificação original fica em
   Enquanto corre, não sobe pipa nova; desiste depois de 20 s atrás da mesma.
   O corpo dele corre junto (animação de corrida). Só usa o que se vê: onde a
   avoada e a linha dela estão. Sem teletransporte.
+- No Campo os bonecos dos bots aparecem até 150 m da câmera (nos outros
+  mapas, 75 m): da sua laje o gramado fica a 80–110 m.
 
 ### D-185 — Bots profissionais no relô (2026-12-06)
 
