@@ -33,6 +33,16 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-182 — Carinho com o corpo: abaixa e passa a mão na cabeça (2026-12-06)
+
+Pedido do Lucas: não havia animação do personagem abaixando e passando a mão
+na cabeça do cachorro. Agora o carinho dura 2,8 s: o pipeiro para, agacha
+(quadril desce 48 cm, pés no chão, joelhos para a frente, tronco inclinado),
+a mão direita vai até a cabeça do cachorro e passa para a frente e para trás;
+depois levanta. Em primeira pessoa os olhos descem para ~45 cm acima da cabeça
+do cachorro e olham para ele, e a mão da tela faz o carinho; em terceira
+pessoa o boneco faz o movimento. Não mexe em física.
+
 ### D-181 — Mapa do Campo, lojinha, missões e dinheiro (2026-12-06)
 
 - Mapa novo "Campo": campo de várzea de 60 × 100 m com grama de verdade

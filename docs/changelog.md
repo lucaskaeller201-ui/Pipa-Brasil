@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.63.1 — 2026-12-06
+
+- Carinho no cachorro com animação: o personagem se abaixa e passa a mão na cabeça dele.
+
 ## 0.63.0 — 2026-12-06
 
 - Mapa novo: Campo de futebol grande, com grama de verdade, linhas brancas, traves, arquibancadas nas laterais inteiras, refletores e casas ao fundo.

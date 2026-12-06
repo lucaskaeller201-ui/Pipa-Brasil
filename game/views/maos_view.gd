@@ -319,7 +319,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	var poses := {}
 	var flick := 0.0
 	_mao_frente = "d"
-	_sem_linha = modo == "solto" or modo == "volante"
+	_sem_linha = modo == "solto" or modo == "volante" or modo == "carinho"
 	_no_linha = modo == "no_linha"
 	_rapido = false
 	_bracada = false
@@ -476,6 +476,17 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 						poses[lado] = {"default_pose": 1.0}
 					alvo[lado] = Transform3D(_rot(40.0, 10.0 * sx, -30.0 * sx), pos_m)
 				_bracada = true
+				_rapido = true
+			"carinho":
+				# D-182: a direita desce até a cabeça do cachorro, palma para
+				# baixo, e passa para a frente e para trás; a esquerda no joelho
+				var r: float = estado.get("r", 0.0)
+				var ponto: Vector3 = estado.get("ponto", Vector3(0.1, -0.5, -0.5))
+				var repouso_d := Vector3(0.2, -0.3, -0.42)
+				alvo["d"] = Transform3D(_rot(lerpf(30.0, 8.0, r), lerpf(12.0, 4.0, r), lerpf(-18.0, -6.0, r)), repouso_d.lerp(ponto, r))
+				alvo["e"] = Transform3D(_rot(35.0, -12.0, 18.0), Vector3(-0.22, -0.34 + respira, -0.36))
+				poses["d"] = {"default_pose": 1.0}
+				poses["e"] = {"default_pose": 0.55, "grip": 0.45}
 				_rapido = true
 			"volante":
 				# D-139: as duas mãos no volante (10 e 2 horas), girando com ele

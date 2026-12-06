@@ -1755,14 +1755,67 @@ func _cachorro_perto(p: Vector3) -> Node3D:
 
 
 func _fazer_carinho() -> void:
+	if _carinho_t >= 0.0:
+		return
 	if _cao_perto != null and is_instance_valid(_cao_perto):
 		_cao_perto.call("carinho", _andador.pos if _andador != null else Vector3.ZERO)
+		_cao_carinho = _cao_perto
+		_carinho_t = 0.0
 		Input.vibrate_handheld(40)
 		carinhos += 1
 		missoes.notar("carinho")   # D-181
 
 
 var carinhos := 0   ## D-179: quantos carinhos (para as missões)
+
+## D-182: o carinho de verdade: o pipeiro se abaixa, estica a mão e passa na
+## cabeça do cachorro (vai e volta), depois levanta. Parado enquanto isso.
+const CARINHO_DUR := 2.8
+var _carinho_t := -1.0
+var _cao_carinho: Node3D
+var _cam_carinho_aplicado := false
+var _cam_sem_carinho := Transform3D()
+
+
+func _carinho_ativo() -> bool:
+	return _carinho_t >= 0.0 and _cao_carinho != null and is_instance_valid(_cao_carinho)
+
+
+## 0..1: quanto está abaixado.
+func _carinho_k() -> float:
+	return smoothstep(0.0, 0.45, _carinho_t) * (1.0 - smoothstep(CARINHO_DUR - 0.45, CARINHO_DUR, _carinho_t))
+
+
+## 0..1: quanto a mão está esticada até a cabeça.
+func _carinho_mao_k() -> float:
+	return smoothstep(0.25, 0.75, _carinho_t) * (1.0 - smoothstep(CARINHO_DUR - 0.65, CARINHO_DUR - 0.2, _carinho_t))
+
+
+func _cabeca_do_cao() -> Vector3:
+	var cab = _cao_carinho.get("_cabeca")
+	if cab is Node3D:
+		return (cab as Node3D).global_position
+	return _cao_carinho.global_position + Vector3(0.0, 0.5, 0.0)
+
+
+## Onde fica o pulso: a palma em cima da cabeça, passando para a frente e
+## para trás (no sentido do pelo).
+func _mao_carinho() -> Vector3:
+	var cab := _cabeca_do_cao()
+	var eu_p: Vector3 = _andador.pos if _andador != null else modo.players[0]["base"]
+	var d := Vector3(cab.x - eu_p.x, 0.0, cab.z - eu_p.z)
+	d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+	var vai := sin(maxf(_carinho_t - 0.75, 0.0) * TAU * 1.4) * 0.07
+	return cab + Vector3.UP * 0.1 - d * 0.1 + d * vai
+
+
+func _carinho_por_quadro(delta: float) -> void:
+	if _carinho_t < 0.0:
+		return
+	_carinho_t += delta
+	if _carinho_t > CARINHO_DUR or not _carinho_ativo():
+		_carinho_t = -1.0
+		_cao_carinho = null
 
 
 ## D-168: arrebenta a linha da pipa arriada perto da mão e leva para o estoque.
@@ -1799,7 +1852,7 @@ func _andar(delta: float) -> void:
 		return   # o andador acompanha o veículo (em _veiculos)
 	if not _sentado.is_empty():
 		return   # D-150: sentado na cadeira (o corpo fica no assento)
-	if pode:
+	if pode and _carinho_t < 0.0:   # D-182: fazendo carinho, fica parado
 		if _joy != null:
 			j = _joy.valor()
 		var kx := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
@@ -2433,7 +2486,30 @@ func trocar_zoom() -> void:
 func _posicionar_camera(imediato: bool) -> void:
 	if _fov_sem_zoom > 0.0:
 		_camera.fov = _fov_sem_zoom
+	if _cam_carinho_aplicado:
+		_camera.global_transform = _cam_sem_carinho   # D-182: sem acumular o abaixar
+		_cam_carinho_aplicado = false
 	_posicionar_camera_sem_zoom(imediato)
+	if _carinho_ativo() and _no_veiculo == null and not _no_lobby:
+		# D-182: abaixa (em primeira pessoa: os olhos descem e olham o cachorro)
+		_cam_sem_carinho = _camera.global_transform
+		_cam_carinho_aplicado = true
+		var k := _carinho_k()
+		if _primeira_pessoa:
+			var o := _camera.global_position
+			var cab := _cabeca_do_cao()
+			var d := Vector3(cab.x - o.x, 0.0, cab.z - o.z)
+			var dist := d.length()
+			d = d / dist if dist > 0.01 else Vector3.FORWARD
+			# olhos a ~45 cm acima da cabeça dele e a ~55 cm de distância
+			var quer_o := Vector3(cab.x, cab.y + 0.48, cab.z) - d * 0.55
+			var olho := o.lerp(quer_o, k)
+			var olhar := Basis.looking_at((cab + Vector3(0.0, -0.05, 0.0)) - olho, Vector3.UP)
+			_corpo_jogador(2)   # o corpo vira só sombra (as mãos da tela fazem o carinho)
+			var b := Quaternion(_camera.global_basis.orthonormalized()).slerp(Quaternion(olhar), k)
+			_camera.global_transform = Transform3D(Basis(b), olho)
+		else:
+			_camera.global_position += Vector3.DOWN * 0.4 * k
 	_fov_sem_zoom = _camera.fov
 	var quer: float = ZOOMS[zoom_nivel]
 	_zoom_atual = quer if imediato else lerpf(_zoom_atual, quer, 1.0 - exp(-10.0 * clampf(get_process_delta_time(), 0.001, 0.1)))
@@ -2646,7 +2722,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	# D-133: com a pipa na mão e nada para fazer, os braços ficam no corpo
 	# (antes as mãos apareciam segurando uma linha que não existia)
 	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
-	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut)
+	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut) or _carinho_ativo()
 	# D-137: sem nada nas mãos, elas aparecem soltas (balançando ao andar),
 	# sem linha; olhando para os pés, vale o corpo (não as mãos da tela)
 	# D-139: no carro, em primeira pessoa, as mãos ficam no volante
@@ -2665,6 +2741,11 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		if pg.size() >= 4:
 			var inv_c := _camera.global_transform.affine_inverse()
 			_maos.call("atualizar", _camera, {"modo": "volante", "e": inv_c * (pg[0] as Vector3), "d": inv_c * (pg[1] as Vector3), "giro": float(pg[3])}, delta)
+		return
+	if _carinho_ativo():
+		# D-182: a mão direita desce até a cabeça do cachorro e faz carinho
+		var inv_k := _camera.global_transform.affine_inverse()
+		_maos.call("atualizar", _camera, {"modo": "carinho", "ponto": inv_k * _mao_carinho(), "r": _carinho_mao_k()}, delta)
 		return
 	if _vitrine_maos:
 		# captura: parado, puxando, mandando, desbicando, amarrando, erguendo
@@ -3621,6 +3702,13 @@ func _animar_bonecos(delta: float) -> void:
 		if i == 0 and not _sentado.is_empty():
 			_pose_sentado(corpo, dt_b)
 			continue
+		if i == 0:
+			corpo.set("agachar", _carinho_k() if _carinho_ativo() else 0.0)
+			if _carinho_ativo():
+				# D-182: abaixado, a mão direita na cabeça do cachorro
+				var parado_m := corpo.global_transform * Vector3(0.3, 0.9, -0.35)
+				corpo.call("atualizar", parado_m.lerp(_mao_carinho(), _carinho_mao_k()), _cabeca_do_cao(), 0.0, dt_b)
+				continue
 		if i == 0 and _guardar_ativo() and bool(_guardando["na_mao"]):
 			var gp := _guardar_ponto()
 			corpo.call("atualizar", gp, gp + _guardar_dir * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, dt_b)
@@ -4874,6 +4962,7 @@ func _iniciar_economia() -> void:
 
 
 func _economia_por_quadro(delta: float) -> void:
+	_carinho_por_quadro(delta)   # D-182
 	if _vendedor != null and is_instance_valid(_vendedor) and _vendedor.visible:
 		_vendedor.call("andar", Vector3.ZERO, delta)   # parado, de pé (sem a pose em T)
 		var frente := -_vendedor.global_basis.z

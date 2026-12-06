@@ -324,6 +324,7 @@ var sem_cabeca := false
 ## D-127: montado na bicicleta/moto: pés presos aos pedais (no mundo).
 var montado_pes: Array = []
 var abaixar := 0.0   ## D-150: sentado (quanto o quadril desce)
+var agachar := 0.0   ## D-182: 0..1 agachado (fazendo carinho no cachorro)
 
 
 func _pernas() -> void:
@@ -343,6 +344,23 @@ func _pernas() -> void:
 	if _ossos.get("coxa_d", -1) < 0 or _ossos.get("coxa_e", -1) < 0:
 		return
 	var inv := _esq.global_transform.affine_inverse()
+	if agachar > 0.01:
+		# D-182: agachado: o quadril desce, os pés ficam no chão e os joelhos
+		# dobram para a frente
+		_modelo.position.y = -0.48 * agachar
+		inv = _esq.global_transform.affine_inverse()
+		var fr := -global_basis.z
+		var dr := global_basis.x
+		var chao0 := global_position.y
+		if chao_em.is_valid():
+			chao0 = float(chao_em.call(global_position.x, global_position.z, global_position.y + 0.3))
+		for par in [["d", 1.0], ["e", -1.0]]:
+			var l: String = par[0]
+			var pe := global_position + dr * (0.14 * float(par[1])) + fr * 0.08
+			pe.y = chao0 + 0.09
+			var polo := pe + fr * 1.0 + Vector3.UP * 0.5 + dr * (0.2 * float(par[1]))
+			_ik(_ossos["coxa_" + l], _ossos["joelho_" + l], _ossos["pe_" + l], inv * pe, inv * polo)
+		return
 	var v := _vel_andar.length()
 	var correndo := clampf((v - 1.9) / 3.3, 0.0, 1.0)
 	# quadril desce um pouco andando (os joelhos dobram) e sobe e desce no passo
@@ -407,7 +425,7 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	# corpo debruça um pouco (dando linha longe) e balança ao puxar
 	var p := clampf(puxando, 0.0, 1.0)
 	if _ossos["coluna"] >= 0:
-		var ang := _inclinar + 0.08 * p + sin(_t * 1.7) * 0.012
+		var ang := _inclinar + 0.08 * p + sin(_t * 1.7) * 0.012 + 0.45 * agachar
 		_girar(_ossos["coluna"], Quaternion((ib * direita).normalized(), -ang))
 	# braço da linha (direito) até a mão da física
 	var ombro_d := global_transform * Vector3(0.18, 1.42, 0.0)
