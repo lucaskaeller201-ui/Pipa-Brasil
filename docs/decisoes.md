@@ -33,6 +33,47 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-180 — Linhas mais leves de desenhar (2026-12-06)
+
+Print do iPhone (0.60.0): "linhas" 3,0 ms por quadro. O desvio das linhas
+nos telhados (para não atravessar) procurava um ponto a cada 20 cm (até 24
+por trecho) perto da câmera; agora a cada 40 cm (até 12). O desvio de 2 cm
+continua. Medido no computador (modo celular, sua pipa no alto, 6 bots):
+2,70 → 2,34 ms por quadro.
+
+### D-179 — Cachorros com carinho; mapa de andar menor; a rua do morro não desce (2026-12-06)
+
+- Um cachorro na sua laje e mais cachorros na rua (celular: 5, eram 3).
+  Perto de um cachorro aparece "FAZER CARINHO": ele vira para você, abana o
+  rabo, dá pulinhos e solta corações por 4 s. (Sem latido: não há som de
+  cachorro gratuito no projeto; a rede da sessão não baixa arquivos.)
+- Até onde dá para andar: bairro 120 × 95 m (era 225 × 200), praia 120 ×
+  136 m, morro 120 m de largura. A rua do morro não se desce mais (fica no
+  platô). Isso deixa o mapa mais "fechado"; o custo de desenho depende do
+  que aparece na tela, não do tamanho da área de andar.
+- Testes: `test_carinho_no_cachorro`, `test_tem_cachorro_na_sua_laje`,
+  `test_desce_o_morro_pelo_asfalto` (agora: não desce), escadas das casas
+  (só as dentro do mapa).
+
+### D-178 — Aparar é embolar girando (sem ímã); a avoada presa na sua rabiola vem junto (2026-12-06)
+
+O Lucas: na vida real a avoada não gruda na sua linha. Ou você põe a pipa
+para girar em volta da rabiola (ou da linha) dela até embolar firme, ou a
+rabiola enrosca na sua linha por sorte, com a avoada girando suspensa por ela.
+Antes bastava 0,25 s de contato com qualquer giro, inclusive um toque de
+tenteio.
+
+- Para embolar: 0,6 s em contato com a sua pipa girando de verdade (mandando
+  linha ou no giro do desbique); toque de tenteio sozinho não conta. Parou de
+  girar, o embolo em formação desfaz.
+- Sorte da rabiola: a rabiola da avoada encostada na sua linha com a avoada
+  girando (mais de 4 rad/s) também embola, sem você girar.
+- Embolo fraco: puxar rápido decepa (regra de antes, D-044/D-105).
+- Presa na sua rabiola, a linha da avoada também corre até a pipa dela (como
+  pela linha, D-167): era a "separação" do vídeo — ela ficava pendurada lá
+  longe, na ponta da linha dela.
+- Testes de aparo (manda busca, embolo, aparo acompanha, xepa) passam.
+
 ### D-177 — Bots bons no relô (2026-12-06)
 
 O Lucas cortava os bots de qualquer jeito. Medido num duelo simulado (linhas

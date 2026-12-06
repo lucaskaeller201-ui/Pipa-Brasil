@@ -28,6 +28,20 @@ var _vel := 0.0
 var _rng := RandomNumberGenerator.new()
 var _porte := 1.0
 var _iniciado := false
+## D-179: piso fixo (cachorro da laje: a laje fica acima do chão da rua)
+var piso := NAN
+## D-179: s de alegria depois de um carinho (abana o rabo, pula, corações)
+var feliz := 0.0
+var _t_feliz := 0.0
+
+
+## D-179: fazer carinho: ele vira para você e fica feliz uns segundos.
+func carinho(de: Vector3) -> void:
+	feliz = 4.0
+	_estado = "feliz"
+	_t = 4.0
+	var d := de - position
+	rotation.y = atan2(-d.x, -d.z)
 
 
 func construir(pelagem: int, porte: float) -> void:
@@ -105,8 +119,26 @@ func _peca(pai: Node3D, malha: Mesh, m: Material, pos: Vector3) -> MeshInstance3
 	return mi
 
 
+func _chao(x: float, z: float) -> float:
+	return piso if not is_nan(piso) else Bairro.chao_y(x, z)
+
+
 func passo(dt: float, cam_pos: Vector3) -> void:
 	_t -= dt
+	if feliz > 0.0:
+		feliz -= dt
+		_vel = 0.0
+		_t_feliz += dt
+		var tt := _t_feliz
+		position.y = _chao(position.x, position.z) + absf(sin(tt * 9.0)) * 0.07 * _porte   # pulinhos
+		_rabo.rotation.y = sin(tt * 22.0) * 0.8
+		_cabeca.rotation.x = lerpf(_cabeca.rotation.x, 0.35, 1.0 - exp(-6.0 * dt))
+		_corpo.position.y = 0.0
+		visible = position.distance_to(cam_pos) < 60.0
+		if feliz <= 0.0:
+			_estado = "anda"
+			_t = 0.0
+		return
 	var quero := Vector3.INF
 	var vmax := 1.3
 	if dono != null and is_instance_valid(dono):
@@ -134,7 +166,7 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 				_estado = "anda"
 				_t = _rng.randf_range(3.0, 6.0)
 				var a := _rng.randf() * TAU
-				_alvo = casa + Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.5, 3.0)
+				_alvo = casa + Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.5, 3.0 if is_nan(piso) else 1.6)   # D-179: na laje, perto do meio
 		quero = _alvo if _estado == "anda" else position
 		vmax = 1.1
 	if quero == Vector3.INF:
@@ -142,7 +174,7 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 	if not _iniciado:
 		# nasce junto do dono (ou de casa), não onde o nó foi criado
 		_iniciado = true
-		position = Vector3(quero.x, Bairro.chao_y(quero.x, quero.z), quero.z)
+		position = Vector3(quero.x, _chao(quero.x, quero.z), quero.z)
 	var d := quero - position
 	d.y = 0.0
 	var alvo_v := clampf(d.length() * 1.4, 0.0, vmax) if d.length() > 0.15 else 0.0
@@ -154,8 +186,8 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 	position += -global_basis.z * _vel * dt
 	if mundo != null:
 		var c := mundo.empurrar(Vector2(position.x, position.z), 0.3 * _porte, 0.0, 0.1, 0.6)
-		position = Vector3(c.x, Bairro.chao_y(c.x, c.y), c.y)
-	position.y = Bairro.chao_y(position.x, position.z)
+		position = Vector3(c.x, _chao(c.x, c.y), c.y)
+	position.y = _chao(position.x, position.z)
 	var longe := position.distance_to(cam_pos) > 60.0
 	visible = not longe
 	if longe:

@@ -17,7 +17,7 @@ const CELULA := 6.0
 ##   CILINDRO: "c": Vector2, "r"
 ##   TELHADO: "eixo" (direção da cumeeira: 0 = x, 2 = z), "base", "alt"
 var solidos: Array = []
-var limites := Rect2(-110.0, -125.0, 225.0, 200.0)   ## x, z, largura, fundo
+var limites := Rect2(-60.0, -50.0, 120.0, 95.0)   ## x, z, largura, fundo (D-179: era 225 × 200 m)
 ## D-151: chão que não é reto (o asfalto descendo o morro): piso(x, z) -> y.
 ## Vazio = chão da rua em y = 0.
 var piso := Callable()

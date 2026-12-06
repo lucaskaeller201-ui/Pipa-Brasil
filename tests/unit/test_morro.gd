@@ -77,9 +77,8 @@ func test_desce_o_morro_pelo_asfalto() -> void:
 			if absf(a.pos.y - float(e[1])) >= 0.6:
 				break
 	print("      [morro] desceu até %.1f m (praia em %.1f), %d de %d curvas" % [menor, Bairro.MORRO_MAR, alvo, Bairro.ESTRADA_MORRO.size()])
-	# D-173: desce só um trecho da rua (não vai mais até a praia)
-	assert_true(menor < -3.0, "desce um trecho da rua")
-	assert_true(menor > Bairro.MORRO_MAR + 20.0, "não chega lá embaixo na praia")
+	# D-179: a rua do morro não se desce (fica no platô)
+	assert_true(menor > -3.0, "não desce a rua")
 	assert_true(fora <= Bairro.ESTRADA_LARGURA * 0.5 + 0.8, "sempre em cima do asfalto")
 	# sair da estrada para a encosta: não deixa
 	var c: Vector2 = Bairro.ajustar_morro(Vector2(-200.0, -150.0))

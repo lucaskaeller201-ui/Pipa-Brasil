@@ -255,9 +255,9 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 static func _montar_solidos(praia: bool) -> MundoSolido:
 	var m := MundoSolido.new()
 	if praia:
-		m.limites = Rect2(-110.0, -91.0, 225.0, 171.0)   # D-160: dá para andar na areia até a beira do mar
+		m.limites = Rect2(-60.0, -91.0, 120.0, 136.0)   # D-160: areia até a beira do mar; D-179: mapa de andar menor (era 225 × 171 m)
 	elif no_morro:
-		m.limites = Rect2(-110.0, MORRO_PLATO.position.y + 2.0, 225.0, 75.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro
+		m.limites = Rect2(-60.0, MORRO_PLATO.position.y + 2.0, 120.0, 45.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro; D-179: menor
 		# D-151: e desce o morro pelo asfalto
 		m.piso = piso_morro
 		m.ajustar = ajustar_morro
@@ -1696,7 +1696,7 @@ static func piso_morro(x: float, z: float) -> float:
 
 
 ## Onde se anda no morro: dentro do platô ou em cima do asfalto (com a calçada).
-const MORRO_DESCIDA := 25.0   ## D-173: m de rua que dá para descer além da beira do platô
+const MORRO_DESCIDA := 0.0    ## D-173: m de rua que dá para descer além da beira do platô (D-179: nenhum)
 
 
 ## D-173: o ponto do meio da rua onde ela passa por z = fundo (onde o pipeiro
@@ -1711,7 +1711,7 @@ static func _fim_da_rua(fundo: float) -> Vector2:
 
 
 static func ajustar_morro(c: Vector2) -> Vector2:
-	var r := Rect2(-110.0, MORRO_PLATO.position.y + 0.5, 225.0, 75.0 - MORRO_PLATO.position.y - 0.5)
+	var r := Rect2(-60.0, MORRO_PLATO.position.y + 0.5, 120.0, 45.0 - MORRO_PLATO.position.y - 0.5)   # D-179: menor
 	if r.has_point(c):
 		return c
 	var e := estrada_perto(c.x, c.y)

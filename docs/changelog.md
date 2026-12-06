@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.62.0 — 2026-12-06
+
+- Aparar é como na vida real: embola girando a sua pipa em volta da linha ou rabiola da avoada (não gruda com um toque); de sorte, a rabiola enrosca na sua linha com a avoada girando.
+- Presa na sua rabiola, a avoada vem junto quando você puxa (não fica lá longe).
+- Cachorro na sua laje e mais cachorros na rua: faça carinho e ele fica feliz.
+- Mapas menores para andar; a rua do morro não desce mais.
+- Linhas mais leves de desenhar.
+
 ## 0.61.0 — 2026-12-06
 
 - Bots bons: no relô reagem rápido, dão largada (puxa e solta) e tenteiam enquanto a linha corre; todos no nível difícil ou profissional, com linha boa como a sua.

@@ -60,3 +60,39 @@ func test_linha_desenhada_passa_pelo_aparo() -> void:
 	assert_false(tinha, "sem aparo, esse trecho perto da mão é pulado (como antes)")
 	assert_true(tem, "a linha desenhada passa pelo aparo")
 	raiz.queue_free()
+
+
+## D-179: carinho no cachorro: ele fica feliz uns segundos (abana, pula) e
+## depois volta ao normal. E tem um cachorro na sua laje.
+func test_carinho_no_cachorro() -> void:
+	var C: GDScript = load("res://game/vida/cachorro.gd")
+	var cao: Node3D = C.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(cao)
+	cao.call("construir", 1, 1.0)
+	cao.set("casa", Vector3(2, 3, 2))
+	cao.set("piso", 3.0)
+	cao.position = Vector3(2, 3, 2)
+	cao.call("carinho", Vector3(0, 3, 0))
+	assert_true(float(cao.get("feliz")) > 3.0, "ficou feliz")
+	var ymax := 0.0
+	for k in 60:
+		cao.call("passo", 1.0 / 60.0, Vector3.ZERO)
+		ymax = maxf(ymax, cao.position.y - 3.0)
+	assert_true(ymax > 0.02, "dá pulinhos de alegria")
+	for k in 240:
+		cao.call("passo", 1.0 / 60.0, Vector3.ZERO)
+	assert_true(float(cao.get("feliz")) <= 0.0, "depois volta ao normal")
+	assert_near(cao.position.y, 3.0, 0.05, "fica no piso da laje")
+	cao.queue_free()
+
+
+func test_tem_cachorro_na_sua_laje() -> void:
+	var raiz: Node = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
+	var tr: Node = raiz.get("_trafego")
+	var cao: Node3D = tr.get_node_or_null("CachorroDaLaje")
+	assert_not_null(cao, "um cachorro na sua laje")
+	var base: Vector3 = (raiz.get("modo") as FreeMode).players[0]["base"]
+	assert_near(float(cao.get("piso")), base.y, 0.01, "no piso da laje")
+	assert_not_null(raiz.call("_cachorro_perto", base + Vector3(1.0, 0.0, 0.6)), "perto dele aparece o carinho")
+	raiz.queue_free()

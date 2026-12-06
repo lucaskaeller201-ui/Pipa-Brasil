@@ -19,6 +19,7 @@ const Bairro := preload("res://game/world/bairro.gd")
 const Boneco := preload("res://game/world/boneco.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
 const Trafego := preload("res://game/vida/trafego.gd")
+const Cachorro := preload("res://game/vida/cachorro.gd")
 const Natureza := preload("res://game/vida/natureza.gd")
 const Folhas := preload("res://game/vida/folhas.gd")
 const Veiculo := preload("res://game/vida/veiculo.gd")
@@ -327,6 +328,16 @@ func _montar_cenario() -> void:
 	# D-133: no celular, menos gente e carro (o celular esquentava)
 	var vida := _nivel() if not _celular else ("medio" if _nivel() == "ultra" else "leve")
 	_trafego.call("montar", vida, Bairro.solidos)
+	# D-179: um cachorro na sua laje (dá para fazer carinho)
+	var base_c: Vector3 = modo.players[0]["base"]
+	var cao_laje: Node3D = Cachorro.new()
+	cao_laje.name = "CachorroDaLaje"
+	_trafego.add_child(cao_laje)
+	cao_laje.call("construir", (_semente + 1) % 5, 0.9)
+	cao_laje.set("casa", base_c + Vector3(1.2, 0.0, 0.8))
+	cao_laje.set("piso", base_c.y)
+	cao_laje.position = base_c + Vector3(1.2, 0.0, 0.8)
+	(_trafego.get("caes") as Array).append({"c": cao_laje})
 	if _celular:
 		# D-165: no celular os carros não fazem sombra (cada peça era desenhada
 		# de novo para a sombra do sol)
@@ -1674,6 +1685,55 @@ func _roupas(delta: float) -> void:
 	Bairro.mat_roupa.set_shader_parameter("desde_contato", _contato_roupa)
 
 
+## D-179: corações subindo do cachorro feliz.
+func _desenhar_coracoes(c: Control) -> void:
+	if _trafego == null or not is_instance_valid(_trafego) or _camera == null:
+		return
+	var tt := Time.get_ticks_msec() / 1000.0
+	for e in _trafego.get("caes"):
+		var cao: Node3D = (e as Dictionary)["c"]
+		if not is_instance_valid(cao) or float(cao.get("feliz")) <= 0.0:
+			continue
+		for k in 3:
+			var u := fposmod(tt * 0.6 + k / 3.0, 1.0)
+			var p := cao.global_position + Vector3(sin(k * 2.1 + tt) * 0.25, 0.7 + u * 0.9, 0.0)
+			if _camera.is_position_behind(p):
+				continue
+			var s := _camera.unproject_position(p)
+			var r := 7.0 * (1.0 - 0.4 * u)
+			var cor := Color(1.0, 0.25, 0.4, 1.0 - u)
+			c.draw_circle(s + Vector2(-r * 0.5, 0.0), r * 0.55, cor)
+			c.draw_circle(s + Vector2(r * 0.5, 0.0), r * 0.55, cor)
+			c.draw_colored_polygon(PackedVector2Array([s + Vector2(-r, r * 0.15), s + Vector2(r, r * 0.15), s + Vector2(0.0, r * 1.2)]), cor)
+
+
+## D-179: o cachorro mais perto (até 1,6 m), ou null.
+func _cachorro_perto(p: Vector3) -> Node3D:
+	if _trafego == null or not is_instance_valid(_trafego):
+		return null
+	var melhor: Node3D = null
+	var md := 1.6
+	for e in _trafego.get("caes"):
+		var c: Node3D = (e as Dictionary)["c"]
+		if not is_instance_valid(c) or not c.visible:
+			continue
+		var d := Vector2(c.global_position.x - p.x, c.global_position.z - p.z).length()
+		if d < md and absf(c.global_position.y - p.y) < 1.2:
+			md = d
+			melhor = c
+	return melhor
+
+
+func _fazer_carinho() -> void:
+	if _cao_perto != null and is_instance_valid(_cao_perto):
+		_cao_perto.call("carinho", _andador.pos if _andador != null else Vector3.ZERO)
+		Input.vibrate_handheld(40)
+		carinhos += 1
+
+
+var carinhos := 0   ## D-179: quantos carinhos (para as missões)
+
+
 ## D-168: arrebenta a linha da pipa arriada perto da mão e leva para o estoque.
 func _roubar_pipa() -> void:
 	if modo.has_method("roubar") and modo.roubar(_mao_roubo):
@@ -1754,6 +1814,10 @@ func _andar(delta: float) -> void:
 				_mao_roubo = eu.pilot.hand_position
 			pode_roubar = modo.roubavel(_mao_roubo) != null
 		_botao_roubar.visible = pode_roubar
+	# D-179: cachorro perto: fazer carinho
+	if _botao_carinho != null:
+		_cao_perto = _cachorro_perto(nova)
+		_botao_carinho.visible = _pode_andar() and _cao_perto != null and not _botao_roubar.visible
 	if not _corpos.is_empty() and _corpos[0].has_method("andar"):
 		_corpos[0].call("andar", _andador.vel, delta)
 		_corpos[0].set("sem_linha", eu == null or eu.cut)
@@ -2170,7 +2234,9 @@ func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 				and not obs._grade.has(Vector2i(floori(b.x / cel), floori(b.z / cel))) \
 				and not obs._grade.has(Vector2i(floori(m.x / cel), floori(m.z / cel))):
 			continue
-		var n := clampi(ceili(a.distance_to(b) / 0.2), 1, 24)
+		# D-180: um ponto a cada 40 cm (era 20 cm, até 24 por trecho): o desvio
+		# de 2 cm nos telhados continua; metade das consultas por quadro
+		var n := clampi(ceili(a.distance_to(b) / 0.4), 1, 12)
 		for k in range(1, n):
 			var p := a.lerp(b, float(k) / n)
 			var c := obs.contato(p)
@@ -2295,6 +2361,8 @@ func _guardar_ponto() -> Vector3:
 var _ultimo_toque_ms := -100000
 var _botao_pular: Button
 var _botao_roubar: Button   ## D-168
+var _botao_carinho: Button  ## D-179
+var _cao_perto: Node3D = null
 var _mao_roubo := Vector3.ZERO
 var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro andando
 
@@ -2963,6 +3031,7 @@ func _desenhar_sobreposicao() -> void:
 
 func _desenhar_sobreposicao_tudo() -> void:
 	var c := _sobreposicao
+	_desenhar_coracoes(c)
 	var tela := c.get_viewport_rect().size
 	var fonte := ThemeDB.fallback_font
 	# Carretilha no canto de baixo à esquerda (gira com a linha) — só na 3ª
@@ -3296,6 +3365,12 @@ func _criar_interface() -> void:
 	_botao_roubar.pressed.connect(_roubar_pipa)
 	_botao_roubar.visible = false
 	raiz.add_child(_botao_roubar)
+	# D-179: fazer carinho no cachorro
+	_botao_carinho = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button   # sem copiar o "pegar a pipa"
+	_botao_carinho.name = "Carinho"
+	_botao_carinho.text = "FAZER\nCARINHO"
+	_botao_carinho.pressed.connect(_fazer_carinho)
+	raiz.add_child(_botao_carinho)
 
 	_sobreposicao = Control.new()
 	_sobreposicao.name = "Sobreposicao"

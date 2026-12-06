@@ -185,8 +185,13 @@ func test_sobe_nas_lajes_e_telhados_das_casas_pela_escada() -> void:
 	assert_true(escadas.size() >= 8, "várias casas com escada")
 	var subiu := 0
 	var falhas: Array = []
+	var dentro_do_mapa := 0
 	for d in escadas:
 		var e: Dictionary = d
+		# D-179: o mapa de andar ficou menor: só as casas dentro dele
+		if not m.limites.grow(-1.0).has_point(Vector2((e["pe"] as Vector3).x, (e["pe"] as Vector3).z)):
+			continue
+		dentro_do_mapa += 1
 		var a := Andador.new(m, e["pe"])
 		var dentro := _andar(a, e["subir"], float(e["h"]) * 1.6 / 1.9 + 3.0)
 		dentro += _andar(a, (e["entrar"] as Vector2) * 0.5, 1.2)   # ~1,8 m para dentro (sem cair do outro lado)
@@ -201,5 +206,6 @@ func test_sobe_nas_lajes_e_telhados_das_casas_pela_escada() -> void:
 				for i in m.perto(a.pos.x, a.pos.z, 0.8):
 					var sd: Dictionary = m.solidos[i]
 					print("          perto: tipo %d %s..%s" % [int(sd["tipo"]), sd["mn"], sd["mx"]])
-	print("      [escadas das casas] subiu em %d de %d %s" % [subiu, escadas.size(), str(falhas.slice(0, 3))])
-	assert_eq(subiu, escadas.size(), "subiu em todas")
+	print("      [escadas das casas] subiu em %d de %d (dentro do mapa) %s" % [subiu, dentro_do_mapa, str(falhas.slice(0, 3))])
+	assert_true(dentro_do_mapa >= 6, "várias casas com escada dentro do mapa")
+	assert_eq(subiu, dentro_do_mapa, "subiu em todas")

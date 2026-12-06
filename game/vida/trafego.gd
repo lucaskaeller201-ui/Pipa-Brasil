@@ -479,12 +479,12 @@ func _pedestres(leve: bool, mundo: MundoSolido, medio := false) -> void:
 		add_child(voz)
 		rodinhas.append({"gente": gente, "centro": centro, "conv": _rng.randi() % maxi(1, _conversas_idx.size()), "fala": -1, "espera": _rng.randf_range(0.5, 4.0), "voz": voz})
 	# cachorros soltos, descansando ou farejando na frente de casas
-	for k in (2 if leve else (3 if medio else 5)):
+	for k in (4 if leve else (5 if medio else 6)):   # D-179: mais cachorros (eram 2/3/5)
 		var cao: Node3D = Cachorro.new()
 		add_child(cao)
 		cao.call("construir", (k + 2) % 5, _rng.randf_range(0.7, 1.2))
 		var cal2: Dictionary = _calcadas[k % 2]
-		var pos: Array = _no_laco(cal2, float(cal2["total"]) * (k + 0.37) / 5.0)
+		var pos: Array = _no_laco(cal2, float(cal2["total"]) * (k + 0.37) / 6.0)
 		cao.set("casa", pos[0])
 		cao.set("mundo", mundo)
 		cao.position = pos[0]

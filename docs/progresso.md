@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-12-06 (versão 0.61.0: bots bons no relô, D-177; antes 0.60.0: linhas não grudam, aparo desenhado, sem faísca/barra do relô, pipas maiores e mais moles, largada da mão, D-172 a D-176; antes 0.59.0: fase 3, tela de escolha sem trânsito, D-171; antes 0.58.0: fase 2, Ultra eficiente a 30 FPS e Clássico, D-170; antes 0.57.0: fase 1 da otimização de energia, avoadas e linhas soltas não se acumulam, D-169; antes 0.56.0: pegar a pipa arriada na laje, D-168; antes 0.55.1: aparada vem junto, D-167; antes 0.55.0: céu leve, física mais leve, animações rápidas, olhar nas animações — D-166).
+Atualizado em 2026-12-06 (versão 0.62.0: aparar girando, cachorros, mapas menores, linhas leves, D-178 a D-180; antes 0.61.0: bots bons no relô, D-177; antes 0.60.0: linhas não grudam, aparo desenhado, sem faísca/barra do relô, pipas maiores e mais moles, largada da mão, D-172 a D-176; antes 0.59.0: fase 3, tela de escolha sem trânsito, D-171; antes 0.58.0: fase 2, Ultra eficiente a 30 FPS e Clássico, D-170; antes 0.57.0: fase 1 da otimização de energia, avoadas e linhas soltas não se acumulam, D-169; antes 0.56.0: pegar a pipa arriada na laje, D-168; antes 0.55.1: aparada vem junto, D-167; antes 0.55.0: céu leve, física mais leve, animações rápidas, olhar nas animações — D-166).
 
 ## Fluidez (0.55.0, D-166)
 
