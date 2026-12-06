@@ -20,6 +20,10 @@ extends RefCounted
 
 const CONTACT_RADIUS := 0.02   ## m: distância em que duas linhas se tocam
 const CONTACT_ITERATIONS := 2  ## passadas do solver de contato por subpasso
+const LACO_SOLTA := 0.15        ## D-174: m além do contato em que as linhas do laço já se separaram
+const LACO_ESQUECE := 1.0       ## D-174: s separadas até o laço (e o desgaste dele) ser esquecido
+const LACO_ENCOSTA := 0.03      ## D-174: m — até aqui além do raio as linhas estão encostadas (apertando)
+const LACO_APERTO := 0.15        ## D-174: força no cruzamento encostado, em tensões (Ta + Tb)
 
 var enabled := true
 var wear_rate := 1.0           ## desgaste por (N · m/s · s), no ponto de contato
@@ -983,7 +987,27 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 		var mb := b.material_coordinate(bj, bst.y)
 		e["ma"] = ma
 		e["mb"] = mb
-		var f := LineContact.hold_pair(a, bi, b, bj, CONTACT_RADIUS, h, 0.0) + float(e.get("f", 0.0))
+		# D-174: o laço não é um ímã. As linhas só ficam juntas enquanto se
+		# apertam uma contra a outra (o contato normal, que só empurra); se uma
+		# pipa sobe, desbica ou puxa e as linhas se afastam, o contato se desfaz
+		# na hora. Antes, um "segura junto" puxava as linhas de volta e elas
+		# ficavam grudadas até uma cortar. O desgaste do relô fica guardado um
+		# pouco (LACO_ESQUECE), para um encosta-solta rápido não zerar o relô.
+		var longe := sqrt(melhor) > CONTACT_RADIUS + LACO_SOLTA
+		if longe:
+			e["solto"] = float(e.get("solto", 0.0)) + h
+			if float(e["solto"]) > LACO_ESQUECE:
+				engagements.erase(e)
+				events.append({"type": "laco_soltou", "flyer": (e["a"] as Flyer).id, "other": (e["b"] as Flyer).id})
+			continue
+		e["solto"] = 0.0
+		var f := float(e.get("f", 0.0))
+		# Encostadas de verdade num cruzamento, as linhas se apertam com uma
+		# força da ordem da tensão delas (o solver de contato só vê a
+		# penetração de cada subpasso, que quase some com as linhas já
+		# separadas pelo raio): é ela que gasta no relô.
+		if sqrt(melhor) <= CONTACT_RADIUS + LACO_ENCOSTA:
+			f = maxf(f, LACO_APERTO * (fa.tension + fb.tension))
 		# A força no ponto de encontro não passa muito da tensão das linhas.
 		f = minf(f, 2.0 * (fa.tension + fb.tension) + 1.0)
 		if wear_k > 0.0:

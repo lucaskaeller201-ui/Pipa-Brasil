@@ -1,12 +1,24 @@
 extends "res://tests/test_case.gd"
-## Linhas laçadas (D-027): depois de laçadas, as linhas ficam juntas até uma
-## romper — não se soltam do nada. E quem corre linha gasta a linha parada.
-## (O cruzamento em si é testado em test_contato_linhas e acontece sozinho no
-## modo livre; aqui o laço começa já feito, para o teste não depender do acaso.)
+## Laço e relô (D-027, D-174): as linhas só ficam juntas enquanto se cruzam
+## apertando uma na outra (o contato só empurra; não há ímã). Cruzadas, quem
+## descarrega corre a linha por cima da outra e gasta a linha parada. Quando
+## a geometria deixa de cruzar, elas se separam sem cortar.
 
 const DT := 1.0 / 120.0
 
 
+## A parada; B com a linha cruzando a de A por cima, no meio dela (sem ajudar:
+## o laço tem que acontecer sozinho, pelo contato).
+func _cruzadas(acima_graus := 2.0) -> SimWorld:
+	var w := SimWorld.new()
+	w.wind = WindField.new(5.0)
+	var a := w.add_flyer(KiteDefinition.pipa_rio(), Vector3.ZERO, 30.0, 50.0, 0.0, true, 3.0)
+	var meio := a.kite.position * 0.5
+	w.add_flyer(KiteDefinition.pipa_rio(), Vector3(12.0, 0.0, meio.z), 35.0, 54.0 + acima_graus, -65.0, true, 3.0)
+	return w
+
+
+## Mesma montagem, com o laço já feito (para o teste da largada).
 func _mundo() -> SimWorld:
 	var w := SimWorld.new()
 	w.wind = WindField.new(5.0)
@@ -20,32 +32,23 @@ func _mundo() -> SimWorld:
 	return w
 
 
-func test_linhas_lacadas_nao_se_soltam_ate_alguem_cortar() -> void:
-	var w := _mundo()
+func test_cruzadas_quem_descarrega_corta_a_parada() -> void:
+	var w := _cruzadas()
 	var a: Flyer = w.flyers[0]
 	var b: Flyer = w.flyers[1]
-	# Laçadas e paradas por 1,5 s (a pressão do começo do laço passa), depois
-	# B descarrega devagar (sem largada) e A fica parada.
-	for i in roundi(1.5 / DT):
+	for i in roundi(1.0 / DT):
 		w.step(DT)
-	if a.cut or b.cut:
-		assert_true(false, "ninguém corta só com as linhas paradas")
-		return
-	b.input.haul_speed = -1.5
+	assert_false(w.combat.engagements.is_empty(), "laçaram sozinhas, pelo contato")
+	assert_false(a.cut or b.cut, "ninguém corta só com as linhas paradas")
+	b.input.haul_speed = -1.5   # B descarrega (sem largada); A fica parada
 	var t := 0.0
-	var soltou := false
-	while not a.cut and not b.cut and t < 30.0:
+	while not a.cut and not b.cut and t < 20.0:
 		w.step(DT)
 		t += DT
-		if w.combat.engagements.is_empty() and not a.cut and not b.cut:
-			soltou = true
-			break
 	var quem := "A" if a.cut else ("B" if b.cut else "ninguém")
 	print("      [laço] %.1f s até o corte; cortada: %s" % [t, quem])
-	assert_false(soltou, "as linhas não se soltaram sem corte")
-	assert_true(a.cut or b.cut, "alguém foi cortado")
-	assert_true(a.cut, "quem descarrega (B) gasta a linha parada (A)")
-	assert_true(t > 0.5, "o laço leva um tempo até cortar (%.1f s)" % t)
+	assert_true(a.cut, "quem descarrega (B) corta a linha parada (A)")
+	assert_true(t > 0.5, "o relô leva um tempo até cortar (%.1f s)" % t)
 	assert_true(w.is_finite_state())
 
 

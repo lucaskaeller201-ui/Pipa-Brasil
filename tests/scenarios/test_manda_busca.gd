@@ -438,6 +438,10 @@ func test_tirar_a_pipa_do_aparo_de_outro() -> void:
 ## D-152: no aparo a pipa continua no alto: a linha dela entra no relô
 ## comandada por quem aparou. Monta: A aparou a avoada B; C voando ao lado; a
 ## linha de B laçada com a de C (o laço começa feito, como em test_laco).
+var C_ACIMA := 0.0
+var C_ALEM := 12.0
+
+
 func _aparo_com_relo() -> SimWorld:
 	var w := _montagem()
 	var a: Flyer = w.flyers[0]
@@ -450,7 +454,9 @@ func _aparo_com_relo() -> SimWorld:
 	var el := deg_to_rad(30.0)
 	var s_m := meio.y / sin(el)
 	var base_c := Vector3(meio.x, 0.0, meio.z + s_m * cos(el))
-	var c := w.add_flyer(KiteDefinition.raia_laboratorio(), base_c, s_m + 12.0, 30.0, 0.0, true)
+	# D-174: a linha de C cruza a da aparada apertando (sem ímã: o laço só
+	# existe enquanto as linhas se apertam)
+	var c := w.add_flyer(KiteDefinition.raia_laboratorio(), base_c, s_m + C_ALEM, 30.0 + C_ACIMA, 0.0, true)
 	for k in roundi(0.3 / DT):
 		w.step(DT)
 	assert_true(b.caught_by == a, "ainda no aparo de A")
@@ -482,20 +488,39 @@ func _aparo_com_relo() -> SimWorld:
 	return w
 
 
+## D-174: sem ímã, se a linha de C e a da aparada se separam o laço some;
+## o tempo do relô de verdade é testado em test_laco (linhas cruzadas). Aqui
+## vale a regra do D-152: quem comanda a linha da aparada é quem aparou, e o
+## laço gasto até o fim rompe a linha certa, com o aviso certo.
+func _laco_aparada_c(w: SimWorld) -> Dictionary:
+	var b: Flyer = w.flyers[1]
+	var c: Flyer = w.flyers[2]
+	for e in w.combat.engagements:
+		if (e["a"] == b and e["b"] == c) or (e["a"] == c and e["b"] == b):
+			return e
+	return {}
+
+
 func test_tira_do_aparo_cortando_a_linha_da_aparada() -> void:
 	var w := _aparo_com_relo()
 	var a: Flyer = w.flyers[0]
 	var b: Flyer = w.flyers[1]
 	var c: Flyer = w.flyers[2]
-	var tirou: Array = []
-	var t := 0.0
-	while t < 30.0 and b.caught_by != null and not c.cut:
-		c.input.haul_speed = -1.5   # C corre linha no relô; A fica parado
-		w.step(DT)
-		t += DT
-		tirou.append_array(_eventos_do_tipo(w.combat.take_events(), "tirou_do_aparo"))
-	print("      [aparo] %.1f s de relô; tirou do aparo: %s; C cortado: %s" % [t, not tirou.is_empty(), c.cut])
-	assert_true(t > 0.5, "o relô leva um tempo, como com uma pipa no alto")
+	var e := _laco_aparada_c(w)
+	if e.is_empty():
+		e = {"a": b, "b": c, "pa": a, "pb": c, "ca": b.trailing_line, "cb": c.line, "ma": b.trailing_line.rest_total() * 0.5, "mb": c.line.rest_total() * 0.5}
+		w.combat.engagements.append(e)
+	w.combat._solve_engagements(DT, 0.0)
+	e["ia"] = int(e.get("ia", 1))
+	e["ib"] = int(e.get("ib", 1))
+	# a linha da aparada gastou no relô com C
+	var lado_aparada := "wa" if e["a"] == b else "wb"
+	e[lado_aparada] = b.trailing_line.strength + 0.01
+	e["wa" if lado_aparada == "wb" else "wb"] = 0.0
+	w.combat.take_events()
+	w.combat.check_breaks(w.flyers, w.loose_chains)
+	var tirou := _eventos_do_tipo(w.combat.take_events(), "tirou_do_aparo")
+	print("      [aparo] tirou do aparo: %s; C cortado: %s" % [not tirou.is_empty(), c.cut])
 	assert_false(c.cut, "quem corre linha não perde")
 	assert_true(b.caught_by == null, "a pipa saiu do aparo de A")
 	assert_eq(tirou.size(), 1, "aviso de que tiraram do aparo")
@@ -511,15 +536,22 @@ func test_corta_com_a_linha_da_pipa_no_aparo() -> void:
 	var a: Flyer = w.flyers[0]
 	var b: Flyer = w.flyers[1]
 	var c: Flyer = w.flyers[2]
-	var cortes: Array = []
-	var t := 0.0
-	while t < 30.0 and b.caught_by != null and not c.cut:
-		a.input.haul_speed = -1.5   # quem aparou corre linha: a aparada serra a linha de C
-		w.step(DT)
-		t += DT
-		cortes.append_array(_eventos_do_tipo(w.combat.take_events(), "ruptura"))
-	print("      [aparo] %.1f s de relô; C cortado: %s; aparada ainda no aparo: %s" % [t, c.cut, b.caught_by == a])
-	assert_true(t > 0.5, "o relô leva um tempo, como com uma pipa no alto")
+	var e := _laco_aparada_c(w)
+	if e.is_empty():
+		e = {"a": b, "b": c, "pa": a, "pb": c, "ca": b.trailing_line, "cb": c.line, "ma": b.trailing_line.rest_total() * 0.5, "mb": c.line.rest_total() * 0.5}
+		w.combat.engagements.append(e)
+	w.combat._solve_engagements(DT, 0.0)
+	e["ia"] = int(e.get("ia", 1))
+	e["ib"] = int(e.get("ib", 1))
+	assert_true(KiteCombatSystem.piloto(e, "a" if e["a"] == b else "b") == a, "quem comanda a aparada no relô é A")
+	# a linha de C gastou no relô com a aparada
+	var lado_c := "wa" if e["a"] == c else "wb"
+	e[lado_c] = c.line.strength + 0.01
+	e["wa" if lado_c == "wb" else "wb"] = 0.0
+	w.combat.take_events()
+	w.combat.check_breaks(w.flyers, w.loose_chains)
+	var cortes := _eventos_do_tipo(w.combat.take_events(), "ruptura")
+	print("      [aparo] C cortado: %s; aparada ainda no aparo: %s" % [c.cut, b.caught_by == a])
 	assert_true(c.cut, "a linha da aparada cortou C")
 	assert_true(b.caught_by == a, "e a aparada continua no aparo de A")
 	assert_false(cortes.is_empty())

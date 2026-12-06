@@ -58,6 +58,42 @@ func test_serrada_vence_quem_so_corre_um_pouco_mais() -> void:
 	e["serra_a"] = 2.0
 	e["wa"] = 0.0
 	e["wb"] = 0.0
+	# D-174: o laço só gasta com as linhas encostadas (não puxa uma para a
+	# outra): encosta a linha de B na de A no ponto do laço, apertando
+	var ia := int(a.line.locate_material(float(e["ma"])).x)
+	var ib := int(b.line.locate_material(float(e["mb"])).x)
+	var st := LineContact.closest_params(a.line.pos[ia], a.line.pos[ia + 1], b.line.pos[ib], b.line.pos[ib + 1])
+	var delta := a.line.pos[ia].lerp(a.line.pos[ia + 1], st.x) - b.line.pos[ib].lerp(b.line.pos[ib + 1], st.y)
+	for k in b.line.size():
+		b.line.pos[k] += delta
+	e["f"] = 5.0
 	w.combat._solve_engagements(1.0 / 60.0, 1.0)
 	print("      [serrada] desgaste na linha de A %.4f · na de B %.4f" % [e["wa"], e["wb"]])
 	assert_true(float(e["wb"]) > 2.0 * float(e["wa"]), "a linha de B gasta bem mais (serrada)")
+
+
+## D-174: o laço não é um ímã. Se as linhas se afastam (uma pipa sobe), o
+## contato se desfaz: nada puxa uma linha de volta para a outra, e depois
+## de LACO_ESQUECE separadas o laço é esquecido.
+func test_laco_nao_gruda_as_linhas() -> void:
+	var w := SimWorld.new()
+	w.wind = WindField.new(5.0)
+	var a := w.add_flyer(KiteDefinition.pipa_rio(), Vector3.ZERO, 30.0, 50.0, 0.0, true, 3.0)
+	var b := w.add_flyer(KiteDefinition.pipa_rio(), Vector3(1.5, 0.0, 0.0), 30.0, 44.0, 0.0, true, 3.0)
+	for k in 60:
+		w.step(1.0 / 60.0)
+	var e := {"a": a, "b": b, "ma": a.line.rest_total() * 0.5, "mb": b.line.rest_total() * 0.5}
+	w.combat.engagements.append(e)
+	var ia := int(a.line.locate_material(float(e["ma"])).x)
+	var ib := int(b.line.locate_material(float(e["mb"])).x)
+	var st := LineContact.closest_params(a.line.pos[ia], a.line.pos[ia + 1], b.line.pos[ib], b.line.pos[ib + 1])
+	# a linha de B bem acima e ao lado da de A no ponto do laço (a pipa de B subiu)
+	var delta := a.line.pos[ia].lerp(a.line.pos[ia + 1], st.x) - b.line.pos[ib].lerp(b.line.pos[ib + 1], st.y) + Vector3(2.0, 3.0, 2.0)
+	for k in b.line.size():
+		b.line.pos[k] += delta
+	var antes := b.line.pos[ib]
+	for k in roundi((KiteCombatSystem.LACO_ESQUECE + 0.2) * 60.0):
+		w.combat._solve_engagements(1.0 / 60.0, 1.0)
+	print("      [laço] a linha de B se moveu %.3f m; laço ainda existe: %s" % [b.line.pos[ib].distance_to(antes), w.combat.engagements.has(e)])
+	assert_true(b.line.pos[ib].distance_to(antes) < 1e-6, "nada puxa a linha de volta (sem ímã)")
+	assert_false(w.combat.engagements.has(e), "separadas, o laço é esquecido")
