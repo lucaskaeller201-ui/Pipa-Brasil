@@ -31,7 +31,8 @@ var wear_rate := 1.0           ## desgaste por (N · m/s · s), no ponto de cont
 var events: Array = []
 
 const CAPTURE_DISTANCE := 3.0  ## m da mão em que a pipa enroscada é considerada aparada
-const TANGLE_TIME := 0.25      ## s mandando linha em contato para embolar (D-029)
+const TANGLE_TIME := 0.6       ## s girando em contato para embolar (D-029; D-178: era 0,25 — parecia ímã)
+const GIRO_DA_AVOADA := 4.0    ## D-178: rad/s — avoada girando suspensa pela rabiola (enrosco de sorte)
 const TANGLE_GAP := 0.3        ## s: encostou há menos que isso ainda conta como "em contato"
 const DECEPAR_METROS := 3.0   ## m de linha puxada rápido em contato para decepar (D-044)
 const DECEPAR_RAPIDO := 4.5   ## m/s: com o embolo fraco, puxar acima disso vai decepando (D-105; era 3,5)
@@ -347,9 +348,9 @@ func _maybe_snag(ia: int, i: int, ib: int, j: int) -> void:
 		# nem com outro pipeiro.
 		if av.caught_by != null and (av.caught_by != ct or _tem_link(av, chain)):
 			continue
-		if not _girando(ct):
+		if not (_girando_para_embolar(ct) or (chain == av.tail and av.kite.angular_velocity.length() > GIRO_DA_AVOADA)):
 			return
-		# Encostou mandando linha: o embolo começa (ou continua) a se formar.
+		# Encostou girando: o embolo começa (ou continua) a se formar.
 		var chave := [av.get_instance_id(), ct.get_instance_id(), chain.get_instance_id()]
 		var st := LineContact.closest_params(chain.pos[av_seg], chain.pos[av_seg + 1], cchain.pos[ct_seg], cchain.pos[ct_seg + 1])
 		var t: Dictionary = _tangle.get(chave, {"t": 0.0})
@@ -371,8 +372,13 @@ func _advance_tangles(h: float) -> void:
 		var t: Dictionary = _tangle[chave]
 		var av: Flyer = t["av"]
 		var ct: Flyer = t["ct"]
-		var ativo := _clock - float(t["last"]) < TANGLE_GAP and _girando(ct)
-		t["t"] = float(t["t"]) + (h if ativo else -0.5 * h)
+		# D-178: embolar é girar a sua pipa em volta (mandando linha ou
+		# desbicando para girar), não um toque; ou, de sorte, a rabiola da
+		# avoada enroscando na sua linha com ela girando suspensa por ela
+		var chain_t: ParticleChain = t["chain"]
+		var girando := _girando_para_embolar(ct) or (chain_t == av.tail and av.kite.angular_velocity.length() > GIRO_DA_AVOADA)
+		var ativo := _clock - float(t["last"]) < TANGLE_GAP and girando
+		t["t"] = float(t["t"]) + (h if ativo else -0.5 * h)   # D-178: parou de girar, desfaz (era −0,5)
 		var chain: ParticleChain = t["chain"]
 		if float(t["t"]) <= 0.0 or ct.cut or not av.cut \
 				or (av.caught_by != null and (av.caught_by != ct or _tem_link(av, chain))):
@@ -422,13 +428,16 @@ func _apertar_e_descer(h: float) -> void:
 			if antes < FIRMEZA_AVISO and firmeza(av) >= FIRMEZA_AVISO:
 				events.append({"type": "embolo_firme", "flyer": av.id, "catcher": ct.id})
 		var cchain: ParticleChain = l["cchain"]
+		var puxando := ct.line_rate if ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK else 0.0
 		if cchain == ct.line:
-			var puxando := ct.line_rate if ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK else 0.0
 			var desce := (DESCE_BASE + DESCE_PUXANDO * puxando) * h
 			l["m"] = minf(float(l["m"]) + desce, cchain.rest_total() - 0.1)
+		if cchain == ct.line or cchain == ct.tail:
 			# D-167: o embolo não é um nó na linha da avoada: a linha dela corre
 			# pela sua (escorrega pelo cruzamento) até a pipa encostar. Assim a
 			# avoada vem junto quando você puxa, em vez de ficar lá atrás.
+			# D-178: também presa na sua rabiola (antes ficava pendurada lá
+			# longe, na ponta da linha dela)
 			var ch: ParticleChain = l["chain"]
 			if ch == av.trailing_line:
 				var ultimo := ch.size() - 1   # a ponta da pipa
@@ -1057,6 +1066,12 @@ func _largada(f: Flyer) -> float:
 	if f.kite.lunge > 0.0 or (f.kite.spin_mode == KiteBody.SpinMode.SPIN_GIVE and pressao and f.line_rate > 1.5):
 		return 2.0
 	return 1.0
+
+
+## D-178: girando de verdade para embolar uma avoada (mandando linha ou no
+## giro do desbique) — um toque de tenteio sozinho não embola.
+func _girando_para_embolar(f: Flyer) -> bool:
+	return f.kite.spin_mode == KiteBody.SpinMode.SPIN_GIVE or f.kite.spin_mode == KiteBody.SpinMode.SPIN_KICK
 
 
 ## Girando a pipa para embolar: mandando linha ou tenteando.
