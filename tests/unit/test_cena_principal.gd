@@ -356,6 +356,7 @@ func test_tela_de_escolha_marca_e_equipa() -> void:
 		raiz.call("_marcar", i)
 		assert_eq(int(raiz.get("_sel_marcada")), i)
 	assert_eq(modo.you_style, antes, "marcar não equipa")
+	raiz.call("_marcar", 0)   # D-183: numa pipa que é sua o botão diz EQUIPAR (trancada: COMPRAR)
 	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR PIPA")
 	raiz.call("_marcar", 9)
 	raiz.call("_equipar")
