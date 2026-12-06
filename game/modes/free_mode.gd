@@ -124,9 +124,11 @@ func _novo_jogador(i: int, seed_ := 1) -> void:
 		"flyer": null, "bot": null, "cuts": 0, "catches": 0, "losses": 0, "respawn": -1.0, "stock": 0,
 		"streak": 0, "profile": "jogador" if i == 0 else String(PERFIS[(i - 1 + (seed_ - 1 if variar_partida else 0)) % PERFIS.size()]),   # D-149: no jogo, cada partida embaralha os jeitos
 		"style": 0 if i == 0 else (i * 7 + seed_) % 48,
+		"linha": _linha_de_bot(i, seed_),   # D-177: bots com linha boa, como a do jogador
 	}
 	if i > 0 or _you_bot:
-		var niveis := [BotDifficulty.Level.NORMAL, BotDifficulty.Level.DIFICIL, BotDifficulty.Level.FACIL]
+		# D-177: bots bons (o Lucas achou fácil demais): ninguém mais no fácil
+		var niveis := [BotDifficulty.Level.PROFISSIONAL, BotDifficulty.Level.DIFICIL, BotDifficulty.Level.PROFISSIONAL]
 		var nivel: BotDifficulty.Level = BotDifficulty.Level.DIFICIL if i == 0 else niveis[i % 3]
 		var bot := BotPilot.new(BotDifficulty.create(nivel), seed_ * 31 + i)
 		bot.line_target = _rng.randf_range(30.0, 55.0)
@@ -499,6 +501,8 @@ func _agendada(f: Flyer) -> bool:
 ## tempos em tempos (cada bot tem o seu).
 func _lacado(f: Flyer) -> bool:
 	for e in world.combat.engagements:
+		if float(e.get("solto", 0.0)) > 0.0:
+			continue   # D-174/D-177: as linhas já se separaram (não está mais no relô)
 		if KiteCombatSystem.piloto(e, "a") == f or KiteCombatSystem.piloto(e, "b") == f:
 			return true   # D-152: inclusive brigando com a linha da sua aparada
 	return false
@@ -662,18 +666,9 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 		f.input.haul_speed = float(p.get("rajada_v", -2.5))
 		return
 	if _lacado(f):
-		# sendo atacado / no relô: não fica parado
-		if _rng.randf() < dt / 0.4:
-			if _rng.randf() < 0.07:
-				return   # erro: demorou para reagir
-			var v := -3.0
-			if perfil == "tecnico":
-				v = 3.0 if _rng.randf() < 0.6 else -3.0   # puxadas secas
-			elif perfil == "fujao":
-				v = -3.5 if _rng.randf() < 0.5 else -3.0   # D-157: descarrega (para escapar ou para brigar)
-			p["rajada"] = _rng.randf_range(0.8, 2.2)
-			p["rajada_v"] = v
+		_relo_do_bot(p, f, perfil, dt)
 		return
+	p["relo_t"] = -1.0
 	var alvo := int(p.get("alvo", -1))
 	if String(p.get("humor", "")) != "ataque" or alvo < 0 or alvo >= players.size():
 		return
@@ -685,6 +680,72 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
 		p["rajada"] = _rng.randf_range(1.0, 2.6)
 		p["rajada_v"] = 2.5 if perfil == "tecnico" and _rng.randf() < 0.5 else -2.5
+
+
+## D-177: relô de bot bom, com os mesmos comandos do jogador. Sente o
+## encosto (as linhas se tocando dá para ver) e reage rápido (0,08–0,25 s,
+## como um pipeiro atento); aí briga como se briga: puxa um instante para
+## dar pressão e descarrega de uma vez (largada), tenteando enquanto a linha
+## corre, e repete. De vez em quando ainda erra (puxa na hora errada).
+const RELO_PUXA := 0.22        ## s puxando para dar pressão antes de soltar
+const RELO_SOLTA := Vector2(0.7, 1.3)   ## s descarregando em cada largada
+const RELO_TENTEIO := 0.28     ## s entre os toques enquanto descarrega
+
+
+func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
+	var t := float(p.get("relo_t", -1.0))
+	if t < 0.0:
+		# acabou de encostar: tempo de reação de cada um
+		var reage := _rng.randf_range(0.08, 0.25)
+		if perfil == "tecnico" or perfil == "cacador":
+			reage = _rng.randf_range(0.06, 0.15)
+		p["relo_reage"] = reage
+		p["relo_fase"] = 0
+		p["relo_fim"] = 0.0
+		t = 0.0
+	t += dt
+	p["relo_t"] = t
+	if t < float(p["relo_reage"]):
+		return
+	var e := f.input
+	e.reel_in = false
+	if t >= float(p["relo_fim"]):
+		# próxima fase do ciclo: puxa (pressão) → descarrega (largada)
+		var fase := 1 - int(p["relo_fase"])
+		p["relo_fase"] = fase
+		if fase == 0:
+			p["relo_fim"] = t + RELO_PUXA * (1.5 if perfil == "tecnico" else 1.0)
+		else:
+			p["relo_fim"] = t + _rng.randf_range(RELO_SOLTA.x, RELO_SOLTA.y)
+		# erro de vez em quando: troca a fase (puxa quando devia soltar)
+		if _rng.randf() < (0.03 if perfil == "tecnico" else 0.06):
+			p["relo_fase"] = 1 - fase
+	if int(p["relo_fase"]) == 0:
+		e.haul_speed = 4.0
+	else:
+		e.haul_speed = -3.5 if perfil != "fujao" else -4.0
+		# tenteia enquanto a linha corre
+		if world.time - float(p.get("relo_toque", -10.0)) > RELO_TENTEIO * (0.8 if perfil == "doido" else 1.0):
+			p["relo_toque"] = world.time
+			var lado := -float(p.get("ultimo_lado", 1.0))
+			p["ultimo_lado"] = lado
+			e.kick_side = lado
+			e.kick_spin = 0.0
+			e.kick_scale = 1.0
+			e.kick_base_shift = 0.0
+			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
+
+
+## D-177: linha de bot — uma das linhas de resistência normal ou forte, a
+## mesma regra (apply_line) da sua. Cada bot com a sua, pela semente.
+static func _linha_de_bot(i: int, seed_: int) -> int:
+	var boas: Array = []
+	for k in Estilos.LINHAS.size():
+		if float((Estilos.LINHAS[k] as Dictionary).get("resistencia", 1.0)) >= 1.0:
+			boas.append(k)
+	if boas.is_empty():
+		return -1
+	return int(boas[(i * 13 + seed_ * 7) % boas.size()])
 
 
 ## Coloca a sua pipa no alto com a pipa e a linha escolhidas.
@@ -947,6 +1008,8 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		f.extra_sweeps = passadas_bots
 	if i == 0:
 		apply_line(f, you_line, you_style)
+	elif int(p.get("linha", -1)) >= 0:
+		apply_line(f, int(p["linha"]), int(p.get("style", -1)))   # D-177: mesma regra da sua
 	f.tag = i
 	p["flyer"] = f
 	p["respawn"] = -1.0

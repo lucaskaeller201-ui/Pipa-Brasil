@@ -33,6 +33,29 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-177 — Bots bons no relô (2026-12-06)
+
+O Lucas cortava os bots de qualquer jeito. Medido num duelo simulado (linhas
+cruzadas de verdade, 16 sementes, o "jogador" só descarregando ou só
+puxando): o jogador ganhava 14, o bot 0. Causas: o bot demorava ~0,4 s em
+média para reagir ao encosto, parava entre uma descarregada e outra, nunca
+dava largada nem tenteava no relô; 1/3 dos bots era "fácil"; e a linha dos
+bots não tinha a regra de linha/pipa do jogador (a sua forte chega a 1,5×).
+
+- Relô do bot (mesmos comandos do jogador, só o que se vê: as linhas
+  encostadas): reage em 0,08–0,25 s (técnico e caçador 0,06–0,15), e briga
+  em ciclo: puxa 0,22 s para dar pressão e descarrega de uma vez por 0,7–1,3
+  s (largada), tenteando a cada ~0,28 s enquanto a linha corre. Erra de vez
+  em quando (3–6%: puxa na hora de soltar). O fujão continua fugindo.
+- Bots no nível profissional e difícil (sem fácil).
+- Cada bot com uma linha de resistência normal ou forte, pela mesma regra
+  da sua (`apply_line`, com a força da pipa).
+- "No relô" agora é só com as linhas encostadas (o laço separado do D-174
+  não conta).
+- Medido depois: 8 a 8 contra o jogador que só descarrega/puxa (16
+  duelos). Quem joga com tempo (largada na hora, tenteio) continua podendo
+  ganhar. Testes: `test_bot_briga_no_relo`, `test_bots_com_linha_boa_e_sem_facil`.
+
 ### D-176 — Pipas maiores no desenho, murcha mais (fibra), largada mais rápida saindo da mão (2026-12-05)
 
 - A pipa desenhada fica 30% maior (`KiteView.ESCALA_DESENHO = 1.3`), em

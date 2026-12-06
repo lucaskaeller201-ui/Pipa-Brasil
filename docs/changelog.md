@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.61.0 — 2026-12-06
+
+- Bots bons: no relô reagem rápido, dão largada (puxa e solta) e tenteiam enquanto a linha corre; todos no nível difícil ou profissional, com linha boa como a sua.
+
 ## 0.60.0 — 2026-12-05
 
 - As linhas não grudam mais: encostou e subiu, elas se separam (como de verdade). O relô continua cortando enquanto elas se apertam.
