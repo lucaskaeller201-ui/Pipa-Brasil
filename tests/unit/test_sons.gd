@@ -6,7 +6,9 @@ const NOMES := ["ui_toque", "ui_confirmar", "ui_voltar", "ui_jogar", "ui_abrir",
 	"folhas_loop", "passaro_1", "passaro_2", "passaro_3", "passaro_4", "passo_concreto_1", "passo_grama_1", "passo_telha_1",
 	"pulo", "aterrissar", "motor_carro_loop", "motor_moto_loop", "bicicleta_loop", "porta_carro", "pipa_ronco_loop",
 	"linha_zunido_loop", "linha_puxando_loop", "lata_girando_loop", "desbicar", "pipa_rajada", "pipa_ar_loop", "linha_corte",
-	"lata_chao", "papel_pipa"]
+	"lata_chao", "papel_pipa", "tenteio_1", "tenteio_2", "tenteio_3",
+	# D-197: a pipa puxada (seda e plástico)
+	"puxada_seda_1", "puxada_seda_2", "puxada_seda_3", "puxada_plastico_1", "puxada_plastico_2", "puxada_plastico_3"]
 
 
 func test_todos_os_sons_carregam() -> void:

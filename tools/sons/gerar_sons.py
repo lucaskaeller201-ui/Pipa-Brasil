@@ -390,6 +390,7 @@ if __name__ == "__main__":
     pipa()
     gaiola()
     carretilha()   # D-194
+    puxada()       # D-197
 
 
 # ---------------- D-194: tenteio e carretilha (pedido do Lucas) ----------------
@@ -424,23 +425,8 @@ def carretilha():
         e[:a] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, a))
         e[a:int(0.035 * SR)] *= 1.0
         salvar("tenteio_%d" % (k + 1), x * brilho * e, pico=0.5)
-    # puxar: catraca ~36 cliques/s (o tom do laço acompanha a velocidade)
-    d = 3.0
-    n = int((d + 0.3) * SR)
-    y = 0.18 * bp(rosa(n), 1600, 6400, 2) * (0.7 + 0.3 * suave(n, 5.0))
-    p = 0.0
-    while p < n / SR:
-        y += _clique(n, int(p * SR), 0.8 + 0.4 * rng.random())
-        p += (1.0 / 36.0) * (0.92 + 0.16 * rng.random())
-    salvar("carretilha_puxar_loop", laco(lp(y, 9000), 0.3), pico=0.45)
-    # mandar linha: a carretilha girando solta, ~100 cliques/s mais leves
-    n = int((d + 0.3) * SR)
-    y = 0.3 * bp(rosa(n), 1200, 6000, 2) * (0.75 + 0.25 * suave(n, 6.0))
-    p = 0.0
-    while p < n / SR:
-        y += _clique(n, int(p * SR), 0.45 + 0.25 * rng.random(), 0.0025)
-        p += (1.0 / 100.0) * (0.94 + 0.12 * rng.random())
-    salvar("carretilha_mandar_loop", laco(lp(y, 9000), 0.3), pico=0.4)
+    # D-197: a catraca ao puxar e a carretilha ao mandar linha saíram (o
+    # Lucas não gostou); no lugar, a pipa puxada (puxada(), abaixo).
     # D-196: o Lucas pediu tirar os sons de vento antigos da pipa e fazer tudo
     # no estilo do "fuip" novo. Desbicar/puxão: um fuip mais cheio (mais
     # médios) e um pouco mais longo, com um segundo fuip curto logo atrás
@@ -466,3 +452,66 @@ def carretilha():
     salvar("desbicar", y, pico=0.55)
     # a pipa chegando na mão: um fuip curtinho e macio
     salvar("papel_pipa", fuip(0.25, 0.035, 1.2), pico=0.35)
+
+
+
+# ---------------- D-197: a pipa sendo puxada (seda e plástico) ----------------
+# Medido em dois áudios de referência que o Lucas mandou (só as medidas, nada
+# copiado): pipa de SEDA puxada: um "fffuip" a cada ~0,5 s — incha em ~90 ms,
+# pico curto, cai a 50% em 35 ms e a 25% em 75 ms, depois um rabo de ~0,2 do
+# pico que some em ~0,3 s; energia em 4–8 kHz (centro ~4,4 kHz) com um ronco
+# grave de vento (<500 Hz). Pipa de PLÁSTICO: um "chhrrr" crepitante a cada
+# ~0,4 s, mais grave e largo (100 Hz–6 kHz, centro ~2,3 kHz), que sobe em
+# ~150 ms e deixa um rabo crepitando (~0,3 do pico) por mais tempo; as duas
+# tremem a ~6–9 Hz.
+
+def _forma_puxada(n, incha, pico_t, cai1, rabo, cai2, tremor_hz=7.5, tremor=0.25):
+    t = np.arange(n) / SR
+    e = np.zeros(n)
+    sobe = t < pico_t
+    # incha devagar (meio cosseno) e dá o pico no fim
+    u = np.clip(t / pico_t, 0, 1)
+    e[sobe] = incha * (0.5 - 0.5 * np.cos(np.pi * u[sobe])) + (1 - incha) * u[sobe] ** 6
+    d = t[~sobe] - pico_t
+    e[~sobe] = (1 - rabo) * np.exp(-d / cai1) + rabo * np.exp(-d / cai2)
+    # o tremor do papel batendo (só no rabo, de leve)
+    fase = rng.random() * 6.28
+    trem = 1.0 + tremor * np.sin(2 * np.pi * tremor_hz * t * (1 + 0.1 * rng.random()) + fase) * np.clip((t - pico_t) / 0.05, 0, 1)
+    # o fim vai a zero sem estalo
+    f = int(0.04 * SR)
+    e[-f:] *= np.linspace(1, 0, f)
+    return e * trem
+
+
+def _crepitar(n, por_s, grao_ms):
+    """trem de grãozinhos (o plástico estalando miudinho): ruído × pulsos"""
+    g = np.zeros(n)
+    p = 0.0
+    while p < n / SR:
+        i = int(p * SR)
+        m = int(grao_ms / 1000 * 4 * SR)
+        fim = min(n, i + m)
+        g[i:fim] += (0.4 + 0.6 * rng.random()) * np.exp(-np.arange(fim - i) / SR / (grao_ms / 1000))
+        p += rng.exponential(1.0 / por_s)
+    return g
+
+
+def puxada():
+    for k in range(3):
+        # seda
+        n = int(0.62 * SR)
+        x = 0.75 * bp(ruido(n), 3600, 7500, 2) + 0.4 * bp(ruido(n), 2200, 3600, 2) \
+            + 0.2 * bp(ruido(n), 800, 2200, 2) + 0.12 * bp(ruido(n), 8000, 11000, 2)
+        x = lp(x, 10000, 2)
+        ronco = lp(ruido(n), 350, 4) * 1.5
+        e = _forma_puxada(n, 0.45, 0.085 + 0.01 * k, 0.05, 0.2, 0.17 + 0.03 * k)
+        y = (x + ronco * np.sqrt(np.clip(e, 0, 1))) * e
+        salvar("puxada_seda_%d" % (k + 1), y, pico=0.5)
+        # plástico
+        n = int(0.8 * SR)
+        base = 0.5 * bp(ruido(n), 1000, 3200, 2) + 0.3 * bp(ruido(n), 3200, 7500, 2) \
+            + 0.5 * bp(ruido(n), 400, 1000, 2) + 1.2 * bp(ruido(n), 100, 400, 2)
+        cre = _crepitar(n, 70 + 15 * k, 3.0)
+        x = base * (0.35 + 1.1 * cre)
+        e = _forma_puxada(n, 0.6, 0.15 + 0.015 * k, 0.07, 0.32, 0.3 + 0.04 * k, 7.0, 0.3)
+        salvar("puxada_plastico_%d" % (k + 1), lp(x, 7000, 2) * e, pico=0.5)

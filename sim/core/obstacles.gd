@@ -92,6 +92,17 @@ func _registrar(tipo: int, i: int, mn: Vector3, mx: Vector3) -> void:
 				_topo_fios[k] = maxf(float(_topo_fios.get(k, -INF)), mx.y)
 
 
+## D-197: a forma mais alta nas células que a caixa (em x, z) cobre: abaixo
+## disso nada encosta (contato() devolve [] para pontos acima do topo da
+## célula). Serve para pular a conferência da pipa quando ela passa alto.
+func topo_regiao(mn: Vector3, mx: Vector3) -> float:
+	var topo := -INF
+	for cx in range(floori(mn.x / CELULA), floori(mx.x / CELULA) + 1):
+		for cz in range(floori(mn.z / CELULA), floori(mx.z / CELULA) + 1):
+			topo = maxf(topo, float(_topo.get(Vector2i(cx, cz), -INF)))
+	return topo
+
+
 ## Contato de um ponto: [normal, profundidade, atrito], ou [] se está fora.
 ## Se estiver dentro de mais de uma forma, devolve a de maior profundidade.
 func contato(p: Vector3) -> Array:

@@ -33,6 +33,44 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-197 — Som da pipa puxada, sem carretilha, linha não atravessa na puxada forte, FPS (2026-12-07)
+
+Pedido do Lucas (vídeo da 0.67.0 e dois áudios de referência), versão 0.67.1:
+
+- **Sons**: saíram o som ao mandar linha e a catraca ao puxar (ele achou
+  feios). No lugar, o som da pipa sendo puxada, medido nos dois áudios que ele
+  mandou (só as medidas, nada copiado; síntese em `tools/sons/gerar_sons.py`,
+  `puxada()`): SEDA — um "fffuip" a cada ~0,5 s que incha em ~90 ms, cai a 50%
+  em ~35 ms e deixa um rabo de ~0,3 s, energia em 4–8 kHz (centro ~4,4 kHz) e
+  um ronco grave de vento; PLÁSTICO (laminada e cristal) — um "chhrrr"
+  crepitante a cada ~0,4 s, mais grave e largo (centro ~2,3 kHz), que sobe em
+  ~150 ms. Toca só puxando (mais seguido quanto mais rápido, mais forte com a
+  pipa cortando o ar); a física não muda.
+- **Linha atravessando na puxada rápida e forte**: num experimento (puxando a
+  12–18 m/s com puxões contra a linha de um bot) havia 1 travessia em quase
+  toda rodada. A detecção só via o cruzamento quando o ponto mais perto dos
+  dois pedaços estava no meio deles; na puxada forte o pedaço passa longe num
+  subpasso e o ponto mais perto cai na ponta. Agora, além disso, um teste
+  contínuo: se o lado de um pedaço em relação ao outro trocou no subpasso
+  (volume com sinal antes e agora), acha o instante da troca (secante) e
+  confere se os pedaços se encontraram ali; se sim, desfaz a travessia. Antes:
+  9 travessias em 10 rodadas; agora 3 (e as linhas se cortam no relô).
+  `test_puxada_rapida_e_forte_nao_atravessa`.
+- **FPS** (medidor do vídeo: quadro ~32–34 ms, física 7–10 ms, desenho 20–24
+  ms):
+  - contato: pares longe demais para encostar e para ter atravessado no
+    subpasso (mais longe que o quanto as duas linhas andaram, `mov_max`) saem
+    logo no começo — a conta do cruzamento da D-196 deixava o contato ~30%
+    mais pesado; agora fica igual ou mais leve que antes;
+  - pipa × obstáculos: se a pipa (com o caminho do passo) está acima do topo
+    de tudo nas células embaixo dela, pula a conferência (`Obstacles.topo_regiao`;
+    mesmo resultado);
+  - bots do chão só na Praia (abaixo).
+- **Bots do chão**: no Bairro, soltando da rua, a pipa subia baixa por cima
+  das casas e enroscava, e a linha passava pelas lajes dos outros (mais
+  contato, mais conta). Agora só na Praia (areia, na frente das lajes); no
+  Bairro os bots ficam nas lajes.
+
 ### D-196 — Som só do "fuip", linhas e pipas que não atravessam, largada nova, bots na rua e na areia (2026-12-07)
 
 Pedido do Lucas (0.67.0):

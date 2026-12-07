@@ -583,6 +583,7 @@ var _som_vel_y := 0.0
 var _som_vento_liso := -1.0
 var _som_rajada_espera := 0.0
 var _som_desbica_espera := 0.0
+var _som_puxada_espera := 0.0   ## D-197: o próximo "fuip" de puxar
 var _som_subida_t := 0.0
 var _som_tensao_antes := 0.0
 var _som_passaro_t := 3.0
@@ -704,9 +705,19 @@ func _audio(delta: float) -> void:
 		# D. linha correndo nos dedos ao puxar e saindo da lata ao mandar
 		# D-194: a carretilha — "trrrr" ao puxar (a catraca acelera com a
 		# velocidade: a 6 m/s ~36 cliques/s) e girando solta ao mandar linha
-		var linha_corre := absf(eu.line_rate) if eu.line != null else 0.0
-		_sons.call("laco", "puxando", "carretilha_puxar_loop", clampf(puxa / 3.0, 0.0, 1.0) * (0.3 + 0.15 * clampf(tensao, 0.0, 1.0)), clampf(0.55 + puxa * 0.075, 0.55, 1.1), 10.0, delta)
-		_sons.call("laco", "lata", "carretilha_mandar_loop", clampf(maxf(manda, linha_corre if eu.input.haul_speed < -0.1 else 0.0) / 2.5, 0.0, 1.0) * 0.28, clampf(0.6 + manda * 0.1, 0.6, 1.1), 10.0, delta)
+		# D-197: sem som ao mandar linha e sem a catraca ao puxar (o Lucas não
+		# gostou). Puxando, a pipa faz o "fffuip" do papel batendo no ar (seda)
+		# ou o "chhrrr" crepitante (plástico), medidos nos áudios que ele
+		# mandou: um a cada ~0,5 s (seda) / ~0,4 s (plástico), mais seguidos
+		# quanto mais rápido puxa, e mais forte com a pipa cortando o ar.
+		_som_puxada_espera -= delta
+		if puxa > 0.8 and not subida and _som_puxada_espera <= 0.0:
+			var plastico := Estilos.material(Estilos.ESTILOS[modo.you_style % Estilos.ESTILOS.size()]) != "seda"
+			var forca_p := clampf(puxa / 6.0, 0.0, 1.0)
+			var no_ar := clampf((ar - 3.0) / 12.0, 0.0, 1.0)
+			_som_puxada_espera = (0.4 if plastico else 0.52) * lerpf(1.15, 0.65, forca_p) * randf_range(0.88, 1.12)
+			var vol_p := (0.18 + 0.32 * forca_p) * (0.45 + 0.55 * no_ar) * perto
+			_sons.call("tocar", ("puxada_plastico_%d" if plastico else "puxada_seda_%d") % (randi() % 3 + 1), vol_p, randf_range(0.93, 1.07) * lerpf(0.97, 1.05, forca_p))
 		# rajada chegando na pipa
 		var vp := vento_pipa.length()
 		if _som_vento_liso < 0.0:

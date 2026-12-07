@@ -54,6 +54,8 @@ func test_linhas_nao_se_atravessam_na_emenda() -> void:
 		a.prev[k] = a.pos[k]
 		a.pos[k] += Vector3(0.0, 0.6, 0.0)   # A subiu 60 cm num subpasso: passou pela emenda
 	var tem := false
+	a.medir_mov_max()   # D-197: o solver de contato mede antes de cada passada
+	b.medir_mov_max()
 	for i in a.size() - 1:
 		for j in b.size() - 1:
 			LineContact.solve_pair(a, i, b, j, 0.02, 1.0 / 180.0, 0.0)

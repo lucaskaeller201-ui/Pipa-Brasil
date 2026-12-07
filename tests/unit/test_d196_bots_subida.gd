@@ -5,6 +5,12 @@ const Bairro := preload("res://game/world/bairro.gd")
 
 
 func test_lugar_no_chao_longe_da_casa_do_jogador() -> void:
+	var antes: Array = Bairro._ruas
+	var campo := Bairro.no_campo
+	var morro := Bairro.no_morro
+	Bairro.no_campo = false
+	Bairro.no_morro = false
+	Bairro._ruas = Bairro.RUAS_PRAIA   # D-197: só na Praia
 	var m := FreeMode.new(3, 5)
 	m.bots_no_chao = true
 	var casa := Bairro.base_pipeiro(0)
@@ -15,6 +21,10 @@ func test_lugar_no_chao_longe_da_casa_do_jogador() -> void:
 		assert_true(Vector2(q.x - casa.x, q.z - casa.z).length() >= FreeMode.PASSEIO_RAIO_CASA,
 			"lugar perto da casa do jogador: %s" % q)
 		assert_true(absf(q.y) < 0.01, "no chão")
+		assert_true(q.z <= FreeMode.FRENTE_DAS_LAJES, "na frente das lajes (areia)")
+	Bairro._ruas = antes
+	Bairro.no_campo = campo
+	Bairro.no_morro = morro
 
 
 func test_sem_o_mapa_bots_ficam_nas_lajes() -> void:
@@ -25,15 +35,26 @@ func test_sem_o_mapa_bots_ficam_nas_lajes() -> void:
 
 
 func test_um_em_cada_tres_bots_vai_para_o_chao() -> void:
+	var antes: Array = Bairro._ruas
+	var campo := Bairro.no_campo
+	var morro := Bairro.no_morro
+	Bairro.no_campo = false   # outros testes podem ter deixado outro mapa
+	Bairro.no_morro = false
+	Bairro._ruas = Bairro.RUAS
 	var m := FreeMode.new(6, 3)
 	m.bots_no_chao = true
+	assert_false(m._anda_no_chao(1), "no Bairro ficam nas lajes (D-197)")
+	Bairro._ruas = Bairro.RUAS_PRAIA
 	var no_chao := 0
 	for i in range(1, 7):
 		if m._anda_no_chao(i):
 			no_chao += 1
 			var b := m._base_inicial(i, 3)
 			assert_true(absf(b.y) < 0.01, "bot %d no chão" % i)
-	assert_eq(no_chao, 2, "1 em cada 3 bots solta do chão")
+	Bairro._ruas = antes
+	Bairro.no_campo = campo
+	Bairro.no_morro = morro
+	assert_eq(no_chao, 2, "na Praia, 1 em cada 3 bots solta da areia")
 
 
 func test_subida_automatica_sobe_desbicando_e_rapida() -> void:

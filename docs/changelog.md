@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.67.1 — 2026-12-07
+
+- Sem som ao mandar linha e sem a catraca ao puxar.
+- Som novo da pipa sendo puxada: "fffuip" na de seda, "chhrrr" na de plástico (laminada e cristal).
+- Corrigido: linhas se atravessando ao puxar rápido e forte contra a linha do bot.
+- Física mais leve de novo (contato e obstáculos), para voltar aos 30 fps.
+- Bots que soltam do chão agora só na Praia; no Bairro ficam nas lajes.
+
 ## 0.67.0 — 2026-12-07
 
 - Sons antigos da pipa removidos; desbique e papel com o "fuip" novo.

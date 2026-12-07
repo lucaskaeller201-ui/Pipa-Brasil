@@ -231,13 +231,35 @@ func _pontos_da_pipa() -> PackedVector3Array:
 	return _pontos_colisao
 
 
+## D-197: o raio da pipa para a conferência dos obstáculos (o ponto dela
+## mais longe do centro, na escala do desenho), guardado.
+var _raio_col := -1.0
+
+
+func _raio_colisao() -> float:
+	if _raio_col < 0.0:
+		for p in _pontos_da_pipa():
+			_raio_col = maxf(_raio_col, (p as Vector3).length())
+		_raio_col += 0.05
+	return _raio_col
+
+
 func solve_obstacles(obs: Obstacles) -> void:
 	for c in chains():
 		c.solve_obstacles(obs)
 	kite_snagged = 0.0
+	var atual := kite.position
+	# D-197: a pipa (com o caminho) passa acima de tudo o que há embaixo
+	# dela? Então nenhum ponto encosta: pula a conferência (mesmo resultado,
+	# bem mais leve — a conta da varredura pesava no celular)
+	var de := _obs_prev if _obs_prev.is_finite() and atual.distance_squared_to(_obs_prev) < 25.0 else atual
+	var raio := _raio_colisao()
+	var mn := atual.min(de) - Vector3(raio, raio, raio)
+	if mn.y > obs.altura_max or mn.y > obs.topo_regiao(mn, atual.max(de) + Vector3(raio, raio, raio)):
+		_obs_prev = atual
+		return
 	var pts := _pontos_da_pipa()
 	# o caminho desde a última conferência
-	var atual := kite.position
 	if _obs_prev.is_finite():
 		var mov := atual - _obs_prev
 		var dist := mov.length()

@@ -18,6 +18,18 @@ var last_contact: RefCounted
 var kind: Kind = Kind.LINE
 var pos := PackedVector3Array()
 var prev := PackedVector3Array()
+## D-197: o quanto a partícula que mais andou neste subpasso andou (desde
+## `prev`), atualizado pelo contato antes de cada passada. Duas linhas mais
+## longe que isso (somado) não podem ter se atravessado neste subpasso.
+var mov_max := 0.0
+
+
+func medir_mov_max() -> void:
+	var m := 0.0
+	var n := mini(pos.size(), prev.size())
+	for k in n:
+		m = maxf(m, pos[k].distance_squared_to(prev[k]))
+	mov_max = sqrt(m)
 var vel := PackedVector3Array()
 var inv_mass := PackedFloat64Array()
 var rest := PackedFloat64Array()  ## m: comprimento de repouso de cada segmento

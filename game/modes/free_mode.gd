@@ -1468,6 +1468,7 @@ func _bots_correm(dt: float) -> void:
 ## casa do jogador. A pipa e a linha seguem a mão dele pela física (a base do
 ## piloto anda, como no Campo).
 const PASSEIO_RAIO_CASA := 16.0    ## m: não chega perto da casa do jogador
+const FRENTE_DAS_LAJES := -28.0    ## m (z): os do chão ficam na frente das lajes (D-197)
 const PASSEIO_COM_PIPA := 1.0      ## m/s (Andador.ANDAR_LENTO)
 const PASSEIO_SEM_PIPA := 1.9      ## m/s (Andador.ANDAR)
 const PASSEIO_PARADO := Vector2(4.0, 12.0)   ## s parado entre uma andada e outra
@@ -1478,7 +1479,10 @@ var bots_no_chao := false
 
 
 func _anda_no_chao(i: int) -> bool:
-	return bots_no_chao and i > 0 and i % 3 == 1 and not Bairro.no_campo and not Bairro.no_morro
+	# D-197: só na Praia (areia aberta na frente, o mar). No Bairro, do chão
+	# a pipa subia baixa por cima das casas da frente e enroscava nos
+	# telhados, e a linha passava pelas lajes dos outros: lá ficam nas lajes.
+	return bots_no_chao and i > 0 and i % 3 == 1 and Bairro.esta_na_praia()
 
 
 ## Onde o pipeiro i começa: a laje dele, ou (D-196) um lugar da rua/areia.
@@ -1499,11 +1503,8 @@ func _lugar_no_chao(rng: RandomNumberGenerator) -> Vector3:
 		if Bairro.esta_na_praia():
 			q = Vector3(rng.randf_range(-50.0, 50.0), 0.0, rng.randf_range(-70.0, -33.0))
 		else:
-			var ruas: Array = Bairro.RUAS
-			var r: Vector4 = ruas[rng.randi() % ruas.size()]
-			var cx := (r.x + r.y) * 0.5 if r.y - r.x < 100.0 else rng.randf_range(-70.0, 70.0)
-			var cz := (r.z + r.w) * 0.5 if r.w - r.z < 100.0 else rng.randf_range(-90.0, 40.0)
-			q = Vector3(cx + rng.randf_range(-2.0, 2.0), 0.0, cz + rng.randf_range(-2.0, 2.0))
+			# a rua da frente e o que dá para andar na frente das lajes
+			q = Vector3(rng.randf_range(-56.0, 56.0), 0.0, rng.randf_range(-48.0, -30.0))
 		if Bairro.solidos != null:
 			# dentro do mapa de andar (o mesmo limite do jogador)
 			var lim: Rect2 = Bairro.solidos.limites.grow(-1.5)
@@ -1511,14 +1512,18 @@ func _lugar_no_chao(rng: RandomNumberGenerator) -> Vector3:
 			q.z = clampf(q.z, lim.position.y, lim.end.y)
 		if Vector2(q.x - casa.x, q.z - casa.z).length() < PASSEIO_RAIO_CASA:
 			continue
+		# D-197: só na frente das lajes (para onde as pipas vão): de trás, a
+		# linha passava por cima das lajes dos outros e embolava com todas
+		if q.z > FRENTE_DAS_LAJES:
+			continue
 		if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(q, Andador.RAIO, Andador.ALTURA):
 			continue   # caiu dentro de um poste, banca, coqueiro…
 		return q
-	return Vector3(-56.0, 0.0, -58.0)
+	return Vector3(-50.0, 0.0, -40.0)
 
 
 func _bots_passeiam(dt: float) -> void:
-	if not bots_no_chao or Bairro.no_campo or Bairro.no_morro or Bairro.solidos == null:
+	if not bots_no_chao or not Bairro.esta_na_praia() or Bairro.solidos == null:
 		return   # nos testes (sem o mapa) ninguém passeia
 	var casa := Bairro.base_pipeiro(0)
 	for i in range(1, players.size()):

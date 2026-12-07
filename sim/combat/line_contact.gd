@@ -77,6 +77,56 @@ static func _cruza_aqui(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3, s: f
 	return true
 
 
+## D-197: instante da travessia entre `prev` e `pos` (o volume com sinal
+## dos dois pedaços passa por zero; refinado pela secante) e onde os pedaços
+## se encontram nele. Devolve (s, t) da travessia, ou (−1, −1) se as retas
+## trocaram de lado sem os pedaços se encontrarem (passaram ao lado).
+static func _travessia(a: ParticleChain, i: int, b: ParticleChain, j: int, o0: float, o1: float) -> Vector2:
+	var A0 := a.prev[i]
+	var A1 := a.prev[i + 1]
+	var B0 := b.prev[j]
+	var B1 := b.prev[j + 1]
+	var dA0 := a.pos[i] - A0
+	var dA1 := a.pos[i + 1] - A1
+	var dB0 := b.pos[j] - B0
+	var dB1 := b.pos[j + 1] - B1
+	var lo := 0.0
+	var hi := 1.0
+	var flo := o0
+	var fhi := o1
+	var tau := o0 / (o0 - o1)
+	for k in 3:
+		var a0 := A0 + dA0 * tau
+		var a1 := A1 + dA1 * tau
+		var b0 := B0 + dB0 * tau
+		var b1 := B1 + dB1 * tau
+		var f := (a1 - a0).cross(b1 - b0).dot(b0 - a0)
+		if f * flo > 0.0:
+			lo = tau
+			flo = f
+		else:
+			hi = tau
+			fhi = f
+		if absf(fhi - flo) < 1e-12:
+			break
+		tau = lo + (hi - lo) * flo / (flo - fhi)
+	var a0 := A0 + dA0 * tau
+	var a1 := A1 + dA1 * tau
+	var b0 := B0 + dB0 * tau
+	var b1 := B1 + dB1 * tau
+	var st := closest_params(a0, a1, b0, b1)
+	# a emenda pertence ao pedaço seguinte (s = 1 só se a linha acaba ali não conta)
+	if st.x >= 1.0 or st.y >= 1.0:
+		return Vector2(-1.0, -1.0)
+	# s = 0 no começo da linha (a mão) também é "passou ao lado"
+	if (st.x <= 0.0 and i == 0) or (st.y <= 0.0 and j == 0):
+		return Vector2(-1.0, -1.0)
+	var folga := maxf(0.03, 0.1 * maxf(maxf(dA0.length(), dA1.length()), maxf(dB0.length(), dB1.length())))
+	if (a0.lerp(a1, st.x) - b0.lerp(b1, st.y)).length() > folga:
+		return Vector2(-1.0, -1.0)
+	return st
+
+
 static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radius: float, h: float, wear_k: float) -> float:
 	var p1 := a.pos[i]
 	var q1 := a.pos[i + 1]
@@ -89,6 +139,11 @@ static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radiu
 	var cb := p2.lerp(q2, t)
 	var d := ca - cb
 	var dist := d.length()
+	# D-197: longe demais para encostar e para ter atravessado neste
+	# subpasso (nada andou tanto): nada a fazer. Corta a maior parte dos pares
+	# logo aqui (antes da conta do cruzamento), deixando o contato mais leve.
+	if dist >= radius and dist > (a.mov_max + b.mov_max) * 1.1 + 0.05:
+		return 0.0
 	var n := Vector3.ZERO
 	var crossed := false
 	var nx := (q1 - p1).cross(q2 - p2)
@@ -98,7 +153,7 @@ static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radiu
 	# (as linhas se atravessavam, mais nas dos bots, de pedaços longos). Só o
 	# pedaço que termina na emenda corrige (o seguinte, começando nela, não),
 	# para não empurrar em dobro; a ponta de verdade da linha fica como era.
-	if nx_len > 1e-9 and _cruza_aqui(p1, q1, p2, q2, s, t, i + 2 < a.pos.size(), j + 2 < b.pos.size()):
+	if nx_len > 1e-9 and s > 1e-3 and s < 0.999 and t > 1e-3 and t < 0.999:
 		nx /= nx_len
 		var pa0 := a.prev[i].lerp(a.prev[i + 1], s)
 		var pb0 := b.prev[j].lerp(b.prev[j + 1], t)
@@ -109,6 +164,28 @@ static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radiu
 			var sinal := 1.0 if sd0 > 0.0 else -1.0
 			n = nx * sinal
 			dist = sd1 * sinal  # negativo: atravessou
+	if not crossed and nx_len > 1e-9:
+		# D-197: o ponto mais perto agora está na ponta de um pedaço (a
+		# travessia foi na emenda ou o pedaço já passou longe, na puxada
+		# rápida e forte). Teste contínuo: o lado de um pedaço em relação ao
+		# outro trocou neste subpasso? (volume com sinal, antes e agora.) Só
+		# então procura o instante da troca e confere se os pedaços se
+		# encontraram mesmo ali (no meio, ou na emenda que continua).
+		var o1 := nx.dot(p2 - p1)
+		var pp1 := a.prev[i]
+		var pp2 := b.prev[j]
+		var o0 := (a.prev[i + 1] - pp1).cross(b.prev[j + 1] - pp2).dot(pp2 - pp1)
+		if o0 * o1 < 0.0:
+			var tr := _travessia(a, i, b, j, o0, o1)
+			if tr.x >= 0.0:
+				s = tr.x
+				t = tr.y
+				ca = p1.lerp(q1, s)
+				cb = p2.lerp(q2, t)
+				d = ca - cb
+				crossed = true
+				n = (q1 - p1).cross(q2 - p2).normalized() * (-signf(o0))
+				dist = d.dot(n)   # negativo: atravessou
 	if not crossed:
 		if dist >= radius:
 			return 0.0

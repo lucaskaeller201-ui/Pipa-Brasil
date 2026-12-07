@@ -189,7 +189,17 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		# Linhas laçadas: o desgaste é calculado no laço (quem corre gasta a outra).
 		# Rabiola não corta linha (só enrosca); linhas laçadas gastam no laço.
 		par_gasta[k] = 1 if (laco0 == null and a0.kind != ParticleChain.Kind.TAIL and b0.kind != ParticleChain.Kind.TAIL) else 0
+	# D-197: só as cadeias que estão em algum par medem o quanto andaram
+	var usadas := PackedByteArray()
+	usadas.resize(_chains.size())
+	for k in np:
+		var p: Array = _pairs[k]
+		usadas[p[0]] = 1
+		usadas[p[2]] = 1
 	for it in CONTACT_ITERATIONS:
+		for ci in _chains.size():
+			if usadas[ci] == 1:
+				(_chains[ci] as ParticleChain).medir_mov_max()   # corte rápido dos pares longe
 		for k in np:
 			if par_ok[k] == 0:
 				continue
