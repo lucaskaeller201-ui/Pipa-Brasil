@@ -153,6 +153,15 @@ func remove_flyer(f: Flyer) -> void:
 
 func step(dt: float) -> void:
 	var h := dt / substeps
+	# D-196: onde cada linha estava no começo do passo, para o fio (só se há
+	# fios): a linha que atravessou o fio em qualquer subpasso volta para o lado
+	# de antes e enrosca nele
+	if obstacles != null and not obstacles.fios.is_empty() and substeps > 1:
+		for f in flyers:
+			for c in (f as Flyer).chains():
+				(c as ParticleChain).ini_passo = (c as ParticleChain).pos.duplicate()
+		for c in loose_chains:
+			(c as ParticleChain).ini_passo = (c as ParticleChain).pos.duplicate()
 	for i in substeps:
 		_ultimo_subpasso = i == substeps - 1
 		ParticleChain.reusar_vento = leve and i > 0

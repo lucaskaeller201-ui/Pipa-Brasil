@@ -32,7 +32,8 @@ var drag_coefficient := 1.0
 const WEAR_BIN := 0.05
 var wear_bins := {}   ## faixa (int) -> desgaste acumulado (float)
 var strength := 1.0   ## desgaste em que a linha rompe
-var corte := 1.0      ## D-181: quanto esta linha gasta a outra no relô (1 = normal)
+var corte := 1.0
+var ini_passo := PackedVector3Array()   ## D-196: posições no começo do passo (lado do fio)      ## D-181: quanto esta linha gasta a outra no relô (1 = normal)
 
 var _forces := PackedVector3Array()
 
@@ -342,7 +343,11 @@ func solve_obstacles(obs: Obstacles) -> void:
 		var b := pos[i + 1]
 		if minf(a.y, b.y) > obs.fios_altura_max:
 			continue
-		var c := obs.contato_segmento_fio(a, b, prev[i], prev[i + 1])
+		var c: Array
+		if ini_passo.size() == pos.size():
+			c = obs.contato_segmento_fio(a, b, ini_passo[i], ini_passo[i + 1])   # D-196
+		else:
+			c = obs.contato_segmento_fio(a, b, prev[i], prev[i + 1])
 		if c.is_empty():
 			continue
 		var s: float = c[0]

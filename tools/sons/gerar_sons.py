@@ -441,3 +441,28 @@ def carretilha():
         y += _clique(n, int(p * SR), 0.45 + 0.25 * rng.random(), 0.0025)
         p += (1.0 / 100.0) * (0.94 + 0.12 * rng.random())
     salvar("carretilha_mandar_loop", laco(lp(y, 9000), 0.3), pico=0.4)
+    # D-196: o Lucas pediu tirar os sons de vento antigos da pipa e fazer tudo
+    # no estilo do "fuip" novo. Desbicar/puxão: um fuip mais cheio (mais
+    # médios) e um pouco mais longo, com um segundo fuip curto logo atrás
+    # (a pipa virando e o papel batendo no ar).
+    def fuip(dur, queda, graves=1.0):
+        n = int(dur * SR)
+        t = np.arange(n) / SR
+        x = 0.55 * bp(ruido(n), 1600, 3200, 2) + 0.3 * bp(ruido(n), 3200, 6400, 2) \
+            + 0.6 * graves * bp(ruido(n), 800, 1600, 2) + 0.5 * graves * bp(ruido(n), 350, 800, 2) \
+            + 0.25 * graves * bp(ruido(n), 120, 350, 2)
+        x = lp(x, 6500, 2)
+        a = int(0.025 * SR)
+        e = np.exp(-np.maximum(t - 0.035, 0) / queda)
+        e[:a] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, a))
+        return x * e
+    n = int(0.6 * SR)
+    y = np.zeros(n)
+    f1 = fuip(0.5, 0.075, 1.4)
+    y[:len(f1)] += f1
+    f2 = 0.55 * fuip(0.3, 0.04, 1.0)
+    o = int(0.11 * SR)
+    y[o:o + len(f2)] += f2[:n - o]
+    salvar("desbicar", y, pico=0.55)
+    # a pipa chegando na mão: um fuip curtinho e macio
+    salvar("papel_pipa", fuip(0.25, 0.035, 1.2), pico=0.35)

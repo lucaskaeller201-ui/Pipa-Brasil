@@ -29,10 +29,10 @@ static func flexibilidade_de(estilo: Dictionary) -> float:
 	if nome.contains("Murcha") or nome.contains("Mucha"):
 		return 1.0
 	if nome.contains("Lápis") or nome.contains("Raia") or nome.contains("Pião") or nome.contains("Raião"):
-		return 0.7
+		return 0.55   # D-196: era 0,7 (envergadas demais)
 	if nome.contains("Britt") or nome.contains("Caixão") or nome.contains("Sputnik"):
 		return 0.25
-	return 0.55   # D-176: vareta de fibra (era 0,45)
+	return 0.45   # D-196: de volta a 0,45 (D-176 tinha posto 0,55: envergadas demais)
 
 
 func construir(def: KiteDefinition, estilo := {}) -> void:
@@ -273,7 +273,9 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 	# ângulo da ponta da asa: murcha até ~0,42 rad (24°), britt ~6°
 	# D-166: 0,42 → 0,48; D-176: 0,62 — varetas de fibra são moles, a pipa
 	# murcha (cede nas pontas) bem mais na puxada
-	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.62
+	# D-196: 0,62 → 0,52 (o Lucas: algumas pipas muito envergadas); a murcha
+	# continua a mais mole (~30° na ponta)
+	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.52
 	# cede rápido e volta um pouco mais devagar (a fibra volta)
 	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
 	_enverga = lerpf(_enverga, quer, k)

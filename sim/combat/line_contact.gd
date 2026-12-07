@@ -44,6 +44,39 @@ static func closest_params(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -
 ## Devolve a força de contato (N) ou 0 se não houve contato. Se wear_k > 0,
 ## acumula desgaste virtual proporcional à força e ao deslizamento, no ponto
 ## do material de cada linha onde o contato está (veja D-015).
+## D-196: o cruzamento é neste par de pedaços? No meio dos dois (como
+## sempre foi) ou bem na emenda em que um deles termina e a linha continua:
+## aí o ponto de cruzamento das retas (sem prender ao pedaço) tem que cair
+## praticamente na emenda (até 5% além), senão as linhas só passam longe.
+static func _cruza_aqui(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3, s: float, t: float, a_continua: bool, b_continua: bool) -> bool:
+	var s_meio := s > 1e-3 and s < 0.999
+	var t_meio := t > 1e-3 and t < 0.999
+	if s_meio and t_meio:
+		return true
+	var s_fim := s >= 0.999 and a_continua
+	var t_fim := t >= 0.999 and b_continua
+	if not ((s_meio or s_fim) and (t_meio or t_fim)):
+		return false
+	var d1 := q1 - p1
+	var d2 := q2 - p2
+	var r := p1 - p2
+	var aa := d1.dot(d1)
+	var bb := d1.dot(d2)
+	var cc := d2.dot(d2)
+	var den := aa * cc - bb * bb
+	if den < 1e-12:
+		return false
+	var dd := d1.dot(r)
+	var ee := d2.dot(r)
+	var su := (bb * ee - cc * dd) / den
+	var tu := (aa * ee - bb * dd) / den
+	if s_fim and (su < 0.95 or su > 1.05):
+		return false
+	if t_fim and (tu < 0.95 or tu > 1.05):
+		return false
+	return true
+
+
 static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radius: float, h: float, wear_k: float) -> float:
 	var p1 := a.pos[i]
 	var q1 := a.pos[i + 1]
@@ -60,7 +93,12 @@ static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radiu
 	var crossed := false
 	var nx := (q1 - p1).cross(q2 - p2)
 	var nx_len := nx.length()
-	if nx_len > 1e-9 and s > 1e-3 and s < 0.999 and t > 1e-3 and t < 0.999:
+	# D-196: a travessia bem na emenda entre dois pedaços (o ponto mais perto
+	# no fim de um pedaço que continua) também conta — antes passava direto
+	# (as linhas se atravessavam, mais nas dos bots, de pedaços longos). Só o
+	# pedaço que termina na emenda corrige (o seguinte, começando nela, não),
+	# para não empurrar em dobro; a ponta de verdade da linha fica como era.
+	if nx_len > 1e-9 and _cruza_aqui(p1, q1, p2, q2, s, t, i + 2 < a.pos.size(), j + 2 < b.pos.size()):
 		nx /= nx_len
 		var pa0 := a.prev[i].lerp(a.prev[i + 1], s)
 		var pb0 := b.prev[j].lerp(b.prev[j + 1], t)
@@ -154,8 +192,8 @@ static func crossed_between(a: ParticleChain, i: int, b: ParticleChain, j: int) 
 	var st := closest_params(p1, q1, p2, q2)
 	var s := st.x
 	var t := st.y
-	if not (s > 1e-3 and s < 0.999 and t > 1e-3 and t < 0.999):
-		return false
+	if not _cruza_aqui(p1, q1, p2, q2, s, t, i + 2 < a.pos.size(), j + 2 < b.pos.size()):
+		return false   # D-196: emenda entre pedaços conta (igual a solve_pair)
 	var nx := (q1 - p1).cross(q2 - p2)
 	if nx.length() < 1e-9:
 		return false

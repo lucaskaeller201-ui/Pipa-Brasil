@@ -33,6 +33,49 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-196 — Som só do "fuip", linhas e pipas que não atravessam, largada nova, bots na rua e na areia (2026-12-07)
+
+Pedido do Lucas (0.67.0):
+
+- **Sons**: saíram os sons antigos da pipa (ronco, ar, zunido e rajada), que
+  ele achou feios ao colocar no alto. Ficou um vento de fundo baixinho; o
+  desbique virou um "fuip" duplo e o papel da pipa um "fuip" curto, no mesmo
+  estilo do tenteio da D-194 (`tools/sons/gerar_sons.py`).
+- **Linha atravessando linha/rabiola**: medido num experimento: a passagem
+  acontecia na emenda entre dois segmentos (parâmetro exatamente 0 ou 1), onde
+  o teste de cruzamento "no meio do segmento" não pegava nenhum dos dois.
+  `LineContact._cruza_aqui` passa a contar também o cruzamento na emenda
+  (só quando a outra linha continua e o parâmetro sem limite está entre 0,95 e
+  1,05, para não inventar cruzamentos). Teste: `test_linhas_nao_se_atravessam_na_emenda`;
+  no experimento, 0 passagens.
+- **Fios dos postes**: a linha atravessava o fio porque a comparação usava a
+  posição do último sub-passo. Agora usa a posição do começo do passo
+  (`ParticleChain.ini_passo`): a linha que cruza o fio enrosca nele
+  (`test_linha_nao_atravessa_o_fio_e_enrosca`).
+- **Pipa atravessando casa, poste, fio, árvore**: só as 4 pontas eram testadas,
+  no tamanho da física (o desenho é ~30% maior) e sem varrer o caminho. Agora:
+  pontas, centro e meios das bordas, na escala do desenho (1,3), varrendo o
+  caminho em passos de 10 cm; ao bater, a pipa volta para o último ponto livre
+  (`Flyer.solve_obstacles`; `test_pipa_rapida_nao_pula_o_poste`,
+  `test_poste_no_meio_da_pipa_bate`).
+- **Mandar linha**: mais linha por gesto de arrastar para cima
+  (`LINHA_POR_GESTO` 1,35 → 2,0, só a carretilha; giro e física iguais), e dá
+  para mandar linha enquanto tenteia ou desbica (o toque e o puxão não forçam
+  mais o recolher quando o dedo está mandando).
+- **Largada**: o pipeiro não anda mais até a beira da laje (nem na rua) e não
+  vai buscar a pipa no canto. Segura, pega impulso e joga para o alto (0,35 s);
+  a subida automática (a mesma dos bots) vai desbicando enquanto ela está
+  baixa e depois manda linha a 4 m/s (era 2). Sobe em ~5 s, pela física
+  (`test_subida_automatica_sobe_desbicando_e_rapida`).
+- **Pipas envergadas demais**: envergadura visual 0,62 → 0,52; fibra 0,55 →
+  0,45; raia/pião/lápis 0,7 → 0,55 (só o desenho).
+- **Bots na rua e na areia**: no Bairro e na Praia, um em cada três bots solta
+  do chão (rua, ou areia/calçada da orla) e anda para onde quer com o mesmo
+  Andador do jogador (não atravessa parede), devagar com a pipa no alto e mais
+  rápido sem; nunca chega a menos de 16 m da casa do jogador. A pipa segue pela
+  física (a base do piloto anda, como no Campo). Nos testes da física os bots
+  continuam nas lajes (`bots_no_chao` só é ligado pelo jogo).
+
 ### D-195 — Sem dinheiro: tudo liberado; XP, níveis e ranking (2026-12-07)
 
 Lucas: "tira isso de dinheiro e deixa escolher pipas e linhas à vontade;

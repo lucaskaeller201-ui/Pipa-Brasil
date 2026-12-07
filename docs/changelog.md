@@ -1,5 +1,15 @@
 # Histórico de alterações
 
+## 0.67.0 — 2026-12-07
+
+- Sons antigos da pipa removidos; desbique e papel com o "fuip" novo.
+- Corrigido: linha atravessando a linha ou a rabiola do bot sem relar.
+- Corrigido: pipa atravessando casas, postes, fios e árvores; linha atravessando os fios (agora enrosca).
+- Mandar linha mais rápido (arrastando para cima e na subida) e mandar linha tenteando/desbicando.
+- Largada nova: sem andar até a beira; joga a pipa para o alto e vai desbicando até subir.
+- Pipas menos envergadas.
+- Bots também na rua e na areia da praia, andando por aí (nunca na sua casa).
+
 ## 0.66.0 — 2026-12-07
 
 - Sem dinheiro: todas as pipas, linhas e rabiolas liberadas.

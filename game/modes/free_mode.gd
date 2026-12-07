@@ -120,7 +120,7 @@ var _semente_partida := 1
 func _novo_jogador(i: int, seed_ := 1) -> void:
 	var p := {
 		"name": "Você" if i == 0 else String(_nomes[(i - 1) % _nomes.size()]),
-		"base": Bairro.base_pipeiro(i),   # D-186: no Campo, os bots ficam no gramado
+		"base": _base_inicial(i, seed_),   # D-186: no Campo, os bots ficam no gramado; D-196: alguns na rua/areia
 		"flyer": null, "bot": null, "cuts": 0, "catches": 0, "losses": 0, "respawn": -1.0, "stock": 0,
 		"streak": 0, "profile": "jogador" if i == 0 else String(PERFIS[(i - 1 + (seed_ - 1 if variar_partida else 0)) % PERFIS.size()]),   # D-149: no jogo, cada partida embaralha os jeitos
 		"style": 0 if i == 0 else (i * 7 + seed_) % 48,
@@ -146,7 +146,9 @@ func realinhar_lajes() -> void:
 		var p: Dictionary = players[i]
 		if i >= Bairro.LAJES.size():
 			break
-		var nova := Bairro.base_pipeiro(i)
+		var nova := _base_inicial(i, _semente_partida)
+		p.erase("passeio")
+		p["vel"] = Vector3.ZERO
 		if (p["base"] as Vector3).distance_to(nova) < 0.01:
 			continue
 		p["base"] = nova
@@ -186,7 +188,7 @@ func add_bot() -> bool:
 	var i := players.size()
 	_novo_jogador(i, i * 13 + 7)
 	_relancar(i)
-	_messages.append("%s chegou na laje dele." % String(players[i]["name"]))
+	_messages.append(("%s chegou na rua." if _anda_no_chao(i) else "%s chegou na laje dele.") % String(players[i]["name"]))
 	return true
 
 
@@ -194,6 +196,7 @@ func add_bot() -> bool:
 func remove_bot() -> bool:
 	if bot_count() <= BOTS_MIN:
 		return false
+	_andadores.erase(players.size() - 1)
 	var p: Dictionary = players.pop_back()
 	var f: Flyer = p["flyer"]
 	if f != null:
@@ -290,6 +293,7 @@ func update(dt: float) -> void:
 		_evento(e)
 	_bots_roubam(dt)   # D-168
 	_bots_correm(dt)   # D-186: no Campo, sem pipa no alto, correm atrás das avoadas
+	_bots_passeiam(dt)   # D-196: no Bairro e na Praia, quem está na rua/areia anda por aí
 	for i in players.size():
 		var p: Dictionary = players[i]
 		# Pipa caída no chão (sem cortar) por muito tempo: o pipeiro sobe outra.
@@ -859,9 +863,14 @@ func _subir(i: int, dt: float) -> int:
 			e.kick_base_shift = minf(30.0, absf(bico))
 			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
 	elif elev < 35.0:
-		e.haul_speed = 1.2      # baixa: puxadinha, ela sobe
+		# D-196: baixa: vai desbicando (tranquinhos para cima) até ela subir,
+		# como o pipeiro faz depois de jogar a pipa
+		e.haul_speed = 0.6
+		if float(p["sub_toque"]) <= 0.0:
+			p["sub_toque"] = 0.45
+			f.pilot.trigger(Pilot.Impulse.DESBICAR, world.time)
 	else:
-		e.haul_speed = -2.0     # bico para cima e alta: manda linha
+		e.haul_speed = -4.0     # bico para cima e alta: manda linha (D-196: era 2 m/s)
 	if (f.line_length() >= SUBIDA_LINHA and elev >= 28.0) or float(p["sub_t"]) > 30.0:
 		e.haul_speed = 0.0
 		e.kick_spin = 0.0
@@ -1447,6 +1456,125 @@ func _bots_correm(dt: float) -> void:
 			_xepa_bot(av_alvo, i)
 			p["corre_av"] = null
 			p["vel"] = Vector3.ZERO
+
+
+# --- D-196: bots na rua e na areia, andando por aí -------------------------
+## O Lucas: "não deixe os bots somente em cima de casas; podem ficar nas praias,
+## podem ser mais espertos para se mover para onde quiserem, menos minha casa".
+## Um em cada três bots solta pipa do chão (na rua, ou na areia na Praia) e
+## anda para onde quer, a pé, devagar com a pipa no alto (como o pipeiro que
+## vai acompanhando a pipa) e mais rápido sem pipa. Anda com o mesmo Andador
+## do jogador (bate nas paredes, não atravessa nada) e nunca vai para perto da
+## casa do jogador. A pipa e a linha seguem a mão dele pela física (a base do
+## piloto anda, como no Campo).
+const PASSEIO_RAIO_CASA := 16.0    ## m: não chega perto da casa do jogador
+const PASSEIO_COM_PIPA := 1.0      ## m/s (Andador.ANDAR_LENTO)
+const PASSEIO_SEM_PIPA := 1.9      ## m/s (Andador.ANDAR)
+const PASSEIO_PARADO := Vector2(4.0, 12.0)   ## s parado entre uma andada e outra
+const PASSEIO_DESISTE := 25.0      ## s: não chegou (algo no caminho): escolhe outro lugar
+var _andadores := {}               ## i → Andador dos bots que andam
+## Ligado pelo jogo depois de montar o mapa (os testes da física não usam).
+var bots_no_chao := false
+
+
+func _anda_no_chao(i: int) -> bool:
+	return bots_no_chao and i > 0 and i % 3 == 1 and not Bairro.no_campo and not Bairro.no_morro
+
+
+## Onde o pipeiro i começa: a laje dele, ou (D-196) um lugar da rua/areia.
+func _base_inicial(i: int, seed_: int) -> Vector3:
+	if not _anda_no_chao(i):
+		return Bairro.base_pipeiro(i)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 977 + i * 131
+	return _lugar_no_chao(rng)
+
+
+## Um lugar livre para ficar: na Praia a areia (ou a calçada da orla); no
+## Bairro o meio de uma rua. Longe da casa do jogador.
+func _lugar_no_chao(rng: RandomNumberGenerator) -> Vector3:
+	var casa := Bairro.base_pipeiro(0)
+	for tent in 20:
+		var q := Vector3.ZERO
+		if Bairro.esta_na_praia():
+			q = Vector3(rng.randf_range(-50.0, 50.0), 0.0, rng.randf_range(-70.0, -33.0))
+		else:
+			var ruas: Array = Bairro.RUAS
+			var r: Vector4 = ruas[rng.randi() % ruas.size()]
+			var cx := (r.x + r.y) * 0.5 if r.y - r.x < 100.0 else rng.randf_range(-70.0, 70.0)
+			var cz := (r.z + r.w) * 0.5 if r.w - r.z < 100.0 else rng.randf_range(-90.0, 40.0)
+			q = Vector3(cx + rng.randf_range(-2.0, 2.0), 0.0, cz + rng.randf_range(-2.0, 2.0))
+		if Bairro.solidos != null:
+			# dentro do mapa de andar (o mesmo limite do jogador)
+			var lim: Rect2 = Bairro.solidos.limites.grow(-1.5)
+			q.x = clampf(q.x, lim.position.x, lim.end.x)
+			q.z = clampf(q.z, lim.position.y, lim.end.y)
+		if Vector2(q.x - casa.x, q.z - casa.z).length() < PASSEIO_RAIO_CASA:
+			continue
+		if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(q, Andador.RAIO, Andador.ALTURA):
+			continue   # caiu dentro de um poste, banca, coqueiro…
+		return q
+	return Vector3(-56.0, 0.0, -58.0)
+
+
+func _bots_passeiam(dt: float) -> void:
+	if not bots_no_chao or Bairro.no_campo or Bairro.no_morro or Bairro.solidos == null:
+		return   # nos testes (sem o mapa) ninguém passeia
+	var casa := Bairro.base_pipeiro(0)
+	for i in range(1, players.size()):
+		if not _anda_no_chao(i):
+			continue
+		var p: Dictionary = players[i]
+		var f: Flyer = p["flyer"]
+		var ps: Dictionary = p.get("passeio", {})
+		if ps.is_empty():
+			ps = {"alvo": Vector3.INF, "parado": _rng.randf_range(PASSEIO_PARADO.x, PASSEIO_PARADO.y), "t": 0.0}
+			p["passeio"] = ps
+		var an: Andador = _andadores.get(i)
+		if an == null or an.mundo != Bairro.solidos:
+			an = Andador.new(Bairro.solidos, p["base"])
+			_andadores[i] = an
+		var subindo := bool(p.get("sub", false))
+		var com_pipa := f != null and not f.cut
+		var alvo: Vector3 = ps["alvo"]
+		var dir := Vector2.ZERO
+		if subindo:
+			pass   # subindo a pipa: fica parado
+		elif alvo == Vector3.INF:
+			ps["parado"] = float(ps["parado"]) - dt
+			if float(ps["parado"]) <= 0.0:
+				var rng := RandomNumberGenerator.new()
+				rng.seed = _rng.randi()
+				ps["alvo"] = _lugar_no_chao(rng)
+				ps["t"] = 0.0
+		else:
+			ps["t"] = float(ps["t"]) + dt
+			var d := Vector2(alvo.x - an.pos.x, alvo.z - an.pos.z)
+			if d.length() < 0.8 or float(ps["t"]) > PASSEIO_DESISTE:
+				ps["alvo"] = Vector3.INF
+				ps["parado"] = _rng.randf_range(PASSEIO_PARADO.x, PASSEIO_PARADO.y)
+			else:
+				var rapido := PASSEIO_COM_PIPA if com_pipa else PASSEIO_SEM_PIPA
+				var forca := 0.1 if rapido <= Andador.ANDAR_LENTO else 0.55   # 0,08 exato dá 0 (arredondamento)
+				dir = d.normalized() * forca
+				# nunca passa perto da casa do jogador: desvia para fora
+				var fora := Vector2(an.pos.x - casa.x, an.pos.z - casa.z)
+				if fora.length() < PASSEIO_RAIO_CASA:
+					dir = fora.normalized() * forca
+		var antes: Vector3 = p["base"]
+		an.passo(dir, dt)
+		var nova := an.pos
+		if Vector2(nova.x - antes.x, nova.z - antes.z).length() > maxf(Andador.CORRER * dt * 2.0, 0.3) or absf(nova.y - antes.y) > 0.5:
+			# o Andador "desprendeu" (começou encostado em algo) e pulou longe:
+			# a mão do pipeiro nunca pula; fica onde estava e escolhe outro lugar
+			an.teleportar(antes)
+			nova = antes
+			ps["alvo"] = Vector3.INF
+			ps["parado"] = 1.0
+		p["vel"] = Vector3(an.vel.x, 0.0, an.vel.z)
+		p["base"] = nova
+		if f != null and f.pilot != null:
+			f.pilot.base = nova
 
 
 ## Onde dá para pegar a avoada do chão: a pipa, se está baixa; senão o ponto

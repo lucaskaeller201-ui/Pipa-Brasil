@@ -51,6 +51,11 @@ static var no_campo := false
 
 ## D-186: onde fica o pipeiro i. Você (0) na sua laje; no Campo os bots ficam
 ## no gramado (a metade de perto do campo, fora da lojinha), no chão.
+## D-196: o mapa atual é a Praia?
+static func esta_na_praia() -> bool:
+	return _ruas == RUAS_PRAIA and not no_morro and not no_campo
+
+
 static func base_pipeiro(i: int) -> Vector3:
 	if no_campo and i > 0:
 		var k := i - 1

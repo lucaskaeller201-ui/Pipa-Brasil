@@ -336,6 +336,7 @@ func _montar_cenario() -> void:
 	Bairro.criar(_cenario, Bairro.LAJES.size(), 7, _mapa)   # D-124: todas as lajes (bots entram e saem)
 	modo.world.obstacles = Bairro.obstaculos   # D-079: a linha e a pipa não atravessam
 	modo.world.terreno = Bairro.terreno        # D-152: no morro o chão é a encosta (nos outros, null = reto)
+	modo.bots_no_chao = true   # D-196: um em cada três bots solta do chão e anda por aí
 	modo.realinhar_lajes()
 	# D-127/D-128: rua viva (trânsito, pedestres, cachorros) e natureza
 	_no_veiculo = null
@@ -598,8 +599,8 @@ func _audio(delta: float) -> void:
 	var ativo := not _no_lobby and not get_tree().paused
 	# vento: mais forte no alto e com a rajada
 	var vento_aqui: float = modo.world.wind.sample(cam + Vector3(0.0, 2.0, 0.0), agora).length()
-	var no_alto := clampf((cam.y - 2.0) / 10.0, 0.0, 1.0)
-	_sons.call("laco", "vento", "vento_loop", (0.12 + 0.05 * vento_aqui + 0.12 * no_alto) * (1.0 if ativo else 0.35), 0.85 + 0.03 * vento_aqui, 2.0, delta)
+	# D-196: vento do ambiente bem baixinho e sem crescer com a pipa no alto
+	_sons.call("laco", "vento", "vento_loop", (0.05 + 0.015 * vento_aqui) * (1.0 if ativo else 0.35), 0.85 + 0.03 * vento_aqui, 2.0, delta)
 	# folhas: perto de árvore, balançando com o vento
 	var perto_arvore := 99.0
 	for b in Bairro.obstaculos.bolas:
@@ -695,11 +696,11 @@ func _audio(delta: float) -> void:
 			anda = 0.0
 			giro = minf(giro, 3.0)
 		# A. a seda na brisa: some com pouco vento, cresce devagar com o vento
-		_sons.call("laco", "ronco", "pipa_ronco_loop", clampf((ar - 2.5) / 10.0, 0.0, 1.0) * 0.42 * maxf(perto, 0.35), 0.92 + ar * 0.012, 2.5, delta)
+		# D-196: os sons de vento antigos (ronco da seda, ar do giro, zunido da
+		# linha, rajada) saíram a pedido do Lucas; ficam o fuip do tenteio e do
+		# desbique e a carretilha
 		# B. ar passando: só quando a pipa gira ou anda rápido (giro lento: nada)
-		_sons.call("laco", "ar", "pipa_ar_loop", clampf((giro - 1.5) / 6.0, 0.0, 1.0) * 0.3 + clampf((anda - 6.0) / 14.0, 0.0, 1.0) * 0.2, 0.9 + 0.03 * minf(giro, 8.0), 3.0, delta)
 		# C. linha esticada: só com tensão de verdade e vento, quase imperceptível
-		_sons.call("laco", "zunido", "linha_zunido_loop", clampf((tensao - 0.3) / 0.7, 0.0, 1.0) * clampf((vento_pipa.length() - 4.0) / 6.0, 0.0, 1.0) * 0.09, 0.95 + 0.1 * clampf(tensao, 0.0, 1.0), 2.0, delta)
 		# D. linha correndo nos dedos ao puxar e saindo da lata ao mandar
 		# D-194: a carretilha — "trrrr" ao puxar (a catraca acelera com a
 		# velocidade: a 6 m/s ~36 cliques/s) e girando solta ao mandar linha
@@ -715,12 +716,11 @@ func _audio(delta: float) -> void:
 			_som_vento_liso = vp
 		elif vp - _som_vento_liso > 1.6 and _som_rajada_espera <= 0.0:
 			_som_rajada_espera = 4.0
-			_sons.call("tocar", "rajada", 0.3)
-			_sons.call("tocar", "pipa_rajada", clampf(0.2 + tensao * 0.2 + puxa * 0.04, 0.2, 0.5), randf_range(0.96, 1.04))
+			pass   # D-196: sem o som de rajada
 		# desbicada: a pipa gira rápido (puxão)
 		if eu.kite.angular_velocity.length() > 6.5 and _som_desbica_espera <= 0.0 and puxa > 0.5:
 			_som_desbica_espera = 0.7
-			_sons.call("tocar", "desbicar", 0.18 + 0.17 * perto, randf_range(0.95, 1.05))   # o ar passando, sem estalo
+			_sons.call("tocar", "desbicar", 0.4 + 0.2 * perto, randf_range(0.95, 1.05))   # D-196: o fuip do desbique
 		# D-148: o "estalo" da linha (tom de metal) saiu: a tensão já se ouve na
 		# ressonância da linha (C) e o puxão se vê no braço e na pipa
 		_som_tensao_antes = eu.tension
@@ -976,7 +976,7 @@ static func suavizar_puxada(estado: Vector3, dedo: float, delta: float) -> Vecto
 
 ## D-155: mandando linha, sai ~20% mais linha por gesto (pega distância mais
 ## rápido); o giro continua seguindo o gesto, como antes.
-const LINHA_POR_GESTO := 1.35
+const LINHA_POR_GESTO := 2.0   ## D-196: era 1,35 (mais linha por gesto; o giro segue o gesto, igual)
 
 
 func _ler_comandos(eu: Flyer, delta: float) -> void:
@@ -997,12 +997,16 @@ func _ler_comandos(eu: Flyer, delta: float) -> void:
 		_embalo = move_toward(_embalo, 0.0, delta * DAR_LINHA_MAX / EMBALO)
 		if _embalo > 0.2:
 			v = -_embalo
+	# D-196: mandando linha (dedo deslizando para cima) dá para tentear e
+	# desbicar ao mesmo tempo, como na vida real: o toque e o puxão continuam
+	# (o tranco no bico), mas a linha segue saindo
+	var mandando := _velocidade_mao < -0.3 or _embalo > 0.2
 	if modo.world.time < _toque_ate:
-		if eu.tension < TOQUE_TENSAO:
+		if eu.tension < TOQUE_TENSAO and not mandando:
 			v = maxf(v, TOQUE_VELOCIDADE)
-		else:
+		elif eu.tension >= TOQUE_TENSAO:
 			_toque_ate = -1.0
-	if modo.world.time < _puxao_ate:
+	if modo.world.time < _puxao_ate and not mandando:
 		v = Pilot.HAUL_MAX_SPEED   # puxão: o tranco recolhe linha no máximo
 		e.haul_speed = v
 		return
@@ -4727,7 +4731,7 @@ func _fechar_selecao() -> void:
 ## controle é seu.
 const LARGADA_AMARRAR := 0.5    ## D-176: mais ágil (era 0,8; antes 1,25 e 1,6)
 const LARGADA_ANDAR := 0.45     ## D-176: era 0,7 (antes 1,0)
-const LARGADA_ERGUER := 0.25    ## D-176: era 0,35 (antes 0,5)
+const LARGADA_ERGUER := 0.35    ## D-196: o arremesso (impulso e jogar); D-176: era 0,25
 const SAIDA_DA_MAO := 0.35      ## D-176: s do desenho da pipa indo da mão até a física
 var _saida_t := 99.0
 var _saida_de := Transform3D()
@@ -4761,6 +4765,10 @@ func _colocar_no_alto_animado() -> void:
 	_pipa_mao.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
 	_busca = {}
 	var k := _item_da_pilha(modo.you_style)
+	if k >= 0:
+		# D-196: não anda mais até o canto: a pipa guardada vem direto para a mão
+		_pilha_tirar(k)
+		k = -1
 	if k >= 0 and _laje_do_jogador() >= 0:
 		# D-149: a pipa escolhida está no chão da laje: vai até ela, pega e
 		# volta para o meio antes de amarrar (rápido)
@@ -4802,6 +4810,14 @@ func _buscando() -> bool:
 	return _lanc_fase == 1 and not _busca.is_empty() and _lanc_t < _busca_total()
 
 
+## D-196: tira a pipa da pilha do canto sem ir buscar.
+func _pilha_tirar(k: int) -> void:
+	var item: Dictionary = _pilha[k]
+	_pilha.erase(item)
+	if is_instance_valid(item["v"]):
+		(item["v"] as Node).queue_free()
+
+
 ## Pega a pipa do chão: ela sai da pilha e passa para a mão.
 func _pegar_da_pilha() -> void:
 	if _busca.is_empty() or bool(_busca["pegou"]):
@@ -4830,9 +4846,9 @@ func _largada_passo(delta: float) -> void:
 			if _lanc_t >= LARGADA_AMARRAR + _busca_total():
 				_pegar_da_pilha()
 				_busca = {}
-				_lanc_fase = 2
+				# D-196: não vai mais até a beira da laje: joga dali mesmo
+				_lanc_fase = 3
 				_lanc_t = 0.0
-				_avisar("Indo para a beira da laje…")
 		2:
 			if _lanc_t >= LARGADA_ANDAR:
 				_lanc_fase = 3
@@ -4888,17 +4904,21 @@ func _pose_largada() -> Dictionary:
 			mao = corpo + Vector3(0.0, 1.15, -0.3)
 		var pipa_b := alvo if not bool(_busca["pegou"]) else corpo + Vector3(0.0, 1.15, -0.45)
 		return {"corpo": corpo, "pipa": pipa_b, "mao": mao, "olha": olha}
-	var pos := atras
-	if _lanc_fase == 2:
-		pos = atras.lerp(base, smoothstep(0.0, 1.0, _lanc_t / LARGADA_ANDAR))
-	elif _lanc_fase >= 3:
-		pos = base
+	# D-196: fica onde está (não anda até a beira). Na fase 3 joga a pipa
+	# para o alto: o braço desce um pouco (pega impulso) e sobe rápido,
+	# soltando a pipa para cima e para a frente
+	var pos := base
 	var alto := 1.15
+	var frente := -0.45
 	if _lanc_fase == 3:
-		alto = lerpf(1.6, 2.1, _lanc_t / LARGADA_ERGUER)
-	elif _lanc_fase == 2:
-		alto = 1.6
-	var pipa := pos + Vector3(0.0, alto, -0.45)
+		var u := clampf(_lanc_t / LARGADA_ERGUER, 0.0, 1.0)
+		if u < 0.35:
+			alto = lerpf(1.15, 0.95, smoothstep(0.0, 1.0, u / 0.35))   # impulso
+		else:
+			var v := smoothstep(0.0, 1.0, (u - 0.35) / 0.65)
+			alto = lerpf(0.95, 2.4, v)                                 # joga
+			frente = lerpf(-0.45, -0.9, v)
+	var pipa := pos + Vector3(0.0, alto, frente)
 	return {"corpo": pos, "pipa": pipa, "mao": pipa + Vector3(0.0, -0.25, 0.15)}
 
 

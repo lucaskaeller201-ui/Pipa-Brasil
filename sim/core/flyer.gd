@@ -199,11 +199,64 @@ func solve_ground(terreno: Terreno = null) -> void:
 ## D-079: linha, rabiola e pipa contra os obstáculos do cenário. A pipa é
 ## empurrada para fora pelos 4 pontos da armação; numa copa de árvore (atrito
 ## baixo) ela agarra: quase para, até ser puxada com força.
+##
+## D-196: a pipa atravessava casas, postes, fios e árvores. Agora: (1) além das
+## 4 pontas, o meio da pipa e o meio de cada lado (um poste ou fio no meio do
+## papel também bate); (2) no tamanho em que ela é desenhada (30% maior em
+## volta do cabresto, D-176); (3) entre uma conferência e a outra, o caminho
+## é conferido em pedaços de 10 cm: a pipa rápida não pula mais um poste ou
+## fio fino — para no último ponto livre antes de entrar.
+const COLISAO_ESCALA := 1.3      ## igual a KiteView.ESCALA_DESENHO (o desenho)
+const COLISAO_PASSO := 0.1       ## m: pedaço do caminho conferido
+var _obs_prev := Vector3.INF
+var _pontos_colisao := PackedVector3Array()
+
+
+func _pontos_da_pipa() -> PackedVector3Array:
+	if _pontos_colisao.is_empty():
+		var cs := kite.definition.corners
+		var tow := kite.definition.tow_point
+		var meio := Vector3.ZERO
+		for c in cs:
+			meio += c
+		meio /= maxf(cs.size(), 1)
+		var base := PackedVector3Array(cs)
+		base.append(meio)
+		if cs.size() == 4:
+			# pontas: topo, base, esquerda, direita -> o meio de cada lado
+			for par in [[0, 2], [0, 3], [1, 2], [1, 3]]:
+				base.append((cs[par[0]] + cs[par[1]]) * 0.5)
+		for p in base:
+			_pontos_colisao.append(tow + (p - tow) * COLISAO_ESCALA)
+	return _pontos_colisao
+
+
 func solve_obstacles(obs: Obstacles) -> void:
 	for c in chains():
 		c.solve_obstacles(obs)
 	kite_snagged = 0.0
-	for c in kite.definition.corners:
+	var pts := _pontos_da_pipa()
+	# o caminho desde a última conferência
+	var atual := kite.position
+	if _obs_prev.is_finite():
+		var mov := atual - _obs_prev
+		var dist := mov.length()
+		if dist > COLISAO_PASSO and dist < 5.0 and minf(_obs_prev.y, atual.y) - 1.5 < obs.altura_max:
+			var n := ceili(dist / COLISAO_PASSO)
+			var bateu := -1
+			for k in range(1, n):
+				var centro := _obs_prev + mov * (float(k) / n)
+				for p in pts:
+					var wp := centro + kite.rotation * p
+					if wp.y <= obs.altura_max and not obs.contato(wp).is_empty():
+						bateu = k
+						break
+				if bateu >= 0:
+					break
+			if bateu >= 0:
+				var livre := _obs_prev + mov * (float(bateu - 1) / n)
+				kite.apply_position_impulse(Vector3.ZERO, (livre - atual) * kite.definition.mass)
+	for c in pts:
 		var wp := kite.world_point(c)
 		if wp.y > obs.altura_max:
 			continue
@@ -212,6 +265,7 @@ func solve_obstacles(obs: Obstacles) -> void:
 			continue
 		_push_kite(c, ct[0], float(ct[1]))
 		kite_snagged = maxf(kite_snagged, 1.0 - float(ct[2]))
+	_obs_prev = kite.position
 
 
 func end_substep(h: float) -> void:

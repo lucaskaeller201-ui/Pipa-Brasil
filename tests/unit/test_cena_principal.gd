@@ -64,9 +64,10 @@ func test_modo_livre_abre_e_as_pipas_voam() -> void:
 		raiz.call("avancar", 1.0)
 		for p in modo.players:
 			var f: Flyer = p["flyer"]
-			alto[p["name"]] = maxf(float(alto.get(p["name"], 0.0)), f.kite.position.y)
+			# D-196: alguns bots soltam do chão (rua/areia): conta a altura acima do pipeiro
+			alto[p["name"]] = maxf(float(alto.get(p["name"], 0.0)), f.kite.position.y - (p["base"] as Vector3).y)
 	for nome in alto:
-		assert_true(float(alto[nome]) > 15.0, "%s subiu a pipa (máx %.1f m)" % [nome, alto[nome]])
+		assert_true(float(alto[nome]) > 9.0, "%s subiu a pipa (máx %.1f m acima dele)" % [nome, alto[nome]])
 	assert_true(modo.world.is_finite_state())
 	raiz.call("_process", 0.016)
 	raiz.queue_free()
@@ -310,7 +311,8 @@ func test_colocar_no_alto_animado_e_lista_rola() -> void:
 				assert_true(vf.global_position.distance_to(de.origin) < 0.8, "a pipa sai da mão")
 	var eu: Flyer = modo.you()
 	print("      [colocar no alto] largou em %.1f s, no alto em %.1f s, linha %.1f m, motivo '%s'" % [largou_em, t, eu.line_length() if eu != null else -1.0, modo.subir_motivo])
-	assert_true(largou_em > 1.0, "antes de largar: amarra e vai até a beira (D-176: mais rápido)")
+	# D-196: não anda mais até a beira: amarra e joga (rápido, mas não instantâneo)
+	assert_true(largou_em > 0.6 and largou_em < 1.5, "antes de largar: amarra e joga para o alto (%.1f s)" % largou_em)
 	assert_eq(int(raiz.get("_lanc_fase")), 0, "terminou")
 	assert_false(modo.you_on_hand, "a pipa ficou no alto")
 	assert_true(eu.line_length() > 9.0, "com linha dada")
