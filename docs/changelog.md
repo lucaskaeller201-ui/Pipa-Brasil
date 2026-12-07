@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.68.1 — 2026-12-07
+
+- Cabresto preso onde o papel começa (não mais na ponta do bico), como na pipa de verdade.
+
 ## 0.68.0 — 2026-12-07
 
 - Colocar no alto mais rápido: a pipa sai da mão em ~0,6 s e a linha corre mais solta na subida.

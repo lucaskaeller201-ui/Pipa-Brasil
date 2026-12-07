@@ -33,6 +33,17 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-200 — Cabresto preso onde o papel começa (2026-12-07)
+
+O Lucas marcou numa foto do jogo onde o cabresto deve prender: em cima, onde
+o papel começa (o cruzamento da vareta de cima com a central), não na ponta
+do bico (que é só vareta e o barbante do bico); embaixo, na ponta. Igual à
+foto da pipa vermelha que ele mandou. Vale para seda e plástico, nas pipas
+"abertas" (com o bico de vareta e barbante); nas fechadas (losango), a perna
+de cima continua na ponta, que já é papel. Só o desenho (`pernas_do_cabresto`).
+Para conferir, o cabresto foi desenhado de frente, de 3/4 e de lado com o
+Godot na sessão (Xvfb + OpenGL), e a imagem foi mandada para ele.
+
 ### D-199 — Largada mais rápida, avoada balançando, rabiolas de 10 m (2026-12-07)
 
 Pedido do Lucas (vídeo de outro jogo de pipa, 0.68.0):

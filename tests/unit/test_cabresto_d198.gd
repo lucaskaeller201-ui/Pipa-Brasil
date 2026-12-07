@@ -21,7 +21,9 @@ func test_seda_tem_tres_pernas_e_estirante() -> void:
 	assert_eq(pernas.size(), 4, "ponta de cima, cruzamento de baixo, ponta de baixo e estirante")
 	var c := KiteView.contorno(def, est)
 	assert_near(pernas[0].x, 0.0, 1e-6, "perna de cima na vareta central")
-	assert_true(pernas[0].y > (c[1] as Vector3).y, "perna de cima acima da vareta de cima")
+	# D-200: onde o papel começa (o cruzamento da vareta de cima), não no bico
+	assert_true(absf(pernas[0].y - (c[1] as Vector3).y) < 0.02, "perna de cima onde o papel começa")
+	assert_true(pernas[0].y < (c[0] as Vector3).y - 0.05, "não na ponta do bico")
 	assert_near(pernas[1].y, (c[2] as Vector3).y, 1e-6, "perna do meio no cruzamento da vareta de baixo")
 	assert_true(pernas[2].y < (c[2] as Vector3).y, "perna de baixo na ponta de baixo")
 	assert_true(pernas[3].x > 0.1 and absf(pernas[3].y - (c[1] as Vector3).y) < 1e-6, "estirante na ponta da vareta de cima")
@@ -36,6 +38,8 @@ func test_plastico_tem_duas_pernas_sem_estirante() -> void:
 		if est.is_empty():
 			continue
 		var pernas := KiteView.pernas_do_cabresto(def, est)
-		assert_eq(pernas.size(), 2, "%s: ponta de cima e ponta de baixo" % mat)
+		assert_eq(pernas.size(), 2, "%s: onde o papel começa e ponta de baixo" % mat)
+		var c := KiteView.contorno(def, est)
+		assert_true(absf(pernas[0].y - (c[1] as Vector3).y) < 0.02, "%s: em cima, onde o papel começa (D-200)" % mat)
 		for p in pernas:
 			assert_near(p.x, 0.0, 1e-6, "%s: no meio (sem estirante)" % mat)
