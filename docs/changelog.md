@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.68.0 — 2026-12-07
+
+- Colocar no alto mais rápido: a pipa sai da mão em ~0,6 s e a linha corre mais solta na subida.
+- Avoada balançando de um lado para o outro com a rabiola segurando (sem girar).
+- Rabiolas de pelo menos 10 m em todas as pipas com rabiola (e nos bots).
+
 ## 0.67.2 — 2026-12-07
 
 - Cabresto como o de verdade: na seda, três pernas na vareta central e o estirante até a ponta da vareta de cima; no plástico, duas pernas compridas.

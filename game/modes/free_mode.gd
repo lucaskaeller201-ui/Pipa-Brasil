@@ -870,7 +870,7 @@ func _subir(i: int, dt: float) -> int:
 			p["sub_toque"] = 0.45
 			f.pilot.trigger(Pilot.Impulse.DESBICAR, world.time)
 	else:
-		e.haul_speed = -4.0     # bico para cima e alta: manda linha (D-196: era 2 m/s)
+		e.haul_speed = -6.0     # bico para cima e alta: manda linha (D-199: 6 m/s; D-196: 4; antes 2)
 	if (f.line_length() >= SUBIDA_LINHA and elev >= 28.0) or float(p["sub_t"]) > 30.0:
 		e.haul_speed = 0.0
 		e.kick_spin = 0.0
@@ -941,6 +941,27 @@ func _recolher() -> void:
 ## A pipa do catálogo vira física (D-064): velocidade muda o quanto ela anda
 ## e gira; rabiola muda o tamanho e o peso da rabiola (as "sem rabiola" levam
 ## uma curtinha, de 1,5 m, para a física continuar estável).
+const RABIOLA_MIN := 10.0   ## m (D-199)
+
+
+## A rabiola de r metros (D-151/D-152/D-199): até 8 m de fitas de seda; o que
+## passa de 8 m é de plástico bem fino (leve, fita fina), em mais pedaços.
+## É jogo: mandando linha a pipa de rabiola comprida gira quase como as
+## outras (o arrasto da rabiola comprida freava o giro pela metade).
+static func rabiola_comprida(d: KiteDefinition, r: float) -> void:
+	d.tail_length = r
+	if r <= 8.0:
+		d.tail_mass = 0.0015 * r
+		d.tail_segments = clampi(roundi(r * 4.0), 8, 28)
+		return
+	d.tail_mass = 0.0015 * 8.0 + 0.0005 * (r - 8.0)
+	d.tail_segments = clampi(28 + roundi((r - 8.0) * 2.0), 28, 64)
+	d.tail_width = 0.009   # fita fina (menos arrasto na rabiola comprida)
+	d.tail_drag_coefficient *= 1.0 - 0.025 * (r - 8.0)   # 10 m: −5%, 20 m: −30%, 25 m: −42%
+	d.spin_give_firme = true   # D-152: girando mandando linha mesmo com a rabiola comprida
+	d.rebuild()
+
+
 static func kite_for(estilo_i: int) -> KiteDefinition:
 	var d := KiteDefinition.pipa_rio()
 	var e: Dictionary = Estilos.ESTILOS[clampi(estilo_i, 0, Estilos.ESTILOS.size() - 1)]
@@ -951,17 +972,17 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	# D-150: as pipas "gigante" levam a rabiola inteira (10, 20, 25 m); as
 	# outras continuam até 8 m (como antes)
 	var gigante := bool(e.get("gigante", false))
-	var r := clampf(float(e.get("rabiola", 5)), 1.5, 25.0 if gigante else 8.0)
-	if float(e.get("rabiola", 5)) <= 0.0:
+	# D-199: rabiola de pelo menos 10 m em todas que têm rabiola (o Lucas: as
+	# pequenas ficavam feias); as comuns vão até 15 m, as gigantes até 25 m
+	var r_cat := float(e.get("rabiola", 5))
+	var r := clampf(maxf(r_cat, RABIOLA_MIN), 1.5, 25.0 if gigante else 15.0)
+	if r_cat <= 0.0:
 		r = 2.5   # D-125: estabilizador invisível um pouco maior (não aparece nem enrosca)
-	d.tail_length = r
-	d.tail_mass = 0.0015 * r if not gigante else 0.0015 * 8.0 + 0.0005 * (r - 8.0)   # a ponta comprida é de plástico bem fino (D-151)
-	d.tail_segments = clampi(roundi(r * 4.0), 8, 28) if not gigante else clampi(28 + roundi((r - 8.0) * 2.0), 28, 64)
+	rabiola_comprida(d, r)
 	if gigante and r > 8.0:
 		# D-151: rabiola gigante só sobe em pipa grande (como na vida real):
 		# a pipa cresce com a rabiola (área e peso juntos, a vareta é a mesma)
 		var esc := 1.2 + 0.025 * (r - 8.0)
-		d.tail_width = 0.009   # fita fina (menos arrasto na rabiola comprida)
 		var tri := PackedVector3Array()
 		for q in d.triangles:
 			tri.append(q * esc)
@@ -975,10 +996,6 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 		d.reference_chord *= esc
 		d.mass *= esc * esc
 		d.inertia *= esc * esc * esc * esc
-		# D-152: é jogo: mandando linha o rabiolão gira quase como as outras
-		# (o arrasto do ar na rabiola comprida freava o giro pela metade)
-		d.tail_drag_coefficient *= 1.0 - 0.025 * (r - 8.0)   # 20 m: −30%, 25 m: −42%
-		d.spin_give_firme = true   # D-152: girando mandando linha mesmo com a rabiola comprida
 		d.rebuild()
 	d.tail_hidden = float(e.get("rabiola", 5)) <= 0.0   # D-121: "sem rabiola" não mostra rabiola
 	if d.tail_hidden:
@@ -1020,6 +1037,8 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		velha.tag = -1           # vira avoada de ninguém
 		velha.line = null        # o pedaço que ficou na mão vai junto com o pipeiro
 	var def := KiteDefinition.pipa_rio()
+	if i > 0 and rabiola_bots_min > 0.0:
+		rabiola_comprida(def, maxf(def.tail_length, rabiola_bots_min))   # D-199: rabiola de 10 m
 	if i == 0:
 		def = kite_for(you_style)
 		def.spin_give_rate_deg = your_spin_rate * def.spin_give_rate_deg / KiteDefinition.pipa_rio().spin_give_rate_deg
@@ -1474,6 +1493,19 @@ const PASSEIO_SEM_PIPA := 1.9      ## m/s (Andador.ANDAR)
 const PASSEIO_PARADO := Vector2(4.0, 12.0)   ## s parado entre uma andada e outra
 const PASSEIO_DESISTE := 25.0      ## s: não chegou (algo no caminho): escolhe outro lugar
 var _andadores := {}               ## i → Andador dos bots que andam
+## D-199: rabiola dos bots (m). O jogo liga (10 m); os testes da física
+## continuam com a pipa do Rio de 5 m.
+var rabiola_bots_min := 0.0
+
+
+func trocar_rabiola_bots(m: float) -> void:
+	rabiola_bots_min = m
+	for i in range(1, players.size()):
+		var f: Flyer = players[i]["flyer"]
+		if f != null and not f.cut:
+			world.remove_flyer(f)
+			players[i]["flyer"] = null
+			_lancar(i)
 ## Ligado pelo jogo depois de montar o mapa (os testes da física não usam).
 var bots_no_chao := false
 

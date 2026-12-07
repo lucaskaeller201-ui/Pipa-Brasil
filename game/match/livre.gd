@@ -252,6 +252,7 @@ func _ready() -> void:
 	# para pôr mais no botão de bots
 	var no_celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
 	modo = FreeMode.new(BOTS if not no_celular else 6, _semente, _automatico, not _automatico and not _semente_dada)
+	modo.trocar_rabiola_bots(FreeMode.RABIOLA_MIN)   # D-199: bots com rabiola de 10 m
 	if _pipa_arg >= 0 and _pipa_arg < Estilos.ESTILOS.size():
 		modo.you_style = _pipa_arg   # D-151
 	# D-082: no jogo, 2 subpassos por passo (era 4): a física custava quase um
@@ -4740,7 +4741,7 @@ func _fechar_selecao() -> void:
 ## cabresto, vai até a beira da laje, larga — e ela sobe pela física, com o
 ## pipeiro dando linha e tenteando (FreeMode.subir) até uns 20 m. Aí o
 ## controle é seu.
-const LARGADA_AMARRAR := 0.5    ## D-176: mais ágil (era 0,8; antes 1,25 e 1,6)
+const LARGADA_AMARRAR := 0.3   ## D-199: mais rápido (o outro jogo solta em ~0,3 s); era 0,5    ## D-176: mais ágil (era 0,8; antes 1,25 e 1,6)
 const LARGADA_ANDAR := 0.45     ## D-176: era 0,7 (antes 1,0)
 const LARGADA_ERGUER := 0.35    ## D-196: o arremesso (impulso e jogar); D-176: era 0,25
 const SAIDA_DA_MAO := 0.35      ## D-176: s do desenho da pipa indo da mão até a física

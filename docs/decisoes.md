@@ -33,6 +33,34 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-199 — Largada mais rápida, avoada balançando, rabiolas de 10 m (2026-12-07)
+
+Pedido do Lucas (vídeo de outro jogo de pipa, 0.68.0):
+
+- **O que o vídeo mostrou** (quadro a quadro): apertou "lançar" e em ~0,3 s a
+  pipa já sai da mão, na frente, e sobe quase reto; a câmera não se mexe, a
+  linha corre solta. Lá a subida é instantânea (30 m em ~1 s, sem física).
+  Aqui, sem trapaça: amarrar 0,5 → 0,3 s (sai da mão em ~0,65 s) e, na
+  subida automática, a linha corre a 6 m/s (era 4) com o bico para cima.
+- **Avoada balançando de um lado para o outro, sem girar**: física de
+  verdade — uma placa no vento solta redemoinhos alternados (esteira de von
+  Kármán) que empurram para um lado e depois para o outro; com a rabiola
+  pendurada eles travam no balanço de pêndulo dela (f = √(g/ℓ)/2π, ℓ ≈ 1/4 da
+  rabiola; ~0,3 Hz numa de 10 m). Força lateral na horizontal, perpendicular
+  ao vento relativo (CL 0,8), e um momento pequeno no plano da vela (CM 0,04).
+  O balanço cresce aos poucos (nada no 1º segundo, inteiro aos 5 s), some no
+  chão, encostada em telhado/árvore e por 1 s depois de encostar numa linha
+  (o aparo continua igual: em 27 montagens variadas, embolou 7 com o balanço e
+  9 sem — caótico, sem diferença de verdade; os testes do aparo desligam o
+  balanço para conferir as regras num caminho exato, `Flyer.esteira`).
+  Resultado: balança ±0,6 m de lado e ±15° no plano, sem dar volta.
+  `test_avoada_balanca_sem_girar`.
+- **Rabiolas**: todas as que têm rabiola ficam com pelo menos 10 m (as comuns
+  vão até 15 m, as gigantes até 25 m); a dos bots também (10 m, com poucos
+  pedaços: vistas de longe). O que passa de 8 m é a parte fina e leve
+  (`FreeMode.rabiola_comprida`, como nas gigantes). As "sem rabiola" ficam sem.
+  `test_rabiolas_de_pelo_menos_10_m`.
+
 ### D-198 — Cabresto como o de verdade; som da pipa puxada mais parecido (2026-12-07)
 
 Pedido do Lucas (fotos e moldes de cabresto; 0.67.2):

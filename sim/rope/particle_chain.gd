@@ -15,6 +15,7 @@ const GROUND_FRICTION := 0.5  ## fração do deslizamento mantida ao tocar o ch�
 
 ## Último pipeiro (Flyer) cuja linha encostou nesta cadeia; diz quem cortou.
 var last_contact: RefCounted
+var contato_resta := 0.0   ## D-199: s que ainda contam como "encostada numa linha" (1 s depois do último contato)
 var kind: Kind = Kind.LINE
 var pos := PackedVector3Array()
 var prev := PackedVector3Array()

@@ -146,6 +146,7 @@ func test_partida_no_morro() -> void:
 	var dt := 1.0 / 60.0
 	var pior := 0.0
 	var alto := 0
+	var voando := 0
 	for k in 25 * 60:
 		modo.update(dt)
 	for i in modo.players.size():
@@ -154,7 +155,8 @@ func test_partida_no_morro() -> void:
 		assert_near(base.y, (Bairro.LAJES[i] as Vector3).y + Bairro.ALTURA_LAJE, 0.01, "pipeiro %d na laje dele" % i)
 		var f: Flyer = p["flyer"]
 		if f == null:
-			continue
+			continue   # D-199: a sua cortada numa briga (você não sobe outra sozinho)
+		voando += 1
 		if f.kite.position.y - base.y > 8.0:
 			alto += 1
 		for c in f.chains():
@@ -162,7 +164,7 @@ func test_partida_no_morro() -> void:
 				pior = minf(pior, q.y - Bairro.terreno.altura(q.x, q.z))
 	print("      [morro] %d de %d pipas no alto; o mais fundo na encosta %.2f m" % [alto, modo.players.size(), pior])
 	assert_true(modo.world.is_finite_state(), "física estável")
-	assert_true(alto >= modo.players.size() - 2, "as pipas sobem das lajes do morro")
+	assert_true(alto >= voando - 2, "as pipas sobem das lajes do morro")
 	assert_true(pior > -0.05, "nada atravessa a encosta")
 	raiz.free()
 	Bairro.criar(Node3D.new(), 2, 7, "bairro")

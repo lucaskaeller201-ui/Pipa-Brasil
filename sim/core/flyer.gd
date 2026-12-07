@@ -32,6 +32,9 @@ var tension := 0.0
 ## Direção da força da linha sobre a pipa (unitária).
 var tension_direction := Vector3.ZERO
 var kite_on_ground := false
+## D-199: a esteira de redemoinhos balança a avoada (os testes de mecânica
+## do aparo, que dependem de um caminho exato, desligam).
+var esteira := true
 var kite_snagged := 0.0   ## D-079: 0 solta · 1 agarrada (copa de árvore)
 ## Quão rápido a linha está correndo na mão (m/s): dando ou puxando linha.
 ## É o que decide o relo (D-027).
@@ -100,6 +103,17 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 	k.towed_tail = k.towed and caught_by_tail
 	k.slack_spin = not cut and (input.slack > 0.1 or input.free_spool)
 	k.drifting = cut and caught_by == null and not lost
+	# D-199: a esteira que balança a avoada só no ar livre: encostada numa
+	# linha (sendo aparada, embolando) o escoamento é outro e quem manda é o
+	# contato
+	# no chão ou encostada num telhado/árvore também não (sem vento livre)
+	k.esteira_livre = esteira and not kite_on_ground and kite_snagged <= 0.0
+	if k.drifting:
+		for c in chains():
+			var ch := c as ParticleChain
+			if ch.contato_resta > 0.0:
+				ch.contato_resta -= h
+				k.esteira_livre = false
 	k.give_speed = maxf(0.0, -input.haul_speed)
 	k.pull_speed = maxf(0.0, input.haul_speed) if not cut else 0.0
 	# Tenteio (D-037): o toque leva uma puxadinha; logo depois do pulo do bico

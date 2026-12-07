@@ -29,6 +29,24 @@ const TAIL_TOW_SPIN_DEG := 300.0
 var give_speed := 0.0
 ## Pipa avoada solta (ninguém aparou ainda): desce devagar, dá tempo de aparar.
 var drifting := false
+## Avoada (D-038): quanto do vento age nela, e quanto o ar freia o andar e o
+## giro dela (testes de ajuste usam static var).
+static var AVOADA_AR := 0.14
+static var AVOADA_FREIO := 3.5
+static var AVOADA_FREIO_GIRO := 6.0
+## D-199: a avoada balança de um lado para o outro (como a do vídeo que o
+## Lucas mandou) — física de verdade: uma placa no vento solta redemoinhos
+## alternados atrás dela (esteira de von Kármán), que empurram para um lado e
+## depois para o outro, na frequência de Strouhal f = St·V/L (St ≈ 0,2). Força
+## lateral com coeficiente oscilante (CL ~0,8) e um momento pequeno no plano
+## da vela (CM ~0,04). A rabiola e o ar freiam: balança, não gira. Com a
+## rabiola pendurada, os redemoinhos travam no balanço de pêndulo dela.
+static var ESTEIRA_ST := 0.2
+static var ESTEIRA_CL := 0.8
+static var ESTEIRA_CM := 0.04
+var _fase_esteira := 0.0
+var esteira_livre := true   ## D-199: falso encostada numa linha
+var _esteira_t := 0.0       ## s de esteira livre (o balanço cresce aos poucos)
 ## Desbico para o lado (D-034): sentido do pulo do bico (+1/-1, no eixo da normal).
 var kick_sign := 1.0
 var kick_scale := 1.0
@@ -258,7 +276,7 @@ func _spin_moments(wind: WindField, t: float) -> Vector3:
 ## Avança com as forças externas (aerodinâmica já calculada + gravidade).
 func integrate(h: float) -> void:
 	var m := definition.mass
-	var ar := 0.3 if towed else (0.14 if drifting else 1.0)
+	var ar := 0.3 if towed else (AVOADA_AR if drifting else 1.0)
 	if lunge > 0.0:
 		# Na largada a linha corre solta e a vela não segura o ar: o vento freia
 		# pouco e a pipa dispara para a frente (D-045).
@@ -279,9 +297,42 @@ func integrate(h: float) -> void:
 	if d_pull_assist() > 0.0 and pull_taut and pull_speed > 0.1:
 		# Pressão da puxada: a pipa ganha velocidade na direção do bico.
 		f += (rotation * Vector3.UP) * (d_pull_assist() * pull_speed)
+	var tau_esteira := Vector3.ZERO
+	if not (drifting and esteira_livre):
+		_esteira_t = 0.0
+	else:
+		_esteira_t += h
+	# o balanço cresce aos poucos (alguns ciclos até os redemoinhos travarem
+	# no pêndulo da rabiola): nada no 1º segundo, inteiro aos 5 s
+	var cresce := clampf((_esteira_t - 1.0) / 4.0, 0.0, 1.0)
+	if cresce > 0.0 and ESTEIRA_CL > 0.0:
+		var rel := last_wind - velocity
+		var v := rel.length()
+		if v > 0.3:
+			var L := maxf(definition.reference_chord, 0.2)
+			# os redemoinhos "travam" no balanço de pêndulo da pipa com a
+			# rabiola pendurada (lock-in): f = √(g/ℓ)/2π, ℓ ≈ 1/4 da rabiola;
+			# sem rabiola comprida, a frequência de Strouhal St·V/L
+			var f_pend := sqrt(9.81 / maxf(0.25 * definition.tail_length, 0.5)) / TAU
+			var f_st := ESTEIRA_ST * v / L
+			var freq := minf(f_st, f_pend) if definition.tail_length >= 2.0 else f_st
+			_fase_esteira = wrapf(_fase_esteira + TAU * freq * h, 0.0, TAU)
+			var q := 0.5 * RHO * definition.total_area * v * v * cresce
+			var dir := rel / v
+			# empurra de lado: na horizontal (não sustenta a avoada) e
+			# perpendicular ao vento relativo (não acelera nem freia contra ele)
+			var lado := rotation * Vector3.RIGHT
+			lado.y = 0.0
+			var dir_h := Vector3(dir.x, 0.0, dir.z)
+			if dir_h.length() > 1e-3:
+				dir_h = dir_h.normalized()
+				lado -= dir_h * lado.dot(dir_h)
+			if lado.length() > 1e-3:
+				f += lado.normalized() * (q * ESTEIRA_CL * sin(_fase_esteira))
+			tau_esteira = (rotation * Vector3.BACK) * (q * L * ESTEIRA_CM * cos(_fase_esteira))
 	velocity += f * (h / m)
 	var iw := inertia_world(angular_velocity)
-	angular_velocity += inv_inertia_world(last_aero_torque - angular_velocity.cross(iw)) * h
+	angular_velocity += inv_inertia_world(last_aero_torque + tau_esteira - angular_velocity.cross(iw)) * h
 	if definition.spin_damping_taut > 0.0:
 		# Implícito (decaimento exato): estável mesmo com amortecimento forte.
 		var b := bow_factor()
@@ -431,8 +482,8 @@ func integrate(h: float) -> void:
 			angular_velocity -= n2 * (wn2 - signf(wn2) * lim)
 	if drifting:
 		# Avoada vai embora devagar (D-038): dá tempo de correr atrás e aparar.
-		velocity *= exp(-3.5 * h)
-		angular_velocity *= exp(-6.0 * h)
+		velocity *= exp(-AVOADA_FREIO * h)
+		angular_velocity *= exp(-AVOADA_FREIO_GIRO * h)
 	if towed:
 		# Rebocada: balança como um pêndulo amortecido. Pela linha vem sem girar;
 		# pela rabiola o giro em volta do eixo (vareta central) continua.

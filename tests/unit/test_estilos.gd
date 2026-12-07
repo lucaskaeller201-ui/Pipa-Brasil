@@ -101,7 +101,7 @@ func test_catalogo_tem_dados_e_vira_fisica() -> void:
 		var e: Dictionary = Estilos.ESTILOS[i]
 		assert_true(int(e["velocidade"]) > 0 and int(e["forca"]) > 0 and int(e["rabiola"]) >= 0, String(e["nome"]))
 		var d := FreeMode.kite_for(i)
-		var maximo := 25.0 if bool(e.get("gigante", false)) else 8.0   # D-150: rabiolas gigantes
+		var maximo := 25.0 if bool(e.get("gigante", false)) else 15.0   # D-150: rabiolas gigantes; D-199: comuns até 15 m
 		assert_true(d.tail_length >= 1.5 and d.tail_length <= maximo, "%s: rabiola na física" % e["nome"])
 	assert_true(Estilos.LINHAS.size() >= 8, "várias linhas")
 	for l in Estilos.LINHAS:

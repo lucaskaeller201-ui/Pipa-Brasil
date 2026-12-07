@@ -216,6 +216,8 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 				max_contact_force = maxf(max_contact_force, force)
 				a.last_contact = _owners[p[2]]
 				b.last_contact = _owners[p[0]]
+				a.contato_resta = 1.0
+				b.contato_resta = 1.0
 				_maybe_snag(p[0], p[1], p[2], p[3])
 				_maybe_engage(p[0], p[1], p[2], p[3])
 				_maybe_fatiar_solta(p[0], p[1], p[2], p[3])

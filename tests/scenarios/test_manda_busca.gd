@@ -18,6 +18,11 @@ func _montagem(com_aparador := true) -> SimWorld:
 	if com_aparador:
 		w.add_flyer(KiteDefinition.raia_laboratorio(), Vector3(0.0, 0.0, 0.0), 30.0, 30.0, 0.0, true)
 	w.add_flyer(KiteDefinition.raia_laboratorio(), Vector3(0.0, 0.0, 15.0), 30.0, 30.0, 0.0, true)
+	# D-199: o balanço da avoada (esteira) deixa o caminho dela caótico; estes
+	# testes conferem as regras do aparo num caminho exato. (A taxa de embolar
+	# com e sem o balanço é parecida: 7 e 9 em 27 montagens variadas.)
+	for f in w.flyers:
+		(f as Flyer).esteira = false
 	for i in roundi(15.0 / DT):
 		w.step(DT)
 	return w
@@ -424,6 +429,7 @@ func test_tirar_a_pipa_do_aparo_de_outro() -> void:
 	var b: Flyer = w.flyers[1]
 	assert_true(_embolar(w), "A aparou a avoada")
 	var c := w.add_flyer(KiteDefinition.raia_laboratorio(), Vector3(8.0, 0.0, 0.0), 30.0, 30.0, 0.0, true)
+	c.esteira = false
 	while b.cut_age < KiteCombatSystem.DECEPAR_GRACE + 0.1:
 		w.step(DT)
 	c.kite.spin_mode = KiteBody.SpinMode.SPIN_LOCK
@@ -457,6 +463,7 @@ func _aparo_com_relo() -> SimWorld:
 	# D-174: a linha de C cruza a da aparada apertando (sem ímã: o laço só
 	# existe enquanto as linhas se apertam)
 	var c := w.add_flyer(KiteDefinition.raia_laboratorio(), base_c, s_m + C_ALEM, 30.0 + C_ACIMA, 0.0, true)
+	c.esteira = false
 	for k in roundi(0.3 / DT):
 		w.step(DT)
 	assert_true(b.caught_by == a, "ainda no aparo de A")
@@ -608,6 +615,7 @@ func test_pedaco_solto_e_fatiado_e_as_pontas_se_separam() -> void:
 	var w := SimWorld.new()
 	w.wind = WindField.new(5.0)
 	var a := w.add_flyer(KiteDefinition.raia_laboratorio(), Vector3.ZERO, 30.0, 30.0, 0.0, true)
+	a.esteira = false
 	for i in roundi(10.0 / DT):
 		w.step(DT)
 	var m := a.line.pos.size() / 2
