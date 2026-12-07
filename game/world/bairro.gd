@@ -293,15 +293,32 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 	no.name = "Campo"
 	pai.add_child(no)
 	# grama (um pouco maior que o campo) e terra batida em volta
-	var terra := _caixa(no, c + Vector3(0.0, 0.015, 0.0), Vector3(w + 2.0 * (4.0 + ARQUIBANCADA.x + 3.0), 0.03, l + 8.0), Color(0.55, 0.43, 0.3), 0.95)
-	terra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# D-188: a terra é uma moldura EM VOLTA da grama (antes era uma caixa
+	# inteira por baixo dela, 2 cm abaixo: no celular as duas superfícies quase
+	# no mesmo plano "brigavam" e o chão parecia transparente), mais alta que o
+	# chão do bairro (4 cm) e com a foto de terra batida
+	var mat_terra := Texturas.material("terra", Color(0.42, 0.33, 0.23), 2.5)
+	var larg_t := w + 2.0 * (4.0 + ARQUIBANCADA.x + 3.0)
+	var comp_t := l + 8.0
+	var gw := w + 3.0
+	var gl := l + 3.0
+	var y_t := 0.025
+	var alt_t := 0.05   # de -0,025 a 0,05 (o chão do bairro fica em 0)
+	for faixa_t in [
+			[Vector3(c.x, y_t, c.z - (gl + comp_t) * 0.25), Vector3(larg_t, alt_t, (comp_t - gl) * 0.5)],
+			[Vector3(c.x, y_t, c.z + (gl + comp_t) * 0.25), Vector3(larg_t, alt_t, (comp_t - gl) * 0.5)],
+			[Vector3(c.x - (gw + larg_t) * 0.25, y_t, c.z), Vector3((larg_t - gw) * 0.5, alt_t, gl)],
+			[Vector3(c.x + (gw + larg_t) * 0.25, y_t, c.z), Vector3((larg_t - gw) * 0.5, alt_t, gl)]]:
+		var tb := _caixa(no, faixa_t[0], faixa_t[1], Color(0.42, 0.33, 0.23), 0.95)
+		tb.material_override = mat_terra
+		tb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# grama de verdade (foto CC0) em faixas de corte claro/escuro, como campo aparado
 	var faixas := 10
 	var mat_g1 := Texturas.material("grama", Color(0.24, 0.42, 0.15), 3.0)
 	var mat_g2 := Texturas.material("grama", Color(0.2, 0.36, 0.12), 3.0)
 	for k in faixas:
 		var zf := c.z - (l + 3.0) * 0.5 + (l + 3.0) * (k + 0.5) / faixas
-		var gr := _caixa(no, Vector3(c.x, 0.035, zf), Vector3(w + 3.0, 0.03, (l + 3.0) / faixas), Color(0.22, 0.4, 0.15), 0.95)
+		var gr := _caixa(no, Vector3(c.x, 0.0225, zf), Vector3(w + 3.0, 0.095, (l + 3.0) / faixas), Color(0.22, 0.4, 0.15), 0.95)   # D-188: de -2,5 a 7 cm (sem plano comum com o chão)
 		gr.material_override = mat_g1 if k % 2 == 0 else mat_g2
 		gr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# linhas (12 cm, brancas): contorno, meio, círculo central, áreas, traves
@@ -312,7 +329,7 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 	mat_cal.emission_enabled = true
 	mat_cal.emission = Color(0.35, 0.35, 0.33)
 	mat_cal.roughness = 1.0
-	var y := 0.06
+	var y := 0.085   # D-188: 1,5 a 3,5 cm acima da grama (topo em 7 cm)
 	var faixa := func(p0: Vector3, p1: Vector3) -> void:
 		var d := p1 - p0
 		var f := _caixa(no, Vector3((p0.x + p1.x) * 0.5, y, (p0.z + p1.z) * 0.5), Vector3(lb, 0.02, d.length() + lb), b, 0.9)

@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.64.3 — 2026-12-06
+
+- Corrigido: depois de pegar a avoada pela linha e dar o nó, a linha e a rabiola sumiam.
+- Corrigido: chão do Campo parecendo transparente (terra em volta da grama, com textura).
+
 ## 0.64.2 — 2026-12-06
 
 - Física 11% mais leve (contato entre linhas e vento), com o resultado idêntico.

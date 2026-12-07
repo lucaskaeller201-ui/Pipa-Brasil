@@ -33,6 +33,22 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-188 — Linha e rabiola sumindo depois do nó; chão do Campo (2026-12-06)
+
+- Print do Lucas: pegou uma avoada pela linha, deu o nó e a linha e a
+  rabiola sumiram (a pipa continuava no céu). Causa: uma pipa que entra na
+  fila de guardar (D-106) tem a vista "tomada" pela animação; o desenho da
+  linha e da rabiola pula as pipas tomadas e a vista fica parada onde
+  estava. Se a avoada estava na fila e virou a sua, ficava assim. Agora: ao
+  pegar pela linha, ela sai da fila de guardar (e deixa de estar "aparada");
+  e, de rede de segurança, a sua pipa no alto nunca fica com a vista presa
+  na animação (a vista volta para a física).
+- Chão do Campo "transparente": a terra era uma caixa inteira por baixo da
+  grama, só 2 cm abaixo dela e 3 cm acima do chão do bairro; superfícies
+  quase no mesmo plano brigam no celular. Agora a terra é uma moldura em
+  volta da grama (com a foto de terra batida), a grama vai de −2,5 a 7 cm e
+  as linhas ficam 1,5 cm acima dela; nenhum piso com o topo no plano do chão.
+
 ### D-187 — Física mais leve com resultado idêntico (2026-12-06)
 
 Print do Lucas (iPhone, 19 bots): 22 FPS, física 21,9 ms por quadro (2

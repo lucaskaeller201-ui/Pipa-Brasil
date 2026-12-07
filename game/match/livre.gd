@@ -1282,6 +1282,13 @@ func _atualizar_vistas() -> void:
 	_saida_t += get_process_delta_time()
 	for g in modo.take_guardar():
 		_tomar(g[0], bool(g[1]), bool(g[2]), g.size() > 3 and bool(g[3]))
+	# D-188: a sua pipa no alto nunca fica com a vista presa na animação de
+	# guardar (a vista parava no céu e a linha e a rabiola sumiam). Se uma
+	# avoada que ia ser guardada virou a sua (pegou pela linha e deu o nó),
+	# a vista volta para a física.
+	var eu_v := modo.you()
+	if eu_v != null and not eu_v.cut and _tomadas.has(eu_v):
+		_devolver_vista(eu_v)
 	var vivos := {}
 	for f in modo.world.flyers:
 		var fl: Flyer = f
@@ -1370,6 +1377,21 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 		# D-150: a aparada vem presa na sua (na rabiola ou na linha), logo abaixo
 		item["presa_em"] = _vista_sua_vindo
 	_guardar_fila.append(item)
+
+
+## D-188: tira a pipa da fila de guardar (ou da animação em curso) e devolve
+## a vista dela para a física.
+func _devolver_vista(fl: Flyer) -> void:
+	var v: Node3D = _vistas.get(fl)
+	for item in _guardar_fila.duplicate():
+		if item.get("v") == v:
+			_guardar_fila.erase(item)
+	if not _guardando.is_empty() and _guardando.get("v") == v:
+		_guardando = {}
+		_andar_forcado = Vector2.ZERO
+	if _vista_sua_vindo == v:
+		_vista_sua_vindo = null
+	_tomadas.erase(fl)
 
 
 ## D-118: pode andar agora? (não no início, na escolha, na largada nem guardando)

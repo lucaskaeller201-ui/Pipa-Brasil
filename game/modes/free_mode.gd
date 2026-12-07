@@ -1538,6 +1538,11 @@ func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> 
 	av.caught_by = null
 	av.input.clear()
 	av.tag = 0
+	av.captured = false
+	# D-188: se ela estava na fila de guardar, não vai mais (agora é a sua)
+	for g in guardar.duplicate():
+		if g[0] == av:
+			guardar.erase(g)
 	for r in _remocoes.duplicate():
 		if r[0] == av:
 			_remocoes.erase(r)
