@@ -28,6 +28,8 @@ var _m_omega := PackedFloat64Array()
 var _m_fase := PackedFloat64Array()
 var _arg_t := NAN
 var _arg := PackedFloat64Array()
+var _dir_de := Vector3(NAN, NAN, NAN)
+var _dir_n := Vector3.ZERO
 
 
 func _init(p_speed := 5.0, p_turbulence := 0.0, p_seed := 1) -> void:
@@ -63,16 +65,24 @@ func base_speed(t: float) -> float:
 
 ## Velocidade do vento (m/s) no ponto pos, no instante t.
 func sample(pos: Vector3, t: float) -> Vector3:
+	# D-191: as mesmas contas na mesma ordem, sem chamar base_speed() (a mesma
+	# regra escrita aqui) e com a direção normalizada guardada enquanto não muda
 	var h := maxf(pos.y, ALTURA_MINIMA)
-	var s := base_speed(t) * pow(h / ALTURA_REFERENCIA, EXPOENTE_PERFIL)
-	var v := direction.normalized() * s
+	var bs := speed
+	if gust_start >= 0.0 and t >= gust_start and t < gust_end:
+		bs = gust_speed
+	var s := bs * pow(h / ALTURA_REFERENCIA, EXPOENTE_PERFIL)
+	if direction != _dir_de:
+		_dir_de = direction
+		_dir_n = direction.normalized()
+	var v := _dir_n * s
 	if turbulence > 0.0:
 		if t != _arg_t:
 			for i in _m_omega.size():
 				_arg[i] = _m_omega[i] * t + _m_fase[i]
 			_arg_t = t
-		var d := Vector3.ZERO
-		for i in _m_dir.size():
-			d += _m_dir[i] * sin(_arg[i] + _m_k[i].dot(pos))
+		var d := _m_dir[0] * sin(_arg[0] + _m_k[0].dot(pos))
+		d += _m_dir[1] * sin(_arg[1] + _m_k[1].dot(pos))
+		d += _m_dir[2] * sin(_arg[2] + _m_k[2].dot(pos))
 		v += d * (turbulence * s / 1.7)
 	return v

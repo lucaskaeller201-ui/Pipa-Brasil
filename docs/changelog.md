@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.64.5 — 2026-12-06
+
+- Física mais leve mais uma vez (vento, aerodinâmica, contato, obstáculos), com o resultado idêntico.
+
 ## 0.64.4 — 2026-12-06
 
 - Mais visão em primeira pessoa (com a pipa no alto a câmera não fecha mais tanto; andando, 90°).

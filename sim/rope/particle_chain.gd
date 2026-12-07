@@ -288,6 +288,10 @@ func solve_max_reach() -> void:
 	for i in range(1, pos.size()):
 		limit += rest[i - 1]
 		var d := pos[i] - anchor
+		# D-191: a raiz só quando pode passar do limite (folga de 1e-6 no
+		# quadrado, para a conta de sempre decidir os casos de fronteira)
+		if d.length_squared() <= limit * limit * 0.999999:
+			continue
 		var dist := d.length()
 		if dist > limit:
 			pos[i] = anchor + d * (limit / dist)
@@ -315,11 +319,19 @@ func solve_ground(terreno: Terreno = null) -> void:
 
 ## D-079: não atravessa casas, postes, árvores (ver Obstacles).
 func solve_obstacles(obs: Obstacles) -> void:
+	# D-191: os mesmos dois testes rápidos do começo de Obstacles.contato()
+	# (acima de tudo; acima da forma mais alta da célula) aqui mesmo: sem
+	# chamar o resolver para os pontos que não podem tocar nada (resultado igual)
+	var amax := obs.altura_max
+	var topo: Dictionary = obs._topo
+	var cel := Obstacles.CELULA
 	for i in pos.size():
 		if inv_mass[i] == 0.0:
 			continue
 		var p := pos[i]
-		if p.y > obs.altura_max:
+		if p.y > amax:
+			continue
+		if p.y > float(topo.get(Vector2i(floori(p.x / cel), floori(p.z / cel)), -INF)):
 			continue
 		pos[i] = obs.resolver(p, prev[i])
 	# D-080: a linha entre dois pontos pega no fio do poste e enrosca

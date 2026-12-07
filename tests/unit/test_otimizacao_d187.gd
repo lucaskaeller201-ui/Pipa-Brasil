@@ -95,3 +95,53 @@ func test_vento_identico_ao_antigo() -> void:
 		assert_eq(w.sample(p + Vector3.ONE, t), _vento_antigo(w, p + Vector3.ONE, t))
 	w.speed = 8.0   # mudar o vento no meio vale na hora
 	assert_eq(w.sample(Vector3(0, 20, 0), 3.0), _vento_antigo(w, Vector3(0, 20, 0), 3.0))
+
+
+## D-191: alcance máximo, obstáculos e placa plana iguais aos de antes.
+func test_alcance_maximo_identico() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 191
+	for rodada in 40:
+		var c := ParticleChain.new(ParticleChain.Kind.LINE, Vector3.ZERO, Vector3(5, 20, -30), rng.randi_range(4, 50), 0.05, 0.0005, 0.001, 1.0)
+		for i in c.size():
+			c.pos[i] += Vector3(rng.randf_range(-3, 3), rng.randf_range(-3, 3), rng.randf_range(-3, 3))
+		var velho := c.pos.duplicate()
+		var anchor := velho[0]
+		var limit := 0.0
+		for i in range(1, velho.size()):
+			limit += c.rest[i - 1]
+			var d := velho[i] - anchor
+			var dist := d.length()
+			if dist > limit:
+				velho[i] = anchor + d * (limit / dist)
+		c.solve_max_reach()
+		assert_eq(c.pos, velho, "rodada %d" % rodada)
+
+
+func test_obstaculos_identicos() -> void:
+	var obs := Obstacles.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for k in 30:
+		obs.add_caixa(Vector3(rng.randf_range(-40, 40), rng.randf_range(1, 6), rng.randf_range(-40, 40)), Vector3(rng.randf_range(2, 9), rng.randf_range(2, 9), rng.randf_range(2, 9)))
+	for k in 10:
+		obs.add_bola(Vector3(rng.randf_range(-40, 40), rng.randf_range(2, 9), rng.randf_range(-40, 40)), rng.randf_range(0.5, 3.0))
+	for rodada in 20:
+		var c := ParticleChain.new(ParticleChain.Kind.LINE, Vector3(rng.randf_range(-40, 0), 1, rng.randf_range(-40, 0)), Vector3(rng.randf_range(0, 40), 12, rng.randf_range(0, 40)), 60, 0.05, 0.0005, 0.001, 1.0)
+		for i in c.size():
+			c.prev[i] = c.pos[i] + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3))
+		var velho := c.pos.duplicate()
+		for i in velho.size():
+			if c.inv_mass[i] == 0.0 or velho[i].y > obs.altura_max:
+				continue
+			velho[i] = obs.resolver(velho[i], c.prev[i])
+		c.solve_obstacles(obs)
+		assert_eq(c.pos, velho, "rodada %d" % rodada)
+
+
+func test_placa_plana_escrita_igual() -> void:
+	for k in 2001:
+		var s := -1.0 + k * 0.001
+		var s_a := absf(s)
+		var c_a := sqrt(maxf(0.0, 1.0 - s_a * s_a))
+		assert_eq(FlatPlate.A_LIFT * s_a * c_a + FlatPlate.CN_90 * s_a * s_a, FlatPlate.normal_coefficient(s))

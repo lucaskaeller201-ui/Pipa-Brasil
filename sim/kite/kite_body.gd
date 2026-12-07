@@ -192,7 +192,11 @@ func compute_aero(wind: WindField, t: float) -> void:
 		var vn := va.dot(n)
 		var sin_aoa := vn / speed
 		var q := 0.5 * RHO * speed * speed
-		var fn := n * (q * area * FlatPlate.normal_coefficient(sin_aoa) * (1.0 if vn >= 0.0 else -1.0))
+		# D-191: FlatPlate.normal_coefficient escrito aqui (as mesmas contas, sem a chamada)
+		var s_a := absf(sin_aoa)
+		var c_a := sqrt(maxf(0.0, 1.0 - s_a * s_a))
+		var cn := FlatPlate.A_LIFT * s_a * c_a + FlatPlate.CN_90 * s_a * s_a
+		var fn := n * (q * area * cn * (1.0 if vn >= 0.0 else -1.0))
 		var vt := va - n * vn
 		var vt_len := vt.length()
 		var ft := Vector3.ZERO

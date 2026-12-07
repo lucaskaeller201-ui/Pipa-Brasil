@@ -1,6 +1,6 @@
 # Progresso
 
-Atualizado em 2026-12-06 (versão 0.64.4: mais visão em 1ª pessoa, D-189; antes 0.64.3: linha some depois do nó e chão do Campo, D-188; antes 0.64.2: física 11% mais leve com resultado idêntico, D-187; antes 0.64.0: bots profissionais, bots no gramado correndo atrás das avoadas, rabiola atrás do papel, D-184 a D-186; antes 0.63.2: comprar na tela de escolha, D-183; antes 0.63.1: carinho com o corpo, D-182; antes 0.63.0: mapa do Campo, lojinha, missões e dinheiro, D-181; antes 0.62.0: aparar girando, cachorros, mapas menores, linhas leves, D-178 a D-180; antes 0.61.0: bots bons no relô, D-177; antes 0.60.0: linhas não grudam, aparo desenhado, sem faísca/barra do relô, pipas maiores e mais moles, largada da mão, D-172 a D-176; antes 0.59.0: fase 3, tela de escolha sem trânsito, D-171; antes 0.58.0: fase 2, Ultra eficiente a 30 FPS e Clássico, D-170; antes 0.57.0: fase 1 da otimização de energia, avoadas e linhas soltas não se acumulam, D-169; antes 0.56.0: pegar a pipa arriada na laje, D-168; antes 0.55.1: aparada vem junto, D-167; antes 0.55.0: céu leve, física mais leve, animações rápidas, olhar nas animações — D-166).
+Atualizado em 2026-12-06 (versão 0.64.5: física mais leve de novo, resultado idêntico, D-191; antes 0.64.4: mais visão em 1ª pessoa, D-189; antes 0.64.3: linha some depois do nó e chão do Campo, D-188; antes 0.64.2: física 11% mais leve com resultado idêntico, D-187; antes 0.64.0: bots profissionais, bots no gramado correndo atrás das avoadas, rabiola atrás do papel, D-184 a D-186; antes 0.63.2: comprar na tela de escolha, D-183; antes 0.63.1: carinho com o corpo, D-182; antes 0.63.0: mapa do Campo, lojinha, missões e dinheiro, D-181; antes 0.62.0: aparar girando, cachorros, mapas menores, linhas leves, D-178 a D-180; antes 0.61.0: bots bons no relô, D-177; antes 0.60.0: linhas não grudam, aparo desenhado, sem faísca/barra do relô, pipas maiores e mais moles, largada da mão, D-172 a D-176; antes 0.59.0: fase 3, tela de escolha sem trânsito, D-171; antes 0.58.0: fase 2, Ultra eficiente a 30 FPS e Clássico, D-170; antes 0.57.0: fase 1 da otimização de energia, avoadas e linhas soltas não se acumulam, D-169; antes 0.56.0: pegar a pipa arriada na laje, D-168; antes 0.55.1: aparada vem junto, D-167; antes 0.55.0: céu leve, física mais leve, animações rápidas, olhar nas animações — D-166).
 
 ## Campo, lojinha e missões (0.63.0, D-181)
 
@@ -17,6 +17,8 @@ Atualizado em 2026-12-06 (versão 0.64.4: mais visão em 1ª pessoa, D-189; ante
 | Física mais leve, resultado idêntico (0.64.2, D-187) | −11% por passo; aguardando print do Lucas |
 | Linha e rabiola somem depois do nó; chão transparente no Campo (0.64.3, D-188) | Corrigido; aguardando teste |
 | Mais visão em 1ª pessoa (0.64.4, D-189) | Feito; aguardando opinião |
+| Barriga da linha mandando linha (D-190, sem mudança) | Medido: é a física da pipa girando ao dar linha; o Lucas não quer mudar a mecânica |
+| Física mais leve, 2ª rodada (0.64.5, D-191) | −3 a −4% (total ~−14%); aguardando print |
 | Próximo: aquecimento | Física mais leve com resultado idêntico (trajetórias de referência) |
 
 ## Fluidez (0.55.0, D-166)

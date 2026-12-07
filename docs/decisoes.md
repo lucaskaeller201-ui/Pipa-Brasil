@@ -33,6 +33,29 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-191 — Física mais leve, segunda rodada, resultado idêntico (2026-12-06)
+
+Lucas pediu mais otimização sem mudar nada do jogo. Mesmas contas, na mesma
+ordem, com menos chamadas e menos repetição:
+
+- Vento: a regra da rajada escrita dentro de `sample` (sem chamar
+  `base_speed`), a direção normalizada guardada enquanto não muda e os 3
+  modos da turbulência sem laço. 0,62 → 0,48 µs por ponto.
+- Placa plana: o coeficiente escrito dentro de `compute_aero` (sem a
+  chamada): aerodinâmica 0,166 → 0,145 ms por subpasso (22 pipas).
+- Contato: na grade, o que não muda dentro dos laços sai deles (grupo,
+  pedaços da chave da célula): busca de pares 1,60 → 1,49 ms.
+- Obstáculos: os dois testes rápidos do começo de `contato()` feitos no
+  laço da linha, sem chamar o resolver para quem não pode tocar nada.
+- Alcance máximo: a raiz quadrada só para o ponto que pode passar do limite
+  (folga de 1e-6 no quadrado; o caso de fronteira usa a conta de sempre).
+
+Medido (19 bots, configuração do celular): ~9,35 → ~9,0 ms por passo
+(−3 a −4%; o ruído do computador é parecido com o ganho). Somando a D-187:
+cerca de −14% desde a 0.64.1. Impressão digital idêntica no teste de 19 bots
+e no jogo inteiro (bairro com casas e fios, semente fixa). Testes em
+tests/unit/test_otimizacao_d187.gd comparam com as versões antigas.
+
 ### D-189 — Mais visão em primeira pessoa (2026-12-06)
 
 Lucas: "aumente o fov da visão 1ª pessoa, ainda acho pouca visão". Só visual

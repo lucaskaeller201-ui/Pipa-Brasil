@@ -257,41 +257,47 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 		if viz.is_empty():
 			continue
 		var cel: PackedInt32Array = celulas[ci]
+		var gci := groups[ci]
+		var base_ci := ci * 100000
 		for i in cel.size() / 6:
-			var cx0 := cel[i * 6]
-			var cx1 := cel[i * 6 + 3]
+			var o := i * 6
+			var cx0 := cel[o]
+			var cx1 := cel[o + 3]
 			if cx1 < cx0:
 				continue
-			var cy0 := cel[i * 6 + 1]
-			var cz0 := cel[i * 6 + 2]
-			var cy1 := cel[i * 6 + 4]
-			var cz1 := cel[i * 6 + 5]
+			var cy0 := cel[o + 1]
+			var cz0 := cel[o + 2]
+			var cy1 := cel[o + 4]
+			var cz1 := cel[o + 5]
 			var toca := false
 			for cj in viz:
-				if cx0 <= caixa[cj * 6 + 3] and caixa[cj * 6] <= cx1 \
-						and cy0 <= caixa[cj * 6 + 4] and caixa[cj * 6 + 1] <= cy1 \
-						and cz0 <= caixa[cj * 6 + 5] and caixa[cj * 6 + 2] <= cz1:
+				var q := cj * 6
+				if cx0 <= caixa[q + 3] and caixa[q] <= cx1 \
+						and cy0 <= caixa[q + 4] and caixa[q + 1] <= cy1 \
+						and cz0 <= caixa[q + 5] and caixa[q + 2] <= cz1:
 					toca = true
 					break
 			if not toca:
 				continue
-			var key_seg := ci * 100000 + i
+			var key_seg := base_ci + i
+			var pk0 := key_seg * 1000000
 			for x in range(cx0, cx1 + 1):
+				var kx := (x + 1048576) << 42
 				for y in range(cy0, cy1 + 1):
+					var kxy := kx | ((y + 1048576) << 21)
 					for z in range(cz0, cz1 + 1):
-						var key := ((x + 1048576) << 42) | ((y + 1048576) << 21) | (z + 1048576)
+						var key := kxy | (z + 1048576)
 						var cell = grid.get(key)
 						if cell != null:
 							for other: int in cell:
 								var oc: int = other / 100000
-								if groups[oc] == groups[ci]:
+								if groups[oc] == gci:
 									continue
-								var pk := key_seg * 1000000 + other
+								var pk := pk0 + other
 								if seen.has(pk):
 									continue
 								seen[pk] = true
-								var oi: int = other % 100000
-								pairs.append([oc, oi, ci, i])
+								pairs.append([oc, other % 100000, ci, i])
 							(cell as Array).append(key_seg)
 						else:
 							grid[key] = [key_seg]
