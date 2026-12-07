@@ -47,3 +47,26 @@ func test_tempo_de_corte_igual_a_referencia() -> void:
 	var jogo := _linha("jogo: 60 × 3 + 4 leve", [1.0 / 60.0, 3, true, 4, 4])
 	for k in 2:
 		assert_true(absf(jogo[k] - ref[k]) < 0.15 * ref[k] + 0.3, "corta no mesmo tempo da referência (%.1f s × %.1f s)" % [jogo[k], ref[k]])
+
+
+## D-192: "mal encosta e já corta". Puxando a 6 m/s numa linha parada, o
+## corte não vem no primeiro décimo de segundo do encosto (era 0,08 s de
+## puxada): o relô esquenta antes.
+func test_encosto_rapido_nao_corta_na_hora() -> void:
+	var w := SimWorld.new()
+	w.wind = WindField.new(5.0)
+	var a := w.add_flyer(KiteDefinition.pipa_rio(), Vector3.ZERO, 30.0, 50.0, 0.0, true, 3.0)
+	var meio := a.kite.position * 0.5
+	var b := w.add_flyer(KiteDefinition.pipa_rio(), Vector3(12.0, 0.0, meio.z), 35.0, 56.0, -65.0, true, 3.0)
+	var t := 0.0
+	var t0 := -1.0
+	while not a.cut and not b.cut and t < 20.0:
+		if t0 < 0.0 and not w.combat.engagements.is_empty():
+			t0 = t
+		a.input.haul_speed = 6.0 if t0 >= 0.0 and t - t0 > 0.3 else 0.0
+		w.step(1.0 / 120.0)
+		t += 1.0 / 120.0
+	var puxando := t - t0 - 0.3
+	print("      [D-192] puxando a 6 m/s: cortou %.2f s depois de começar a puxar (era 0,08 s)" % puxando)
+	assert_true(b.cut, "o relô segurado corta")
+	assert_true(puxando > 0.2, "mas não na hora do encosto")

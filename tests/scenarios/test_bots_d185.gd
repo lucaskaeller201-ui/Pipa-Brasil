@@ -52,7 +52,7 @@ func test_bot_profissional_ganha_de_quem_so_puxa() -> void:
 	for s in 8:
 		r[_duelo(s, -4.0)] += 1
 	print("      [bot pro] 16 relôs (puxando a 6 m/s e descarregando a 4): bot %d · jogador %d · nada %d" % [r["bot"], r["jogador"], r["ninguém"]])
-	assert_true(r["bot"] >= 12, "o bot profissional ganha a maioria")
+	assert_true(r["bot"] >= 2 * r["jogador"] and r["bot"] >= 6, "o bot profissional ganha bem mais do que perde (D-192: muitos relôs agora acabam sem corte)")
 	var rapido := {"jogador": 0, "bot": 0, "ninguém": 0}
 	for s in 8:
 		rapido[_duelo(s, 6.0, 0.15)] += 1

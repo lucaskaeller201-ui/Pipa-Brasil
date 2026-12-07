@@ -33,6 +33,42 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-194 — Som do tenteio e da carretilha, medidos num vídeo de referência (2026-12-07)
+
+Lucas mandou um vídeo de outro jogo e pediu o áudio do tenteio e do puxar
+igual. Medido (nada do áudio foi usado; só a medida): o tenteio é um "fuip"
+de ruído com a energia entre 0,8 e 6,4 kHz (pico em 1,6–6,4 kHz), sobe em
+~25 ms, pico em ~35 ms, cai a 10% em ~120 ms, um por tenteio (0,30 s no
+botão segurado). Puxar: "trrrr" de carretilha, ruído 1,6–6,4 kHz com cliques
+a cada ~28 ms. Mandar linha: cliques a cada ~10 ms. Sons novos por síntese
+(tools/sons/gerar_sons.py, CC0): tenteio_1..3 (tocado a cada tenteio, tom
+±6%), carretilha_puxar_loop (no lugar da linha nos dedos; a catraca acelera
+com a velocidade) e carretilha_mandar_loop (no lugar da lata). Isso muda a
+regra da D-148 (sem estalo/clique) só para esses dois, a pedido dele.
+No vídeo: no tenteio a pipa quase não inclina; a rabiola faz um "S" que
+desce por ela, crescendo para a ponta, no mesmo ritmo.
+
+### D-193 — Vibrar enquanto as linhas se cruzam (2026-12-07)
+
+Opção nas Configurações (engrenagem): "Vibrar ao cruzar" (ligado; fica
+salvo). Com a sua linha num relô, um pulso curto a cada 0,15 s. Android:
+vibração do navegador (ou do aparelho, no app). iPhone: o Safari não deixa
+sites vibrarem; usa o "tique" de um interruptor (input switch) escondido,
+que o iOS 18 ou mais novo dá ao ser trocado (pode não funcionar fora de um
+toque na tela; tocar no botão da opção já testa).
+
+### D-192 — Relô "esquenta": encosto de passagem não corta (2026-12-07)
+
+Lucas: "mal encosto e já corto". Medido em versões antigas (puxando a 6 m/s
+numa linha parada, 0,3 s depois do encosto): até a 0.59 cortava 0,26 s
+depois de começar a puxar; desde a D-174 (0.60), 0,08 s. Diminuir o desgaste
+para tudo quebrava outras regras (linha parada no ponto, bots). Então: o
+desgaste do relô começa fraco e chega ao normal depois de 2,5 s de linhas
+encostadas (quadrático). Agora corta ~0,33 s depois de começar a puxar e
+muitos relôs curtos acabam sem corte; o relô segurado corta como antes. Bot
+profissional: ganha 8 e perde 2 de 16 contra quem reage como gente (6 sem
+corte); um jogador rápido puxando ganha dele 7 de 8.
+
 ### D-191 — Física mais leve, segunda rodada, resultado idêntico (2026-12-06)
 
 Lucas pediu mais otimização sem mudar nada do jogo. Mesmas contas, na mesma

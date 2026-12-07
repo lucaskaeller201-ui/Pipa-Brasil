@@ -24,6 +24,7 @@ const LACO_SOLTA := 0.15        ## D-174: m além do contato em que as linhas do
 const LACO_ESQUECE := 1.0       ## D-174: s separadas até o laço (e o desgaste dele) ser esquecido
 const LACO_ENCOSTA := 0.03      ## D-174: m — até aqui além do raio as linhas estão encostadas (apertando)
 const LACO_APERTO := 0.15        ## D-174: força no cruzamento encostado, em tensões (Ta + Tb)
+const RELO_AQUECE := 2.5        ## D-192: s de linhas encostadas até o desgaste do relô chegar ao normal
 
 var enabled := true
 var wear_rate := 1.0           ## desgaste por (N · m/s · s), no ponto de contato
@@ -1019,7 +1020,14 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 			f = maxf(f, LACO_APERTO * (fa.tension + fb.tension))
 		# A força no ponto de encontro não passa muito da tensão das linhas.
 		f = minf(f, 2.0 * (fa.tension + fb.tension) + 1.0)
+		# D-192: o relô "esquenta": o desgaste começa fraco e chega ao normal
+		# depois de RELO_AQUECE s de linhas encostadas (o tempo conta só
+		# encostado; se soltam e voltam, continua de onde parou até o laço ser
+		# esquecido). Um encosto de passagem não corta; o relô segurado, sim.
+		e["idade"] = float(e.get("idade", 0.0)) + h
+		var aquece := clampf(float(e["idade"]) / RELO_AQUECE, 0.0, 1.0)
 		if wear_k > 0.0:
+			wear_k *= aquece * aquece
 			# Relo (D-027): a linha que corre (quem está dando ou puxando linha)
 			# gasta a outra; um pouco para as duas sempre.
 			# Cada tenteio no relô também serra (D-035).

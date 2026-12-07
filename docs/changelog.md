@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.65.0 — 2026-12-07
+
+- Corte com demora: um encosto rápido não corta mais na hora; o relô precisa ser segurado.
+- Opção "Vibrar ao cruzar" nas Configurações (Android; no iPhone, iOS 18 ou mais novo).
+- Som novo do tenteio ("fuip") e da carretilha ao puxar e ao mandar linha.
+
 ## 0.64.5 — 2026-12-06
 
 - Física mais leve mais uma vez (vento, aerodinâmica, contato, obstáculos), com o resultado idêntico.

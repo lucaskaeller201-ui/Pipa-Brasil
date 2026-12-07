@@ -389,3 +389,55 @@ if __name__ == "__main__":
     veiculos()
     pipa()
     gaiola()
+    carretilha()   # D-194
+
+
+# ---------------- D-194: tenteio e carretilha (pedido do Lucas) ----------------
+# Medido num vídeo de referência (só a medida, nada copiado): o tenteio é um
+# "fuip" de ruído com quase toda a energia entre 1,6 e 6,4 kHz, que sobe em
+# ~25 ms, tem o pico em ~35 ms e cai a 10% em ~120 ms; o puxar é um "trrrr"
+# de carretilha (ruído 1,6–6,4 kHz com cliques a cada ~28 ms) e o mandar
+# linha, a carretilha girando rápido (cliques a cada ~10 ms).
+
+def _clique(n_tot, pos, amp, dur=0.004):
+    """um clique curto de catraca: rajada de ruído agudo com queda rápida"""
+    m = int(dur * 3 * SR)
+    c = bp(ruido(m + 256), 1800, 7000, 2)[256:] * np.exp(-np.arange(m) / SR / dur)
+    y = np.zeros(n_tot)
+    fim = min(n_tot, pos + m)
+    y[pos:fim] += amp * c[:fim - pos]
+    return y
+
+
+def carretilha():
+    for k in range(3):
+        n = int(0.34 * SR)
+        t = np.arange(n) / SR
+        # o "fuip": ruído agudo com o centro subindo um pouco no começo
+        x = 0.55 * bp(ruido(n), 1600, 3200, 2) + 0.3 * bp(ruido(n), 3200, 6400, 2) \
+            + 0.6 * bp(ruido(n), 800, 1600, 2) + 0.5 * bp(ruido(n), 350, 800, 2) \
+            + 0.25 * bp(ruido(n), 120, 350, 2) + 0.06 * bp(ruido(n), 6400, 9500, 2)
+        x = lp(x, 6500, 2)
+        brilho = 1.0 + 0.25 * np.clip(t / 0.05, 0, 1)
+        a = int(0.025 * SR)
+        e = np.exp(-np.maximum(t - 0.035, 0) / (0.045 + 0.008 * k))
+        e[:a] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, a))
+        e[a:int(0.035 * SR)] *= 1.0
+        salvar("tenteio_%d" % (k + 1), x * brilho * e, pico=0.5)
+    # puxar: catraca ~36 cliques/s (o tom do laço acompanha a velocidade)
+    d = 3.0
+    n = int((d + 0.3) * SR)
+    y = 0.18 * bp(rosa(n), 1600, 6400, 2) * (0.7 + 0.3 * suave(n, 5.0))
+    p = 0.0
+    while p < n / SR:
+        y += _clique(n, int(p * SR), 0.8 + 0.4 * rng.random())
+        p += (1.0 / 36.0) * (0.92 + 0.16 * rng.random())
+    salvar("carretilha_puxar_loop", laco(lp(y, 9000), 0.3), pico=0.45)
+    # mandar linha: a carretilha girando solta, ~100 cliques/s mais leves
+    n = int((d + 0.3) * SR)
+    y = 0.3 * bp(rosa(n), 1200, 6000, 2) * (0.75 + 0.25 * suave(n, 6.0))
+    p = 0.0
+    while p < n / SR:
+        y += _clique(n, int(p * SR), 0.45 + 0.25 * rng.random(), 0.0025)
+        p += (1.0 / 100.0) * (0.94 + 0.12 * rng.random())
+    salvar("carretilha_mandar_loop", laco(lp(y, 9000), 0.3), pico=0.4)

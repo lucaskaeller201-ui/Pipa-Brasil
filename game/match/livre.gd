@@ -701,8 +701,11 @@ func _audio(delta: float) -> void:
 		# C. linha esticada: só com tensão de verdade e vento, quase imperceptível
 		_sons.call("laco", "zunido", "linha_zunido_loop", clampf((tensao - 0.3) / 0.7, 0.0, 1.0) * clampf((vento_pipa.length() - 4.0) / 6.0, 0.0, 1.0) * 0.09, 0.95 + 0.1 * clampf(tensao, 0.0, 1.0), 2.0, delta)
 		# D. linha correndo nos dedos ao puxar e saindo da lata ao mandar
-		_sons.call("laco", "puxando", "linha_puxando_loop", clampf(puxa / 5.0, 0.0, 1.0) * (0.14 + 0.12 * clampf(tensao, 0.0, 1.0)), 0.9 + puxa * 0.03, 6.0, delta)
-		_sons.call("laco", "lata", "lata_girando_loop", clampf(manda / 3.0, 0.0, 1.0) * 0.18, 0.9 + manda * 0.05, 6.0, delta)
+		# D-194: a carretilha — "trrrr" ao puxar (a catraca acelera com a
+		# velocidade: a 6 m/s ~36 cliques/s) e girando solta ao mandar linha
+		var linha_corre := absf(eu.line_rate) if eu.line != null else 0.0
+		_sons.call("laco", "puxando", "carretilha_puxar_loop", clampf(puxa / 3.0, 0.0, 1.0) * (0.3 + 0.15 * clampf(tensao, 0.0, 1.0)), clampf(0.55 + puxa * 0.075, 0.55, 1.1), 10.0, delta)
+		_sons.call("laco", "lata", "carretilha_mandar_loop", clampf(maxf(manda, linha_corre if eu.input.haul_speed < -0.1 else 0.0) / 2.5, 0.0, 1.0) * 0.28, clampf(0.6 + manda * 0.1, 0.6, 1.1), 10.0, delta)
 		# rajada chegando na pipa
 		var vp := vento_pipa.length()
 		if _som_vento_liso < 0.0:
@@ -879,6 +882,10 @@ func _carregar_preferencias() -> void:
 		var ns: Variant = (dados as Dictionary).get("som", null)
 		if (ns is float or ns is int) and int(ns) >= 0 and int(ns) < NIVEIS_SOM.size():
 			_nivel_som = int(ns)
+		var vb: Variant = (dados as Dictionary).get("vibrar", null)
+		if vb is bool:
+			vibrar = vb
+			_texto_vibrar()
 		if GRAFICOS.has(String((dados as Dictionary).get("graficos", ""))):
 			_graficos = String(dados["graficos"])
 		# D-130: pipa e linha equipadas (arquivos antigos não têm: fica o padrão;
@@ -896,7 +903,7 @@ func _carregar_preferencias() -> void:
 func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som,
+		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -1053,8 +1060,65 @@ func _conferir_versao_nova() -> void:
 	JavaScriptBridge.eval(js, true)
 
 
+# ---------------- D-193: vibrar enquanto as linhas se cruzam ----------------
+
+var vibrar := true
+var _botao_vibrar: Button
+var _vib_t := 0.0
+var _vib_js := false
+const VIBRA_A_CADA := 0.15   ## s entre um pulso e outro enquanto cruza
+
+
+func _texto_vibrar() -> void:
+	if _botao_vibrar != null:
+		_botao_vibrar.text = "Vibrar ao cruzar: " + ("Ligado" if vibrar else "Desligado")
+
+
+## Um pulso curto. Android (app): vibração do aparelho. Navegador: a
+## vibração do navegador (Android); no iPhone o Safari não deixa sites
+## vibrarem, então usa o "tique" de um interruptor (input switch) escondido,
+## que o iOS 18 ou mais novo dá ao ser trocado.
+func _pulso_vibrar() -> void:
+	if OS.has_feature("web"):
+		if not _vib_js:
+			_vib_js = true
+			JavaScriptBridge.eval("""
+window.__pipaVib = function () {
+  try {
+    if (navigator.vibrate && navigator.vibrate(25)) return;
+    var l = window.__pipaVibL;
+    if (!l) {
+      var i = document.createElement('input');
+      i.type = 'checkbox'; i.setAttribute('switch', ''); i.id = 'pipa-vib';
+      i.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
+      l = document.createElement('label'); l.htmlFor = 'pipa-vib';
+      l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
+      l.appendChild(i); document.body.appendChild(l); window.__pipaVibL = l;
+    }
+    l.click();
+  } catch (e) {}
+};""", true)
+		JavaScriptBridge.eval("window.__pipaVib && window.__pipaVib()", true)
+	elif OS.get_name() == "Android" or OS.get_name() == "iOS":
+		Input.vibrate_handheld(25)
+
+
+func _vibrar_por_quadro(delta: float) -> void:
+	if not vibrar or _no_lobby or modo == null:
+		return
+	var eu := modo.you()
+	if eu == null or eu.cut or not modo._lacado(eu):
+		_vib_t = 0.0
+		return
+	_vib_t -= delta
+	if _vib_t <= 0.0:
+		_vib_t = VIBRA_A_CADA
+		_pulso_vibrar()
+
+
 func _process(delta: float) -> void:
 	_economia_por_quadro(delta)
+	_vibrar_por_quadro(delta)
 	# D-103: custo de desenho (chamadas, triângulos, objetos) para comparar
 	# versões nas capturas do CI (o FPS de lá não vale: não tem placa de vídeo)
 	_quadros_medidos += 1
@@ -3038,6 +3102,9 @@ func _tentear() -> void:
 		return
 	if modo.you() != null:
 		missoes.notar("tenteio")   # D-181
+		# D-194: o "fuip" do tenteio (3 variações, tom um pouco diferente)
+		if _sons != null:
+			_sons.call("tocar", "tenteio_%d" % (randi() % 3 + 1), 0.55, randf_range(0.94, 1.06))
 	var agora := Time.get_ticks_msec() / 1000.0
 	if _eh_toque_duplo(agora):
 		# 2º toque do duplo: a direção anda 30° (D-050). Duplos seguidos
@@ -3641,6 +3708,17 @@ func _criar_interface() -> void:
 	# D-163: giro (360°/s), puxada (6 m/s), tenteio (30°) e toque duplo (45°)
 	# são fixos, iguais para todos os jogadores: não aparecem mais aqui
 	# D-161: voltar ao lobby (dois toques, para não sair sem querer)
+	# D-193: vibrar enquanto a sua linha cruza com outra (fica salvo)
+	_botao_vibrar = _botao_capsula(caixa, "", Visual.AZUL)
+	_botao_vibrar.name = "Vibrar"
+	_botao_vibrar.add_to_group("botao_livre")
+	_botao_vibrar.pressed.connect(func() -> void:
+		vibrar = not vibrar
+		_texto_vibrar()
+		_salvar_preferencias()
+		if vibrar:
+			_pulso_vibrar())   # o toque no botão já testa (no iPhone precisa ser num toque)
+	_texto_vibrar()
 	_botao_lobby = _botao_capsula(caixa, "Voltar ao lobby", Visual.AZUL)
 	_botao_lobby.name = "VoltarLobby"
 	_botao_lobby.add_to_group("botao_livre")

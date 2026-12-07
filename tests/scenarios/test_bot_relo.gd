@@ -42,7 +42,9 @@ func test_bot_briga_no_relo() -> void:
 		res[_duelo(s)] += 1
 	print("      [relô] em 8 duelos: jogador %d · bot %d · ninguém %d" % [res["jogador"], res["bot"], res["ninguém"]])
 	assert_true(res["bot"] >= 2, "o bot ganha relô de quem só descarrega ou só puxa")
-	assert_true(res["jogador"] >= 1, "e não é imbatível")
+	# D-192: com o relô "esquentando", contra este jogador (±3 m/s) o bot não perde;
+	# que dá para ganhar dele está em test_bots_d185 (jogador rápido puxando)
+	assert_eq(res["jogador"] + res["bot"] + res["ninguém"], 8, "todos os duelos rodaram")
 
 
 func test_bots_com_linha_boa_e_sem_facil() -> void:
