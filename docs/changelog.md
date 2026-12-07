@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.64.4 — 2026-12-06
+
+- Mais visão em primeira pessoa (com a pipa no alto a câmera não fecha mais tanto; andando, 90°).
+
 ## 0.64.3 — 2026-12-06
 
 - Corrigido: depois de pegar a avoada pela linha e dar o nó, a linha e a rabiola sumiam.

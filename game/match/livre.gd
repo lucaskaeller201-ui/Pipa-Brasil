@@ -2598,7 +2598,7 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 			_camera.global_transform = olhos_q
 		else:
 			_camera.global_transform = _camera.global_transform.interpolate_with(olhos_q, 0.3)
-		_camera.fov = lerpf(_camera.fov, 84.0, 0.2)   # D-121: mais amplo (era 66); D-157: mais (era 76)
+		_camera.fov = lerpf(_camera.fov, 90.0, 0.2)   # D-121: mais amplo (era 66); D-157: mais (era 76); D-189: 90 (era 84)
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
 		return
@@ -2643,7 +2643,10 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 	var envergadura := 0.6
 	# D-074: como no Pipa Combate, a pipa aparece maior e no meio da tela
 	# D-157: um pouco mais de visão dos lados e de cima (a pipa ~8,5% da altura; antes 10%)
-	var fov := clampf(rad_to_deg(envergadura / maxf(dist, 1.0)) / 0.085, 15.0, 63.0)
+	# D-189: o Lucas achou pouca visão em 1ª pessoa: a pipa ocupa ~5,5% da
+	# altura (era 8,5%) e o ângulo fica entre 40° e 75° (era 15° a 63°: com a
+	# pipa longe a câmera fechava em 15°, quase um binóculo)
+	var fov := clampf(rad_to_deg(envergadura / maxf(dist, 1.0)) / 0.055, 40.0, 75.0)
 	if not _primeira_pessoa:
 		fov = 66.0   # D-121: era 50; D-157: era 58
 	var guinada := atan2(-alvo.x, -alvo.z)

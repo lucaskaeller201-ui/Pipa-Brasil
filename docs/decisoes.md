@@ -33,6 +33,15 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-189 — Mais visão em primeira pessoa (2026-12-06)
+
+Lucas: "aumente o fov da visão 1ª pessoa, ainda acho pouca visão". Só visual
+(nada de física ou mecânica). Com a pipa no alto, a câmera abria o ângulo
+para a pipa ocupar ~8,5% da altura da tela, entre 15° e 63° (com a pipa
+longe fechava em 15°, quase um binóculo). Agora ~5,5% da altura, entre 40° e
+75°. Com a pipa na mão e andando: 90° (era 84°). O zoom (botão) continua
+igual, sobre a nova abertura.
+
 ### D-188 — Linha e rabiola sumindo depois do nó; chão do Campo (2026-12-06)
 
 - Print do Lucas: pegou uma avoada pela linha, deu o nó e a linha e a
