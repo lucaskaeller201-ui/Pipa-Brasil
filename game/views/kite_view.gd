@@ -114,16 +114,19 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 				linhas.surface_add_vertex(p)
 		linhas.surface_set_color(Color(0.35, 0.22, 0.10))
 	linhas.surface_set_color(Color(0.95, 0.95, 0.95))
-	var meio_espinha := Vector3(0.0, -0.2, 0.0)
-	for p in [top, def.tow_point, def.tow_point, meio_espinha]:
-		linhas.surface_add_vertex(p)
+	# D-198: o cabresto como o de verdade (fotos e moldes que o Lucas mandou).
+	# Só o desenho: a linha continua presa no mesmo ponto da física (o nó).
+	var pernas := pernas_do_cabresto(def, estilo)
+	for perna in pernas:
+		linhas.surface_add_vertex(perna)
+		linhas.surface_add_vertex(def.tow_point)
 	linhas.surface_end()
 	# D-091: o cabresto com volume (barbante), para aparecer de perto
 	var cab := SurfaceTool.new()
 	cab.begin(Mesh.PRIMITIVE_TRIANGLES)
 	cab.set_color(Color(0.96, 0.94, 0.88))
-	_tubo(cab, top + Vector3(0.0, -0.02, 0.0), def.tow_point, 0.0011)
-	_tubo(cab, meio_espinha, def.tow_point, 0.0011)
+	for perna in pernas:
+		_tubo(cab, perna, def.tow_point, 0.0011)
 	cab.generate_normals()
 	var cab_mat := StandardMaterial3D.new()
 	cab_mat.vertex_color_use_as_albedo = true
@@ -147,6 +150,39 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	for filho in get_children():
 		if not (filho as Node).is_queued_for_deletion() and filho is Node3D:
 			(filho as Node3D).transform = cresce * (filho as Node3D).transform
+
+
+## D-198: de onde saem os barbantes do cabresto até o nó (o tow_point da
+## física). Como o Lucas mostrou:
+## - pipa de SEDA (moldes da raia/peixinho e as fotos): três pernas presas na
+##   vareta central — na ponta de cima, no cruzamento da vareta de baixo e na
+##   ponta de baixo — e o ESTIRANTE, do nó até a ponta da vareta de cima (de
+##   um lado só), que segura o cabresto aberto;
+## - pipa de PLÁSTICO (laminada, cristal; foto da pipa preta): duas pernas
+##   compridas, da ponta de cima e da ponta de baixo da vareta central, sem
+##   estirante.
+## Pipas de aro (raquete, balão): ponta de cima, meio e ponta de baixo.
+static func pernas_do_cabresto(def: KiteDefinition, estilo: Dictionary) -> PackedVector3Array:
+	var top := def.corners[0]
+	var bottom := def.corners[1]
+	var f := 0.004   # na frente do papel (o barbante passa pelo furo)
+	if estilo.is_empty():
+		return PackedVector3Array([Vector3(0.0, top.y - 0.02, f), Vector3(0.0, (top.y + bottom.y) * 0.5, f), Vector3(0.0, bottom.y + 0.02, f), Vector3(def.corners[3].x, def.corners[3].y, f)])
+	var c := contorno(def, estilo)
+	var cima: Vector3 = c[0]
+	var sup: Vector3 = c[1]
+	var inf: Vector3 = c[2]
+	var baixo: Vector3 = c[3]
+	if Estilos.material(estilo) != "seda":
+		return PackedVector3Array([Vector3(0.0, cima.y - 0.015, f), Vector3(0.0, baixo.y + 0.015, f)])
+	if Estilos.tem_aro(estilo):
+		return PackedVector3Array([Vector3(0.0, cima.y - 0.02, f), Vector3(0.0, sup.y, f), Vector3(0.0, baixo.y + 0.02, f)])
+	return PackedVector3Array([
+		Vector3(0.0, cima.y - 0.015, f),        # ponta de cima da vareta central
+		Vector3(0.0, inf.y, f),                 # cruzamento com a vareta de baixo
+		Vector3(0.0, baixo.y + 0.015, f),       # ponta de baixo
+		Vector3(sup.x - 0.01, sup.y, f),        # estirante: ponta da vareta de cima
+	])
 
 
 ## Tubo fino de a até b (barbante do cabresto).

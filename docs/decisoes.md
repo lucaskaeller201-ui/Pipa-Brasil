@@ -33,6 +33,27 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-198 — Cabresto como o de verdade; som da pipa puxada mais parecido (2026-12-07)
+
+Pedido do Lucas (fotos e moldes de cabresto; 0.67.2):
+
+- **Cabresto** (só o desenho; a linha continua presa no mesmo ponto da física,
+  o nó do `tow_point`):
+  - pipa de SEDA (moldes da raia/peixinho e fotos): três pernas presas na
+    vareta central — ponta de cima, cruzamento da vareta de baixo e ponta de
+    baixo — e o estirante, do nó até a ponta da vareta de cima, de um lado;
+  - pipa de PLÁSTICO (laminada, cristal; foto da pipa preta): duas pernas
+    compridas, da ponta de cima e da ponta de baixo, sem estirante;
+  - antes eram só duas pernas (ponta de cima e um ponto fixo no meio).
+  `KiteView.pernas_do_cabresto`; `test_cabresto_d198.gd`.
+- **Som da pipa puxada**: os áudios que ele mandou vieram de vídeos da
+  internet, então não entram no jogo (o jogo é público e só usa coisas
+  livres). A síntese da D-197 ficou mais parecida, medindo o centro do som ao
+  longo de cada puxada: na seda o som começa mais escuro (~3,6 kHz), fica
+  agudo no pico (~5 kHz) até ~150 ms e escurece no rabo (~3,4 kHz), com o
+  ronco grave do vento; no plástico o centro fica em ~2 kHz (antes ~2,7) e o
+  crepitar ficou mais espaçado (~50 grãos/s, como na referência).
+
 ### D-197 — Som da pipa puxada, sem carretilha, linha não atravessa na puxada forte, FPS (2026-12-07)
 
 Pedido do Lucas (vídeo da 0.67.0 e dois áudios de referência), versão 0.67.1:

@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.67.2 — 2026-12-07
+
+- Cabresto como o de verdade: na seda, três pernas na vareta central e o estirante até a ponta da vareta de cima; no plástico, duas pernas compridas.
+- Som da pipa puxada mais parecido com os áudios de referência (seda e plástico).
+
 ## 0.67.1 — 2026-12-07
 
 - Sem som ao mandar linha e sem a catraca ao puxar.

@@ -497,21 +497,29 @@ def _crepitar(n, por_s, grao_ms):
 
 
 def puxada():
+    # D-198: mais parecido com os áudios de referência: no pico o som é mais
+    # agudo (centro ~5 kHz) e no rabo escurece (~3,5 kHz) na seda; o
+    # plástico é mais escuro (centro ~2 kHz).
     for k in range(3):
         # seda
         n = int(0.62 * SR)
-        x = 0.75 * bp(ruido(n), 3600, 7500, 2) + 0.4 * bp(ruido(n), 2200, 3600, 2) \
-            + 0.2 * bp(ruido(n), 800, 2200, 2) + 0.12 * bp(ruido(n), 8000, 11000, 2)
-        x = lp(x, 10000, 2)
-        ronco = lp(ruido(n), 350, 4) * 1.5
-        e = _forma_puxada(n, 0.45, 0.085 + 0.01 * k, 0.05, 0.2, 0.17 + 0.03 * k)
-        y = (x + ronco * np.sqrt(np.clip(e, 0, 1))) * e
+        t = np.arange(n) / SR
+        pico_t = 0.085 + 0.01 * k
+        claro = 0.8 * bp(ruido(n), 3800, 7000, 2) + 0.35 * bp(ruido(n), 2500, 3800, 2) \
+            + 0.05 * bp(ruido(n), 7000, 10000, 2)
+        escuro = 0.7 * bp(ruido(n), 2200, 4800, 2) + 0.45 * bp(ruido(n), 900, 2200, 2) \
+            + 0.12 * bp(ruido(n), 4800, 7000, 2)
+        w = np.where(t < pico_t, 0.1 + 0.9 * (t / pico_t) ** 2, np.exp(-np.maximum(t - pico_t - 0.08, 0) / 0.06))
+        x = w * claro + (1 - w) * escuro
+        ronco = lp(ruido(n), 300, 4) * 2.0
+        e = _forma_puxada(n, 0.45, pico_t, 0.05, 0.22, 0.17 + 0.03 * k, 7.5, 0.35)
+        y = (x + ronco * np.clip(e, 0, 1) ** 0.7) * e
         salvar("puxada_seda_%d" % (k + 1), y, pico=0.5)
         # plástico
         n = int(0.8 * SR)
-        base = 0.5 * bp(ruido(n), 1000, 3200, 2) + 0.3 * bp(ruido(n), 3200, 7500, 2) \
-            + 0.5 * bp(ruido(n), 400, 1000, 2) + 1.2 * bp(ruido(n), 100, 400, 2)
-        cre = _crepitar(n, 70 + 15 * k, 3.0)
+        base = 0.7 * bp(ruido(n), 1000, 2800, 2) + 0.4 * bp(ruido(n), 2800, 6000, 2) \
+            + 0.6 * bp(ruido(n), 400, 1000, 2) + 1.2 * bp(ruido(n), 100, 400, 2)
+        cre = _crepitar(n, 48 + 6 * k, 3.0)
         x = base * (0.35 + 1.1 * cre)
         e = _forma_puxada(n, 0.6, 0.15 + 0.015 * k, 0.07, 0.32, 0.3 + 0.04 * k, 7.0, 0.3)
         salvar("puxada_plastico_%d" % (k + 1), lp(x, 7000, 2) * e, pico=0.5)
