@@ -1,8 +1,9 @@
 # Histórico de alterações
 
-## 0.68.1 — 2026-12-07
+## 0.68.2 — 2026-12-07
 
 - Cabresto preso onde o papel começa (não mais na ponta do bico), como na pipa de verdade.
+- Todos os cabrestos como o da pipa de plástico: duas pernas, sem estirante.
 
 ## 0.68.0 — 2026-12-07
 

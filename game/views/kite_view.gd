@@ -154,14 +154,9 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 
 ## D-198: de onde saem os barbantes do cabresto até o nó (o tow_point da
 ## física). Como o Lucas mostrou:
-## - pipa de SEDA (moldes da raia/peixinho e as fotos): três pernas presas na
-##   vareta central — onde o papel começa em cima (D-200: não na ponta do
-##   bico), no cruzamento da vareta de baixo e na ponta de baixo — e o
-##   ESTIRANTE, do nó até a ponta da vareta de cima (de um lado só);
-## - pipa de PLÁSTICO (laminada, cristal; foto da pipa preta): duas pernas
-##   compridas, de onde o papel começa em cima e da ponta de baixo, sem
-##   estirante.
-## Pipas de aro (raquete, balão): ponta de cima, meio e ponta de baixo.
+## D-200: todas como a de plástico (foto da pipa preta e a vermelha): duas
+## pernas compridas na vareta central, de onde o papel começa em cima (não na
+## ponta do bico) e da ponta de baixo, sem estirante.
 static func pernas_do_cabresto(def: KiteDefinition, estilo: Dictionary) -> PackedVector3Array:
 	var top := def.corners[0]
 	var bottom := def.corners[1]
@@ -178,18 +173,9 @@ static func pernas_do_cabresto(def: KiteDefinition, estilo: Dictionary) -> Packe
 	# cruzamento da vareta de cima; não na ponta do bico. Embaixo, na ponta.
 	var topo_papel := Vector3(0.0, sup.y - 0.01, f) if Estilos.aberto(estilo) else Vector3(0.0, cima.y - 0.02, f)
 	var pe := Vector3(0.0, baixo.y + 0.015, f)
-	if Estilos.material(estilo) != "seda":
-		return PackedVector3Array([topo_papel, pe])
-	if Estilos.tem_aro(estilo):
-		return PackedVector3Array([Vector3(0.0, cima.y - 0.02, f), Vector3(0.0, sup.y, f), pe])
-	var pernas := PackedVector3Array([topo_papel])
-	if Estilos.aberto(estilo):
-		pernas.append(Vector3(0.0, inf.y, f))   # cruzamento com a vareta de baixo
-	else:
-		pernas.append(Vector3(0.0, sup.y, f))   # cruzamento da vareta atravessada
-	pernas.append(pe)
-	pernas.append(Vector3(sup.x - 0.01, sup.y, f))   # estirante: ponta da vareta de cima
-	return pernas
+	# D-200: o Lucas — todos os cabrestos são como o da pipa de plástico:
+	# duas pernas, de onde o papel começa e da ponta de baixo, sem estirante
+	return PackedVector3Array([topo_papel, pe])
 
 
 ## Tubo fino de a até b (barbante do cabresto).

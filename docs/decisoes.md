@@ -38,9 +38,10 @@ topo da seção correspondente. A especificação original fica em
 O Lucas marcou numa foto do jogo onde o cabresto deve prender: em cima, onde
 o papel começa (o cruzamento da vareta de cima com a central), não na ponta
 do bico (que é só vareta e o barbante do bico); embaixo, na ponta. Igual à
-foto da pipa vermelha que ele mandou. Vale para seda e plástico, nas pipas
-"abertas" (com o bico de vareta e barbante); nas fechadas (losango), a perna
-de cima continua na ponta, que já é papel. Só o desenho (`pernas_do_cabresto`).
+foto da pipa vermelha que ele mandou. E todos os cabrestos são como o da pipa
+de plástico: duas pernas (onde o papel começa e a ponta de baixo), sem a
+perna do meio nem o estirante da D-198. Nas pipas fechadas (losango) a perna
+de cima fica na ponta, que já é papel. Só o desenho (`pernas_do_cabresto`).
 Para conferir, o cabresto foi desenhado de frente, de 3/4 e de lado com o
 Godot na sessão (Xvfb + OpenGL), e a imagem foi mandada para ele.
 
