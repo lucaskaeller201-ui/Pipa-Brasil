@@ -1,9 +1,10 @@
 class_name Missoes
 extends RefCounted
 ## D-181: missões em sequência (3 abertas de cada vez). Cada uma conta um
-## tipo de acontecimento do jogo; concluída, dá dinheiro e faz um "plim".
+## tipo de acontecimento do jogo; concluída, dá XP e faz um "plim".
+## D-195: sem dinheiro; a recompensa é XP (as de comprar viraram outras).
 
-## [id, texto, tipo, meta, recompensa em centavos]
+## [id, texto, tipo, meta, recompensa em XP]
 const LISTA := [
 	["alto1", "Coloque a pipa no alto", "no_alto", 1, 50],
 	["linha50", "Mande 50 m de linha", "linha_m", 50, 50],
@@ -13,20 +14,25 @@ const LISTA := [
 	["linha100", "Mande 100 m de linha", "linha_m", 100, 100],
 	["corte1", "Corte uma pipa", "corte", 1, 100],
 	["xepa1", "Pegue uma pipa avoada", "pegar", 1, 100],
-	["compra_pipa", "Compre uma pipa na lojinha do Campo", "comprar_pipa", 1, 50],
+	["tenteio25", "Dê 25 tenteios", "tenteio", 25, 50],
 	["aparo1", "Apare uma avoada", "aparar", 1, 150],
 	["ar120", "Fique 2 minutos com a pipa no alto", "tempo_no_alto", 120, 100],
 	["fatia1", "Fatie uma linha solta", "fatia", 1, 100],
-	["compra_linha", "Compre uma linha na lojinha", "comprar_linha", 1, 50],
+	["xepa3", "Pegue 3 pipas avoadas", "pegar", 3, 150],
 	["amarrar1", "Amarre na sua linha a linha de uma avoada", "amarrar", 1, 150],
 	["corte3", "Corte 3 pipas", "corte", 3, 200],
 	["linha200", "Mande 200 m de linha", "linha_m", 200, 200],
 	["tenteio50", "Dê 50 tenteios", "tenteio", 50, 100],
-	["compra_rabiola", "Compre uma rabiola na lojinha", "comprar_rabiola", 1, 50],
+	["fatia3", "Fatie 3 linhas soltas", "fatia", 3, 150],
 	["aparo3", "Apare 3 avoadas", "aparar", 3, 300],
 	["carinho5", "Faça 5 carinhos em cachorros", "carinho", 5, 100],
 	["ar300", "Fique 5 minutos com a pipa no alto", "tempo_no_alto", 300, 250],
 	["corte10", "Corte 10 pipas", "corte", 10, 500],
+	["linha300", "Mande 300 m de linha", "linha_m", 300, 300],
+	["aparo10", "Apare 10 avoadas", "aparar", 10, 600],
+	["ar900", "Fique 15 minutos com a pipa no alto", "tempo_no_alto", 900, 600],
+	["corte25", "Corte 25 pipas", "corte", 25, 1000],
+	["corte50", "Corte 50 pipas", "corte", 50, 2000],
 ]
 const ABERTAS := 3
 

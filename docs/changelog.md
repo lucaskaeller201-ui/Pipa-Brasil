@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.66.0 — 2026-12-07
+
+- Sem dinheiro: todas as pipas, linhas e rabiolas liberadas.
+- XP e níveis com títulos (de Moleque da laje a Lenda do céu); missões e jogadas dão XP.
+- Ranking da partida (você e os bots pelos cortes) no painel de missões.
+
 ## 0.65.0 — 2026-12-07
 
 - Corte com demora: um encosto rápido não corta mais na hora; o relô precisa ser segurado.

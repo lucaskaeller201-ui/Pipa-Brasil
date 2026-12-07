@@ -1,5 +1,6 @@
 extends "res://tests/test_case.gd"
-## D-181: dinheiro, lojinha e missões; mapa do Campo; "corte" das linhas.
+## D-181: lojinha e missões; mapa do Campo; "corte" das linhas.
+## D-195: sem dinheiro (tudo liberado); missões e ações dão XP e nível.
 
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 const Bairro := preload("res://game/world/bairro.gd")
@@ -12,29 +13,36 @@ func _economia_limpa() -> Economia:
 	return Economia.new(arq)
 
 
-func test_pipa_custa_70_centavos_e_compra_guarda() -> void:
+## D-195: sem dinheiro: tudo liberado.
+func test_tudo_liberado() -> void:
 	var e := _economia_limpa()
-	assert_eq(e.centavos, Economia.INICIAL)
-	var i := Economia.PIPAS_GRATIS + 3
-	assert_false(e.tem_pipa(i))
-	assert_eq(e.preco("pipa", i), 70, "pipa R$ 0,70")
-	assert_eq(e.comprar("pipa", i), "")
-	assert_true(e.tem_pipa(i))
-	assert_eq(e.centavos, Economia.INICIAL - 70)
+	for i in Estilos.ESTILOS.size():
+		assert_true(e.tem_pipa(i), "pipa %d liberada" % i)
+		assert_eq(e.preco("pipa", i), 0)
+	for k in Estilos.LINHAS.size():
+		assert_true(e.tem_linha(k), "linha %d liberada" % k)
+		assert_eq(e.preco("linha", k), 0)
+	for k in Estilos.RABIOLAS.size():
+		assert_true(e.tem_rabiola(k))
+		assert_eq(e.preco("rabiola", k), 0)
+
+
+## D-195: XP, níveis e títulos.
+func test_xp_niveis_e_titulos() -> void:
+	assert_eq(Economia.nivel_de(0), 1)
+	assert_eq(Economia.nivel_de(99), 1)
+	assert_eq(Economia.nivel_de(100), 2, "100 XP: nível 2")
+	assert_eq(Economia.nivel_de(250), 3, "+150: nível 3")
+	assert_eq(Economia.xp_no_nivel(260), 10)
+	assert_eq(Economia.titulo(1), "Moleque da laje")
+	assert_eq(Economia.titulo(10), "Lenda do céu")
+	assert_eq(Economia.titulo(99), "Lenda do céu", "depois do 10 continua Lenda")
+	var e := _economia_limpa()
+	assert_false(e.ganhar_xp(60))
+	assert_true(e.ganhar_xp(50), "passou de 100: subiu")
 	var e2 := Economia.new("user://teste_carteira.json")
 	e2.carregar()
-	assert_true(e2.tem_pipa(i), "a compra fica guardada")
-	assert_eq(e2.centavos, Economia.INICIAL - 70)
-
-
-func test_sem_dinheiro_nao_compra() -> void:
-	var e := _economia_limpa()
-	e.centavos = 10
-	var k := Estilos.LINHAS.size() - 1   # Escudo
-	assert_true(Economia.preco_linha(k) > 10)
-	assert_true(e.comprar("linha", k) != "", "falta dinheiro")
-	assert_false(e.tem_linha(k))
-	assert_eq(e.centavos, 10)
+	assert_eq(e2.xp, 110, "o XP fica guardado")
 
 
 func test_linhas_mais_cortantes_e_protegidas_custam_mais() -> void:
@@ -71,20 +79,21 @@ func test_corte_da_linha_gasta_mais_a_outra() -> void:
 			b.line.pos[k] += d
 		b.line_rate = 3.0   # B corre linha
 		e["f"] = 5.0
+		e["idade"] = KiteCombatSystem.RELO_AQUECE   # D-192: relô já "esquentado"
 		w.combat._solve_engagements(1.0 / 60.0, 1.0)
 		gastos.append(float(e.get("wa", 0.0)))
 	print("      [corte] desgaste em A: corte 1,0 → %.4f · corte 1,4 → %.4f" % gastos)
 	assert_true(gastos[1] > gastos[0] * 1.2, "linha mais cortante gasta mais a outra")
 
 
-func test_missoes_em_sequencia_dao_dinheiro() -> void:
+func test_missoes_em_sequencia_dao_xp() -> void:
 	var m := Missoes.new()
 	var abertas := m.abertas()
 	assert_eq(abertas.size(), Missoes.ABERTAS)
 	assert_eq(String(abertas[0][0]), "alto1")
 	m.notar("no_alto")
 	assert_eq(m.concluidas_agora.size(), 1, "concluiu")
-	assert_eq(int(m.concluidas_agora[0][2]), 50, "+R$ 0,50")
+	assert_eq(int(m.concluidas_agora[0][2]), 50, "+50 XP")
 	assert_false(String(m.abertas()[0][0]) == "alto1", "a próxima abre")
 	m.medir("linha_m", 30.0)
 	m.medir("linha_m", 20.0)
@@ -123,57 +132,35 @@ func test_mapa_do_campo() -> void:
 	raiz.queue_free()
 
 
-func test_na_tela_dinheiro_missoes_e_loja() -> void:
+func test_na_tela_nivel_missoes_e_ranking() -> void:
 	var raiz: Node = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
+	raiz.set("economia", _economia_limpa())
 	var eco: Economia = raiz.get("economia")
 	var modo: FreeMode = raiz.get("modo")
-	eco.centavos = 500
-	assert_not_null(raiz.get("_dinheiro"), "botão do dinheiro e das missões")
-	# pipa que não é sua e sem dinheiro: não equipa (D-183: com dinheiro, compra ali)
-	var trancada := Economia.PIPAS_GRATIS + 5
-	eco.pipas.erase(trancada)
-	var antes := modo.you_style
-	eco.centavos = 10
-	raiz.set("_sel_modo", "pipa")
-	raiz.set("_sel_marcada", trancada)
+	var botao: Button = raiz.get("_dinheiro")
+	raiz.call("_economia_por_quadro", 0.016)
+	assert_true(botao.text.begins_with("Nv 1"), "o botão mostra o nível (%s)" % botao.text)
+	assert_false(botao.text.contains("R$"), "sem dinheiro na tela")
+	# qualquer pipa: escolhe e já é a sua
+	var ultima := Estilos.ESTILOS.size() - 1
+	raiz.call("_abrir_pipas")
+	raiz.call("_marcar_sem_toque", ultima)
+	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR PIPA", "nada de comprar")
 	raiz.call("_equipar")
-	assert_eq(modo.you_style, antes, "trancada e sem dinheiro: não equipa")
-	assert_true((raiz.get("_sel_equipar") as Button).text.begins_with("FALTA"), "o botão diz quanto falta")
-	eco.centavos = 500
-	# comprar na lojinha: paga, fica sua e já usa
-	raiz.call("_comprar", "pipa", trancada)
-	assert_true(eco.tem_pipa(trancada))
-	assert_eq(eco.centavos, 430, "pagou R$ 0,70")
-	assert_eq(modo.you_style, trancada, "e já usa")
-	# missão concluída: dá dinheiro
+	assert_eq(modo.you_style, ultima, "equipou")
+	# missão concluída: dá XP
 	var m: Missoes = raiz.get("missoes")
 	m.feitas.clear()
 	m.notar("no_alto")
 	raiz.call("_economia_por_quadro", 0.016)
-	assert_eq(eco.centavos, 480, "+R$ 0,50 da missão")
-	raiz.queue_free()
-
-
-## D-183: escolhendo uma pipa que ainda não é sua, o botão diz COMPRAR com o
-## preço e compra ali mesmo (antes não fazia nada e a pipa não subia).
-func test_escolher_pipa_trancada_compra_e_segue() -> void:
-	var raiz: Node = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
-	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
-	raiz.call("_jogar")
-	var eco := Economia.new("user://teste_carteira_d183.json")
-	raiz.set("economia", eco)
-	var trancada := Economia.PIPAS_GRATIS + 3
-	raiz.call("_abrir_pipas")
-	raiz.call("_marcar_sem_toque", trancada)
-	var botao: Button = raiz.get("_sel_equipar")
-	assert_true(botao.text.begins_with("COMPRAR"), "o botão diz comprar (%s)" % botao.text)
-	raiz.call("_equipar")
-	assert_true(eco.tem_pipa(trancada), "comprou")
-	assert_eq(eco.centavos, Economia.INICIAL - Economia.PRECO_PIPA, "pagou R$ 0,70")
-	assert_eq(String(raiz.get("_sel_modo")), "linha", "seguiu para a linha")
-	raiz.call("_marcar_sem_toque", 0)
-	raiz.call("_equipar")
-	assert_true(int(raiz.get("_lanc_fase")) >= 1, "começou a colocar no alto")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://teste_carteira_d183.json"))
+	assert_eq(eco.xp, 50, "+50 XP da missão")
+	# cortar dá XP e sobe de nível
+	raiz.call("_xp", 60)
+	assert_eq(Economia.nivel_de(eco.xp), 2, "subiu para o nível 2")
+	raiz.call("_economia_por_quadro", 0.016)
+	assert_true(botao.text.begins_with("Nv 2"), botao.text)
+	var rk := String(raiz.call("_texto_ranking"))
+	assert_true(rk.contains("Você"), "ranking com você")
+	assert_true(rk.contains("RANKING"), rk)
 	raiz.queue_free()

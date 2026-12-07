@@ -67,6 +67,7 @@ func test_serrada_vence_quem_so_corre_um_pouco_mais() -> void:
 	for k in b.line.size():
 		b.line.pos[k] += delta
 	e["f"] = 5.0
+	e["idade"] = KiteCombatSystem.RELO_AQUECE   # D-192: relô já "esquentado"
 	w.combat._solve_engagements(1.0 / 60.0, 1.0)
 	print("      [serrada] desgaste na linha de A %.4f · na de B %.4f" % [e["wa"], e["wb"]])
 	assert_true(float(e["wb"]) > 2.0 * float(e["wa"]), "a linha de B gasta bem mais (serrada)")

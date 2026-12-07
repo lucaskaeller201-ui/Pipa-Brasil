@@ -33,6 +33,29 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-195 — Sem dinheiro: tudo liberado; XP, níveis e ranking (2026-12-07)
+
+Lucas: "tira isso de dinheiro e deixa escolher pipas e linhas à vontade;
+coloque algo criativo, coisa de só XP, ranking". Agora:
+
+- Todas as pipas, linhas e rabiolas liberadas (Economia.GRATIS): sem
+  cadeado, sem "COMPRAR", sem R$ na tela. A lojinha do Campo continua, de
+  graça ("tudo liberado"), e é onde se escolhe a rabiola.
+- XP: missões dão o XP delas (os valores antigos em centavos viraram XP) e
+  jogar também dá: corte +20, aparar +15, amarrar +15, pegar avoada +10,
+  fatiar +10, carinho no cachorro +2.
+- Níveis: do 1 para o 2 são 100 XP, depois 150, 200... (+50 por nível).
+  Títulos: Moleque da laje, Aprendiz de pipa, Pipeiro de rua, Tenteador,
+  Relozeiro, Aparador, Cortador do bairro, Rei da laje, Mestre do céu, Lenda
+  do céu (do 10 em diante). Subiu: faixa na tela e o "plim" mais agudo.
+- O botão verde mostra "Nv N · título"; tocando: nível, barra de XP até o
+  próximo, o ranking da partida (você e os bots pelos cortes, top 5 e a sua
+  posição) e as missões.
+- Missões de comprar trocadas por outras (25 tenteios, pegar 3 avoadas,
+  fatiar 3 linhas) e 5 novas mais longas (300 m de linha, 10 aparos,
+  15 minutos no alto, 25 e 50 cortes): 27 no total.
+- O XP fica salvo no aparelho (no mesmo arquivo de antes).
+
 ### D-194 — Som do tenteio e da carretilha, medidos num vídeo de referência (2026-12-07)
 
 Lucas mandou um vídeo de outro jogo e pediu o áudio do tenteio e do puxar

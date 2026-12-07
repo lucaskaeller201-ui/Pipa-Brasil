@@ -1850,6 +1850,7 @@ func _fazer_carinho() -> void:
 		Input.vibrate_handheld(40)
 		carinhos += 1
 		missoes.notar("carinho")   # D-181
+		_xp(2)   # D-195
 
 
 var carinhos := 0   ## D-179: quantos carinhos (para as missões)
@@ -2255,6 +2256,7 @@ func _atualizar_amarrar(delta: float) -> void:
 			_fim_do_no()
 			if modo.amarrar_na_linha():
 				missoes.notar("amarrar")   # D-181
+				_xp(15)   # D-195
 				_tremor = 0.2
 				_mostrar_banner("NÓ DADO! A avoada está na sua linha.")
 
@@ -3911,6 +3913,7 @@ func _tratar_acontecimentos() -> void:
 			"corte":
 				if int(e["autor"]) == 0:
 					missoes.notar("corte")   # D-181
+					_xp(20)   # D-195
 					_tremor = 1.0
 					_camera_lenta(0.3)
 					var seq := int(modo.players[0]["streak"])
@@ -3926,6 +3929,7 @@ func _tratar_acontecimentos() -> void:
 			"fatia":
 				if int(e.get("autor", -1)) == 0:
 					missoes.notar("fatia")   # D-181
+					_xp(10)   # D-195
 				# D-162: estalo onde a linha foi fatiada (as pontas se separam)
 				_fatias.append([e["pos"], Time.get_ticks_msec() / 1000.0])
 				if _fatias.size() > 12:
@@ -3933,6 +3937,7 @@ func _tratar_acontecimentos() -> void:
 			"aparada":
 				if int(e["quem"]) == 0:
 					missoes.notar("pegar" if bool(e.get("xepa", false)) else "aparar")   # D-181
+					_xp(10 if bool(e.get("xepa", false)) else 15)   # D-195
 					# D-133: pegar avoada na mão (xepa) não é aparar
 					_mostrar_banner("PEGOU A AVOADA! Foi para o estoque." if bool(e.get("xepa", false)) else "APAROU! A pipa foi para o estoque.")
 					_estatisticas["aparadas"] = int(_estatisticas["aparadas"]) + 1
@@ -5134,14 +5139,15 @@ func _economia_por_quadro(delta: float) -> void:
 	if not missoes.concluidas_agora.is_empty():
 		var c: Array = missoes.concluidas_agora.pop_front()
 		economia.missoes = missoes.para_salvar()
-		economia.ganhar(int(c[2]))
-		_mostrar_banner("MISSÃO CUMPRIDA! +%s" % Economia.reais(int(c[2])))
+		_mostrar_banner("MISSÃO CUMPRIDA! +%d XP" % int(c[2]))
 		_avisar("%s ✔" % String(c[1]))
 		if _som_plim != null:
 			_som_plim.play()
+		_xp(int(c[2]), false)
 		_atualizar_missoes()
 	if _dinheiro != null:
-		_dinheiro.text = "%s · MISSÕES" % Economia.reais(economia.centavos)
+		var nv := Economia.nivel_de(economia.xp)
+		_dinheiro.text = "Nv %d · %s" % [nv, Economia.titulo(nv)]
 	if _botao_loja != null:
 		var perto := Bairro.no_campo and _andador != null and Vector2(_andador.pos.x - Bairro.LOJA_POS.x, _andador.pos.z - (Bairro.LOJA_POS.z + 1.8)).length() < 3.2
 		_botao_loja.visible = perto and _pode_andar() and (_painel_loja == null or not _painel_loja.visible)
@@ -5191,10 +5197,11 @@ func _criar_loja_e_missoes(raiz: Control) -> void:
 	_som_moeda.volume_db = -6.0
 	add_child(_som_moeda)
 	# dinheiro + missões (embaixo do vento, à direita)
-	_dinheiro = _botao_simples("R$ 0,00 · MISSÕES", Color(0.3, 0.85, 0.45))
+	# D-195: no lugar do dinheiro, o seu nível e título (toque: missões e ranking)
+	_dinheiro = _botao_simples("Nv 1 · Moleque da laje", Color(0.3, 0.85, 0.45))
 	_dinheiro.name = "Dinheiro"
 	_dinheiro.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_dinheiro.offset_left = -300.0
+	_dinheiro.offset_left = -340.0
 	_dinheiro.offset_right = -16.0
 	_dinheiro.offset_top = 150.0
 	_dinheiro.offset_bottom = 190.0
@@ -5275,12 +5282,65 @@ func _criar_loja_e_missoes(raiz: Control) -> void:
 	_atualizar_missoes()
 
 
+## D-195: XP por jogar (cortar, aparar, pegar avoada...) e pelas missões;
+## subiu de nível: faixa na tela e o "plim".
+func _xp(q: int, banner_pequeno := true) -> void:
+	if economia == null or q <= 0:
+		return
+	if economia.ganhar_xp(q):
+		var nv := Economia.nivel_de(economia.xp)
+		_mostrar_banner("SUBIU PARA O NÍVEL %d! %s" % [nv, Economia.titulo(nv).to_upper()])
+		if _som_plim != null:
+			_som_plim.pitch_scale = 1.25
+			_som_plim.play()
+			get_tree().create_timer(0.25).timeout.connect(func() -> void: _som_plim.pitch_scale = 1.0)
+	elif banner_pequeno:
+		_avisar("+%d XP" % q)
+	if _painel_missoes != null and _painel_missoes.visible:
+		_atualizar_missoes()
+
+
+## Ranking da partida: você e os bots pelos cortes.
+func _texto_ranking() -> String:
+	var lista: Array = []
+	for i in modo.players.size():
+		lista.append([int(modo.players[i]["cuts"]), "Você" if i == 0 else String(modo._nome(i)), i])
+	lista.sort_custom(func(a, b) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[2] < b[2]))
+	var txt := "RANKING DA PARTIDA (cortes)"
+	var minha := 0
+	for k in lista.size():
+		if int(lista[k][2]) == 0:
+			minha = k
+	for k in mini(5, lista.size()):
+		txt += "\n%d. %s — %d%s" % [k + 1, lista[k][1], lista[k][0], "  ◀" if int(lista[k][2]) == 0 else ""]
+	if minha >= 5:
+		txt += "\n%d. Você — %d  ◀" % [minha + 1, lista[minha][0]]
+	return txt
+
+
 func _atualizar_missoes() -> void:
 	if _lista_missoes == null:
 		return
 	for f in _lista_missoes.get_children():
 		_lista_missoes.remove_child(f)
 		f.queue_free()
+	# D-195: nível, XP até o próximo e o ranking da partida
+	var nv := Economia.nivel_de(economia.xp)
+	var cab := Label.new()
+	cab.text = "Nv %d · %s\n%d / %d XP para o Nv %d (%s)" % [nv, Economia.titulo(nv), Economia.xp_no_nivel(economia.xp), Economia.xp_do_nivel(nv), nv + 1, Economia.titulo(nv + 1)]
+	cab.add_theme_font_size_override("font_size", 19)
+	cab.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55))
+	_lista_missoes.add_child(cab)
+	var barra := ProgressBar.new()
+	barra.show_percentage = false
+	barra.custom_minimum_size = Vector2(400.0, 10.0)
+	barra.max_value = Economia.xp_do_nivel(nv)
+	barra.value = Economia.xp_no_nivel(economia.xp)
+	_lista_missoes.add_child(barra)
+	var rk := Label.new()
+	rk.text = _texto_ranking()
+	rk.add_theme_font_size_override("font_size", 16)
+	_lista_missoes.add_child(rk)
 	var t := Label.new()
 	t.text = "MISSÕES · %d de %d feitas" % [missoes.feitas.size(), Missoes.LISTA.size()]
 	t.add_theme_font_size_override("font_size", 20)
@@ -5293,7 +5353,7 @@ func _atualizar_missoes() -> void:
 		_lista_missoes.add_child(l0)
 	for m in abertas:
 		var l := Label.new()
-		l.text = "• %s — %s  (+%s)" % [String(m[1]), missoes.texto_progresso(m), Economia.reais(int(m[4]))]
+		l.text = "• %s — %s  (+%d XP)" % [String(m[1]), missoes.texto_progresso(m), int(m[4])]
 		l.add_theme_font_size_override("font_size", 17)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(400.0, 0.0)
@@ -5306,7 +5366,7 @@ func _abrir_loja() -> void:
 
 
 func _preencher_loja() -> void:
-	_loja_saldo.text = "Você tem %s   " % Economia.reais(economia.centavos)
+	_loja_saldo.text = "Tudo liberado: escolha à vontade   "   # D-195
 	for f in _loja_grade.get_children():
 		_loja_grade.remove_child(f)
 		f.queue_free()

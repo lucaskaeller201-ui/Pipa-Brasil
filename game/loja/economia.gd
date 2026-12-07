@@ -42,16 +42,64 @@ static func preco_rabiola(k: int) -> int:
 	return int((Estilos.RABIOLAS[k] as Dictionary).get("preco", 0))
 
 
+## D-195: o Lucas tirou o dinheiro: tudo liberado (pipas, linhas,
+## rabiolas). No lugar, XP e níveis com título (abaixo).
+const GRATIS := true
+
+
 func tem_pipa(i: int) -> bool:
-	return i < PIPAS_GRATIS or pipas.has(i)
+	return GRATIS or i < PIPAS_GRATIS or pipas.has(i)
 
 
 func tem_linha(k: int) -> bool:
-	return preco_linha(k) == 0 or linhas.has(k)
+	return GRATIS or preco_linha(k) == 0 or linhas.has(k)
 
 
 func tem_rabiola(k: int) -> bool:
-	return preco_rabiola(k) == 0 or rabiolas.has(k)
+	return GRATIS or preco_rabiola(k) == 0 or rabiolas.has(k)
+
+
+# ---------------- D-195: XP, níveis e títulos ----------------
+
+const TITULOS := ["Moleque da laje", "Aprendiz de pipa", "Pipeiro de rua", "Tenteador",
+	"Relozeiro", "Aparador", "Cortador do bairro", "Rei da laje", "Mestre do céu", "Lenda do céu"]
+var xp := 0
+
+
+## XP para passar do nível n para o n+1 (n começa em 1): 100, 150, 200...
+static func xp_do_nivel(n: int) -> int:
+	return 100 + 50 * (n - 1)
+
+
+static func nivel_de(total: int) -> int:
+	var n := 1
+	var resto := total
+	while resto >= xp_do_nivel(n):
+		resto -= xp_do_nivel(n)
+		n += 1
+	return n
+
+
+## XP já feito dentro do nível atual.
+static func xp_no_nivel(total: int) -> int:
+	var n := 1
+	var resto := total
+	while resto >= xp_do_nivel(n):
+		resto -= xp_do_nivel(n)
+		n += 1
+	return resto
+
+
+static func titulo(n: int) -> String:
+	return TITULOS[clampi(n - 1, 0, TITULOS.size() - 1)]
+
+
+## Ganha XP; devolve true se subiu de nível.
+func ganhar_xp(q: int) -> bool:
+	var antes := nivel_de(xp)
+	xp += maxi(q, 0)
+	salvar()
+	return nivel_de(xp) > antes
 
 
 func preco(tipo: String, i: int) -> int:
@@ -93,7 +141,7 @@ func salvar() -> void:
 	var f := FileAccess.open(_arquivo, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"centavos": centavos, "pipas": pipas.keys(), "linhas": linhas.keys(),
+	f.store_string(JSON.stringify({"xp": xp, "centavos": centavos, "pipas": pipas.keys(), "linhas": linhas.keys(),
 		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes}))
 
 
@@ -114,6 +162,7 @@ func carregar() -> void:
 	for k in d.get("rabiolas", []):
 		rabiolas[int(k)] = true
 	rabiola = int(d.get("rabiola", 0))
+	xp = int(d.get("xp", 0))
 	if d.get("missoes") is Dictionary:
 		missoes = d["missoes"]
 
