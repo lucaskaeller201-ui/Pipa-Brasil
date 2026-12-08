@@ -6,9 +6,10 @@ extends Node3D
 ##
 ## O eixo da carretilha é o X local; `giro` gira as laterais e a linha.
 
-const RAIO := 0.105        ## m: raio das laterais (D-205: maior; D-206: como na foto do Lucas)
-const LARGURA := 0.075     ## m: distância entre as laterais
-const RAIO_LINHA := 0.08   ## m: a linha enrolada
+const RAIO := 0.12         ## m: raio das laterais (D-207: maior, como na foto do Lucas)
+const LARGURA := 0.085     ## m: distância entre as laterais
+const CABO := 0.09         ## m: o cabo atrás, onde a mão esquerda segura (D-207)
+const RAIO_LINHA := 0.1    ## m: a linha enrolada
 const ESPESSURA := 0.005
 
 var _gira: Node3D
@@ -83,6 +84,22 @@ func _init(modelo := 0, cor_linha := Color(0.9, 0.9, 0.9)) -> void:
 	_gira.add_child(linha)
 	# o miolo de metal (D-206: a mão segura a carretilha pela borda, por trás,
 	# como na foto do Lucas; sem cabo)
+	# D-207: o cabo saindo da lateral de trás (a mão esquerda segura por trás)
+	var mc := StandardMaterial3D.new()
+	mc.albedo_color = Color(0.12, 0.12, 0.14)
+	mc.roughness = 0.45
+	var cabo := MeshInstance3D.new()
+	var cc := CylinderMesh.new()
+	cc.top_radius = 0.015
+	cc.bottom_radius = 0.017
+	cc.height = CABO
+	cc.radial_segments = 16
+	cabo.mesh = cc
+	cabo.material_override = mc
+	cabo.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	cabo.position = Vector3(-(LARGURA * 0.5 + CABO * 0.5), 0.0, 0.0)
+	cabo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cabo)
 	var eixo := MeshInstance3D.new()
 	var ce := CylinderMesh.new()
 	ce.top_radius = 0.012

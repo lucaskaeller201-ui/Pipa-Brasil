@@ -49,7 +49,7 @@ var jeito := {"d": 0.0, "e": 0.0}
 ## a direita põe o dedo num furo da lateral e gira a carretilha rápido,
 ## enrolando a linha. Tudo no referencial da câmera (sem a escala_vm).
 const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
-const CARR_CENTRO := Vector3(-0.15, -0.075, -0.45)
+const CARR_CENTRO := Vector3(-0.16, -0.1, -0.46)
 const CARR_EIXO := Vector3(0.75, -0.1, 0.65)   ## D-206: quase de frente, um pouco para a direita
 var segura_carretilha := false   ## neste quadro a esquerda está com a carretilha
 var giro_carretilha := 0.0       ## rad (o desenho da carretilha lê)
@@ -601,18 +601,16 @@ func _carretilha_nas_maos(alvo: Dictionary, poses: Dictionary, girar: float, ded
 	var ct := carretilha_t()
 	var a := ct.basis.x
 	var cima := ct.basis.y
-	# esquerda (D-206, como na foto do Lucas): a mão segura a carretilha pelo
-	# lado esquerdo, a palma na borda (virada para o miolo), os dedos para
-	# cima em volta da borda; o braço vem de baixo à esquerda, por fora
-	var lado_e := Vector3(-1.0, -0.35, 0.0)
-	var borda := (lado_e - a * a.dot(lado_e)).normalized()
-	var cabo := ct.origin + borda * (Carretilha3D.RAIO + 0.012)
-	var sobe := (Vector3.UP - a * a.dot(Vector3.UP) - borda * borda.dot(Vector3.UP)).normalized()
-	var ye := borda
-	var ze := -sobe
-	var be := Basis(ye.cross(ze), ye, ze)
+	# esquerda (D-207): a mão vai por trás da carretilha e fecha no cabo (o
+	# eixo que sai da lateral de trás); da câmera não se vê a mão nem os
+	# dedos, só o braço chegando por baixo, à esquerda, como na foto do Lucas
+	var cabo := ct * Vector3(-(Carretilha3D.LARGURA * 0.5 + Carretilha3D.CABO * 0.55), 0.0, 0.0)
+	var cotovelo := Vector3(-0.32, -0.42, -0.2)
+	var ze := cotovelo - cabo
+	ze = (ze - a * a.dot(ze)).normalized()
+	var be := Basis(a, ze.cross(a), ze)
 	alvo["e"] = Transform3D(be, cabo - be * (_off["e"] as Vector3))
-	poses["e"] = {"hold": 0.6, "grip": 0.4}
+	poses["e"] = {"grip": 1.0}
 	# direita: o dedo no furo (entra pela frente, a ponta para dentro da lateral)
 	var antes := _na_carr
 	_na_carr = move_toward(_na_carr, 1.0 if dedo else 0.0, delta / 0.15)

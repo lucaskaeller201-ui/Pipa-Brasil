@@ -136,7 +136,7 @@ func _seguir_pulso() -> void:
 ## D-206: mangas compridas de moletom azul-marinho (como na foto que o Lucas
 ## mandou): um tubo do ombro ao cotovelo e outro do cotovelo até perto do
 ## pulso, nos dois braços, seguindo os ossos (o pulso e a mão aparecem).
-const COR_MANGA := Color(0.1, 0.13, 0.22)
+const COR_MANGA := Color(0.15, 0.19, 0.3)
 var _mangas: Array = []   ## [MeshInstance3D, osso de cima, osso de baixo, até onde (0..1), raio de cima, raio de baixo]
 var _mat_manga: ShaderMaterial
 
@@ -153,7 +153,9 @@ func _criar_mangas() -> void:
 	_mat_manga.set_shader_parameter("cor", COR_MANGA)
 	_mats_vm.append(_mat_manga)
 	for l in ["l", "r"]:
-		for parte in [["ombro_", "cot_", 1.1, 0.06, 0.052], ["cot_", "mao_", 0.62, 0.052, 0.043]]:
+		# D-207: mais largas (o braço passava por fora da manga) e com uma
+		# junta redonda no cotovelo
+		for parte in [["ombro_", "cot_", 1.15, 0.072, 0.064], ["cot_", "mao_", 0.6, 0.066, 0.054]]:
 			var mi := MeshInstance3D.new()
 			var c := CylinderMesh.new()
 			c.top_radius = parte[3]      # em cima (ombro/cotovelo)
@@ -167,6 +169,19 @@ func _criar_mangas() -> void:
 			mi.extra_cull_margin = 4.0
 			add_child(mi)
 			_mangas.append([mi, int(_ob.get(String(parte[0]) + l, -1)), int(_ob.get(String(parte[1]) + l, -1)), parte[2]])
+		var junta := MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.068
+		esf.height = 0.136
+		esf.radial_segments = 14
+		esf.rings = 7
+		junta.mesh = esf
+		junta.material_override = _mat_manga
+		junta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		junta.extra_cull_margin = 4.0
+		add_child(junta)
+		var oc := int(_ob.get("cot_" + l, -1))
+		_mangas.append([junta, oc, oc, 0.0])
 
 
 func _seguir_mangas() -> void:
@@ -180,6 +195,10 @@ func _seguir_mangas() -> void:
 			continue
 		var a := para_mim * _glob(int(m[1])).origin
 		var b := para_mim * _glob(int(m[2])).origin
+		if int(m[1]) == int(m[2]):
+			mi.transform = Transform3D(Basis.IDENTITY, a)   # a junta do cotovelo
+			mi.visible = true
+			continue
 		var fim := a.lerp(b, float(m[3]))
 		var y := fim - a
 		var comp := y.length()

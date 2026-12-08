@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.72.1 — 2026-12-08
+
+- Carretilha maior; a mão esquerda segura por trás, pelo cabo (não aparece mais torta).
+- Mangas mais largas: o braço não passa mais por fora do casaco.
+
 ## 0.72.0 — 2026-12-08
 
 - Carretilha como na sua foto: de lado na mão esquerda, sem o braço atravessar; braço direito mais à frente; mangas compridas.

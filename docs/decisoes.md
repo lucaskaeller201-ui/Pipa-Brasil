@@ -69,6 +69,20 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-207 — Mão esquerda por trás da carretilha, no cabo; mangas mais largas (2026-12-08)
+
+Na 0.72 a mão esquerda segurando a borda aparecia torta ("bugada") e o braço
+direito passava por fora da manga. O Lucas pediu: carretilha maior, a mão
+por trás segurando pelo cabo (não se vê a mão nem os dedos, só o braço
+chegando), como na foto dele.
+
+- `Carretilha3D`: raio 12 cm, cabo de 9 cm saindo da lateral de trás.
+- `MaosView._carretilha_nas_maos`: a esquerda fecha no cabo, atrás da
+  carretilha, o pulso apontando para o cotovelo (embaixo à esquerda); o braço
+  cruza o plano da carretilha fora do disco, então não atravessa.
+- `BracosView`: mangas mais largas (7,2/6,6/5,4 cm) e uma junta redonda no
+  cotovelo; cor um pouco mais clara (azul-marinho).
+
 ### D-206 — Carretilha como na foto, largada com uma mão, linha mais esticada (2026-12-08)
 
 O Lucas mandou uma foto de referência (carretilha na mão esquerda, de lado,
