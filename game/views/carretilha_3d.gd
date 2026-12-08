@@ -111,6 +111,16 @@ func _init(modelo := 0, cor_linha := Color(0.9, 0.9, 0.9)) -> void:
 	eixo.material_override = mm
 	eixo.rotation = Vector3(0.0, 0.0, PI * 0.5)
 	add_child(eixo)
+	_sem_sombra(self)
+
+
+## D-211: nenhuma peça faz sombra (cada peça com sombra é desenhada de novo
+## no mapa de sombra a cada quadro; colada na câmera ela quase não aparece)
+func _sem_sombra(n: Node) -> void:
+	for c in n.get_children():
+		if c is GeometryInstance3D:
+			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sem_sombra(c)
 
 
 func mudar_linha(cor: Color) -> void:

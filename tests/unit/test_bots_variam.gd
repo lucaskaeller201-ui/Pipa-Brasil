@@ -85,3 +85,36 @@ func test_linha_da_avoada_na_mao_calculada_como_a_sua() -> void:
 	var mao := tl.pos[0].lerp(av.pilot.hand_position, 0.3)
 	assert_eq(modo.xepar(mao), "segurou")
 	assert_eq(av.extra_sweeps, 4, "a linha na sua mão tem as passadas da sua")
+
+
+## D-211: bot com a pipa baixa e parada (afundada no chão, mesmo com pouca
+## linha ou ainda "subindo") não fica preso para sempre: sobe outra.
+func test_pipa_afundada_no_chao_o_bot_sobe_outra() -> void:
+	var modo := FreeMode.new(1, 3, false)
+	for i in 120:
+		modo.update(DT)
+	var p: Dictionary = modo.players[1]
+	var f: Flyer = p["flyer"]
+	p["sub"] = true   # mesmo no meio da subida
+	# caída no chão, parada
+	f.kite_on_ground = true
+	f.kite.velocity = Vector3.ZERO
+	var t := 0.0
+	while t < FreeMode.BAIXA_DESISTE + 1.0 and float(p.get("presa", 0.0)) <= FreeMode.PRESA_DESISTE:
+		modo._vigia_baixa(p, f, DT)
+		t += DT
+	print("      [bots] pipa afundada: o bot desiste em %.1f s" % t)
+	assert_true(t <= FreeMode.BAIXA_DESISTE + 0.1, "desiste da pipa baixa e parada")
+	assert_false(bool(p["sub"]), "sai da subida que não deu")
+	modo.update(DT)
+	assert_true(p["flyer"] != f, "e sobe outra")
+	for i in 120:
+		modo.update(DT)
+	assert_true(modo.world.is_finite_state())
+	# voando normal (rápida e alta) não conta
+	var f2: Flyer = p["flyer"]
+	p["baixa"] = 0.0
+	f2.kite.velocity = Vector3(3.0, 0.0, 0.0)
+	for k in 60:
+		modo._vigia_baixa(p, f2, DT)
+	assert_eq(float(p["baixa"]), 0.0, "pipa voando não conta como afundada")

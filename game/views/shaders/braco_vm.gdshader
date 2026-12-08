@@ -42,11 +42,11 @@ void fragment() {
 	float pele = pele_detalhe * smoothstep(0.03, 0.14, liso.r - liso.b) * smoothstep(0.15, 0.32, liso.r) * smoothstep(-0.02, 0.06, liso.r - liso.g);
 	vec3 base = mix(c.rgb, mix(c.rgb, liso, 0.65), pele);
 	// poros e manchinhas
-	float poros = _ruido(UV * 1400.0) * 0.6 + _ruido(UV * 420.0) * 0.4;
+	float poros = _ruido(UV * 900.0);   // D-211: um ruído só (mais leve no celular)
 	base *= 1.0 + (poros - 0.5) * 0.09 * pele;
 	// veias: linhas finas de um ruído "dobrado", um pouco mais azuladas
 	vec2 uv_v = UV * vec2(38.0, 18.0);
-	float rv = _ruido(uv_v) * 0.65 + _ruido(uv_v * 2.1 + 7.3) * 0.35;
+	float rv = _ruido(uv_v);
 	float veia = smoothstep(0.9, 1.0, 1.0 - abs(rv * 2.0 - 1.0)) * pele;
 	base = mix(base, base * vec3(0.82, 0.85, 0.96), veia * 0.2);
 	ALBEDO = base * 0.86;   // a pele saía alaranjada demais contra o céu claro

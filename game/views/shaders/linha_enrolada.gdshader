@@ -25,7 +25,8 @@ void fragment() {
 	float fio = 0.5 + 0.5 * sin(f * 6.2831853);
 	float camada = _ruido(uv * vec2(6.0, 24.0));   // partes mais cheias e mais fundas
 	float aspero = _ruido(uv * vec2(1200.0, 420.0));
-	vec3 c = cor.rgb * (0.7 + 0.3 * fio) * (0.86 + 0.24 * aspero) * (0.88 + 0.18 * camada);
+	// D-211: na mesma cor da linha que sai dela (antes saía bem mais escura)
+	vec3 c = cor.rgb * (0.86 + 0.14 * fio) * (0.94 + 0.12 * aspero) * (0.95 + 0.08 * camada);
 	ALBEDO = c;
 	ROUGHNESS = 0.82 - 0.22 * fio;
 	SPECULAR = 0.45;
@@ -36,5 +37,7 @@ void fragment() {
 	vec2 dentro = fract(grade) - 0.5;
 	float ponto = smoothstep(0.32, 0.0, length(dentro));
 	float pisca = step(0.962, r) * clamp(0.35 + 0.65 * sin(r * 91.0 + dot(VIEW, vec3(13.0, 7.0, 5.0)) * 9.0 + TIME * 1.5), 0.0, 1.0);
-	EMISSION = vec3(1.0, 1.0, 0.97) * ponto * pisca * 2.0 * brilho;
+	// a linha no céu é desenhada sem sombra: aqui um pouco de luz própria
+	// para a cor bater com ela
+	EMISSION = cor.rgb * 0.4 + vec3(1.0, 1.0, 0.97) * ponto * pisca * 2.0 * brilho;
 }

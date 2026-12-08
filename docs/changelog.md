@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.75.0 — 2026-12-08
+
+- Rabiolas maiores: quem tinha até 3 m agora tem 10 m; o resto, 15 m.
+- A rabiola das pipas lá longe (e das aparadas) aparece.
+- Bots com a pipa afundada no chão sobem outra.
+- A linha enrolada na carretilha na mesma cor da linha.
+- Mais leve: menos sombras e menos contas por quadro.
+
 ## 0.74.0 — 2026-12-08
 
 - A mão esquerda volta a segurar a carretilha pelo cabo, sem o braço atravessar.

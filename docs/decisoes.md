@@ -69,6 +69,24 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-211 — Rabiolas 10/15 m, rabiola das avoadas de longe, bots afundados, carretel na cor da linha (2026-12-08)
+
+- Rabiolas do catálogo como o Lucas pediu: até 3 m → 10 m; de 4 a 15 m →
+  15 m; as gigantes de 18/20/25 m e as "sem rabiola" ficam como estão.
+  `RABIOLA_MIN` volta a 10 m (o catálogo já tem 10 ou 15).
+- "A aparada sem rabiola": a rabiola dos rivais só era desenhada até 70 m da
+  câmera (D-142); com 15 m ela se vê de longe. Agora até 160 m (de 70 a 160 m
+  com menos pontos) e sempre quando a pipa está presa numa linha.
+- Bots com a pipa afundada no chão: a subida que não dava certo deixava o bot
+  "subindo" e com pouca linha (menos de 6 m) a recuperação não contava. Vigia
+  novo (`_vigia_baixa`): pipa de bot baixa (elevação < 8° ou no chão) e
+  parada por 12 s → o bot desiste e sobe outra, mesmo na subida; e no chão a
+  recuperação conta com qualquer comprimento de linha. Teste novo.
+- O carretel saía mais escuro que a linha (a linha no céu é desenhada sem
+  sombra): mais claro e com um pouco de luz própria na cor da linha.
+- Desempenho: nenhuma peça da carretilha faz sombra; a pele dos braços com
+  um ruído de cada (era dois); a rabiola de 15 m com 34 pedaços (era 42).
+
 ### D-210 — A mão volta para o cabo; 44 estampas nas pipas que já existiam (2026-12-08)
 
 - O Lucas não gostou da mão na borda de baixo (D-209). Volta a segurar pelo

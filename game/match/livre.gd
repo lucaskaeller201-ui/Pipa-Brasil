@@ -253,7 +253,7 @@ func _ready() -> void:
 	# para pôr mais no botão de bots
 	var no_celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
 	modo = FreeMode.new(BOTS if not no_celular else 6, _semente, _automatico, not _automatico and not _semente_dada)
-	modo.trocar_rabiola_bots(FreeMode.RABIOLA_MIN)   # D-199/D-209: bots com rabiola de 15 m
+	modo.trocar_rabiola_bots(FreeMode.RABIOLA_MIN)   # D-199: bots com rabiola de pelo menos 10 m (D-211: o catálogo tem 10 ou 15)
 	if _pipa_arg >= 0 and _pipa_arg < Estilos.ESTILOS.size():
 		modo.you_style = _pipa_arg   # D-151
 	# D-082: no jogo, 2 subpassos por passo (era 4): a física custava quase um
@@ -1308,8 +1308,11 @@ func _process(delta: float) -> void:
 			# D-133: de volta às fitinhas (o Lucas prefere a rabiola de fitinhas)
 			# D-142: de longe (mais de 70 m) o barbante e as fitinhas são menores
 			# que um ponto da tela: não desenha
-			if fl.tag == 0 or fl.kite.position.distance_squared_to(_camera.global_position) < 4900.0:
-				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else 2)   # D-150: barbante da rabiola mais liso
+			# D-211: até 160 m (a rabiola de 15 m se vê de longe: a aparada lá
+			# longe aparecia sem rabiola); presa numa linha, sempre
+			var d2_r := fl.kite.position.distance_squared_to(_camera.global_position)
+			if fl.tag == 0 or d2_r < 25600.0 or fl.caught_by != null:
+				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else (2 if d2_r < 4900.0 else 1))   # D-150: barbante da rabiola mais liso
 				var fitas: Array = estilo["fitas"]
 				if fl.tag == 0 and economia.rabiola > 0 and economia.rabiola < Estilos.RABIOLAS.size():
 					fitas = Estilos.RABIOLAS[economia.rabiola]["cores"]   # D-181: a rabiola comprada

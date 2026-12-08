@@ -317,6 +317,10 @@ func update(dt: float) -> void:
 		# D-149: bot com a pipa presa numa casa (não conseguiu soltar em
 		# PRESA_DESISTE s dando linha e puxando): desiste, como faria um
 		# pipeiro, e sobe outra
+		# D-211: vigia geral: pipa de bot baixa e parada (no chão, numa laje,
+		# afundada, na subida que não deu) por BAIXA_DESISTE s: sobe outra
+		if i > 0 and fl != null and not fl.cut:
+			_vigia_baixa(p, fl, dt)
 		if i > 0 and fl != null and not fl.cut and float(p.get("presa", 0.0)) > PRESA_DESISTE:
 			p["presa"] = 0.0
 			world.remove_flyer(fl)
@@ -406,11 +410,25 @@ func update(dt: float) -> void:
 
 
 const PRESA_DESISTE := 14.0   ## D-149: s tentando soltar a pipa presa até desistir
+const BAIXA_DESISTE := 12.0   ## D-211: s com a pipa baixa e parada até o bot subir outra
 
 
 ## D-149: pipa do bot presa em casa/telhado/árvore (encostada e quase parada,
 ## lá embaixo). Ele faz o que o jogador faria, com os mesmos comandos: dá
 ## linha para a pipa sair do lugar e depois puxa para ela subir.
+## D-211: pipa de bot baixa e parada por BAIXA_DESISTE s: marca para o bot
+## desistir dela (sobe outra no próximo quadro), mesmo no meio da subida.
+func _vigia_baixa(p: Dictionary, fl: Flyer, dt: float) -> void:
+	if (fl.elevation_deg() < 8.0 or fl.kite_on_ground) and fl.kite.velocity.length() < 2.0:
+		p["baixa"] = float(p.get("baixa", 0.0)) + dt
+	else:
+		p["baixa"] = maxf(float(p.get("baixa", 0.0)) - dt * 2.0, 0.0)
+	if float(p["baixa"]) > BAIXA_DESISTE:
+		p["presa"] = PRESA_DESISTE + 1.0
+		p["baixa"] = 0.0
+		p["sub"] = false
+
+
 func _desenroscar(p: Dictionary, f: Flyer, dt: float) -> void:
 	# encostada num obstáculo (a física marca kite_snagged no contato) e quase
 	# parada; voando parada no céu não conta
@@ -418,7 +436,8 @@ func _desenroscar(p: Dictionary, f: Flyer, dt: float) -> void:
 	# ficava puxando à toa)
 	var no_chao := f.kite_on_ground or f.elevation_deg() < 4.0
 	var encostada := (f.kite_snagged > 0.0 or no_chao) and f.kite.velocity.length() < 2.0
-	if encostada and f.line_length() > 6.0 and not bool(p.get("sub", false)):
+	# D-211: no chão conta mesmo com pouca linha (a pipa que caiu na subida)
+	if encostada and (f.line_length() > 6.0 or no_chao) and not bool(p.get("sub", false)):
 		p["presa"] = float(p.get("presa", 0.0)) + dt
 	else:
 		p["presa"] = maxf(float(p.get("presa", 0.0)) - dt * 2.0, 0.0)
@@ -966,7 +985,7 @@ func _recolher() -> void:
 ## A pipa do catálogo vira física (D-064): velocidade muda o quanto ela anda
 ## e gira; rabiola muda o tamanho e o peso da rabiola (as "sem rabiola" levam
 ## uma curtinha, de 1,5 m, para a física continuar estável).
-const RABIOLA_MIN := 15.0   ## m (D-199: 10; D-209: o Lucas pediu rabiolas de 15 m)
+const RABIOLA_MIN := 10.0   ## m (D-199: 10; D-209: 15; D-211: o catálogo agora tem 10 ou 15 m, como o Lucas pediu)
 ## D-202: o estabilizador invisível das pipas "sem rabiola". Com 2,5 m elas
 ## capotavam (a face virava de um lado para o outro da linha 6–8 vezes em 4 s
 ## mandando linha: o "furacão"); a de 10 m não capota nenhuma vez.
@@ -1009,11 +1028,14 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	var gigante := bool(e.get("gigante", false))
 	# D-199: rabiola de pelo menos 10 m em todas que têm rabiola (o Lucas: as
 	# pequenas ficavam feias); as comuns vão até 15 m, as gigantes até 25 m
-	var r_cat := float(e.get("rabiola", 5))
+	var r_cat := float(e.get("rabiola", 15))   # D-211: sem o número, 15 m
 	var r := clampf(maxf(r_cat, RABIOLA_MIN), 1.5, 25.0 if gigante else 15.0)
 	if r_cat <= 0.0:
 		r = ESTAB_SEM_RABIOLA   # D-125: estabilizador invisível (não aparece nem enrosca); D-202: maior
 	rabiola_comprida(d, r)
+	if not gigante and d.tail_segments > 34:
+		d.tail_segments = 34   # D-211: rabiola de 15 m com 34 pedaços (era 42): física mais leve
+		d.rebuild()
 	if r_cat <= 0.0:
 		d.tail_mass /= RABIOLA_LEVE   # D-206: o estabilizador invisível continua com o peso de antes (D-202)
 	if gigante and r > 8.0:
