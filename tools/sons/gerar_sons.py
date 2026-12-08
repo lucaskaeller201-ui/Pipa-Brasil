@@ -391,6 +391,7 @@ if __name__ == "__main__":
     gaiola()
     carretilha()   # D-194
     puxada()       # D-197
+    catraca()      # D-213
 
 
 # ---------------- D-194: tenteio e carretilha (pedido do Lucas) ----------------
@@ -523,3 +524,31 @@ def puxada():
         x = base * (0.35 + 1.1 * cre)
         e = _forma_puxada(n, 0.6, 0.15 + 0.015 * k, 0.07, 0.32, 0.3 + 0.04 * k, 7.0, 0.3)
         salvar("puxada_plastico_%d" % (k + 1), lp(x, 7000, 2) * e, pico=0.5)
+
+
+
+# ---------------- D-213: catraca da carretilha enrolando ----------------
+# Medido em dois vídeos que o Lucas mandou (só as medidas, nada copiado): a
+# carretilha enrolando faz cliques de catraca a cada ~12–30 ms (o tom sobe
+# com a velocidade), com a energia em ~2,2–3 kHz. Aqui: 2 s de cliques a
+# ~40 por segundo (o jogo muda a velocidade pelo tom), cada um uma rajada de
+# ruído de 2–4,5 kHz com queda de ~3 ms e um "toc" de plástico em ~1,2 kHz.
+# Baixo e seco, para não confundir com a pipa sendo puxada.
+
+def catraca():
+    rng = np.random.default_rng(213)
+    n = int(2.0 * SR)
+    y = np.zeros(n)
+    pos = 0.0
+    while True:
+        p = int(pos * SR)
+        if p >= n - int(0.02 * SR):
+            break
+        m = int(0.012 * SR)
+        tt = np.arange(m) / SR
+        clique = bp(ruido(m + 256), 2000, 4500, 2)[256:] * np.exp(-tt / 0.003)
+        toc = np.sin(2 * np.pi * (1150 + rng.uniform(-60, 60)) * tt) * np.exp(-tt / 0.0025) * 0.35
+        y[p:p + m] += rng.uniform(0.75, 1.0) * (clique + toc)
+        pos += 0.025 * rng.uniform(0.9, 1.1)
+    y = lp(y, 7000, 2) + 0.03 * bp(ruido(n), 1500, 5000, 2)
+    salvar("catraca_loop", laco(y, 0.05), pico=0.5)

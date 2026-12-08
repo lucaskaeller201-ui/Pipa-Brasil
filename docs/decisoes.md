@@ -69,6 +69,26 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-213 — Catraca da carretilha, enrolar a rabiola mais devagar, carretilha como as de verdade (2026-12-08)
+
+O Lucas mandou um vídeo do Manda Busca e nove vídeos de um pipeiro de verdade.
+O que se aproveitou (só como referência, nada copiado):
+
+- Catraca: cliques a cada ~12–30 ms com energia em ~2,2–3 kHz (medido no
+  áudio). Som novo sintetizado (`catraca_loop`, `tools/sons/gerar_sons.py`):
+  toca baixinho só enquanto a carretilha enrola, com a velocidade dos cliques
+  seguindo o giro; soltando linha ou parada, silêncio. Diferente do "fuip" da
+  pipa puxada.
+- Enrolar a rabiola na pipa: 2 s (era 0,9 s).
+- Carretilhas dos vídeos: carretel largo e cheio de linha quase até a borda,
+  laterais com muitos furos em anéis. A nossa: carretel 10,5 cm (era 8,5) e
+  linha até 10,6 cm de raio; laterais com 32 furos (16 de fora, 8 grandes no
+  meio onde vai o dedo, 8 pequenos dentro). Virada mais para o lado
+  (`CARR_EIXO` (0,9; 0,22; 0,38)): aparece mais o carretel e a linha sai mais
+  reta para quem olha, ainda com ângulo. Antebraço a 7,8 cm da carretilha.
+- Não entra: a preparação de linha cortante que aparece nos vídeos (regra do
+  projeto: combate só virtual).
+
 ### D-212 — Rabiola de 15 m voando como a de 10 m (2026-12-08)
 
 O Lucas: com as rabiolas maiores, o movimento das pipas pode continuar o

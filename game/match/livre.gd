@@ -2354,6 +2354,20 @@ func _fim_do_no() -> void:
 
 ## D-204: a carretilha 3D estampada (no lugar da lata de leite): a da linha
 ## que você escolheu (cada modelo tem a sua lateral).
+## D-213: catraca baixinha enquanto a carretilha enrola (o tom/velocidade dos
+## cliques acompanha o giro); soltando linha ou parada, silêncio.
+func _som_catraca(na_mao: bool, delta: float) -> void:
+	if _sons == null:
+		return
+	var g := float(_maos.get("giro_carretilha")) if na_mao else _catraca_giro
+	var voltas := (_catraca_giro - g) / TAU / maxf(delta, 1e-4)   # + enrolando
+	_catraca_giro = g
+	if absf(voltas) > 40.0:
+		voltas = 0.0   # a volta do contador (fmod)
+	var enrola := na_mao and voltas > 0.4
+	_sons.call("laco", "catraca", "catraca_loop", 0.12 if enrola else 0.0, clampf(voltas / 2.2, 0.6, 1.7), 14.0, delta)
+
+
 func _nova_lata() -> Node3D:
 	var l: Dictionary = Estilos.LINHAS[modo.you_line]
 	var n := Carretilha3D.new(int(l.get("carretilha", 0)), l["cor"])
@@ -2366,7 +2380,8 @@ func _nova_lata() -> Node3D:
 var _lata_modelo := -1
 var _lata_linha := -1
 var _lata_no_chao := 0.0   ## 0 = na mão, 1 = no chão (vai e volta suave)
-var _lata_chao_fixo := Vector3.INF   ## D-206: onde a carretilha foi posta no chão
+var _lata_chao_fixo := Vector3.INF
+var _catraca_giro := 0.0   ## D-213: o giro da carretilha no quadro anterior   ## D-206: onde a carretilha foi posta no chão
 
 
 ## D-204: a carretilha na mão esquerda em primeira pessoa (gira com a linha);
@@ -2414,6 +2429,7 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 		var b := Basis(t_mao.basis.x.lerp(t_chao.basis.x, u), t_mao.basis.y.lerp(t_chao.basis.y, u), t_mao.basis.z.lerp(t_chao.basis.z, u))
 		_lata.global_transform = Transform3D(b, t_mao.origin.lerp(t_chao.origin, u))
 	_lata.set("giro", float(_maos.get("giro_carretilha")) if na_mao else _giro_carretilha)
+	_som_catraca(na_mao, delta)
 
 
 
@@ -4808,7 +4824,7 @@ var _saida_de := Transform3D()
 ## D-106: pipa chegando na mão → tirar a linha ou a rabiola → canto da laje.
 const GUARDAR_CHEGAR := 0.55   ## D-166: era 0,8
 const GUARDAR_TIRAR := 0.6     ## D-166: arrebentar a linha do cabresto mais rápido (era 1,0)
-const ENROLAR := 0.9           ## D-141: s para enrolar a rabiola na pipa; D-166: era 1,5
+const ENROLAR := 2.0           ## D-141: s para enrolar a rabiola na pipa; D-166: era 1,5 (0,9); D-213: o Lucas achou rápido demais
 const GUARDAR_POR := 0.45      ## D-166: era 0,7
 const PILHA_MAX := 12
 var _guardar_fila: Array = []     ## [{v, def, rabiola, sua, origem}]

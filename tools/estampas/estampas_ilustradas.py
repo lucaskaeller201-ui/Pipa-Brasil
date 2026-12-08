@@ -502,13 +502,25 @@ def _lateral(nome, img):
     G.elipse(d, 0.5, 0.5, 0.49, 0.49, None, (40, 40, 48, 255), 26)
     G.elipse(d, 0.5, 0.5, 0.075, 0.075, (200, 200, 210, 255), (40, 40, 48, 255), 14)
     G.elipse(d, 0.5, 0.5, 0.025, 0.025, (60, 60, 70, 255))
-    # anel de 8 furos com aro de metal
+    # D-213: como as carretilhas de verdade (vídeos do Lucas): mais furos, um
+    # anel de fora com 16 furos menores e um de dentro com 8 pequenos
+    for k in range(16):
+        a = k * math.pi / 8
+        cu, cv = 0.5 + 0.415 * math.cos(a), 0.5 + 0.415 * math.sin(a)
+        G.elipse(d, cu, cv, 0.04, 0.04, None, (215, 215, 225, 255), 12)
+        alfa[np.hypot(xx - cu, yy - cv) < 0.034] = 0
+    for k in range(8):
+        a = k * math.pi / 4
+        cu, cv = 0.5 + 0.175 * math.cos(a), 0.5 + 0.175 * math.sin(a)
+        G.elipse(d, cu, cv, 0.035, 0.035, None, (215, 215, 225, 255), 10)
+        alfa[np.hypot(xx - cu, yy - cv) < 0.029] = 0
+    # anel do meio: 8 furos grandes com aro de metal (o dedo vai num deles)
     for k in range(8):
         a = k * math.pi / 4 + math.pi / 8
         cu, cv = 0.5 + 0.31 * math.cos(a), 0.5 + 0.31 * math.sin(a)
-        G.elipse(d, cu, cv, 0.075, 0.075, None, (215, 215, 225, 255), 22)
+        G.elipse(d, cu, cv, 0.07, 0.07, None, (215, 215, 225, 255), 20)
         rr = np.hypot(xx - cu, yy - cv)
-        alfa[rr < 0.066] = 0
+        alfa[rr < 0.062] = 0
     arr = np.array(img.convert("RGBA"))
     arr[:, :, 3] = alfa
     out = Image.fromarray(arr).resize((512, 512), Image.LANCZOS)

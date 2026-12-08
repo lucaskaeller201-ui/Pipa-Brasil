@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.76.0 — 2026-12-08
+
+- Barulho baixinho de catraca quando a carretilha enrola.
+- Enrolar a rabiola na pipa mais devagar.
+- Carretilha mais parecida com as de verdade: carretel mais largo e cheio, mais furos, mais virada para o lado.
+
 ## 0.75.1 — 2026-12-08
 
 - As rabiolas de 15 m voam igual às de 10 m (nem mais pesadas nem mais lentas), também as dos bots.

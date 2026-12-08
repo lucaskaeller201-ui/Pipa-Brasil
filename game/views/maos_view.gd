@@ -50,7 +50,7 @@ var jeito := {"d": 0.0, "e": 0.0}
 ## enrolando a linha. Tudo no referencial da câmera (sem a escala_vm).
 const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
 const CARR_CENTRO := Vector3(-0.16, -0.1, -0.46)
-const CARR_EIXO := Vector3(0.78, 0.25, 0.55)   ## D-206: quase de frente, um pouco para a direita
+const CARR_EIXO := Vector3(0.9, 0.22, 0.38)   ## D-206: quase de frente, um pouco para a direita
 var segura_carretilha := false   ## neste quadro a esquerda está com a carretilha
 var giro_carretilha := 0.0       ## rad (o desenho da carretilha lê)
 var _na_carr := 0.0              ## 0 = direita na linha, 1 = dedo no furo

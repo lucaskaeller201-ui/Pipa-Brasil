@@ -7,9 +7,9 @@ extends Node3D
 ## O eixo da carretilha é o X local; `giro` gira as laterais e a linha.
 
 const RAIO := 0.12         ## m: raio das laterais (D-207: maior, como na foto do Lucas)
-const LARGURA := 0.085     ## m: distância entre as laterais
+const LARGURA := 0.105     ## m: distância entre as laterais (D-213: carretel mais largo, como as de verdade)
 const CABO := 0.1         ## m: o cabo atrás, onde a mão esquerda segura (D-207)
-const RAIO_LINHA := 0.1    ## m: a linha enrolada
+const RAIO_LINHA := 0.106  ## m: a linha enrolada (D-213: cheia, quase até a borda)
 const ESPESSURA := 0.005
 
 var _gira: Node3D

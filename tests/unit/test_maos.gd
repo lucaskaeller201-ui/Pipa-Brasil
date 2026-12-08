@@ -98,3 +98,12 @@ func test_cada_comando_tem_movimento_proprio() -> void:
 	var avancada := _rodar(cam, maos, {"modo": "voo", "arm": 0.4}, 1.0)
 	assert_true((avancada[avancada.size() - 1] as Vector3).z < (recuada[recuada.size() - 1] as Vector3).z - 0.1, "a mão segue o braço do pipeiro da física")
 	cam.queue_free()
+
+
+## D-213: a catraca da carretilha só toca enrolando (no jogo, pelo giro).
+func test_catraca_so_enrolando() -> void:
+	var s: Node = load("res://game/audio/sons.gd").new()
+	Engine.get_main_loop().root.add_child(s)
+	assert_not_null(s.call("som", "catraca_loop"), "o som da catraca existe")
+	assert_true((s.call("som", "catraca_loop") as AudioStreamOggVorbis).loop, "em laço")
+	s.free()
