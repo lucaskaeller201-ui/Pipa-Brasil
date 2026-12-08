@@ -128,7 +128,7 @@ func _novo_jogador(i: int, seed_ := 1) -> void:
 	}
 	if i > 0 or _you_bot:
 		# D-177: bots bons (o Lucas achou fácil demais): ninguém mais no fácil
-		var niveis := [BotDifficulty.Level.PROFISSIONAL, BotDifficulty.Level.DIFICIL, BotDifficulty.Level.PROFISSIONAL]
+		var niveis := [BotDifficulty.Level.PROFISSIONAL, BotDifficulty.Level.PROFISSIONAL, BotDifficulty.Level.PROFISSIONAL]   # D-202: todos profissionais
 		var nivel: BotDifficulty.Level = BotDifficulty.Level.DIFICIL if i == 0 else niveis[i % 3]
 		var bot := BotPilot.new(BotDifficulty.create(nivel), seed_ * 31 + i)
 		bot.line_target = _rng.randf_range(30.0, 55.0)
@@ -597,18 +597,19 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 		return
 	# D-157: mais ação (o Lucas achou os bots fugindo e parados demais):
 	# mais tempo atacando, menos se afastando
-	var pesos := {"ataque": 0.65, "reposiciona": 0.25, "defesa": 0.1}
+	# D-202: mais iniciativa ainda (o Lucas: os bots não vêm tentar me cortar)
+	var pesos := {"ataque": 0.8, "reposiciona": 0.15, "defesa": 0.05}
 	match perfil:
 		"cacador":
-			pesos = {"ataque": 0.85, "reposiciona": 0.12, "defesa": 0.03}
+			pesos = {"ataque": 0.93, "reposiciona": 0.06, "defesa": 0.01}
 		"fujao":
-			pesos = {"ataque": 0.4, "reposiciona": 0.35, "defesa": 0.25}
+			pesos = {"ataque": 0.55, "reposiciona": 0.3, "defesa": 0.15}
 		"alto":
-			pesos = {"ataque": 0.45, "reposiciona": 0.4, "defesa": 0.15}
+			pesos = {"ataque": 0.65, "reposiciona": 0.28, "defesa": 0.07}
 		"tecnico":
-			pesos = {"ataque": 0.7, "reposiciona": 0.25, "defesa": 0.05}
+			pesos = {"ataque": 0.85, "reposiciona": 0.13, "defesa": 0.02}
 		"doido":
-			pesos = {"ataque": 0.6, "reposiciona": 0.35, "defesa": 0.05}
+			pesos = {"ataque": 0.75, "reposiciona": 0.22, "defesa": 0.03}
 	var r := _rng.randf()
 	var humor := "ataque"
 	for k in pesos:
@@ -618,7 +619,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			break
 	p["humor"] = humor
 	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.5 else 0   # D-157: o fujão às vezes encara
-	p["humor_t"] = _rng.randf_range(4.0, 8.0) if perfil == "doido" else _rng.randf_range(7.0, 15.0)   # D-157: decide mais vezes
+	p["humor_t"] = _rng.randf_range(3.0, 6.0) if perfil == "doido" else _rng.randf_range(5.0, 10.0)   # D-157: decide mais vezes; D-202: ainda mais
 	p["mira_livre"] = _rng.randf_range(-25.0, 25.0) if perfil == "alto" else _rng.randf_range(-45.0, 45.0)
 	var faixa := Vector2(65.0, 88.0) if perfil == "alto" else Vector2(25.0, 60.0)
 	if humor == "defesa":
@@ -630,7 +631,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 		# D-185: você é o alvo preferido (o caçador quase sempre; os outros, metade das vezes)
 		var vc: Flyer = players[0]["flyer"]
 		var voce_no_alto := vc != null and not vc.cut and i != 0
-		if voce_no_alto and _rng.randf() < (0.8 if perfil == "cacador" else 0.5):
+		if voce_no_alto and _rng.randf() < (0.95 if perfil == "cacador" else 0.75):   # D-202: era 0,8 / 0,5
 			alvo = 0
 		elif perfil == "doido":
 			alvo = _rng.randi_range(0, players.size() - 1)
@@ -684,10 +685,11 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	if o == null or o.cut:
 		return
 	var d := o.kite.position.distance_to(f.kite.position)
-	if d < 30.0 and _rng.randf() < dt / 0.8:   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
+	if d < 45.0 and _rng.randf() < dt / 0.5:   # D-202: parte para cima de mais longe (45 m) e mais vezes   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
 		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
-		p["rajada"] = _rng.randf_range(1.0, 2.6)
-		p["rajada_v"] = 2.5 if perfil == "tecnico" and _rng.randf() < 0.5 else -2.5
+		# D-202: mais ágil: chega com a linha toda (4 m/s, o máximo do jogador)
+		p["rajada"] = _rng.randf_range(1.2, 3.0)
+		p["rajada_v"] = 4.0 if perfil == "tecnico" and _rng.randf() < 0.5 else -4.0
 
 
 ## D-177: relô de bot bom, com os mesmos comandos do jogador. Sente o
@@ -960,6 +962,10 @@ func _recolher() -> void:
 ## e gira; rabiola muda o tamanho e o peso da rabiola (as "sem rabiola" levam
 ## uma curtinha, de 1,5 m, para a física continuar estável).
 const RABIOLA_MIN := 10.0   ## m (D-199)
+## D-202: o estabilizador invisível das pipas "sem rabiola". Com 2,5 m elas
+## capotavam (a face virava de um lado para o outro da linha 6–8 vezes em 4 s
+## mandando linha: o "furacão"); a de 10 m não capota nenhuma vez.
+static var ESTAB_SEM_RABIOLA := 2.5
 
 
 ## A rabiola de r metros (D-151/D-152/D-199): até 8 m de fitas de seda; o que
@@ -995,7 +1001,7 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	var r_cat := float(e.get("rabiola", 5))
 	var r := clampf(maxf(r_cat, RABIOLA_MIN), 1.5, 25.0 if gigante else 15.0)
 	if r_cat <= 0.0:
-		r = 2.5   # D-125: estabilizador invisível um pouco maior (não aparece nem enrosca)
+		r = ESTAB_SEM_RABIOLA   # D-125: estabilizador invisível (não aparece nem enrosca); D-202: maior
 	rabiola_comprida(d, r)
 	if gigante and r > 8.0:
 		# D-151: rabiola gigante só sobe em pipa grande (como na vida real):

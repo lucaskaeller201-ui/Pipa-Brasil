@@ -72,6 +72,19 @@ func chains() -> Array:
 	return out
 
 
+## D-202: as cadeias que a física simula (força, integração, chão,
+## velocidades). Inclui o estabilizador invisível das pipas "sem rabiola":
+## antes ele só era preso e esticado (solve_internal), mas não recebia
+## gravidade, vento nem velocidade — um pedaço parado que torcia a pipa e a
+## fazia capotar (o "furacão"). Ele continua fora do contato e dos obstáculos
+## (não aparece nem enrosca).
+func chains_fisica() -> Array:
+	var out := chains()
+	if tail != null and kite.definition.tail_hidden:
+		out.append(tail)
+	return out
+
+
 func bridle_position() -> Vector3:
 	return kite.world_point(kite.definition.tow_point)
 
@@ -154,7 +167,7 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 	k.update_flex(tension if not cut else 0.0, h)
 	k.compute_aero(wind, t)
 	k.integrate(h)
-	for c in chains():
+	for c in chains_fisica():
 		c.compute_forces(wind, t)
 		c.integrate(h)
 	if line != null:
@@ -192,7 +205,7 @@ func solve_internal(h: float) -> void:
 
 
 func solve_ground(terreno: Terreno = null) -> void:
-	for c in chains():
+	for c in chains_fisica():
 		c.solve_ground(terreno)
 	kite_on_ground = false
 	for c in kite.definition.corners:
@@ -305,7 +318,7 @@ func solve_obstacles(obs: Obstacles) -> void:
 
 
 func end_substep(h: float) -> void:
-	for c in chains():
+	for c in chains_fisica():
 		c.update_velocities(h)
 	kite.update_velocities(h)
 	if kite_on_ground:

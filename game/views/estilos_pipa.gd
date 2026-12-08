@@ -230,6 +230,32 @@ const ESTILOS := [
 		"cores": [VERMELHO, BRANCO, AZUL, VERMELHO], "fitas": [VERMELHO, BRANCO], "velocidade": 54, "forca": 110, "rabiola": 0},
 	{"nome": "Volantim Estrela", "m": [58, 58, 58, 29, 0, 29], "padrao": "estrela",
 		"cores": [AZUL, BRANCO, VERMELHO, AZUL], "fitas": [AZUL, BRANCO], "velocidade": 55, "forca": 105, "rabiola": 0},
+	# D-203: estampas lisas e brilhantes em alta resolução (desenhos nossos,
+	# tools/estampas/gerar_estampas.py), no formato da pipa de plástico impressa.
+	{"nome": "Sorriso Neon", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/sorriso_neon.png",
+		"cores": [Color(0.28, 0.08, 0.45), Color(0.35, 1.0, 0.47), Color(0.28, 0.08, 0.45), BRANCO], "fitas": [Color(0.28, 0.08, 0.45), Color(0.35, 1.0, 0.47)], "velocidade": 58, "forca": 96, "rabiola": 10},
+	{"nome": "Olhos de Fogo", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/olhos_de_fogo.png",
+		"cores": [Color(0.08, 0.12, 0.35), Color(1.0, 0.47, 0.0), Color(0.08, 0.12, 0.35), BRANCO], "fitas": [Color(0.08, 0.12, 0.35), Color(1.0, 0.47, 0.0)], "velocidade": 55, "forca": 104, "rabiola": 10},
+	{"nome": "Coruja Azul", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/coruja_azul.png",
+		"cores": [Color(0.04, 0.08, 0.24), Color(0.24, 0.67, 1.0), Color(0.04, 0.08, 0.24), BRANCO], "fitas": [Color(0.04, 0.08, 0.24), Color(0.24, 0.67, 1.0)], "velocidade": 57, "forca": 92, "rabiola": 10},
+	{"nome": "Caveira Bicolor", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/caveira_bicolor.png",
+		"cores": [Color(0.06, 0.06, 0.07), Color(0.96, 0.96, 0.96), Color(0.06, 0.06, 0.07), BRANCO], "fitas": [Color(0.06, 0.06, 0.07), Color(0.96, 0.96, 0.96)], "velocidade": 54, "forca": 110, "rabiola": 10},
+	{"nome": "Estrela Raiada", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/estrela_raiada.png",
+		"cores": [Color(0.04, 0.24, 0.16), Color(1.0, 0.88, 0.16), Color(0.04, 0.24, 0.16), BRANCO], "fitas": [Color(0.04, 0.24, 0.16), Color(1.0, 0.88, 0.16)], "velocidade": 56, "forca": 100, "rabiola": 10},
+	{"nome": "Xis Tropical", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/xis_tropical.png",
+		"cores": [Color(0.9, 0.12, 0.47), Color(1.0, 0.88, 0.16), Color(0.9, 0.12, 0.47), BRANCO], "fitas": [Color(0.9, 0.12, 0.47), Color(1.0, 0.88, 0.16)], "velocidade": 59, "forca": 90, "rabiola": 10},
+	{"nome": "Bolinhas Rubi", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/bolinhas_rubi.png",
+		"cores": [Color(0.1, 0.1, 0.12), Color(0.78, 0.08, 0.24), Color(0.1, 0.1, 0.12), BRANCO], "fitas": [Color(0.1, 0.1, 0.12), Color(0.78, 0.08, 0.24)], "velocidade": 57, "forca": 94, "rabiola": 10},
+	{"nome": "Losangos Violeta", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/losangos_violeta.png",
+		"cores": [Color(0.12, 0.04, 0.24), Color(0.55, 0.24, 0.9), Color(0.12, 0.04, 0.24), BRANCO], "fitas": [Color(0.12, 0.04, 0.24), Color(0.55, 0.24, 0.9)], "velocidade": 58, "forca": 92, "rabiola": 10},
+	{"nome": "Lua Magenta", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/lua_magenta.png",
+		"cores": [Color(0.08, 0.47, 0.86), Color(0.9, 0.16, 0.86), Color(0.08, 0.47, 0.86), BRANCO], "fitas": [Color(0.08, 0.47, 0.86), Color(0.9, 0.16, 0.86)], "velocidade": 56, "forca": 98, "rabiola": 10},
+	{"nome": "Máscara Oni", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/mascara_oni.png",
+		"cores": [Color(0.84, 0.12, 0.12), Color(1.0, 0.78, 0.16), Color(0.84, 0.12, 0.12), BRANCO], "fitas": [Color(0.84, 0.12, 0.12), Color(1.0, 0.78, 0.16)], "velocidade": 53, "forca": 115, "rabiola": 10},
+	{"nome": "Mosaico Sol", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/mosaico_sol.png",
+		"cores": [Color(1.0, 0.78, 0.12), Color(0.08, 0.67, 0.7), Color(1.0, 0.78, 0.12), BRANCO], "fitas": [Color(1.0, 0.78, 0.12), Color(0.08, 0.67, 0.7)], "velocidade": 57, "forca": 96, "rabiola": 10},
+	{"nome": "Capuz Sombrio", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/capuz_sombrio.png",
+		"cores": [Color(0.08, 0.47, 0.2), Color(0.55, 1.0, 0.47), Color(0.08, 0.47, 0.2), BRANCO], "fitas": [Color(0.08, 0.47, 0.2), Color(0.55, 1.0, 0.47)], "velocidade": 55, "forca": 102, "rabiola": 10},
 ]
 
 
@@ -296,6 +322,11 @@ static func tem_aro(estilo: Dictionary) -> bool:
 
 ## D-162: material: "seda" (padrão), "laminado" (brilho metálico) ou
 ## "transparente" (plástico que deixa ver o céu).
+## D-203: a imagem da estampa (alta resolução), ou "" para as pintadas por cores.
+static func estampa(estilo: Dictionary) -> String:
+	return String(estilo.get("estampa", ""))
+
+
 static func material(estilo: Dictionary) -> String:
 	return String(estilo.get("material", "seda"))
 

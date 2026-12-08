@@ -62,6 +62,17 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	var mat_nome := Estilos.material(estilo) if not estilo.is_empty() else "seda"
 	vela_material.shader = load("res://game/world/shaders/seda_transparente.gdshader" if mat_nome == "transparente" else "res://game/world/shaders/seda.gdshader")
 	vela_material.set_shader_parameter("laminado", 1.0 if mat_nome == "laminado" else 0.0)
+	# D-203: estampa em imagem (alta resolução, lisa e brilhante)
+	var arq_estampa := Estilos.estampa(estilo) if not estilo.is_empty() else ""
+	if arq_estampa != "" and ResourceLoader.exists(arq_estampa):
+		var ce := contorno(def, estilo)
+		var topo_papel: float = (ce[1] as Vector3).y if Estilos.aberto(estilo) else (ce[0] as Vector3).y
+		vela_material.set_shader_parameter("estampa", load(arq_estampa))
+		vela_material.set_shader_parameter("usa_estampa", 1.0)
+		vela_material.set_shader_parameter("estampa_meia", maxf((ce[1] as Vector3).x, (ce[2] as Vector3).x))
+		vela_material.set_shader_parameter("estampa_topo", topo_papel)
+		vela_material.set_shader_parameter("estampa_alt", topo_papel - (ce[3] as Vector3).y)
+		vela_material.set_shader_parameter("laminado", 0.55)   # plástico impresso: brilha sem virar metal
 	var y_sup := def.corners[2].y
 	var y_inf := def.corners[2].y - 0.15
 	if not estilo.is_empty():

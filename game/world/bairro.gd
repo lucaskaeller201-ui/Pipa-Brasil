@@ -434,12 +434,15 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 ## piso no lugar certo, a mureta com a passagem da escada e a escada (rampa).
 static func _montar_solidos(praia: bool) -> MundoSolido:
 	var m := MundoSolido.new()
+	# D-202: o Lucas ficou preso numa rua por paredes invisíveis: o limite de
+	# andar (D-179, 120 m de largura) cortava as ruas no meio. Agora vai até
+	# onde o bairro tem casas e ruas (o mesmo retângulo das casas).
 	if praia:
-		m.limites = Rect2(-60.0, -91.0, 120.0, 136.0)   # D-160: areia até a beira do mar; D-179: mapa de andar menor (era 225 × 171 m)
+		m.limites = Rect2(-105.0, -91.0, 210.0, 166.0)   # D-160: areia até a beira do mar; atrás, até as últimas casas
 	elif no_campo:
-		m.limites = Rect2(-60.0, CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0, 120.0, 45.0 - (CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0))   # D-181: até o fundo do campo
+		m.limites = Rect2(-105.0, CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0, 210.0, 70.0 - (CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0))   # D-181: até o fundo do campo
 	elif no_morro:
-		m.limites = Rect2(-60.0, MORRO_PLATO.position.y + 2.0, 120.0, 45.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro; D-179: menor
+		m.limites = Rect2(-105.0, MORRO_PLATO.position.y + 2.0, 210.0, 75.0 - MORRO_PLATO.position.y - 2.0)   # D-150: não cai do morro
 		# D-151: e desce o morro pelo asfalto
 		m.piso = piso_morro
 		m.ajustar = ajustar_morro

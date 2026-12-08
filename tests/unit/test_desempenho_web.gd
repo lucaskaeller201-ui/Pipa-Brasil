@@ -212,16 +212,21 @@ func test_ultra_eficiente_e_classico() -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
 	raiz.set("_celular_arg", true)
 	raiz.set("_graficos", "ultra")
+	raiz.set("_no_lobby", false)   # D-202: no menu é 15 (descanso); jogando, 30
 	raiz.call("_aplicar_graficos")
 	assert_eq(Engine.max_fps, 30, "Ultra eficiente: 30 FPS no celular")
 	assert_eq(Engine.max_physics_steps_per_frame, 2, "D-173: sem passo extra (afundava o FPS)")
 	assert_eq(Engine.physics_ticks_per_second, 60, "física com a mesma frequência")
-	assert_near(raiz.get_viewport().scaling_3d_scale, 0.9, 1e-4, "mesma resolução do Ultra")
+	assert_near(raiz.get_viewport().scaling_3d_scale, 0.8, 1e-4, "mesma resolução do Ultra (D-202: 0,8)")
 	raiz.set("_graficos", "classico")
 	raiz.call("_aplicar_graficos")
 	assert_eq(Engine.max_fps, 60, "Clássico: 60 FPS como antes")
 	assert_eq(Engine.max_physics_steps_per_frame, 2, "Clássico: como antes")
-	assert_near(raiz.get_viewport().scaling_3d_scale, 0.9, 1e-4, "mesmo visual do Ultra")
+	assert_near(raiz.get_viewport().scaling_3d_scale, 0.8, 1e-4, "mesmo visual do Ultra")
+	# D-202: no menu (ou pausado), 15 quadros por segundo no celular
+	raiz.set("_no_lobby", true)
+	raiz.call("_fps_descanso")
+	assert_eq(Engine.max_fps, 15, "no menu o celular descansa (15 FPS)")
 	assert_eq(String(raiz.call("_nivel")), "ultra")
 	Engine.max_fps = 0
 	Engine.max_physics_steps_per_frame = 3

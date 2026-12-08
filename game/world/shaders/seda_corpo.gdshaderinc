@@ -10,6 +10,12 @@ uniform float vareta_inf_y = -0.1;
 uniform float vareta_larg = 0.006;
 uniform float transmissao = 0.85;
 uniform float laminado = 0.0;   // D-162: 1 = papel laminado (brilho metálico)
+// D-203: estampa em alta resolução (imagem) no lugar das cores por pedaço
+uniform sampler2D estampa : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float usa_estampa = 0.0;
+uniform float estampa_meia = 0.3;   // meia largura da vela (x local)
+uniform float estampa_topo = 0.1;   // y local onde o papel começa
+uniform float estampa_alt = 0.5;    // altura do papel até a ponta de baixo
 
 varying vec3 local;
 varying float vareta;
@@ -36,7 +42,13 @@ void fragment() {
 	// fibra fina do papel + manchas largas (seda não é uniforme)
 	float fibra = ruido(p * vec2(420.0, 160.0)) * 0.5 + ruido(p * 90.0) * 0.5;
 	float mancha = ruido(p * 9.0);
-	ALBEDO = COLOR.rgb * (0.93 + 0.07 * fibra) * (0.96 + 0.08 * mancha);
+	vec3 base = COLOR.rgb;
+	if (usa_estampa > 0.5) {
+		vec2 uv = vec2(local.x / estampa_meia * 0.5 + 0.5, (estampa_topo - local.y) / estampa_alt);
+		base = texture(estampa, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
+		fibra = mix(fibra, 1.0, 0.7);   // plástico impresso: quase sem fibra
+	}
+	ALBEDO = base * (0.93 + 0.07 * fibra) * (0.96 + 0.08 * mancha);
 	// amassado: relevo suave de dobras
 	float a = ruido(p * 28.0 + vec2(3.1, 7.7));
 	float b = ruido(p * 28.0 + vec2(9.2, 1.4));

@@ -33,6 +33,61 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-202 — Largada com mais calma, ruas sem parede, sem rabiola sem furacão, aparo, bots, celular frio (2026-12-07)
+
+Pedido do Lucas (0.69.0):
+
+- **Pegar, dar o nó e jogar**: estava rápido demais. Amarrar 0,3 → 0,9 s e o
+  arremesso 0,35 → 0,6 s (a pipa sai da mão em ~1,5 s; a subida continua
+  ~3 s, D-201).
+- **Paredes invisíveis na rua**: o limite de andar (D-179, 120 m de largura)
+  cortava as ruas no meio. Agora vai até onde o mapa tem casas e ruas
+  (210 m de largura; Bairro 190 m de fundo; Praia e Morro até as últimas
+  casas; Campo até o fundo do campo).
+- **Pipa sem rabiola "furacão"**: medido — mandando linha ela capotava (a face
+  virava de um lado para o outro da linha) 6–8 vezes em 4 s; a com rabiola,
+  nenhuma. Causa (bug desde a D-121): o estabilizador invisível das "sem
+  rabiola" ficava fora de `Flyer.chains()` e por isso não recebia gravidade,
+  vento nem velocidade — um pedaço parado preso na pipa, que a torcia. Agora
+  ele é simulado (`chains_fisica()`), continuando fora do contato e dos
+  obstáculos. Capota 0 vezes; o giro de mandar linha continua o dela (um
+  pouco mais lento que o das com rabiola, D-125). `test_sem_rabiola_nao_capota`.
+- **Aparada pela rabiola, puxando rápido, "separação"**: o aparo (a ligação
+  da linha da avoada com a sua rabiola) é resolvido depois de a rabiola ser
+  presa na sua pipa; puxando rápido, ele arrastava a rabiola e ela descolava
+  da pipa no desenho (e a ponta da linha da avoada da pipa dela). Agora, depois
+  do aparo, prende de novo a rabiola e a linha nas pipas. Os testes do aparo
+  continuam iguais.
+- **Bots com iniciativa**: atacam mais (80% do tempo, era ~65%), vêm atrás de
+  você mais vezes (75%; o caçador 95%), partem para cima de mais longe (45 m) e
+  mais seguido, chegam com a linha toda (4 m/s), decidem mais vezes e são
+  todos profissionais, com reação e mira mais rápidas (0,06 s, 7°). Os mesmos
+  comandos do jogador. `test_bots_vem_atras_de_voce` (atacando 80%, atrás de
+  você 69%).
+- **Celular esquentando**: no Ultra eficiente do celular o 3D é desenhado a
+  0,8 da tela (era 0,9; ~20% menos pontos) e a sombra em 1024 (era 2048); no
+  menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
+  física e a jogabilidade não mudam.
+
+### D-203 — Pipas novas com estampa em imagem (2026-12-07)
+
+O Lucas mandou fotos de pipas de plástico impressas e pediu estampas
+bonitas, lisas, brilhantes, "sem parecer Minecraft". As estampas antigas são
+pintadas por pedaços (16 × 6 por faixa: o "quadriculado"). Agora uma pipa pode
+ter uma estampa em imagem (1024 px, com mipmaps e compressão de vídeo), lida
+pelo shader do papel (`usa_estampa`) e, nas telas de escolha, uma miniatura já
+recortada no formato do papel.
+
+12 pipas novas, no formato da pipa de plástico impressa
+(m = 80, 64, 60, 18, 30, 32), plástico brilhante, rabiola de 10 m: Sorriso
+Neon, Olhos de Fogo, Coruja Azul, Caveira Bicolor, Estrela Raiada, Xis
+Tropical, Bolinhas Rubi, Losangos Violeta, Lua Magenta, Máscara Oni, Mosaico
+Sol e Capuz Sombrio. Desenhos NOSSOS (tools/estampas/gerar_estampas.py, CC0):
+nenhum personagem, marca ou bandeira de verdade (as fotos tinham personagens
+de filmes e desenhos com direitos — não dá para usar). Desenhadas em 2048 px e
+reduzidas (bordas lisas), com degradês, brilho neon e o reflexo do plástico.
+`test_estampas_existem_e_aparecem`.
+
 ### D-201 — Subida em ~3 s tenteando para os lados (2026-12-07)
 
 O Lucas achou lerdo mandar linha logo depois de colocar no alto. Medido: a

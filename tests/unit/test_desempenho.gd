@@ -124,7 +124,7 @@ func test_jogo_da_web_cabe_no_iphone() -> void:
 			if imp.load(pasta + "/" + arq) != OK:
 				continue
 			if String(imp.get_value("remap", "importer", "")) == "texture" and int(imp.get_value("params", "compress/mode", 0)) == 0 \
-					and not pasta.contains("/ceus") and not pasta.contains("/ui"):
+					and not pasta.contains("/ceus") and not pasta.contains("/ui") and not pasta.contains("/miniaturas"):   # D-203: miniaturas só no 2D
 				sem_compressao.append(arq)
 			for dest in imp.get_value("deps", "dest_files", []):
 				var caminho := String(dest)

@@ -797,6 +797,15 @@ func _fps_celular() -> int:
 	return 60 if _graficos == "classico" else 30
 
 
+## D-202: no celular, com o jogo pausado ou nas telas de menu, desenha a 15
+## quadros por segundo (nada se mexe ali): o celular descansa e esquenta menos.
+func _fps_descanso() -> void:
+	if not _celular:
+		return
+	var descanso := get_tree().paused or _no_lobby
+	Engine.max_fps = 15 if descanso else _fps_celular()
+
+
 func _aplicar_graficos() -> void:
 	Bairro.qualidade = _nivel()   # D-100: quantas árvores e detalhes no cenário
 	_escala_base = -1.0
@@ -821,16 +830,18 @@ func _aplicar_graficos() -> void:
 	# iPhone, num lugar pesado, ela fazia 2,5 passos por quadro (17,9 ms de
 	# física) e o FPS afundava para 19 (cada passo extra atrasa o próximo quadro)
 	if celular:
-		Engine.max_fps = _fps_celular()   # D-139 / D-169
+		Engine.max_fps = 15 if (_no_lobby or get_tree().paused) else _fps_celular()   # D-139 / D-169; D-202: 15 no menu
 		match _nivel():
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_DISABLED   # D-166: no celular a borda fica lisa pela tela em 2× (o MSAA dobrava a memória de desenho)
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 				# D-165: a página limita a tela a 2× (era 3× no iPhone): o 3D com
 				# 0,9 de 2× tem a mesma nitidez que 0,65 de 3× (D-157)
-				vp.scaling_3d_scale = 0.9
+				# D-202: 0,9 → 0,8 e sombra 2048 → 1024: o celular esquentava
+				# (~20% menos pontos para a placa pintar; quase não se nota)
+				vp.scaling_3d_scale = 0.8
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X
-				RenderingServer.directional_shadow_atlas_set_size(2048, true)
+				RenderingServer.directional_shadow_atlas_set_size(1024, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 			"alto":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -4282,6 +4293,7 @@ func _pausar() -> void:
 	var pausado := not get_tree().paused
 	get_tree().paused = pausado
 	_painel_pausa.visible = pausado
+	_fps_descanso()
 
 
 func _mostrar_aviso_curto(texto: String) -> void:
@@ -4741,9 +4753,9 @@ func _fechar_selecao() -> void:
 ## cabresto, vai até a beira da laje, larga — e ela sobe pela física, com o
 ## pipeiro dando linha e tenteando (FreeMode.subir) até uns 20 m. Aí o
 ## controle é seu.
-const LARGADA_AMARRAR := 0.3   ## D-199: mais rápido (o outro jogo solta em ~0,3 s); era 0,5    ## D-176: mais ágil (era 0,8; antes 1,25 e 1,6)
+const LARGADA_AMARRAR := 0.9    ## D-202: o Lucas achou rápido demais pegar e dar o nó (D-199 tinha posto 0,3; D-176: 0,5)
 const LARGADA_ANDAR := 0.45     ## D-176: era 0,7 (antes 1,0)
-const LARGADA_ERGUER := 0.35    ## D-196: o arremesso (impulso e jogar); D-176: era 0,25
+const LARGADA_ERGUER := 0.6     ## D-202: o arremesso com mais corpo (era 0,35)
 const SAIDA_DA_MAO := 0.35      ## D-176: s do desenho da pipa indo da mão até a física
 var _saida_t := 99.0
 var _saida_de := Transform3D()
@@ -5092,10 +5104,12 @@ func _voltar_ao_lobby() -> void:
 		_painel_pausa.visible = false
 		_no_lobby = true
 		_lobby.visible = true
+		_fps_descanso()
 
 
 func _jogar() -> void:
 	_no_lobby = false
+	_fps_descanso()   # D-202
 	_inicio_jogo = modo.world.time
 	_lobby.visible = false
 	_posicionar_camera(true)

@@ -722,6 +722,25 @@ func _embolo_vira_aparo(e: Dictionary) -> void:
 
 
 func _solve_links() -> void:
+	_solve_links_uma()
+	# D-202: o aparo puxa pontos da sua rabiola (ou da linha dela) que já
+	# tinham sido presos na pipa neste subpasso: puxando rápido, a rabiola
+	# descolava da sua pipa (e a ponta da linha da avoada da pipa dela) — a
+	# "separação" no desenho. Prende de novo, depois do aparo.
+	for l in links:
+		var ct: Flyer = l["catcher"]
+		var av: Flyer = l["avoada"]
+		if ct.cut:
+			continue
+		if l["cchain"] == ct.tail and ct.tail != null:
+			ct._attach(ct.tail, 0, ct.kite.definition.tail_attach)
+		if l["chain"] == av.trailing_line and av.trailing_line != null and av.trailing_line.size() >= 2:
+			av._attach(av.trailing_line, av.trailing_line.size() - 1, av.kite.definition.tow_point)
+		if l["chain"] == av.tail and av.tail != null:
+			av._attach(av.tail, 0, av.kite.definition.tail_attach)
+
+
+func _solve_links_uma() -> void:
 	for l in links:
 		var chain: ParticleChain = l["chain"]
 		var cchain: ParticleChain = l["cchain"]

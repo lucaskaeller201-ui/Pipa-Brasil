@@ -26,7 +26,7 @@ static func create(p_level: Level) -> BotDifficulty:
 		Level.DIFICIL:
 			d._configure(0.12, 2.0, 0.1, 12.0, 0.10, 30.0)
 		Level.PROFISSIONAL:
-			d._configure(0.08, 1.0, 0.05, 9.0, 0.12, 60.0)
+			d._configure(0.06, 0.8, 0.05, 7.0, 0.14, 60.0)   # D-202: reage e mira mais rápido (era 0,08 s, 9°)
 	return d
 
 

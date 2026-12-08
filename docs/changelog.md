@@ -1,5 +1,15 @@
 # Histórico de alterações
 
+## 0.69.0 — 2026-12-07
+
+- 12 pipas novas com estampas lisas e brilhantes em alta resolução (no fim da lista).
+- Corrigido: pipas sem rabiola capotando como furacão.
+- Corrigido: paredes invisíveis no meio das ruas (dá para andar pelo mapa todo).
+- Corrigido: rabiola descolando da pipa ao puxar rápido uma pipa aparada.
+- Bots mais agressivos e ágeis: vêm atrás de você muito mais vezes.
+- Pegar a pipa, dar o nó e jogar com mais calma.
+- Celular esquenta menos (3D um pouco mais leve; 15 fps no menu e na pausa).
+
 ## 0.68.3 — 2026-12-07
 
 - Colocar no alto em ~3 s: a pipa sobe mandando linha e tenteando para um lado e para o outro até os 10 m.

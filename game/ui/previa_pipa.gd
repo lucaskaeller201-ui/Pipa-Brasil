@@ -7,7 +7,12 @@ const Estilos := preload("res://game/views/estilos_pipa.gd")
 var estilo: Dictionary = {}:
 	set(v):
 		estilo = v
+		# D-203: a miniatura da estampa carregada aqui (carregada dentro do
+		# _draw ela saía branca no primeiro desenho)
+		var arq := Estilos.estampa(v).replace("res://assets/pipas/", "res://assets/pipas/miniaturas/") if not v.is_empty() else ""
+		_tex = load(arq) if arq != "" and ResourceLoader.exists(arq) else null
 		queue_redraw()
+var _tex: Texture2D = null
 
 
 func _draw() -> void:
@@ -30,6 +35,12 @@ func _draw() -> void:
 	var tc := (float(m[3]) + float(m[4])) / float(m[0])
 	var meia := largura * 0.5
 	var inicio := 1 if Estilos.aberto(estilo) else 0
+	# D-203: estampa em imagem: a miniatura já recortada no formato do papel
+	# (assets/pipas/miniaturas), esticada sobre o papel
+	var tex := _tex
+	if tex != null:
+		var y_papel: float = pf[inicio].x
+		draw_texture_rect(tex, Rect2(cx - meia * escala, y0 + y_papel * escala, 2.0 * meia * escala, (float(m[0]) - y_papel) * escala), false)
 	for fx in range(inicio, pf.size() - 1):
 		var y_a := pf[fx].x
 		var y_b := pf[fx + 1].x
@@ -55,7 +66,8 @@ func _draw() -> void:
 					pts = PackedVector2Array([pts[0], pts[2], pts[3]])
 				elif wb < 0.001:
 					pts = PackedVector2Array([pts[0], pts[1], pts[2]])
-				lote.poligono(pts, cor)
+				if tex == null:
+					lote.poligono(pts, cor)
 	var topo := Vector2(cx, y0)
 	var marrom := Color(0.35, 0.22, 0.1, 0.8)
 	if Estilos.aberto(estilo):

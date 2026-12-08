@@ -38,7 +38,7 @@ func test_todos_os_desenhos_montam_a_pipa() -> void:
 				var x := -0.95 + 0.05 * i
 				var t := 0.35 + 0.05 * j
 				cores[Estilos.cor(estilo, x, t, 0.3, 0.65).to_html()] = true
-		assert_true(cores.size() >= 2, "%s tem estampa" % estilo["nome"])
+		assert_true(cores.size() >= 2 or Estilos.estampa(estilo) != "", "%s tem estampa" % estilo["nome"])   # D-203: a estampa em imagem
 		v.free()
 
 
