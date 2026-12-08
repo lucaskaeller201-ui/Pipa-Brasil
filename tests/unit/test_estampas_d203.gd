@@ -33,7 +33,7 @@ func test_estampas_existem_e_aparecem() -> void:
 		p.estilo = e
 		assert_not_null(p._tex, "%s: miniatura carregada" % e["nome"])
 		p.free()
-	assert_eq(n, 80, "12 (D-203) + 11 ilustradas (D-204) + 13 do Lucas (D-205) + 44 do Lucas nas pipas que já existiam (D-210)")
+	assert_eq(n, 86, "12 (D-203) + 11 ilustradas (D-204) + 13 do Lucas (D-205) + 44 do Lucas (D-210) + 6 dos vídeos (D-214)")
 
 
 ## D-204: a carretilha 3D com as laterais estampadas (os 5 modelos).

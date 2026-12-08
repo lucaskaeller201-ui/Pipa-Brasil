@@ -53,12 +53,12 @@ func test_rabiola_tem_fitinhas() -> void:
 	var im: ArrayMesh = l.mesh
 	assert_eq(im.get_surface_count(), 1)
 	var vertices: PackedVector3Array = im.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	# D-160: uma fita a cada ~8,5 cm (2 m de rabiola: ~23), presa pela
+	# D-160: uma fita a cada ~8,5 cm; D-214: a cada ~10 cm (2 m: ~20), presa pela
 	# pontinha: uma tira só de 6 pedaços (2 triângulos cada) por nó
 	var por_fita := 6 * 2 * 3
 	var fitas := vertices.size() / por_fita
 	print("      [rabiola] %d fitas em 2 m" % fitas)
-	assert_true(fitas >= 22 and fitas <= 25, "uma fita a cada ~8,5 cm")
+	assert_true(fitas >= 18 and fitas <= 22, "uma fita a cada ~10 cm")
 	# cada fita começa colada no barbante (amarrada pela ponta, não em V)
 	for f in fitas:
 		var v0: Vector3 = vertices[f * por_fita]
@@ -67,11 +67,11 @@ func test_rabiola_tem_fitinhas() -> void:
 	var x_max := 0.0
 	for v in vertices:
 		x_max = maxf(x_max, absf(v.x))
-	assert_true(x_max > 0.04 and x_max < 0.12, "a fita abre um pouco para o lado e vai para trás (%.2f m)" % x_max)
+	assert_true(x_max > 0.04 and x_max < 0.16, "a fita abre um pouco para o lado e vai para trás (%.2f m)" % x_max)
 	var y_min := 0.0
 	for v in vertices:
 		y_min = minf(y_min, v.y)
-	assert_true(y_min < -2.0 - 0.2, "as fitas do fim passam do barbante (~30 cm, vão para trás)")
+	assert_true(y_min < -2.0 - 0.3, "as fitas do fim passam do barbante (D-214: ~40 cm, vão para trás)")
 	l.free()
 
 

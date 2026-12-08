@@ -69,6 +69,26 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-214 — Fitas, carretilhas e pipas como as dos vídeos (2026-12-08)
+
+O Lucas pediu fitinhas, carretilhas, pipas e estampas iguais às dos vídeos.
+Desenhos nossos inspirados neles (CC0, sem marca, texto ou personagem):
+
+- Fitas da rabiola: de plástico, ~2 cm de largura (era 1 cm) e ~40 cm
+  (era 30), uma a cada 10 cm, com mais brilho nas torções. Quatro rabiolas
+  novas na loja: Neon Verde, Neon Rosa, Neon Amarela e Neon Mix.
+- Laterais das carretilhas (`tools/estampas/carretilhas_do_video.py`):
+  0 madeira clara com muitos furos; 1 branca pintada com redemoinhos
+  vermelhos e azuis; 2 preta com mandala neon; 3 preta com linhas douradas e
+  coloridas; 4 preta com os furos contornados em neon. Os 8 furos grandes do
+  meio (o do dedo) ficam iguais. Pelos furos aparece a linha enrolada, como
+  nas de verdade.
+- 6 pipas novas de plástico impresso (`tools/estampas/pipas_do_video.py`):
+  Penas Arco-Íris, Bocão Monstro, Olho do Egito, Máscara Dourada, Plástico
+  Verde Neon e Plástico Amarelo Neon.
+- Fica de fora o rosto de palhaço com "HA HA" de um dos vídeos (lembra um
+  personagem com direitos autorais).
+
 ### D-213 — Catraca da carretilha, enrolar a rabiola mais devagar, carretilha como as de verdade (2026-12-08)
 
 O Lucas mandou um vídeo do Manda Busca e nove vídeos de um pipeiro de verdade.

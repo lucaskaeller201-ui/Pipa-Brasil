@@ -14,3 +14,6 @@ tools/estampas/estampas_do_lucas.py.
 
 D-210: 44 estampas geradas com IA pelo Lucas (dono do projeto), recortadas por
 tools/estampas/estampas_do_lucas_2.py e colocadas nas pipas que já existiam.
+
+D-214: penas_arco_iris, bocao_monstro, olho_do_egito, mascara_dourada, plastico_verde_neon e
+plastico_amarelo_neon vêm de tools/estampas/pipas_do_video.py (desenhos nossos, CC0).

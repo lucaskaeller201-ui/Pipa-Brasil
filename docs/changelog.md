@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.77.0 — 2026-12-08
+
+- Fitas da rabiola de plástico, mais largas e compridas; 4 rabiolas neon novas na loja.
+- Carretilhas novas como as dos vídeos: madeira com muitos furos, pintada, mandala neon, linhas douradas e contorno neon.
+- 6 pipas novas de plástico impresso: Penas Arco-Íris, Bocão Monstro, Olho do Egito, Máscara Dourada e plásticos lisos neon.
+
 ## 0.76.0 — 2026-12-08
 
 - Barulho baixinho de catraca quando a carretilha enrola.

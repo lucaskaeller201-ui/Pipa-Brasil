@@ -307,6 +307,19 @@ const ESTILOS := [
 		"cores": [Color(0.64, 0.16, 0.08), Color(0.39, 0.60, 0.05), Color(0.64, 0.16, 0.08), BRANCO], "fitas": [Color(0.64, 0.16, 0.08), Color(0.39, 0.60, 0.05)], "velocidade": 59, "forca": 96, "rabiola": 15},
 	{"nome": "Bola Coroada", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/bola_coroada.png",
 		"cores": [Color(0.65, 0.64, 0.04), Color(0.01, 0.36, 0.79), Color(0.65, 0.64, 0.04), BRANCO], "fitas": [Color(0.65, 0.64, 0.04), Color(0.01, 0.36, 0.79)], "velocidade": 61, "forca": 96, "rabiola": 15},
+	# D-214: pipas de plástico impresso como as dos vídeos do Lucas (desenhos nossos)
+	{"nome": "Penas Arco-Íris", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/penas_arco_iris.png",
+		"cores": [Color(1.0, 0.3, 0.6), Color(0.2, 0.8, 1.0), Color(1.0, 0.3, 0.6), BRANCO], "fitas": [Color(1.0, 0.3, 0.6), Color(0.2, 0.8, 1.0)], "velocidade": 58, "forca": 100, "rabiola": 15},
+	{"nome": "Bocão Monstro", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/bocao_monstro.png",
+		"cores": [Color(0.85, 0.2, 0.8), Color(1.0, 0.6, 0.15), Color(0.85, 0.2, 0.8), BRANCO], "fitas": [Color(0.85, 0.2, 0.8), Color(1.0, 0.6, 0.15)], "velocidade": 58, "forca": 100, "rabiola": 15},
+	{"nome": "Olho do Egito", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/olho_do_egito.png",
+		"cores": [Color(1.0, 0.85, 0.1), Color(0.15, 0.45, 1.0), Color(1.0, 0.85, 0.1), BRANCO], "fitas": [Color(1.0, 0.85, 0.1), Color(0.15, 0.45, 1.0)], "velocidade": 58, "forca": 100, "rabiola": 15},
+	{"nome": "Máscara Dourada", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/mascara_dourada.png",
+		"cores": [Color(0.88, 0.68, 0.2), Color(0.85, 0.15, 0.18), Color(0.88, 0.68, 0.2), BRANCO], "fitas": [Color(0.88, 0.68, 0.2), Color(0.85, 0.15, 0.18)], "velocidade": 58, "forca": 100, "rabiola": 15},
+	{"nome": "Plástico Verde Neon", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/plastico_verde_neon.png",
+		"cores": [Color(0.3, 0.92, 0.25), Color(0.6, 1.0, 0.2), Color(0.3, 0.92, 0.25), BRANCO], "fitas": [Color(0.3, 0.92, 0.25), Color(0.6, 1.0, 0.2)], "velocidade": 58, "forca": 100, "rabiola": 15},
+	{"nome": "Plástico Amarelo Neon", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "estampa": "res://assets/pipas/plastico_amarelo_neon.png",
+		"cores": [Color(0.95, 0.95, 0.15), Color(1.0, 0.85, 0.1), Color(0.95, 0.95, 0.15), BRANCO], "fitas": [Color(0.95, 0.95, 0.15), Color(1.0, 0.85, 0.1)], "velocidade": 58, "forca": 100, "rabiola": 15},
 ]
 
 
@@ -699,4 +712,9 @@ const RABIOLAS := [
 	{"nome": "Fogo", "cores": [Color(0.9, 0.1, 0.05), Color(1.0, 0.5, 0.05), Color(1.0, 0.85, 0.1)], "preco": 80},
 	{"nome": "Noite", "cores": [Color(0.08, 0.08, 0.1), Color(0.75, 0.78, 0.82)], "preco": 80},
 	{"nome": "Neon", "cores": [Color(0.6, 1.0, 0.1), Color(1.0, 0.2, 0.7), Color(0.1, 0.9, 1.0)], "preco": 100},
+	# D-214: fitas de plástico neon, como nos vídeos do Lucas
+	{"nome": "Neon Verde", "cores": [Color(0.45, 1.0, 0.05), Color(0.7, 1.0, 0.2)], "preco": 60},
+	{"nome": "Neon Rosa", "cores": [Color(1.0, 0.12, 0.6), Color(1.0, 0.4, 0.8)], "preco": 60},
+	{"nome": "Neon Amarela", "cores": [Color(1.0, 0.95, 0.05), Color(0.85, 1.0, 0.1)], "preco": 60},
+	{"nome": "Neon Mix", "cores": [Color(0.45, 1.0, 0.05), Color(1.0, 0.12, 0.6), Color(1.0, 0.95, 0.05)], "preco": 100},
 ]
