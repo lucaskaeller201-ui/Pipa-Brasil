@@ -69,6 +69,12 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-208 — Sem o casaco (2026-12-08)
+
+O Lucas não gostou das mangas compridas: os braços voltam a ser os do
+personagem, sem manga (`BracosView.MANGAS` = false; o código fica para o
+caso de voltar). A carretilha e a mão esquerda no cabo continuam (D-207).
+
 ### D-207 — Mão esquerda por trás da carretilha, no cabo; mangas mais largas (2026-12-08)
 
 Na 0.72 a mão esquerda segurando a borda aparecia torta ("bugada") e o braço

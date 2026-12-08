@@ -94,7 +94,8 @@ func usar_personagem(i: int) -> void:
 			mi.set_surface_override_material(s, sm)
 			_mats_vm.append(sm)
 	_preparar_maos()
-	_criar_mangas()
+	if MANGAS:
+		_criar_mangas()
 	# D-144: o relógio de prata vai no pulso esquerdo do personagem (antes ele
 	# foi posto nas mãos antigas, que ficam escondidas: por isso não aparecia)
 	if _pulso == null:
@@ -137,6 +138,7 @@ func _seguir_pulso() -> void:
 ## mandou): um tubo do ombro ao cotovelo e outro do cotovelo até perto do
 ## pulso, nos dois braços, seguindo os ossos (o pulso e a mão aparecem).
 const COR_MANGA := Color(0.15, 0.19, 0.3)
+const MANGAS := false   ## D-208: o Lucas não gostou do casaco; braços sem manga
 var _mangas: Array = []   ## [MeshInstance3D, osso de cima, osso de baixo, até onde (0..1), raio de cima, raio de baixo]
 var _mat_manga: ShaderMaterial
 

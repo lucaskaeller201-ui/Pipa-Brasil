@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.72.2 — 2026-12-08
+
+- Sem o casaco: os braços voltam sem manga.
+
 ## 0.72.1 — 2026-12-08
 
 - Carretilha maior; a mão esquerda segura por trás, pelo cabo (não aparece mais torta).
