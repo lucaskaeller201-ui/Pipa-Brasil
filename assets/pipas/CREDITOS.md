@@ -11,3 +11,6 @@ dragao_dourado, coroa_grafite, aguia_dourada, aguia_coroada, cria_da_favela,
 carpa_nas_ondas, leao_de_ouro, por_do_sol_na_praia, dragao_verde,
 bola_coroada) geradas com IA pelo Lucas (dono do projeto) e recortadas por
 tools/estampas/estampas_do_lucas.py.
+
+D-210: 44 estampas geradas com IA pelo Lucas (dono do projeto), recortadas por
+tools/estampas/estampas_do_lucas_2.py e colocadas nas pipas que já existiam.

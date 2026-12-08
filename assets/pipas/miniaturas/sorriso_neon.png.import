@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/sorriso_neon.png-69bd3579b41c2f9fc0c83cc69735
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

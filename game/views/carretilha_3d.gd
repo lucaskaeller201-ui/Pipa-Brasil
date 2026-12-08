@@ -8,7 +8,7 @@ extends Node3D
 
 const RAIO := 0.12         ## m: raio das laterais (D-207: maior, como na foto do Lucas)
 const LARGURA := 0.085     ## m: distância entre as laterais
-const CABO := 0.09         ## m: o cabo atrás, onde a mão esquerda segura (D-207)
+const CABO := 0.1         ## m: o cabo atrás, onde a mão esquerda segura (D-207)
 const RAIO_LINHA := 0.1    ## m: a linha enrolada
 const ESPESSURA := 0.005
 

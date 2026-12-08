@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ce5176t0fut5d"
-path.s3tc="res://.godot/imported/leao_de_ouro.png-4fa096fdb6c3eb3fbbe8574ff4fd2704.s3tc.ctex"
-path.etc2="res://.godot/imported/leao_de_ouro.png-4fa096fdb6c3eb3fbbe8574ff4fd2704.etc2.ctex"
+path="res://.godot/imported/leao_de_ouro.png-4fa096fdb6c3eb3fbbe8574ff4fd2704.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/leao_de_ouro.png"
-dest_files=["res://.godot/imported/leao_de_ouro.png-4fa096fdb6c3eb3fbbe8574ff4fd2704.s3tc.ctex", "res://.godot/imported/leao_de_ouro.png-4fa096fdb6c3eb3fbbe8574ff4fd2704.etc2.ctex"]
+dest_files=["res://.godot/imported/leao_de_ouro.png-4fa096fdb6c3eb3fbbe8574ff4fd2704.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

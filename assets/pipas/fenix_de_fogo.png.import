@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c02jhs0ux6o0y"
-path.s3tc="res://.godot/imported/fenix_de_fogo.png-26d83819b8e383ca56fd345d6705cbb5.s3tc.ctex"
-path.etc2="res://.godot/imported/fenix_de_fogo.png-26d83819b8e383ca56fd345d6705cbb5.etc2.ctex"
+path="res://.godot/imported/fenix_de_fogo.png-26d83819b8e383ca56fd345d6705cbb5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/fenix_de_fogo.png"
-dest_files=["res://.godot/imported/fenix_de_fogo.png-26d83819b8e383ca56fd345d6705cbb5.s3tc.ctex", "res://.godot/imported/fenix_de_fogo.png-26d83819b8e383ca56fd345d6705cbb5.etc2.ctex"]
+dest_files=["res://.godot/imported/fenix_de_fogo.png-26d83819b8e383ca56fd345d6705cbb5.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpm4lsnsrbwfd"
-path.s3tc="res://.godot/imported/polvo_abissal.png-809026e817ee3dfcfcccc2e84defd41f.s3tc.ctex"
-path.etc2="res://.godot/imported/polvo_abissal.png-809026e817ee3dfcfcccc2e84defd41f.etc2.ctex"
+path="res://.godot/imported/polvo_abissal.png-809026e817ee3dfcfcccc2e84defd41f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/polvo_abissal.png"
-dest_files=["res://.godot/imported/polvo_abissal.png-809026e817ee3dfcfcccc2e84defd41f.s3tc.ctex", "res://.godot/imported/polvo_abissal.png-809026e817ee3dfcfcccc2e84defd41f.etc2.ctex"]
+dest_files=["res://.godot/imported/polvo_abissal.png-809026e817ee3dfcfcccc2e84defd41f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

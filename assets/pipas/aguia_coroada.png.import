@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvsmileosdvci"
-path.s3tc="res://.godot/imported/aguia_coroada.png-67235486c78f0932927ee53b7586b10d.s3tc.ctex"
-path.etc2="res://.godot/imported/aguia_coroada.png-67235486c78f0932927ee53b7586b10d.etc2.ctex"
+path="res://.godot/imported/aguia_coroada.png-67235486c78f0932927ee53b7586b10d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/aguia_coroada.png"
-dest_files=["res://.godot/imported/aguia_coroada.png-67235486c78f0932927ee53b7586b10d.s3tc.ctex", "res://.godot/imported/aguia_coroada.png-67235486c78f0932927ee53b7586b10d.etc2.ctex"]
+dest_files=["res://.godot/imported/aguia_coroada.png-67235486c78f0932927ee53b7586b10d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

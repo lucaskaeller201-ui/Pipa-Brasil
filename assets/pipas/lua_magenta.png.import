@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcty3jki6v7s3"
-path.s3tc="res://.godot/imported/lua_magenta.png-4f258ff21de9cb57035156d888c42873.s3tc.ctex"
-path.etc2="res://.godot/imported/lua_magenta.png-4f258ff21de9cb57035156d888c42873.etc2.ctex"
+path="res://.godot/imported/lua_magenta.png-4f258ff21de9cb57035156d888c42873.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/lua_magenta.png"
-dest_files=["res://.godot/imported/lua_magenta.png-4f258ff21de9cb57035156d888c42873.s3tc.ctex", "res://.godot/imported/lua_magenta.png-4f258ff21de9cb57035156d888c42873.etc2.ctex"]
+dest_files=["res://.godot/imported/lua_magenta.png-4f258ff21de9cb57035156d888c42873.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

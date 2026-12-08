@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmbpoqg0atlka"
-path.s3tc="res://.godot/imported/capuz_sombrio.png-c28fa875c3ef7e278e14768397b4b2ae.s3tc.ctex"
-path.etc2="res://.godot/imported/capuz_sombrio.png-c28fa875c3ef7e278e14768397b4b2ae.etc2.ctex"
+path="res://.godot/imported/capuz_sombrio.png-c28fa875c3ef7e278e14768397b4b2ae.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/capuz_sombrio.png"
-dest_files=["res://.godot/imported/capuz_sombrio.png-c28fa875c3ef7e278e14768397b4b2ae.s3tc.ctex", "res://.godot/imported/capuz_sombrio.png-c28fa875c3ef7e278e14768397b4b2ae.etc2.ctex"]
+dest_files=["res://.godot/imported/capuz_sombrio.png-c28fa875c3ef7e278e14768397b4b2ae.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

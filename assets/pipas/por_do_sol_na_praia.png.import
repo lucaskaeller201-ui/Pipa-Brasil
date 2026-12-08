@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8ej0obi152x1"
-path.s3tc="res://.godot/imported/por_do_sol_na_praia.png-47c5c0d0f330b6882fba271cef66c04f.s3tc.ctex"
-path.etc2="res://.godot/imported/por_do_sol_na_praia.png-47c5c0d0f330b6882fba271cef66c04f.etc2.ctex"
+path="res://.godot/imported/por_do_sol_na_praia.png-47c5c0d0f330b6882fba271cef66c04f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/por_do_sol_na_praia.png"
-dest_files=["res://.godot/imported/por_do_sol_na_praia.png-47c5c0d0f330b6882fba271cef66c04f.s3tc.ctex", "res://.godot/imported/por_do_sol_na_praia.png-47c5c0d0f330b6882fba271cef66c04f.etc2.ctex"]
+dest_files=["res://.godot/imported/por_do_sol_na_praia.png-47c5c0d0f330b6882fba271cef66c04f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

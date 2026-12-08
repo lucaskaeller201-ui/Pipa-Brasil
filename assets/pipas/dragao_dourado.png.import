@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://blwrgntt8e1i7"
-path.s3tc="res://.godot/imported/dragao_dourado.png-a69826a7a5fe5c355bda51117647a1dd.s3tc.ctex"
-path.etc2="res://.godot/imported/dragao_dourado.png-a69826a7a5fe5c355bda51117647a1dd.etc2.ctex"
+path="res://.godot/imported/dragao_dourado.png-a69826a7a5fe5c355bda51117647a1dd.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/dragao_dourado.png"
-dest_files=["res://.godot/imported/dragao_dourado.png-a69826a7a5fe5c355bda51117647a1dd.s3tc.ctex", "res://.godot/imported/dragao_dourado.png-a69826a7a5fe5c355bda51117647a1dd.etc2.ctex"]
+dest_files=["res://.godot/imported/dragao_dourado.png-a69826a7a5fe5c355bda51117647a1dd.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

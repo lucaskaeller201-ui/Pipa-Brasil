@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.74.0 — 2026-12-08
+
+- A mão esquerda volta a segurar a carretilha pelo cabo, sem o braço atravessar.
+- 44 estampas novas nas pipas que já existiam (Muchas e outras).
+
 ## 0.73.0 — 2026-12-08
 
 - O braço esquerdo não entra mais na carretilha; a linha sai por cima da borda.

@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bt1mth7okrgw3"
-path.s3tc="res://.godot/imported/raio_toxico.png-a7e128aeab58d1e4ca5950582c1dca2f.s3tc.ctex"
-path.etc2="res://.godot/imported/raio_toxico.png-a7e128aeab58d1e4ca5950582c1dca2f.etc2.ctex"
+path="res://.godot/imported/raio_toxico.png-a7e128aeab58d1e4ca5950582c1dca2f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/raio_toxico.png"
-dest_files=["res://.godot/imported/raio_toxico.png-a7e128aeab58d1e4ca5950582c1dca2f.s3tc.ctex", "res://.godot/imported/raio_toxico.png-a7e128aeab58d1e4ca5950582c1dca2f.etc2.ctex"]
+dest_files=["res://.godot/imported/raio_toxico.png-a7e128aeab58d1e4ca5950582c1dca2f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

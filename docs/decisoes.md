@@ -69,6 +69,27 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-210 — A mão volta para o cabo; 44 estampas nas pipas que já existiam (2026-12-08)
+
+- O Lucas não gostou da mão na borda de baixo (D-209). Volta a segurar pelo
+  cabo atrás (D-207), e para o antebraço não atravessar, a carretilha fica
+  virada um pouco para cima (`CARR_EIXO` (0,78; 0,25; 0,55)): a lateral de
+  trás olha para o cotovelo. O teste do antebraço mede 6 cm de folga (com a
+  D-207 eram 1,7 cm: entrava).
+- "A linha branca que sai da carretilha": no jogo a linha da mão até a
+  carretilha sai na cor da linha (conferido em captura). A linha branca que
+  desce da pipa passando pela carretilha é a rabiola (agora de 15 m, com a
+  pipa baixa ela chega até perto de você).
+- 44 estampas novas das grades que o Lucas gerou com IA
+  (`tools/estampas/estampas_do_lucas_2.py`: GrabCut separa a pipa do céu,
+  endireita, estica para o molde), colocadas nas pipas que já existiam, a
+  começar pelas Muchas (Mucha 1 m, Mucha 55/70/90, Lápis Mucha) e depois as
+  outras com caixa (sem raias, raquete e balão). Ficaram de fora: o Coringa
+  (DC), o ninja com a bandana da Folha (Naruto) e a folha de maconha.
+- Para caber na web (74 MB, limite 75): as estampas, as miniaturas e as
+  laterais da carretilha passaram a ter compressão com perda (WebP) em vez de
+  ETC2. Na memória só ficam as das pipas que estão no céu.
+
 ### D-209 — Braço fora da carretilha, pele mais natural, linha enrolada, rabiolas de 15 m (2026-12-08)
 
 - O antebraço esquerdo ainda entrava na carretilha no iPhone. Agora a mão

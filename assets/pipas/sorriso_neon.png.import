@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ch4sed05trefs"
-path.s3tc="res://.godot/imported/sorriso_neon.png-3d1d4feeaf1e3c7924eed9315d80058b.s3tc.ctex"
-path.etc2="res://.godot/imported/sorriso_neon.png-3d1d4feeaf1e3c7924eed9315d80058b.etc2.ctex"
+path="res://.godot/imported/sorriso_neon.png-3d1d4feeaf1e3c7924eed9315d80058b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/pipas/sorriso_neon.png"
-dest_files=["res://.godot/imported/sorriso_neon.png-3d1d4feeaf1e3c7924eed9315d80058b.s3tc.ctex", "res://.godot/imported/sorriso_neon.png-3d1d4feeaf1e3c7924eed9315d80058b.etc2.ctex"]
+dest_files=["res://.godot/imported/sorriso_neon.png-3d1d4feeaf1e3c7924eed9315d80058b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

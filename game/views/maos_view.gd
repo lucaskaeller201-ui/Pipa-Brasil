@@ -50,7 +50,7 @@ var jeito := {"d": 0.0, "e": 0.0}
 ## enrolando a linha. Tudo no referencial da câmera (sem a escala_vm).
 const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
 const CARR_CENTRO := Vector3(-0.16, -0.1, -0.46)
-const CARR_EIXO := Vector3(0.75, -0.1, 0.65)   ## D-206: quase de frente, um pouco para a direita
+const CARR_EIXO := Vector3(0.78, 0.25, 0.55)   ## D-206: quase de frente, um pouco para a direita
 var segura_carretilha := false   ## neste quadro a esquerda está com a carretilha
 var giro_carretilha := 0.0       ## rad (o desenho da carretilha lê)
 var _na_carr := 0.0              ## 0 = direita na linha, 1 = dedo no furo
@@ -617,16 +617,14 @@ func _carretilha_nas_maos(alvo: Dictionary, poses: Dictionary, girar: float, ded
 	var ct := carretilha_t()
 	var a := ct.basis.x
 	var cima := ct.basis.y
-	# esquerda (D-209): a mão por trás da carretilha, na borda de baixo à
-	# esquerda (a palma encostada na lateral de trás, os dedos para o miolo);
-	# o pulso fica fora do disco e o braço vem de baixo à esquerda sem
-	# atravessar a carretilha (D-207 passava por dentro dela no iPhone)
-	var lado_e := Vector3(-0.75, -1.0, 0.0)
-	var borda := (lado_e - a * a.dot(lado_e)).normalized()
-	var cabo := ct.origin + borda * Carretilha3D.RAIO * 0.8 - a * (Carretilha3D.LARGURA * 0.5 + 0.022)
-	var ye := -a
-	var ze := borda
-	var be := Basis(ye.cross(ze), ye, ze)
+	# esquerda (D-207/D-210): a mão vai por trás da carretilha e fecha no
+	# cabo (o eixo que sai da lateral de trás); da câmera não se vê a mão nem
+	# os dedos, só o braço chegando por baixo, à esquerda
+	var cabo := ct * Vector3(-(Carretilha3D.LARGURA * 0.5 + Carretilha3D.CABO * 0.55), 0.0, 0.0)
+	var cotovelo := Vector3(-0.32, -0.42, -0.2)
+	var ze := cotovelo - cabo
+	ze = (ze - a * a.dot(ze)).normalized()
+	var be := Basis(a, ze.cross(a), ze)
 	alvo["e"] = Transform3D(be, cabo - be * (_off["e"] as Vector3))
 	poses["e"] = {"grip": 1.0}
 	# direita: o dedo no furo (entra pela frente, a ponta para dentro da lateral)
