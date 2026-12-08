@@ -33,6 +33,26 @@ topo da seção correspondente. A especificação original fica em
 
 ## Decisões técnicas
 
+### D-201 — Subida em ~3 s tenteando para os lados (2026-12-07)
+
+O Lucas achou lerdo mandar linha logo depois de colocar no alto. Medido: a
+linha sai a ~4 m/s mandando no máximo, quase a velocidade do vento (5 m/s) —
+a pipa não se afasta mais rápido que o vento a leva; soltar mais rápido seria
+linha frouxa (a barriga que ele não quer). Ele pediu a subida em ~3 s até os
+10 m, tenteando: um toque e a pipa vai para um lado recuando (o lado de lá vai
+para trás, o de cá vem para a frente), volta, e no outro toque vai para o
+outro lado. Feito pela física, sem animação falsa:
+
+- a subida automática (a mesma dos bots) manda linha já com 25° de elevação
+  (era 35°: a pipa ficava em 33–35° alternando puxadinha e linha, e levava ~8 s);
+- e, mandando linha, tenteia a cada 0,35 s, um toque para cada lado (o toque
+  inteiro, como o do jogador): o tenteio já faz o lado da curva murchar e ir
+  para trás (D-042);
+- termina com 10 m de linha (o controle é seu, D-079) e 25° de elevação.
+- Resultado em 8 sementes: 8/8 sobem, em média 3,7 s (2,7–5,0 s), ~6 m de
+  altura, indo ±5–20° para os lados. `test_subida_automatica_sobe_desbicando_e_rapida`
+  (menos de 6 s).
+
 ### D-200 — Cabresto preso onde o papel começa (2026-12-07)
 
 O Lucas marcou numa foto do jogo onde o cabresto deve prender: em cima, onde

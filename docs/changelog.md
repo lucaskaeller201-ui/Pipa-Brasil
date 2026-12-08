@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.68.3 — 2026-12-07
+
+- Colocar no alto em ~3 s: a pipa sobe mandando linha e tenteando para um lado e para o outro até os 10 m.
+
 ## 0.68.2 — 2026-12-07
 
 - Cabresto preso onde o papel começa (não mais na ponta do bico), como na pipa de verdade.

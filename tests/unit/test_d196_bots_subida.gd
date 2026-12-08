@@ -76,4 +76,4 @@ func test_subida_automatica_sobe_desbicando_e_rapida() -> void:
 			t += 1.0 / 60.0
 		print("      [subida D-196, semente %d] %.1f s, linha %.1f m, %d desbiques" % [semente, t, eu.line_length(), desbiques])
 		assert_eq(r, 1, "chegou no alto")
-		assert_true(t < 20.0, "subiu rápido (%.1f s)" % t)
+		assert_true(t < 6.0, "subiu rápido: ~3 s até 10 m de linha, tenteando (D-201) (%.1f s)" % t)

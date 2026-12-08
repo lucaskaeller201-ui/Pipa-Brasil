@@ -791,6 +791,10 @@ func launch_you(kite := -1, line_kind := -1, da_mao := false) -> void:
 ## Pilot) — os bots sobem do mesmo jeito (D-079).
 ## Devolve 0 = subindo, 1 = no alto (o controle volta), -1 = caiu.
 const SUBIDA_LINHA_INICIAL := 5.0   ## a linha mínima da carretilha
+static var SUBIDA_ALTURA := 0.0         ## D-201: m acima da mão para terminar a subida
+static var SUBIDA_ELEV := 25.0          ## ° abaixo disso desbica para subir; acima manda linha (D-201: era 35)
+static var SUBIDA_TENTEIO := 0.35       ## D-201: s entre os toques do tenteio na subida (0 = sem)
+static var SUBIDA_TENTEIO_FORCA := 1.0  ## D-201: o toque inteiro (como o seu)
 const SUBIDA_LINHA := 10.0          ## D-079: com 10 m o controle é seu (o Lucas achou 20 m muito)
 var subir_motivo := ""
 ## true: os bots também começam com a pipa na mão e sobem pela física (o jogo
@@ -862,7 +866,7 @@ func _subir(i: int, dt: float) -> int:
 			e.kick_scale = 0.3
 			e.kick_base_shift = minf(30.0, absf(bico))
 			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
-	elif elev < 35.0:
+	elif elev < SUBIDA_ELEV:
 		# D-196: baixa: vai desbicando (tranquinhos para cima) até ela subir,
 		# como o pipeiro faz depois de jogar a pipa
 		e.haul_speed = 0.6
@@ -871,7 +875,21 @@ func _subir(i: int, dt: float) -> int:
 			f.pilot.trigger(Pilot.Impulse.DESBICAR, world.time)
 	else:
 		e.haul_speed = -6.0     # bico para cima e alta: manda linha (D-199: 6 m/s; D-196: 4; antes 2)
-	if (f.line_length() >= SUBIDA_LINHA and elev >= 28.0) or float(p["sub_t"]) > 30.0:
+		# D-201: e vai tenteando, um toque para cada lado, como o pipeiro
+		# colocando no alto: a pipa vai para um lado recuando (o lado de lá
+		# vai para trás, o de cá vem para a frente), volta, e no outro toque
+		# vai para o outro lado. Toques mais fortes que o desbique de lado.
+		if SUBIDA_TENTEIO > 0.0 and float(p["sub_toque"]) <= 0.0:
+			p["sub_toque"] = SUBIDA_TENTEIO
+			var lado := -float(p.get("sub_lado", -1.0))
+			p["sub_lado"] = lado
+			e.kick_side = lado
+			e.kick_spin = lado
+			e.kick_scale = SUBIDA_TENTEIO_FORCA
+			e.kick_base_shift = 0.0
+			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
+	var altura := f.kite.position.y - (p["base"] as Vector3).y
+	if (f.line_length() >= SUBIDA_LINHA and elev >= minf(28.0, SUBIDA_ELEV) and altura >= SUBIDA_ALTURA) or float(p["sub_t"]) > 30.0:
 		e.haul_speed = 0.0
 		e.kick_spin = 0.0
 		p["sub"] = false
