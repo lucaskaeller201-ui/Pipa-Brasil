@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.78.1 — 2026-12-08
+
+- Biquinho corrigido: a pipinha de papel fica presa na ponta da antena que a pipa já tem, dentro da linha do bico (sem antena nem linha a mais).
+
 ## 0.78.0 — 2026-12-08
 
 - Fita protetora verde nos dedos indicador e médio da mão direita.

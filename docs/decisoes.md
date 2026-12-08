@@ -80,8 +80,7 @@ Pedido do Lucas (0.69.0):
   em losango ("biquinho"); a rabiola é uma fita preta larga e contínua que
   torce; a pipa enverga bastante no tranco de cada toque e vira de lado (fica
   quase de perfil) e volta em ~0,5 s; sobe de ~6 para ~26 m em ~4 s.
-- Feito: "biquinho" (só desenho: antena de 20 cm com linha branca da ponta até as duas pontas de cima da pipa e, no alto da antena, uma pipinha de papel (topo curto, ponta comprida, 8 × 14 cm, metade de cada cor da pipa) dentro desse triângulo, como nas fotos do Lucas; na cor
-  da pipa, escurecida) nas 19 pipas impressas (D-205 e D-214); em todo
+- Feito: "biquinho" (só desenho): uma pipinha de papel (7 × 11 cm, metade de cada cor da pipa) presa na ponta da antena que a pipa já tem, pendurada para baixo dentro do triângulo da linha do bico, nas 19 pipas impressas (D-205 e D-214). (Uma primeira versão punha uma antena e linhas a mais; o Lucas corrigiu: isso não existe.); em todo
   desbique/tenteio a vela enverga de leve no tranco e volta (antes só na subida; o Lucas achou a do outro jogo exagerada: aqui ~metade da envergada da puxada forte;
   desenho, a física é a mesma); duas rabiolas de fita larga contínua na loja
   (Fita Preta, Fita Neon), com o desenho de fita acetinada da D-123.
