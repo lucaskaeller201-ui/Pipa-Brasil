@@ -328,6 +328,8 @@ func update(dt: float) -> void:
 			_messages.append("%s perdeu a pipa." % String(p["name"]))
 			_relancar(i)
 			continue
+		if i == 0:
+			_enrolar_avoou(dt)
 		if float(p["respawn"]) >= 0.0:
 			p["respawn"] = float(p["respawn"]) - dt
 			if float(p["respawn"]) < 0.0:
@@ -937,6 +939,28 @@ func put_you_on_hand() -> void:
 	elif eu != null:
 		_para_a_mao()
 	you_on_hand = true
+
+
+## D-218: avoou (cortaram a sua ou a linha rompeu): você enrola na carretilha
+## o pedaço de linha que ficou na mão até chegar a ponta, e só então pega
+## outra pipa. A linha encolhe pela física (como recolher), a uns 5 m/s (no
+## máximo ~10 s, mesmo com muita linha).
+const ENROLAR_AVOOU_V := 5.0
+var enrolando_avoou := false
+
+
+func _enrolar_avoou(dt: float) -> void:
+	var eu: Flyer = players[0]["flyer"]
+	enrolando_avoou = false
+	if eu == null or not eu.cut or eu.line == null or _you_bot:
+		return
+	var resta := eu.line.rest_total()
+	# chegou a ponta (sobram só os 2 últimos pedaços da física, ~1 m)
+	if eu.line.size() <= 3 or resta <= 0.6:
+		return
+	enrolando_avoou = true
+	eu.line.change_length(-maxf(ENROLAR_AVOOU_V, resta / 10.0) * dt)
+	players[0]["respawn"] = maxf(float(players[0]["respawn"]), 0.4)   # pipa nova só depois de enrolar
 
 
 func _para_a_mao() -> void:

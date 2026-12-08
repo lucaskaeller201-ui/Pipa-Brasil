@@ -69,6 +69,15 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-218 — Avoou: enrola a linha que ficou na carretilha (2026-12-08)
+
+Quando a sua pipa avoa (cortaram ou a linha rompeu), o pedaço de linha que
+ficou com você agora é enrolado na carretilha até a ponta: as mãos ficam
+como no recolher (o dedo no furo, girando, com a catraca) e a linha encolhe
+pela física, a 5 m/s (ou mais rápido com muita linha: no máximo ~10 s).
+Só depois de enrolar você pega a pipa nova (`FreeMode._enrolar_avoou`,
+`enrolando_avoou`). Teste novo (test_enrolar_avoou_d218).
+
 ### D-217 — Linhas não atravessam puxando forte; nó do cabresto pequeno (2026-12-08)
 
 - Puxando forte (abraçando) contra a linha do bot, ainda atravessava às vezes

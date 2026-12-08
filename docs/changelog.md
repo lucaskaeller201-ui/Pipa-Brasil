@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.79.0 — 2026-12-08
+
+- Quando a sua pipa avoa, o personagem enrola a linha que ficou na carretilha até a ponta.
+
 ## 0.78.2 — 2026-12-08
 
 - Puxando forte contra a linha do bot, as linhas (e a rabiola) não se atravessam mais.

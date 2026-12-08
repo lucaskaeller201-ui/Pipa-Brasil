@@ -2404,7 +2404,7 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 		return
 	var eu := modo.you()
 	var mostrar := _primeira_pessoa and _maos != null and _maos.visible and not _no_lobby and _no_veiculo == null \
-		and (_lanc_fase > 0 or (eu != null and not eu.cut) or modo.you_on_hand)
+		and (_lanc_fase > 0 or (eu != null and not eu.cut) or modo.you_on_hand or modo.enrolando_avoou)
 	if not mostrar:
 		if _lata != null:
 			_lata.visible = false
@@ -3014,6 +3014,11 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		# linha, as duas mãos dão as voltas e apertam
 		var lata_cam := _camera.global_transform.affine_inverse() * (_lata.global_position if _lata != null else _lata_chao())
 		estado = {"modo": "no_linha", "t": _no_t, "dur": NO_DURACAO, "lata": lata_cam}
+		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
+		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
+	elif modo.enrolando_avoou:
+		# D-218: avoou: o dedo no furo, enrolando a linha que ficou até a ponta
+		estado = {"modo": "recolher", "t": 0.0}
 		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
 		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	elif not ocupado:
