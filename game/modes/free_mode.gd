@@ -1002,6 +1002,25 @@ static var RABIOLA_DESEMBOLA := true
 const RABIOLA_LEVE := 0.65
 
 
+## D-212: a rabiola de 15 m voa como a de 10 m (o Lucas: "o movimento pode
+## continuar o mesmo, não precisa deixar mais pesada ou mais lenta"): o mesmo
+## arrasto total da de 10 m, espalhado pelos 15 m (fita mais fina por metro),
+## e o peso a meio caminho entre a de 10 e a de 15 (com o peso todo da de 10
+## a linha fazia "V" no cabresto: test_barriga). É física de verdade, só com
+## outra fita.
+const RABIOLA_VOO_IGUAL := 10.0
+const RABIOLA_BOTS := 15.0   ## D-212: m
+
+
+static func rabiola_voo_igual(d: KiteDefinition, r: float) -> void:
+	var ref := KiteDefinition.pipa_rio()
+	rabiola_comprida(ref, RABIOLA_VOO_IGUAL)
+	d.tail_mass = lerpf(d.tail_mass, ref.tail_mass, 0.5)   # metade do caminho até o peso da de 10 m
+	d.tail_drag_coefficient = ref.tail_drag_coefficient * RABIOLA_VOO_IGUAL / r
+	d.tail_width = ref.tail_width
+	d.rebuild()
+
+
 static func rabiola_comprida(d: KiteDefinition, r: float) -> void:
 	d.tail_length = r
 	if r <= 8.0:
@@ -1036,6 +1055,8 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	if not gigante and d.tail_segments > 34:
 		d.tail_segments = 34   # D-211: rabiola de 15 m com 34 pedaços (era 42): física mais leve
 		d.rebuild()
+	if not gigante and r > RABIOLA_VOO_IGUAL:
+		rabiola_voo_igual(d, r)
 	if r_cat <= 0.0:
 		d.tail_mass /= RABIOLA_LEVE   # D-206: o estabilizador invisível continua com o peso de antes (D-202)
 	if gigante and r > 8.0:
@@ -1107,7 +1128,11 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		velha.line = null        # o pedaço que ficou na mão vai junto com o pipeiro
 	var def := KiteDefinition.pipa_rio()
 	if i > 0 and rabiola_bots_min > 0.0:
-		rabiola_comprida(def, maxf(def.tail_length, rabiola_bots_min))   # D-199: rabiola de 10 m
+		# D-199: rabiola de pelo menos 10 m; D-212: os bots com 15 m, voando
+		# como com a de 10 m (mesmo peso e arrasto total)
+		rabiola_comprida(def, maxf(rabiola_bots_min, RABIOLA_BOTS))
+		if def.tail_length > RABIOLA_VOO_IGUAL:
+			rabiola_voo_igual(def, def.tail_length)
 	if i == 0:
 		def = kite_for(you_style)
 		def.spin_give_rate_deg = your_spin_rate * def.spin_give_rate_deg / KiteDefinition.pipa_rio().spin_give_rate_deg

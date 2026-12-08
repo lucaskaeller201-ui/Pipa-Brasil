@@ -69,6 +69,19 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-212 — Rabiola de 15 m voando como a de 10 m (2026-12-08)
+
+O Lucas: com as rabiolas maiores, o movimento das pipas pode continuar o
+mesmo, sem ficarem mais pesadas ou lentas. A rabiola de 15 m (de quem não é
+gigante, e a dos bots) agora tem o mesmo arrasto total da de 10 m, espalhado
+pelos 15 m, e o peso a meio caminho entre a de 10 e a de 15
+(`FreeMode.rabiola_voo_igual`: a fita é mais fina e mais leve por metro). Com
+o peso todo da de 10 m a linha fazia um "V" forte no cabresto
+(test_barriga, 44°). É física de verdade, só outra fita. Teste novo: voa na
+mesma altura e com a mesma força na linha que a de 10 m.
+Os bots voltam a ter rabiola de 15 m (D-211 deixava 10 m sem querer: a
+rabiola dos bots era refeita duas vezes).
+
 ### D-211 — Rabiolas 10/15 m, rabiola das avoadas de longe, bots afundados, carretel na cor da linha (2026-12-08)
 
 - Rabiolas do catálogo como o Lucas pediu: até 3 m → 10 m; de 4 a 15 m →

@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.75.1 — 2026-12-08
+
+- As rabiolas de 15 m voam igual às de 10 m (nem mais pesadas nem mais lentas), também as dos bots.
+
 ## 0.75.0 — 2026-12-08
 
 - Rabiolas maiores: quem tinha até 3 m agora tem 10 m; o resto, 15 m.

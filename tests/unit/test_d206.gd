@@ -56,3 +56,43 @@ func test_linha_mais_esticada_e_contato_esquece() -> void:
 	for k in 90:
 		w.step(1.0 / 60.0)
 	assert_true(f.line.contato_resta <= 0.0, "1 s depois do atrito a sua linha não conta mais como encostada")
+
+
+## D-212: a rabiola de 15 m voa como a de 10 m (mesmo peso e arrasto total).
+func _voo(r: float) -> Vector2:
+	var d := KiteDefinition.pipa_rio()
+	FreeMode.rabiola_comprida(d, r)
+	if r > FreeMode.RABIOLA_VOO_IGUAL:
+		FreeMode.rabiola_voo_igual(d, r)
+	var w := _mundo()
+	var f := w.add_flyer(d, Vector3.ZERO, 40.0, 45.0, 0.0, true, 3.0)
+	var el := 0.0
+	var te := 0.0
+	var n := 0
+	for k in 900:
+		w.step(1.0 / 60.0)
+		if k > 300:
+			el += f.elevation_deg()
+			te += f.tension
+			n += 1
+	return Vector2(el / n, te / n)
+
+
+func test_rabiola_de_15_voa_como_a_de_10() -> void:
+	var a := _voo(10.0)
+	var b := _voo(15.0)
+	print("      [rabiola] 10 m: elevação %.1f°, tensão %.2f N · 15 m: %.1f°, %.2f N" % [a.x, a.y, b.x, b.y])
+	assert_true(absf(a.x - b.x) < 2.0, "mesma altura no céu")
+	assert_true(absf(a.y - b.y) < 0.3, "mesma força na linha")
+	var i15 := -1
+	for i in Estilos.ESTILOS.size():
+		var e: Dictionary = Estilos.ESTILOS[i]
+		if int(e.get("rabiola", 0)) == 15 and not bool(e.get("gigante", false)):
+			i15 = i
+			break
+	var d15 := FreeMode.kite_for(i15)
+	var d10 := KiteDefinition.pipa_rio()
+	FreeMode.rabiola_comprida(d10, 10.0)
+	assert_near(d15.tail_length, 15.0, 1e-6, "rabiola de 15 m")
+	assert_true(d15.tail_mass <= d10.tail_mass * 1.12, "quase o peso da de 10 m (%.4f × %.4f kg)" % [d15.tail_mass, d10.tail_mass])
+	assert_near(d15.tail_drag_coefficient * 15.0, d10.tail_drag_coefficient * 10.0, 1e-6, "o mesmo arrasto total")
