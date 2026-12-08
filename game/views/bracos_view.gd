@@ -96,6 +96,7 @@ func usar_personagem(i: int) -> void:
 	_preparar_maos()
 	if MANGAS:
 		_criar_mangas()
+	_criar_fitas_nos_dedos()
 	# D-144: o relógio de prata vai no pulso esquerdo do personagem (antes ele
 	# foi posto nas mãos antigas, que ficam escondidas: por isso não aparecia)
 	if _pulso == null:
@@ -184,6 +185,90 @@ func _criar_mangas() -> void:
 		add_child(junta)
 		var oc := int(_ob.get("cot_" + l, -1))
 		_mangas.append([junta, oc, oc, 0.0])
+
+
+## D-215: fita protetora verde-escura (atadura elástica) no indicador e no
+## médio da mão direita, como na foto do Lucas: um tubo do meio do dedo até
+## perto da ponta (a pontinha fica de fora), seguindo os ossos do dedo.
+const COR_FITA := Color(0.07, 0.2, 0.13)
+
+
+func _criar_fitas_nos_dedos() -> void:
+	if _eb == null:
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADER_VM
+	# trama da atadura: quadradinhos em diagonal, claro/escuro
+	var im := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var a := absf(sin((x + y) * 0.7)) * absf(sin((x - y) * 0.7))
+			var v := 0.75 + 0.35 * a + randf() * 0.08
+			im.set_pixel(x, y, Color(v, v, v))
+	var tex := ImageTexture.create_from_image(im)
+	mat.set_shader_parameter("foto", tex)
+	mat.set_shader_parameter("cor", COR_FITA)
+	_mats_vm.append(mat)
+	for par in [["r finger11", "r finger12"], ["r finger21", "r finger22"]]:
+		var a := _achar(String(par[0]))
+		var b := _achar(String(par[1]))
+		if a < 0 or b < 0:
+			continue
+		# dois tubos: a falange do meio (a→b) e a da ponta (de b para a frente,
+		# 70% do tamanho da do meio: a pontinha do dedo fica de fora)
+		for k in 2:
+			var mi := MeshInstance3D.new()
+			var c := CylinderMesh.new()
+			c.top_radius = 1.0
+			c.bottom_radius = 0.95
+			c.height = 1.0
+			c.radial_segments = 12
+			c.rings = 1
+			mi.mesh = c
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.extra_cull_margin = 4.0
+			mi.name = "FitaDedo"
+			add_child(mi)
+			_fitas.append([mi, a, b, k])
+
+
+var _fitas: Array = []   ## D-215: [malha, osso do meio, osso da ponta, 0 = meio / 1 = ponta]
+
+
+func _seguir_fitas() -> void:
+	if _eb == null:
+		return
+	var para_mim := global_transform.affine_inverse() * _eb.global_transform
+	for f in _fitas:
+		var mi: MeshInstance3D = f[0]
+		var ta := para_mim * _glob(int(f[1]))
+		var tb := para_mim * _glob(int(f[2]))
+		var meio := tb.origin - ta.origin
+		var comp := meio.length()
+		if comp < 1e-4:
+			mi.visible = false
+			continue
+		var ini: Vector3
+		var fim: Vector3
+		if int(f[3]) == 0:
+			ini = ta.origin.lerp(tb.origin, -0.1)
+			fim = tb.origin
+		else:
+			# a ponta segue o eixo do osso da ponta (o mesmo jeito do meio)
+			var eixo := tb.basis.x.normalized()
+			if eixo.dot(meio) < 0.0:
+				eixo = -eixo
+			ini = tb.origin
+			fim = tb.origin + eixo * comp * 0.7
+		var y := fim - ini
+		var l := y.length()
+		y /= l
+		var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+		var z := x.cross(y)
+		var r := comp * 0.27   # o dedo tem ~0,55 do tamanho da falange de grossura
+		mi.transform = Transform3D(Basis(x * r, -y * l, z * r), (ini + fim) * 0.5)
+		mi.visible = true
 
 
 func _seguir_mangas() -> void:
@@ -433,6 +518,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 					_eb.set_bone_pose_rotation(b, _rep[b] * Quaternion(d[1], float(d[2]) * ang))
 	_seguir_pulso()
 	_seguir_mangas()
+	_seguir_fitas()
 	_desenhar_linha()
 
 

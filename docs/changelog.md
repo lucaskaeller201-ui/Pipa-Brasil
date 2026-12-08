@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.78.0 — 2026-12-08
+
+- Fita protetora verde nos dedos indicador e médio da mão direita.
+- A carretilha fica na mão esquerda também andando pela laje.
+- "Biquinho" (quadradinho de papel no bico) nas pipas impressas.
+- A pipa enverga no tranco de cada desbique.
+- Rabiolas de fita larga na loja: Fita Preta e Fita Neon.
+- Celular: desenho mais leve (menos calor).
+
 ## 0.77.0 — 2026-12-08
 
 - Fitas da rabiola de plástico, mais largas e compridas; 4 rabiolas neon novas na loja.

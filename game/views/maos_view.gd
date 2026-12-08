@@ -324,7 +324,9 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		var o := rz.transform.basis.inverse() * (_ponto_mao_modelo(lado_m) - rz.transform.origin)
 		_off[lado_m] = o.limit_length(0.12)
 	var modo: String = estado.get("modo", "voo")
-	segura_carretilha = modo == "voo" or modo == "recolher" or bool(estado.get("uma_mao", false))
+	# D-215: andando pela laje ou com a pipa na mão escolhendo, a carretilha
+	# também fica na mão esquerda (antes ia para o chão e te seguia)
+	segura_carretilha = modo in ["voo", "recolher", "solto", "mao"] or bool(estado.get("uma_mao", false))
 	var girar := 0.0   ## voltas por segundo da carretilha (+ enrola, - solta)
 	var dedo_no_furo := false
 	_escala = 1.0

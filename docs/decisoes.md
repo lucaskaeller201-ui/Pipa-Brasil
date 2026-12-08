@@ -69,6 +69,36 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-216 — Fita nos dedos, biquinho, envergada no desbique, rabiola de fita (2026-12-08)
+
+- Fita protetora verde-escura (atadura elástica) no indicador e no médio da
+  mão direita, como na foto do Lucas: dois tubos por dedo (a falange do meio
+  e a da ponta, deixando a pontinha de fora), seguindo os ossos do dedo
+  (`BracosView._criar_fitas_nos_dedos`).
+- Análise do vídeo de outro jogo que o Lucas mandou (quadro a quadro, 60
+  quadros/s): a vareta do meio passa do topo e leva um quadradinho de papel
+  em losango ("biquinho"); a rabiola é uma fita preta larga e contínua que
+  torce; a pipa enverga bastante no tranco de cada toque e vira de lado (fica
+  quase de perfil) e volta em ~0,5 s; sobe de ~6 para ~26 m em ~4 s.
+- Feito: "biquinho" (só desenho: antena de 20 cm com linha branca da ponta até as duas pontas de cima da pipa e, no alto da antena, uma pipinha de papel (topo curto, ponta comprida, 8 × 14 cm, metade de cada cor da pipa) dentro desse triângulo, como nas fotos do Lucas; na cor
+  da pipa, escurecida) nas 19 pipas impressas (D-205 e D-214); em todo
+  desbique/tenteio a vela enverga de leve no tranco e volta (antes só na subida; o Lucas achou a do outro jogo exagerada: aqui ~metade da envergada da puxada forte;
+  desenho, a física é a mesma); duas rabiolas de fita larga contínua na loja
+  (Fita Preta, Fita Neon), com o desenho de fita acetinada da D-123.
+- Não mudou: a subida e o voo (a física): o Lucas pediu para não mudar
+  jogabilidade sem pedir.
+
+### D-215 — Carretilha na mão também andando; desenho mais leve no celular (2026-12-08)
+
+- Andando pela laje (mãos "soltas") ou com a pipa na mão, a carretilha ia
+  para o chão (onde tinha sido posta) e sumia junto com as mãos. Agora fica na
+  mão esquerda nesses momentos também (`segura_carretilha` em "solto" e
+  "mao"); só vai ao chão na largada e ao guardar a pipa.
+- Desempenho: no iPhone o quadro (33 ms) é quase todo desenho (~28 ms; a
+  lógica do jogo ~1,5 ms e a física ~3 ms). No Ultra eficiente do celular: 3D
+  em 0,72 da tela (era 0,8: ~19% menos pontos), sombra dura e filtro de
+  textura 2× (era 4×). Menos trabalho para a placa de vídeo = menos calor.
+
 ### D-214 — Fitas, carretilhas e pipas como as dos vídeos (2026-12-08)
 
 O Lucas pediu fitinhas, carretilhas, pipas e estampas iguais às dos vídeos.

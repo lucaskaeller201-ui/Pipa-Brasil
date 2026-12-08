@@ -153,6 +153,64 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	estrutura.mesh = linhas
 	add_child(estrutura)
 	_cabresto = linhas
+	# D-216: "biquinho" (como no vídeo que o Lucas mandou): a vareta do meio
+	# passa do topo (antena), uma linha branca vai da ponta da antena até as
+	# duas pontas de cima da pipa, e o quadradinho de papel em losango fica
+	# na antena, dentro desse triângulo de linha
+	if bool(estilo.get("bico", false)):
+		var ce_b := contorno(def, estilo)
+		var topo := (ce_b[0] as Vector3)
+		var canto := (ce_b[1] as Vector3)
+		var ponta := topo + Vector3(0.0, 0.2, 0.0)
+		var mv := StandardMaterial3D.new()
+		mv.albedo_color = Color(0.25, 0.18, 0.1)
+		var mb := StandardMaterial3D.new()
+		mb.albedo_color = Color(0.95, 0.95, 0.95)
+		mb.roughness = 0.8
+		for seg in [[topo, ponta, 0.0025, mv], [ponta, canto, 0.0012, mb], [ponta, Vector3(-canto.x, canto.y, canto.z), 0.0012, mb]]:
+			var a0: Vector3 = seg[0]
+			var b0: Vector3 = seg[1]
+			var t := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = float(seg[2])
+			cm.bottom_radius = float(seg[2])
+			cm.height = a0.distance_to(b0)
+			cm.radial_segments = 6
+			t.mesh = cm
+			t.material_override = seg[3]
+			var yv := (b0 - a0).normalized()
+			var xv := yv.cross(Vector3.BACK).normalized()
+			t.transform = Transform3D(Basis(xv, yv, xv.cross(yv)), (a0 + b0) * 0.5)
+			t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			t.name = "Biquinho"
+			add_child(t)
+		# o biquinho: uma pipinha de papel (topo curto, ponta comprida) presa
+		# no alto da antena, entre as duas linhas, metade de cada cor
+		var cores_e: Array = estilo.get("cores", [])
+		var ca: Color = cores_e[0] if cores_e.size() > 0 else Color(0.1, 0.6, 0.3)
+		var cb: Color = cores_e[1] if cores_e.size() > 1 else ca.darkened(0.5)
+		var st_b := SurfaceTool.new()
+		st_b.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var alto := ponta
+		var meio_y := ponta.y - 0.035
+		var baixo := ponta - Vector3(0.0, 0.14, 0.0)
+		var larg := 0.042
+		for lado in [-1.0, 1.0]:
+			st_b.set_color(ca if lado < 0.0 else cb)
+			var asa := Vector3(lado * larg, meio_y, ponta.z)
+			for v in [alto, asa, baixo]:
+				st_b.add_vertex(v)
+		st_b.generate_normals()
+		var mq := StandardMaterial3D.new()
+		mq.vertex_color_use_as_albedo = true
+		mq.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mq.roughness = 0.5
+		var q := MeshInstance3D.new()
+		q.mesh = st_b.commit()
+		q.material_override = mq
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.name = "Biquinho"
+		add_child(q)
 	# D-176: pipas maiores no desenho (pedido do Lucas). Só o desenho cresce,
 	# em volta do ponto do cabresto (onde a linha prende): a física (tamanho,
 	# área, peso, voo) continua a mesma.

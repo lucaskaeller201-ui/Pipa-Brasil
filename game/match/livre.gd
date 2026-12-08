@@ -840,10 +840,13 @@ func _aplicar_graficos() -> void:
 				# 0,9 de 2× tem a mesma nitidez que 0,65 de 3× (D-157)
 				# D-202: 0,9 → 0,8 e sombra 2048 → 1024: o celular esquentava
 				# (~20% menos pontos para a placa pintar; quase não se nota)
-				vp.scaling_3d_scale = 0.8
-				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X
+				# D-215: 0,8 → 0,72, sombra dura e filtro 2× (o tempo do quadro no
+				# iPhone é quase todo desenho: 28 de 33 ms; menos pontos para
+				# pintar = menos calor)
+				vp.scaling_3d_scale = 0.72
+				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X
 				RenderingServer.directional_shadow_atlas_set_size(1024, true)
-				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 			"alto":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
@@ -1314,9 +1317,14 @@ func _process(delta: float) -> void:
 			if fl.tag == 0 or d2_r < 25600.0 or fl.caught_by != null:
 				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else (2 if d2_r < 4900.0 else 1))   # D-150: barbante da rabiola mais liso
 				var fitas: Array = estilo["fitas"]
+				var fita_larga := false
 				if fl.tag == 0 and economia.rabiola > 0 and economia.rabiola < Estilos.RABIOLAS.size():
 					fitas = Estilos.RABIOLAS[economia.rabiola]["cores"]   # D-181: a rabiola comprada
-				_linhas.call("desenhar_fitinhas", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0)
+					fita_larga = bool(Estilos.RABIOLAS[economia.rabiola].get("fita", false))
+				if fita_larga:
+					_linhas.call("desenhar_rabiola", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0, fl.kite.velocity.length())   # D-216
+				else:
+					_linhas.call("desenhar_fitinhas", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0)
 	_desenhar_soltos()
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
@@ -1409,6 +1417,10 @@ func _atualizar_vistas() -> void:
 		if fl.tag >= 0 and fl.tag < modo.players.size() and bool(modo.players[fl.tag].get("sub", false)):
 			# D-206: subindo, cada toque dá uma murchada na pipa
 			carga_v = maxf(carga_v, 0.9 * exp(-fl.tenteio_age * 4.0))
+		elif not fl.cut and fl.tenteio_age < 0.6:
+			# D-216: em todo desbique/tenteio a pipa enverga no tranco (como no
+			# vídeo que o Lucas mandou) e volta
+			carga_v = maxf(carga_v, 0.45 * exp(-fl.tenteio_age * 5.0))   # D-216: de leve (o Lucas: na vida real enverga bem menos que no outro jogo)
 		(_vistas[fl] as Node3D).call("envergar", carga_v, clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
 	for fl in _vistas.keys():
 		if not vivos.has(fl):
