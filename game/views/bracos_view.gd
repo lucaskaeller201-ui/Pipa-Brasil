@@ -94,6 +94,7 @@ func usar_personagem(i: int) -> void:
 			mi.set_surface_override_material(s, sm)
 			_mats_vm.append(sm)
 	_preparar_maos()
+	_criar_mangas()
 	# D-144: o relógio de prata vai no pulso esquerdo do personagem (antes ele
 	# foi posto nas mãos antigas, que ficam escondidas: por isso não aparecia)
 	if _pulso == null:
@@ -130,6 +131,67 @@ func _seguir_pulso() -> void:
 	# relógio fica 30% maior (a pulseira por fora do braço)
 	_pulso.transform = Transform3D(Basis(x, y, z).scaled(Vector3.ONE * 1.12), mao - y * 0.06)   # a pulseira logo atrás da mão
 	_pulso.visible = true
+
+
+## D-206: mangas compridas de moletom azul-marinho (como na foto que o Lucas
+## mandou): um tubo do ombro ao cotovelo e outro do cotovelo até perto do
+## pulso, nos dois braços, seguindo os ossos (o pulso e a mão aparecem).
+const COR_MANGA := Color(0.1, 0.13, 0.22)
+var _mangas: Array = []   ## [MeshInstance3D, osso de cima, osso de baixo, até onde (0..1), raio de cima, raio de baixo]
+var _mat_manga: ShaderMaterial
+
+
+func _criar_mangas() -> void:
+	for m in _mangas:
+		(m[0] as Node).queue_free()
+	_mangas.clear()
+	_mat_manga = ShaderMaterial.new()
+	_mat_manga.shader = SHADER_VM
+	var branco := Image.create(2, 2, false, Image.FORMAT_RGB8)
+	branco.fill(Color(1, 1, 1))
+	_mat_manga.set_shader_parameter("foto", ImageTexture.create_from_image(branco))
+	_mat_manga.set_shader_parameter("cor", COR_MANGA)
+	_mats_vm.append(_mat_manga)
+	for l in ["l", "r"]:
+		for parte in [["ombro_", "cot_", 1.1, 0.06, 0.052], ["cot_", "mao_", 0.62, 0.052, 0.043]]:
+			var mi := MeshInstance3D.new()
+			var c := CylinderMesh.new()
+			c.top_radius = parte[3]      # em cima (ombro/cotovelo)
+			c.bottom_radius = parte[4]   # embaixo (perto da mão)
+			c.height = 1.0
+			c.radial_segments = 14
+			c.rings = 1
+			mi.mesh = c
+			mi.material_override = _mat_manga
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.extra_cull_margin = 4.0
+			add_child(mi)
+			_mangas.append([mi, int(_ob.get(String(parte[0]) + l, -1)), int(_ob.get(String(parte[1]) + l, -1)), parte[2]])
+
+
+func _seguir_mangas() -> void:
+	if _eb == null:
+		return
+	var para_mim := global_transform.affine_inverse() * _eb.global_transform
+	for m in _mangas:
+		var mi: MeshInstance3D = m[0]
+		if int(m[1]) < 0 or int(m[2]) < 0:
+			mi.visible = false
+			continue
+		var a := para_mim * _glob(int(m[1])).origin
+		var b := para_mim * _glob(int(m[2])).origin
+		var fim := a.lerp(b, float(m[3]))
+		var y := fim - a
+		var comp := y.length()
+		if comp < 0.01:
+			mi.visible = false
+			continue
+		y /= comp
+		var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+		var z := x.cross(y)
+		# o cilindro vai de -0,5 a 0,5 em Y: +0,5 (top) fica em cima (a)
+		mi.transform = Transform3D(Basis(-x, -y * comp, z), (a + fim) * 0.5)
+		mi.visible = true
 
 
 func _invisivel() -> StandardMaterial3D:
@@ -349,6 +411,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				for b in d[0][i]:
 					_eb.set_bone_pose_rotation(b, _rep[b] * Quaternion(d[1], float(d[2]) * ang))
 	_seguir_pulso()
+	_seguir_mangas()
 	_desenhar_linha()
 
 

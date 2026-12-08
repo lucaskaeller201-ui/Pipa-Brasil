@@ -49,8 +49,8 @@ var jeito := {"d": 0.0, "e": 0.0}
 ## a direita põe o dedo num furo da lateral e gira a carretilha rápido,
 ## enrolando a linha. Tudo no referencial da câmera (sem a escala_vm).
 const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
-const CARR_CENTRO := Vector3(-0.17, -0.14, -0.45)
-const CARR_EIXO := Vector3(0.62, -0.12, 0.78)   ## para a direita e para você
+const CARR_CENTRO := Vector3(-0.15, -0.075, -0.45)
+const CARR_EIXO := Vector3(0.75, -0.1, 0.65)   ## D-206: quase de frente, um pouco para a direita
 var segura_carretilha := false   ## neste quadro a esquerda está com a carretilha
 var giro_carretilha := 0.0       ## rad (o desenho da carretilha lê)
 var _na_carr := 0.0              ## 0 = direita na linha, 1 = dedo no furo
@@ -324,7 +324,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		var o := rz.transform.basis.inverse() * (_ponto_mao_modelo(lado_m) - rz.transform.origin)
 		_off[lado_m] = o.limit_length(0.12)
 	var modo: String = estado.get("modo", "voo")
-	segura_carretilha = modo == "voo" or modo == "recolher"
+	segura_carretilha = modo == "voo" or modo == "recolher" or bool(estado.get("uma_mao", false))
 	var girar := 0.0   ## voltas por segundo da carretilha (+ enrola, - solta)
 	var dedo_no_furo := false
 	_escala = 1.0
@@ -351,7 +351,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		var tens := clampf(float(estado.get("tensao", 0.0)) / 12.0, 0.0, 1.0)
 		var haul: float = estado.get("haul", 0.0)
 		var forca := clampf(absf(haul) / 4.0, 0.0, 1.0)
-		var d := Vector3(0.14, -0.17 + respira + arm * 0.08, -0.5 - arm * 0.3)
+		# D-206: o braço direito mais à frente que o esquerdo (o da carretilha)
+		var d := Vector3(0.15, -0.13 + respira + arm * 0.08, -0.52 - arm * 0.3)
 		var e := Vector3(-0.13, -0.2 + respira * 0.7, -0.45)
 		var rd := Vector3(22.0 + tens * 6.0, 9.0, -14.0)
 		var re := Vector3(8.0, -12.0, 18.0)
@@ -417,6 +418,15 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				var aperta := 0.5 + 0.5 * sin(w)
 				poses["d"] = {"pinch_tight": aperta, "pinch_large": 1.0 - aperta}
 				poses["e"] = {"grip": 1.0}
+			"andar", "erguer" when bool(estado.get("uma_mao", false)):
+				# D-206: a direita segura a pipa pelo meio (no cabresto) e joga
+				# para o alto; a esquerda está com a carretilha
+				var solta := smoothstep(0.7, 0.95, fase) if modo == "erguer" else 0.0
+				alvo["d"] = Transform3D(_rot(55.0 + 30.0 * solta, 8.0, -15.0), pipa + Vector3(0.0, -0.05 - 0.04 * solta, 0.07))
+				alvo["e"] = Transform3D.IDENTITY
+				poses["d"] = {"grip": 1.0 - solta, "default_pose": solta}
+				poses["e"] = {"grip": 1.0}
+				_sem_linha = true
 			"andar", "erguer":
 				# segurando a pipa pelos lados; erguendo, sobe e solta no fim
 				var abre := smoothstep(0.75, 1.0, fase) if modo == "erguer" else 0.0
@@ -550,8 +560,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 			# o estalo vai por cima da suavização (é rápido)
 			t.basis = t.basis * _rot(-38.0 * flick, 0.0, 22.0 * flick * lado_toque)
 			t.origin += Vector3(0.012 * lado_toque, 0.01, 0.045) * flick
-		elif lado == "e" and flick > 0.0:
-			t.origin += Vector3(0.0, 0.0, 0.015) * flick
+		elif lado == "e" and flick > 0.0 and not segura_carretilha:
+			t.origin += Vector3(0.0, 0.0, 0.015) * flick   # D-206: com a carretilha, a esquerda fica parada
 		(_mao[lado]["raiz"] as Node3D).transform = t
 		_rumo_pesos(lado, poses[lado], k_ded)
 		_aplicar_pesos(lado)
@@ -585,15 +595,24 @@ func ponto_carretel() -> Vector3:
 
 func _carretilha_nas_maos(alvo: Dictionary, poses: Dictionary, girar: float, dedo: bool, respira: float, delta: float) -> void:
 	_carr_resp = respira
-	giro_carretilha = fmod(giro_carretilha + girar * TAU * delta, TAU * 64.0)
+	# D-206: enrolando gira para a frente (horário, olhando a lateral);
+	# soltando linha, anti-horário. O eixo X aponta para você: horário = negativo
+	giro_carretilha = fmod(giro_carretilha - girar * TAU * delta, TAU * 64.0)
 	var ct := carretilha_t()
 	var a := ct.basis.x
 	var cima := ct.basis.y
-	# esquerda: fechada no cabo (que sai da lateral de trás)
-	var cabo := ct * Vector3(-(Carretilha3D.LARGURA * 0.5 + Carretilha3D.CABO * 0.4), 0.0, 0.0)
-	var be := Basis(a, cima, a.cross(cima)) * _rot(0.0, 0.0, -70.0)
+	# esquerda (D-206, como na foto do Lucas): a mão segura a carretilha pelo
+	# lado esquerdo, a palma na borda (virada para o miolo), os dedos para
+	# cima em volta da borda; o braço vem de baixo à esquerda, por fora
+	var lado_e := Vector3(-1.0, -0.35, 0.0)
+	var borda := (lado_e - a * a.dot(lado_e)).normalized()
+	var cabo := ct.origin + borda * (Carretilha3D.RAIO + 0.012)
+	var sobe := (Vector3.UP - a * a.dot(Vector3.UP) - borda * borda.dot(Vector3.UP)).normalized()
+	var ye := borda
+	var ze := -sobe
+	var be := Basis(ye.cross(ze), ye, ze)
 	alvo["e"] = Transform3D(be, cabo - be * (_off["e"] as Vector3))
-	poses["e"] = {"grip": 1.0}
+	poses["e"] = {"hold": 0.6, "grip": 0.4}
 	# direita: o dedo no furo (entra pela frente, a ponta para dentro da lateral)
 	var antes := _na_carr
 	_na_carr = move_toward(_na_carr, 1.0 if dedo else 0.0, delta / 0.15)

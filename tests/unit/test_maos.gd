@@ -71,13 +71,28 @@ func test_cada_comando_tem_movimento_proprio() -> void:
 	var g0: float = maos.get("giro_carretilha")
 	for i in 60:
 		maos.call("atualizar", cam, {"modo": "voo", "tensao": 5.0, "haul": 3.0}, 1.0 / 60.0)
-	var voltas := (float(maos.get("giro_carretilha")) - g0) / TAU
+	# D-206: enrolando, gira para a frente (horário olhando a lateral: negativo)
+	var voltas := (g0 - float(maos.get("giro_carretilha"))) / TAU
 	print("      [mãos] carretilha: %.1f voltas em 1 s puxando" % voltas)
 	assert_true(bool(maos.get("segura_carretilha")), "a esquerda segura a carretilha no voo")
 	assert_true(voltas >= 1.5, "puxando, a carretilha gira rápido")
 	var furo: Vector3 = maos.call("_furo_pos", int(maos.get("_furo")))
 	assert_true((maos.call("ponto_mao", "d") as Vector3).distance_to(furo) < 0.06, "o dedo vai no furo da carretilha")
 	assert_true((maos.call("ponto_saida") as Vector3).distance_to(maos.call("ponto_carretel")) < 0.001, "girando, a linha sai do carretel")
+	# soltando linha gira para o outro lado (anti-horário)
+	var g1: float = maos.get("giro_carretilha")
+	for i in 30:
+		maos.call("atualizar", cam, {"modo": "voo", "tensao": 5.0, "haul": -3.0}, 1.0 / 60.0)
+	assert_true(float(maos.get("giro_carretilha")) > g1, "mandando linha, a carretilha gira para trás")
+	# D-206: desbicando, só a direita mexe (a esquerda segura a carretilha)
+	for i in 30:
+		maos.call("atualizar", cam, {"modo": "voo", "tensao": 5.0}, 1.0 / 60.0)
+	var e0: Vector3 = ((maos.get("_mao") as Dictionary)["e"]["raiz"] as Node3D).position
+	var mexeu := 0.0
+	for i in 15:
+		maos.call("atualizar", cam, {"modo": "voo", "tensao": 5.0, "desbico": i / 60.0, "lado": 1.0}, 1.0 / 60.0)
+		mexeu = maxf(mexeu, (((maos.get("_mao") as Dictionary)["e"]["raiz"] as Node3D).position).distance_to(e0))
+	assert_true(mexeu < 0.005, "desbicando, a mão da carretilha fica parada (%.3f m)" % mexeu)
 	# a mão da frente acompanha o braço da física (Pilot.arm_offset)
 	var recuada := _rodar(cam, maos, {"modo": "voo", "arm": -0.4}, 1.0)
 	var avancada := _rodar(cam, maos, {"modo": "voo", "arm": 0.4}, 1.0)

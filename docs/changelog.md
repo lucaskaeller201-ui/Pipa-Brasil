@@ -1,5 +1,17 @@
 # Histórico de alterações
 
+## 0.72.0 — 2026-12-08
+
+- Carretilha como na sua foto: de lado na mão esquerda, sem o braço atravessar; braço direito mais à frente; mangas compridas.
+- Enrolando, a carretilha gira para a frente; soltando, para trás. Desbicando, só o braço direito mexe.
+- Largada: dá o nó, pega a carretilha e joga a pipa com uma mão; a pipa dá murchadas subindo e a rabiola desembola no ar.
+- Rabiola mais leve e molenga.
+- Linha mais esticada (menos barriga, não arrasta no chão).
+- A carretilha no chão não segue mais você.
+- Bots com a pipa caída no chão conseguem levantar (ou sobem outra).
+- Vibra também no atrito das linhas.
+- Física mais leve no celular.
+
 ## 0.71.0 — 2026-12-08
 
 - Carretilha maior na mão esquerda, segura pelo cabo; a mão direita desbica e manda linha.

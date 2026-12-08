@@ -321,7 +321,7 @@ func update(dt: float) -> void:
 			p["presa"] = 0.0
 			world.remove_flyer(fl)
 			p["flyer"] = null
-			_messages.append("%s perdeu a pipa no telhado." % String(p["name"]))
+			_messages.append("%s perdeu a pipa." % String(p["name"]))
 			_relancar(i)
 			continue
 		if float(p["respawn"]) >= 0.0:
@@ -414,7 +414,10 @@ const PRESA_DESISTE := 14.0   ## D-149: s tentando soltar a pipa presa até desi
 func _desenroscar(p: Dictionary, f: Flyer, dt: float) -> void:
 	# encostada num obstáculo (a física marca kite_snagged no contato) e quase
 	# parada; voando parada no céu não conta
-	var encostada := f.kite_snagged > 0.0 and f.kite.velocity.length() < 2.0
+	# D-206: ou caída no chão/laje e sem subir (afundada no chão: o bot
+	# ficava puxando à toa)
+	var no_chao := f.kite_on_ground or f.elevation_deg() < 4.0
+	var encostada := (f.kite_snagged > 0.0 or no_chao) and f.kite.velocity.length() < 2.0
 	if encostada and f.line_length() > 6.0 and not bool(p.get("sub", false)):
 		p["presa"] = float(p.get("presa", 0.0)) + dt
 	else:
@@ -827,6 +830,8 @@ func subir(dt: float) -> int:
 func _lancar_da_mao(i: int) -> void:
 	_lancar(i, SUBIDA_LINHA_INICIAL, 30.0, 0.0)
 	var p: Dictionary = players[i]
+	if p["flyer"] != null and RABIOLA_DESEMBOLA:
+		(p["flyer"] as Flyer).rabiola_solta = 0.0   # D-206: sai embolada e desembola no ar
 	p["sub"] = true
 	p["sub_t"] = 0.0
 	p["sub_toque"] = 0.3
@@ -972,13 +977,19 @@ static var ESTAB_SEM_RABIOLA := 2.5
 ## passa de 8 m é de plástico bem fino (leve, fita fina), em mais pedaços.
 ## É jogo: mandando linha a pipa de rabiola comprida gira quase como as
 ## outras (o arrasto da rabiola comprida freava o giro pela metade).
+## D-206: a rabiola sai embolada da mão e desembola no ar (os testes desligam)
+static var RABIOLA_DESEMBOLA := true
+## D-206: rabiola mais leve (o Lucas: "mais molenga e leve")
+const RABIOLA_LEVE := 0.65
+
+
 static func rabiola_comprida(d: KiteDefinition, r: float) -> void:
 	d.tail_length = r
 	if r <= 8.0:
-		d.tail_mass = 0.0015 * r
+		d.tail_mass = 0.0015 * r * RABIOLA_LEVE
 		d.tail_segments = clampi(roundi(r * 4.0), 8, 28)
 		return
-	d.tail_mass = 0.0015 * 8.0 + 0.0005 * (r - 8.0)
+	d.tail_mass = (0.0015 * 8.0 + 0.0005 * (r - 8.0)) * RABIOLA_LEVE
 	d.tail_segments = clampi(28 + roundi((r - 8.0) * 2.0), 28, 64)
 	d.tail_width = 0.009   # fita fina (menos arrasto na rabiola comprida)
 	d.tail_drag_coefficient *= 1.0 - 0.025 * (r - 8.0)   # 10 m: −5%, 20 m: −30%, 25 m: −42%
@@ -1003,6 +1014,8 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	if r_cat <= 0.0:
 		r = ESTAB_SEM_RABIOLA   # D-125: estabilizador invisível (não aparece nem enrosca); D-202: maior
 	rabiola_comprida(d, r)
+	if r_cat <= 0.0:
+		d.tail_mass /= RABIOLA_LEVE   # D-206: o estabilizador invisível continua com o peso de antes (D-202)
 	if gigante and r > 8.0:
 		# D-151: rabiola gigante só sobe em pipa grande (como na vida real):
 		# a pipa cresce com a rabiola (área e peso juntos, a vareta é a mesma)
@@ -1038,6 +1051,16 @@ static func kite_strength(estilo_i: int) -> float:
 
 
 ## Linhas fictícias do jogo: resistência, espessura e peso (D-064).
+## D-206: linha mais esticada no jogo (o Lucas: muita barriga, encostava no
+## chão): o vento empurra menos a linha (menos arrasto). 1 = como antes.
+static var LINHA_ESTICADA := 0.7
+
+
+static func esticar_linha(f: Flyer, k: float) -> void:
+	# só o arrasto: com a linha mais leve a física fazia "V" perto do cabresto
+	f.line.drag_coefficient *= k
+
+
 static func apply_line(f: Flyer, k: int, estilo_i := -1) -> void:
 	if f.line == null:
 		return
@@ -1079,6 +1102,8 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		apply_line(f, you_line, you_style)
 	elif int(p.get("linha", -1)) >= 0:
 		apply_line(f, int(p["linha"]), int(p.get("style", -1)))   # D-177: mesma regra da sua
+	if LINHA_ESTICADA != 1.0:
+		esticar_linha(f, LINHA_ESTICADA)
 	f.tag = i
 	p["flyer"] = f
 	p["respawn"] = -1.0

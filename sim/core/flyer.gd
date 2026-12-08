@@ -35,6 +35,11 @@ var kite_on_ground := false
 ## D-199: a esteira de redemoinhos balança a avoada (os testes de mecânica
 ## do aparo, que dependem de um caminho exato, desligam).
 var esteira := true
+## D-206: rabiola saindo embolada da mão (1 = esticada). Abaixo de 1, os
+## pedaços da rabiola estão encolhidos e vão crescendo até o tamanho certo em
+## RABIOLA_DESENROLA s: a rabiola desembola no ar até esticar.
+var rabiola_solta := 1.0
+const RABIOLA_DESENROLA := 2.5
 var kite_snagged := 0.0   ## D-079: 0 solta · 1 agarrada (copa de árvore)
 ## Quão rápido a linha está correndo na mão (m/s): dando ou puxando linha.
 ## É o que decide o relo (D-027).
@@ -127,6 +132,15 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 			if ch.contato_resta > 0.0:
 				ch.contato_resta -= h
 				k.esteira_livre = false
+	elif line != null and line.contato_resta > 0.0:
+		line.contato_resta -= h   # D-206: a sua linha também (o jogo vibra no atrito)
+	if rabiola_solta < 1.0 and tail != null and tail.rest.size() > 0:
+		rabiola_solta = minf(1.0, rabiola_solta + h / RABIOLA_DESENROLA)
+		var cheio := d.tail_length / float(tail.rest.size())
+		var r := cheio * lerpf(0.15, 1.0, smoothstep(0.0, 1.0, rabiola_solta))
+		for i in tail.rest.size():
+			tail.rest[i] = r
+		tail.rest_length = r
 	k.give_speed = maxf(0.0, -input.haul_speed)
 	k.pull_speed = maxf(0.0, input.haul_speed) if not cut else 0.0
 	# Tenteio (D-037): o toque leva uma puxadinha; logo depois do pulo do bico

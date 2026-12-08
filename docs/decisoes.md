@@ -69,6 +69,41 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-206 — Carretilha como na foto, largada com uma mão, linha mais esticada (2026-12-08)
+
+O Lucas mandou uma foto de referência (carretilha na mão esquerda, de lado,
+mostrando a linha enrolada; braço direito mais à frente, segurando a linha;
+mangas compridas escuras) e vários pedidos:
+
+- Carretilha: menor que na 0.71 (raio 10,5 cm) e virada uns 50° para a
+  direita (aparece o carretel). A esquerda segura pelo lado esquerdo, a
+  palma na borda e os dedos em volta, o braço vindo de baixo por fora (não
+  atravessa mais a carretilha). Desbicando, só a direita mexe. Enrolando, a
+  carretilha gira para a frente (horário olhando a lateral); soltando
+  linha, anti-horário. A mão direita fica mais à frente.
+- Mangas compridas azul-marinho nos braços (tubos que seguem os ossos do
+  ombro ao cotovelo e do cotovelo até perto do pulso).
+- Largada: dá o nó (carretilha no chão), pega a carretilha com a esquerda e
+  joga a pipa só com a direita (`uma_mao`). Subindo, cada toque dá uma
+  murchada na pipa (a vela enverga).
+- Rabiola sai embolada da mão e desembola no ar em 2,5 s
+  (`Flyer.rabiola_solta`: os pedaços crescem até o tamanho certo) e ficou
+  35% mais leve (`FreeMode.RABIOLA_LEVE`); o estabilizador invisível das
+  pipas sem rabiola continua com o peso da D-202.
+- A carretilha no chão fica onde foi posta (não segue você até o canto da
+  laje ao enrolar a rabiola).
+- Bots com a pipa caída/afundada no chão (no chão ou elevação < 4°, parada)
+  fazem o mesmo do telhado: dão linha e puxam; depois de 14 s sobem outra.
+- Linha mais esticada (`FreeMode.LINHA_ESTICADA` 0,7): o vento empurra a
+  linha 30% menos (arrasto); menos barriga, não arrasta no chão. (Linha mais
+  leve também foi testada: fazia "V" perto do cabresto, ficou de fora.)
+- Vibração: também no atrito (a sua linha encostando em outra, não só no
+  relô); o contador de contato da sua linha agora vai a zero; o "tique" do
+  iPhone é feito como na biblioteca ios-haptics (interruptor escondido novo
+  a cada pulso). O Safari só deixa vibrar perto de um toque na tela.
+- Desempenho: no celular a sua linha com 5 passadas extras (era 7; a linha
+  mais leve estica com menos) e rivais a mais de 70 m sem passada extra.
+
 ### D-205 — Carretilha na mão esquerda, dedo no furo; pipas do Lucas (2026-12-08)
 
 O Lucas mostrou um vídeo do Manda Busca: a mão esquerda segura a carretilha

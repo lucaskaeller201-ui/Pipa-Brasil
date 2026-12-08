@@ -269,7 +269,7 @@ func _ready() -> void:
 	modo.rabiola_bots = 12    # D-083: rabiola dos bots com metade dos pontos (são vistos de longe)
 	modo.segmento_bots = 2.5  # D-143: linha dos bots com metade dos pontos (física de cada rival pela metade)
 	modo.passadas_bots = 1   # D-143: rivais com 1 passada extra (a sua continua com 4)
-	modo.passadas_extras = 10 if not no_celular else 7  # D-157: no celular um pouco menos (FPS); D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
+	modo.passadas_extras = 10 if not no_celular else 5  # D-206: no celular 5 (a linha mais leve estica com menos passadas; era 7); D-157: no celular um pouco menos (FPS); D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
 	for p in modo.players:
 		if p["flyer"] != null:
 			(p["flyer"] as Flyer).extra_sweeps = modo.passadas_extras if int(p["flyer"].tag) == 0 else 4
@@ -1114,16 +1114,15 @@ func _pulso_vibrar() -> void:
 window.__pipaVib = function () {
   try {
     if (navigator.vibrate && navigator.vibrate(25)) return;
-    var l = window.__pipaVibL;
-    if (!l) {
-      var i = document.createElement('input');
-      i.type = 'checkbox'; i.setAttribute('switch', ''); i.id = 'pipa-vib';
-      i.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
-      l = document.createElement('label'); l.htmlFor = 'pipa-vib';
-      l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
-      l.appendChild(i); document.body.appendChild(l); window.__pipaVibL = l;
-    }
+    // D-206: como a biblioteca ios-haptics: um interruptor novo a cada
+    // pulso, escondido (display:none), clicado e retirado
+    var l = document.createElement('label');
+    l.ariaHidden = 'true'; l.style.display = 'none';
+    var i = document.createElement('input');
+    i.type = 'checkbox'; i.setAttribute('switch', '');
+    l.appendChild(i); document.head.appendChild(l);
     l.click();
+    document.head.removeChild(l);
   } catch (e) {}
 };""", true)
 		JavaScriptBridge.eval("window.__pipaVib && window.__pipaVib()", true)
@@ -1135,7 +1134,9 @@ func _vibrar_por_quadro(delta: float) -> void:
 	if not vibrar or _no_lobby or modo == null:
 		return
 	var eu := modo.you()
-	if eu == null or eu.cut or not modo._lacado(eu):
+	# D-206: também no atrito (a sua linha encostando em outra), não só no relô
+	var atrito := eu != null and eu.line != null and eu.line.contato_resta > 0.8
+	if eu == null or eu.cut or not (atrito or modo._lacado(eu)):
 		_vib_t = 0.0
 		return
 	_vib_t -= delta
@@ -1401,7 +1402,11 @@ func _atualizar_vistas() -> void:
 			var vs: Node3D = _vistas[fl]
 			var u := smoothstep(0.0, 1.0, _saida_t / SAIDA_DA_MAO)
 			vs.global_transform = _saida_de.interpolate_with(vs.global_transform, u)
-		(_vistas[fl] as Node3D).call("envergar", _carga_suave(fl, get_process_delta_time()), clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
+		var carga_v := _carga_suave(fl, get_process_delta_time())
+		if fl.tag >= 0 and fl.tag < modo.players.size() and bool(modo.players[fl.tag].get("sub", false)):
+			# D-206: subindo, cada toque dá uma murchada na pipa
+			carga_v = maxf(carga_v, 0.9 * exp(-fl.tenteio_age * 4.0))
+		(_vistas[fl] as Node3D).call("envergar", carga_v, clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
 	for fl in _vistas.keys():
 		if not vivos.has(fl):
 			if not _tomadas.has(fl):
@@ -2358,6 +2363,7 @@ func _nova_lata() -> Node3D:
 var _lata_modelo := -1
 var _lata_linha := -1
 var _lata_no_chao := 0.0   ## 0 = na mão, 1 = no chão (vai e volta suave)
+var _lata_chao_fixo := Vector3.INF   ## D-206: onde a carretilha foi posta no chão
 
 
 ## D-204: a carretilha na mão esquerda em primeira pessoa (gira com a linha);
@@ -2388,6 +2394,14 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 	# no chão à esquerda, onde aparece enquanto você amarra (a pipa fica no meio)
 	var fr := _frente_plana()
 	var chao_e := _lata_chao() + fr * 0.6 - Vector3(-fr.z, 0.0, fr.x) * 0.95 + Vector3(0.0, 0.02, 0.0)
+	# D-206: no chão ela fica onde foi posta (não segue você até o canto da
+	# laje quando vai enrolar a rabiola); pega de novo quando volta para a mão
+	if na_mao and _lata_no_chao <= 0.0:
+		_lata_chao_fixo = Vector3.INF
+	elif not na_mao and _lata_chao_fixo == Vector3.INF:
+		_lata_chao_fixo = chao_e
+	if _lata_chao_fixo != Vector3.INF:
+		chao_e = _lata_chao_fixo
 	var t_chao := Transform3D(Basis(Vector3.FORWARD, PI * 0.5), chao_e)
 	if u <= 0.0:
 		_lata.global_transform = t_mao
@@ -2930,7 +2944,8 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		var t_fase := _t_amarrar() if _lanc_fase == 1 else _lanc_t
 		estado = {"modo": ["", "amarrar", "andar", "erguer"][_lanc_fase],
 			"fase": clampf(t_fase / duracao, 0.0, 1.0),
-			"pipa": inv * (pose["pipa"] as Vector3)}
+			"pipa": inv * (pose["pipa"] as Vector3),
+			"uma_mao": _lanc_fase >= 2}   # D-206: joga com a direita; a esquerda com a carretilha
 		if _buscando():
 			# D-149: andando até a pipa e voltando com ela (mãos de quem anda)
 			estado = {"modo": "andar", "fase": clampf(_lanc_t / _busca_total(), 0.0, 1.0), "pipa": inv * (pose["pipa"] as Vector3)}
@@ -4970,7 +4985,10 @@ func _pose_largada() -> Dictionary:
 			var v := smoothstep(0.0, 1.0, (u - 0.35) / 0.65)
 			alto = lerpf(0.95, 2.4, v)                                 # joga
 			frente = lerpf(-0.45, -0.9, v)
-	var pipa := pos + Vector3(0.0, alto, frente)
+	# D-206: com uma mão só (a direita); a esquerda já está com a carretilha
+	var fr := _frente_plana()
+	var direita := Vector3(-fr.z, 0.0, fr.x)
+	var pipa := pos + Vector3(0.0, alto, 0.0) + fr * -frente + direita * 0.1
 	return {"corpo": pos, "pipa": pipa, "mao": pipa + Vector3(0.0, -0.25, 0.15)}
 
 
@@ -5187,8 +5205,22 @@ func _iniciar_economia() -> void:
 		modo.you_line = 2
 
 
+var _lod_t := 0.0
+
+
 func _economia_por_quadro(delta: float) -> void:
 	_carinho_por_quadro(delta)   # D-182
+	# D-206: rivais longe (mais de 70 m da sua laje) sem passada extra na
+	# linha (de longe não se vê a diferença; a física fica mais leve)
+	_lod_t -= delta
+	if _lod_t <= 0.0 and modo != null and modo.players.size() > 0:
+		_lod_t = 1.0
+		var base0: Vector3 = modo.players[0]["base"]
+		for i in range(1, modo.players.size()):
+			var fb: Flyer = modo.players[i]["flyer"]
+			if fb != null and not fb.cut:
+				var longe := Vector2(fb.kite.position.x - base0.x, fb.kite.position.z - base0.z).length() > 70.0
+				fb.extra_sweeps = 0 if longe else maxi(modo.passadas_bots, 0)
 	if _vendedor != null and is_instance_valid(_vendedor) and _vendedor.visible:
 		_vendedor.call("andar", Vector3.ZERO, delta)   # parado, de pé (sem a pose em T)
 		var frente := -_vendedor.global_basis.z
