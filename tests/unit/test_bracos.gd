@@ -85,3 +85,31 @@ func test_diagnostico_partes_visiveis() -> void:
 	print("      [diag] corpo em %s escala %s" % [corpo.position, eb.global_transform.basis.get_scale()])
 	assert_true(visiveis > 0, "alguma parte do corpo fica visível")
 	cam.free()
+
+
+## D-209: o braço esquerdo (antebraço) não atravessa a carretilha.
+func test_braco_nao_atravessa_a_carretilha() -> void:
+	var m := _montar()
+	var cam: Camera3D = m[0]
+	var b: Node3D = m[1]
+	var C3: GDScript = load("res://game/views/carretilha_3d.gd")
+	var r_disco: float = C3.RAIO
+	var meia: float = C3.LARGURA * 0.5
+	var pior := INF
+	for estado in [{"modo": "voo", "tensao": 4.0}, {"modo": "voo", "tensao": 5.0, "haul": 3.0}, {"modo": "voo", "tensao": 5.0, "haul": -3.0}]:
+		for i in 45:
+			b.call("atualizar", cam, estado, 1.0 / 60.0)
+		var ct: Transform3D = b.call("carretilha_t")
+		var inv := ct.affine_inverse()
+		var cot := (b.get("_ob") as Dictionary)["cot_l"] as int
+		var eb: Skeleton3D = b.get("_eb")
+		var p_cot := b.to_local(eb.global_transform * (b.call("_glob", cot) as Transform3D).origin)
+		var p_mao := _pulso(b, "l")
+		for k in 11:
+			var p := inv * p_cot.lerp(p_mao, k / 10.0)
+			# folga: fora do disco (raio) ou fora da largura (eixo X local)
+			var fora := maxf(Vector2(p.y, p.z).length() - r_disco, absf(p.x) - meia)
+			pior = minf(pior, fora)
+	print("      [carretilha] antebraço a %.3f m da carretilha (negativo = dentro)" % pior)
+	assert_true(pior > 0.02, "o antebraço fica fora da carretilha (%.3f m)" % pior)
+	cam.free()

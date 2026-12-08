@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.73.0 — 2026-12-08
+
+- O braço esquerdo não entra mais na carretilha; a linha sai por cima da borda.
+- Pele dos braços mais natural, com brilho do sol e veias de leve.
+- Linha enrolada na carretilha com fios finos, áspera e pontinhos brilhantes.
+- Rabiolas de 15 m.
+
 ## 0.72.2 — 2026-12-08
 
 - Sem o casaco: os braços voltam sem manga.

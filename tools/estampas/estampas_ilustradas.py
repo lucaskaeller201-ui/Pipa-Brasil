@@ -558,13 +558,7 @@ def laterais():
     G.elipse(d, 0.5, 0.5, 0.07, 0.07, (40, 200, 220, 255))
     G.elipse(d, 0.5, 0.5, 0.03, 0.03, (5, 5, 10, 255))
     _lateral("lateral_4", img)
-    # linha enrolada (sulcos finos; a cor vem do material)
-    yy, xx = np.mgrid[0:256, 0:256]
-    sulco = 0.75 + 0.25 * np.abs(np.sin(xx * math.pi / 3.0 + yy * 0.15))
-    ruido = np.random.default_rng(3).random((256, 256)) * 0.08
-    v = np.clip((sulco - ruido) * 255, 0, 255).astype(np.uint8)
-    Image.fromarray(v, "L").convert("RGB").save(os.path.join(OUT_CARR, "linha_enrolada.png"))
-    print("ok linha_enrolada")
+    # a linha enrolada agora é desenhada pelo shader linha_enrolada.gdshader (D-209)
 
 
 if __name__ == "__main__" and "laterais" in sys.argv[1:]:

@@ -69,6 +69,25 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-209 — Braço fora da carretilha, pele mais natural, linha enrolada, rabiolas de 15 m (2026-12-08)
+
+- O antebraço esquerdo ainda entrava na carretilha no iPhone. Agora a mão
+  segura por trás, na borda de baixo à esquerda (palma na lateral de trás);
+  o pulso fica fora do disco. Teste novo (`test_braco_nao_atravessa_a_carretilha`):
+  o antebraço fica a mais de 2 cm da carretilha (mede 6 cm).
+- A linha saía da carretilha atravessando a lateral: agora sai do carretel e
+  passa por cima da borda da lateral da frente, do lado da mão (ou da pipa,
+  girando) (`MaosView._carretel_pontos`).
+- Pele dos braços (`braco_vm.gdshader`): a foto do corpo tem 512 px e o
+  braço de perto ficava "pixelado"; a cor vem de um nível mais liso da foto,
+  com poros, veias de leve e mais brilho do sol. (Relevo das veias pela tela
+  foi testado e ficou serrilhado; saiu.)
+- Linha enrolada na carretilha (`linha_enrolada.gdshader`, no lugar da
+  textura `linha_enrolada.png`): fios finos lado a lado, áspera, com
+  pontinhos que brilham conforme a luz e o olhar (como na foto do Lucas).
+- Rabiolas de pelo menos 15 m (`FreeMode.RABIOLA_MIN`, era 10 m; o "Rabiolão 10 m" virou "Rabiolão 15 m"), também nos
+  bots.
+
 ### D-208 — Sem o casaco (2026-12-08)
 
 O Lucas não gostou das mangas compridas: os braços voltam a ser os do

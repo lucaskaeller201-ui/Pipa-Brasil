@@ -19,20 +19,49 @@ void vertex() {
 	BINORMAL = normalize((MODELVIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz);
 }
 
+// D-209: pele mais natural (o Lucas achou o braço "pixelado"): a foto do
+// corpo inteiro tem 512 px, então no braço de perto a cor vem de um nível
+// mais liso da foto, com poros, veias de leve e o brilho do sol.
+uniform float pele_detalhe = 1.0;
+
+float _h(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float _ruido(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(_h(i), _h(i + vec2(1.0, 0.0)), f.x), mix(_h(i + vec2(0.0, 1.0)), _h(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
 void fragment() {
 	vec4 c = texture(foto, UV) * cor;
-	ALBEDO = c.rgb * 0.88;   // a pele saía alaranjada demais contra o céu claro
+	vec3 liso = textureLod(foto, UV, 2.0).rgb * cor.rgb;
+	// é pele? (avermelhada, nem escura nem cinza)
+	float pele = pele_detalhe * smoothstep(0.03, 0.14, liso.r - liso.b) * smoothstep(0.15, 0.32, liso.r) * smoothstep(-0.02, 0.06, liso.r - liso.g);
+	vec3 base = mix(c.rgb, mix(c.rgb, liso, 0.65), pele);
+	// poros e manchinhas
+	float poros = _ruido(UV * 1400.0) * 0.6 + _ruido(UV * 420.0) * 0.4;
+	base *= 1.0 + (poros - 0.5) * 0.09 * pele;
+	// veias: linhas finas de um ruído "dobrado", um pouco mais azuladas
+	vec2 uv_v = UV * vec2(38.0, 18.0);
+	float rv = _ruido(uv_v) * 0.65 + _ruido(uv_v * 2.1 + 7.3) * 0.35;
+	float veia = smoothstep(0.9, 1.0, 1.0 - abs(rv * 2.0 - 1.0)) * pele;
+	base = mix(base, base * vec3(0.82, 0.85, 0.96), veia * 0.2);
+	ALBEDO = base * 0.86;   // a pele saía alaranjada demais contra o céu claro
 	if (recorte > 0.0) {
 		ALPHA = c.a;
 		ALPHA_SCISSOR_THRESHOLD = recorte;
 	}
-	ROUGHNESS = 0.7;
-	SPECULAR = 0.3;
+	// o brilho do sol na pele (mais lisa e com mais reflexo que a roupa)
+	ROUGHNESS = mix(0.7, 0.48 + poros * 0.1, pele);
+	SPECULAR = mix(0.3, 0.5, pele);
 	if (tem_relevo) {
 		NORMAL_MAP = texture(relevo, UV).rgb;
 		NORMAL_MAP_DEPTH = 0.6;
 	}
-	BACKLIGHT = c.rgb * vec3(0.12, 0.05, 0.03);
+	BACKLIGHT = c.rgb * vec3(0.16, 0.06, 0.03);
 	float aro = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = vec3(0.55, 0.65, 0.8) * aro * 0.08;
+	EMISSION = vec3(0.55, 0.65, 0.8) * aro * 0.08 + vec3(1.0, 0.55, 0.4) * aro * 0.04 * pele;
 }

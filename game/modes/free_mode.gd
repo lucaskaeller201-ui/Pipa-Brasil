@@ -966,7 +966,7 @@ func _recolher() -> void:
 ## A pipa do catálogo vira física (D-064): velocidade muda o quanto ela anda
 ## e gira; rabiola muda o tamanho e o peso da rabiola (as "sem rabiola" levam
 ## uma curtinha, de 1,5 m, para a física continuar estável).
-const RABIOLA_MIN := 10.0   ## m (D-199)
+const RABIOLA_MIN := 15.0   ## m (D-199: 10; D-209: o Lucas pediu rabiolas de 15 m)
 ## D-202: o estabilizador invisível das pipas "sem rabiola". Com 2,5 m elas
 ## capotavam (a face virava de um lado para o outro da linha 6–8 vezes em 4 s
 ## mandando linha: o "furacão"); a de 10 m não capota nenhuma vez.

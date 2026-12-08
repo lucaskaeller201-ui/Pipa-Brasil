@@ -253,7 +253,7 @@ func _ready() -> void:
 	# para pôr mais no botão de bots
 	var no_celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile")
 	modo = FreeMode.new(BOTS if not no_celular else 6, _semente, _automatico, not _automatico and not _semente_dada)
-	modo.trocar_rabiola_bots(FreeMode.RABIOLA_MIN)   # D-199: bots com rabiola de 10 m
+	modo.trocar_rabiola_bots(FreeMode.RABIOLA_MIN)   # D-199/D-209: bots com rabiola de 15 m
 	if _pipa_arg >= 0 and _pipa_arg < Estilos.ESTILOS.size():
 		modo.you_style = _pipa_arg   # D-151
 	# D-082: no jogo, 2 subpassos por passo (era 4): a física custava quase um

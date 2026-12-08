@@ -112,8 +112,8 @@ const ESTILOS := [
 	{"nome": "Arraia Pintada", "m": [64, 54, 54, 27, 0, 37], "padrao": "listras_v",
 		"cores": [Color(1.0, 0.5, 0.1), BRANCO, PRETO, Color(1.0, 0.5, 0.1)], "fitas": [Color(1.0, 0.5, 0.1), BRANCO], "velocidade": 55, "forca": 81, "rabiola": 6},
 	# D-150: rabiolas gigantes (10, 20 e 25 m) — a rabiola inteira vai para a física
-	{"nome": "Rabiolão 10 m", "m": [70, 60, 60, 26, 18, 26], "padrao": "borda", "gigante": true,
-		"cores": [VERDE, AMARELO, AZUL, VERDE], "fitas": [VERDE, AMARELO], "velocidade": 50, "forca": 130, "rabiola": 10},
+	{"nome": "Rabiolão 15 m", "m": [70, 60, 60, 26, 18, 26], "padrao": "borda", "gigante": true,
+		"cores": [VERDE, AMARELO, AZUL, VERDE], "fitas": [VERDE, AMARELO], "velocidade": 50, "forca": 130, "rabiola": 15},
 	{"nome": "Rabiolão 20 m", "m": [86, 82, 82, 43, 0, 43], "padrao": "raios", "gigante": true,
 		"cores": [VERMELHO, BRANCO, AZUL, VERMELHO], "fitas": [VERMELHO, BRANCO], "velocidade": 46, "forca": 145, "rabiola": 20},
 	{"nome": "Rabiolão 25 m", "m": [94, 86, 84, 37, 20, 37], "padrao": "estrela", "gigante": true,

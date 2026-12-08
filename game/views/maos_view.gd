@@ -589,8 +589,24 @@ func _furo_pos(k: int) -> Vector3:
 
 
 ## Por onde a linha sai da carretilha (em cima do carretel).
+## D-209: a linha sai por cima da borda da lateral da frente (não atravessa a
+## madeira), do lado para onde ela vai (a mão direita, ou a pipa girando).
 func ponto_carretel() -> Vector3:
-	return carretilha_t() * Vector3(0.0, Carretilha3D.RAIO_LINHA, 0.0)
+	return _carretel_pontos()[0]
+
+
+func _carretel_pontos() -> Array[Vector3]:
+	var ct := carretilha_t()
+	var a := ct.basis.x
+	var alvo := ponto_mao("d") if _na_carr <= 0.5 else ct.origin + Vector3(0.15, 0.4, -1.0)
+	var dir := alvo - ct.origin
+	dir = dir - a * a.dot(dir)
+	if dir.length() < 1e-4:
+		dir = ct.basis.y
+	dir = dir.normalized()
+	var borda := ct.origin + a * (Carretilha3D.LARGURA * 0.5 + 0.006) + dir * (Carretilha3D.RAIO + 0.006)
+	var carretel := ct.origin + dir * Carretilha3D.RAIO_LINHA
+	return [borda, carretel]
 
 
 func _carretilha_nas_maos(alvo: Dictionary, poses: Dictionary, girar: float, dedo: bool, respira: float, delta: float) -> void:
@@ -601,14 +617,16 @@ func _carretilha_nas_maos(alvo: Dictionary, poses: Dictionary, girar: float, ded
 	var ct := carretilha_t()
 	var a := ct.basis.x
 	var cima := ct.basis.y
-	# esquerda (D-207): a mão vai por trás da carretilha e fecha no cabo (o
-	# eixo que sai da lateral de trás); da câmera não se vê a mão nem os
-	# dedos, só o braço chegando por baixo, à esquerda, como na foto do Lucas
-	var cabo := ct * Vector3(-(Carretilha3D.LARGURA * 0.5 + Carretilha3D.CABO * 0.55), 0.0, 0.0)
-	var cotovelo := Vector3(-0.32, -0.42, -0.2)
-	var ze := cotovelo - cabo
-	ze = (ze - a * a.dot(ze)).normalized()
-	var be := Basis(a, ze.cross(a), ze)
+	# esquerda (D-209): a mão por trás da carretilha, na borda de baixo à
+	# esquerda (a palma encostada na lateral de trás, os dedos para o miolo);
+	# o pulso fica fora do disco e o braço vem de baixo à esquerda sem
+	# atravessar a carretilha (D-207 passava por dentro dela no iPhone)
+	var lado_e := Vector3(-0.75, -1.0, 0.0)
+	var borda := (lado_e - a * a.dot(lado_e)).normalized()
+	var cabo := ct.origin + borda * Carretilha3D.RAIO * 0.8 - a * (Carretilha3D.LARGURA * 0.5 + 0.022)
+	var ye := -a
+	var ze := borda
+	var be := Basis(ye.cross(ze), ye, ze)
 	alvo["e"] = Transform3D(be, cabo - be * (_off["e"] as Vector3))
 	poses["e"] = {"grip": 1.0}
 	# direita: o dedo no furo (entra pela frente, a ponta para dentro da lateral)
@@ -697,11 +715,19 @@ func _desenhar_linha() -> void:
 	if _sem_linha:
 		return
 	if segura_carretilha:
-		# D-205: da mão direita até o carretel (girando, a linha sai direto dele)
-		if _na_carr > 0.5:
-			return
-		var dois: Array[Vector3] = [ponto_mao("d"), ponto_carretel()]
-		_linha_reta(dois)
+		# D-205: da mão direita até o carretel (girando, a linha sai direto
+		# dele); D-209: passando por cima da borda da lateral
+		var cp := _carretel_pontos()
+		var pts: Array[Vector3] = []
+		if _na_carr <= 0.5:
+			var m := ponto_mao("d")
+			for i in 9:
+				var u := i / 8.0
+				pts.append(m.lerp(cp[0], u) + Vector3(0.0, -4.0 * u * (1.0 - u) * folga_linha, 0.0))
+		else:
+			pts.append(cp[0])
+		pts.append(cp[1])
+		_linha_reta(pts)
 		return
 	# da saída (mão da frente) até a outra mão
 	var d := ponto_saida()

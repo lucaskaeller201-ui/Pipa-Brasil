@@ -11,7 +11,7 @@ func test_rabiolas_gigantes_sobem_e_ficam_estaveis() -> void:
 		if not bool(e.get("gigante", false)):
 			continue
 		var d := FreeMode.kite_for(i)
-		assert_true(absf(d.tail_length - float(e["rabiola"])) < 0.01, "%s: rabiola inteira" % e["nome"])
+		assert_true(absf(d.tail_length - maxf(float(e["rabiola"]), FreeMode.RABIOLA_MIN)) < 0.01, "%s: rabiola inteira" % e["nome"])
 		assert_true(d.tail_segments >= 28 and d.tail_length / d.tail_segments < 0.45, "%s: pedaços curtos (rabiola molenga)" % e["nome"])
 		var modo := FreeMode.new(1, 3, false)
 		modo.put_you_on_hand()

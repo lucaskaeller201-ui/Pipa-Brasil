@@ -13,7 +13,7 @@ const RAIO_LINHA := 0.1    ## m: a linha enrolada
 const ESPESSURA := 0.005
 
 var _gira: Node3D
-var _mat_linha: StandardMaterial3D
+var _mat_linha: ShaderMaterial
 var giro := 0.0:
 	set(v):
 		giro = v
@@ -72,13 +72,10 @@ func _init(modelo := 0, cor_linha := Color(0.9, 0.9, 0.9)) -> void:
 	cl.height = LARGURA - 0.004
 	cl.radial_segments = 28
 	linha.mesh = cl
-	_mat_linha = StandardMaterial3D.new()
-	_mat_linha.albedo_color = cor_linha
-	var sulco := "res://assets/carretilhas/linha_enrolada.png"
-	if ResourceLoader.exists(sulco):
-		_mat_linha.albedo_texture = load(sulco)
-		_mat_linha.uv1_scale = Vector3(6.0, 1.0, 1.0)
-	_mat_linha.roughness = 0.6
+	# D-209: fios finos, áspera, com pontinhos brilhantes (shader)
+	_mat_linha = ShaderMaterial.new()
+	_mat_linha.shader = preload("res://game/views/shaders/linha_enrolada.gdshader")
+	_mat_linha.set_shader_parameter("cor", cor_linha)
 	linha.material_override = _mat_linha
 	linha.rotation = Vector3(0.0, 0.0, PI * 0.5)
 	_gira.add_child(linha)
@@ -118,7 +115,7 @@ func _init(modelo := 0, cor_linha := Color(0.9, 0.9, 0.9)) -> void:
 
 func mudar_linha(cor: Color) -> void:
 	if _mat_linha != null:
-		_mat_linha.albedo_color = cor
+		_mat_linha.set_shader_parameter("cor", cor)
 
 
 ## Disco no plano YZ (normal +X), com UV do círculo.
