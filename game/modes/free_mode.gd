@@ -625,9 +625,9 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 		"cacador":
 			pesos = {"ataque": 0.93, "reposiciona": 0.06, "defesa": 0.01}
 		"fujao":
-			pesos = {"ataque": 0.55, "reposiciona": 0.3, "defesa": 0.15}
+			pesos = {"ataque": 0.65, "reposiciona": 0.25, "defesa": 0.1}   # D-217: um pouco mais (o teste da D-202 caiu para 58%)
 		"alto":
-			pesos = {"ataque": 0.65, "reposiciona": 0.28, "defesa": 0.07}
+			pesos = {"ataque": 0.72, "reposiciona": 0.23, "defesa": 0.05}
 		"tecnico":
 			pesos = {"ataque": 0.85, "reposiciona": 0.13, "defesa": 0.02}
 		"doido":

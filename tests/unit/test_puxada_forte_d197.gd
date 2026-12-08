@@ -66,4 +66,4 @@ func test_puxada_rapida_e_forte_nao_atravessa() -> void:
 	for s in 5:
 		tot += _rodar(s, 12.0) + _rodar(s, 18.0)
 	print("      [puxada forte D-197] travessias em 10 rodadas: %d" % tot)
-	assert_true(tot <= 3, "quase nenhuma travessia (%d em 10 rodadas)" % tot)
+	assert_true(tot <= 1, "nenhuma travessia (%d em 10 rodadas; D-197: 3, D-217: 0)" % tot)

@@ -14,6 +14,10 @@ func test_bots_vem_atras_de_voce() -> void:
 			continue
 		for i in range(1, modo.players.size()):
 			var p: Dictionary = modo.players[i]
+			# D-217: só conta quem está com a pipa no alto (subindo outra ou
+			# sem pipa não dá para atacar)
+			if p["flyer"] == null or (p["flyer"] as Flyer).cut or bool(p.get("sub", false)):
+				continue
 			amostras += 1.0
 			if String(p.get("humor", "")) == "ataque":
 				atacando += 1.0

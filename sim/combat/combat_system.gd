@@ -20,6 +20,12 @@ extends RefCounted
 
 const CONTACT_RADIUS := 0.02   ## m: distância em que duas linhas se tocam
 const CONTACT_ITERATIONS := 2  ## passadas do solver de contato por subpasso
+## D-217: mais uma passada só do contato entre linhas de pipas no ar
+## (inclusive laçadas; sem avoada, aparo ou embolo): puxando forte ainda atravessava 3 em 10 rodadas;
+## com ela, nenhuma (~0,1 ms por passo). Os aparos e embolos ficam com 2
+## (com 3 a física da aparada escapava)
+const CONTACT_EXTRA := true
+const CONTACT_EXTRA_MOV := 0.06   ## m por subpasso (as duas linhas juntas) para a passada extra
 const LACO_SOLTA := 0.15        ## D-174: m além do contato em que as linhas do laço já se separaram
 const LACO_ESQUECE := 1.0       ## D-174: s separadas até o laço (e o desgaste dele) ser esquecido
 const LACO_ENCOSTA := 0.03      ## D-174: m — até aqui além do raio as linhas estão encostadas (apertando)
@@ -224,6 +230,23 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		_solve_links()
 		_solve_embolos()
 		_solve_engagements(h, wear_rate if it == 0 else 0.0)
+	if CONTACT_EXTRA:
+		for ci in _chains.size():
+			if usadas[ci] == 1:
+				(_chains[ci] as ParticleChain).medir_mov_max()
+		for k in np:
+			if par_ok[k] == 0:
+				continue
+			var p: Array = _pairs[k]
+			var fa: Flyer = _owners[p[0]]
+			var fb: Flyer = _owners[p[2]]
+			if fa == null or fb == null or fa.cut or fb.cut:
+				continue
+			var ca: ParticleChain = _chains[p[0]]
+			var cb: ParticleChain = _chains[p[2]]
+			if ca.mov_max + cb.mov_max < CONTACT_EXTRA_MOV:
+				continue   # só onde as linhas andam rápido (puxada forte)
+			LineContact.solve_pair(_chains[p[0]], p[1], _chains[p[2]], p[3], CONTACT_RADIUS, h, 0.0)
 	# Puxada rápida com a avoada embolada: o embolo arrebenta.
 	for l in links:
 		var ct: Flyer = l["catcher"]
@@ -569,8 +592,10 @@ func _separar(a: ParticleChain, b: ParticleChain) -> void:
 ## contas iam ficando mais lentas numa partida longa.
 func esquecer(f: Flyer) -> void:
 	var cadeias := {}
+	var ids := {}
 	for c in f.chains():
 		cadeias[c] = true
+		ids[(c as Object).get_instance_id()] = true
 	for d in [_tangle, _embolo_formando, _pedaco_want, _pedaco_acc, _cut_want, _fatia_want, _fatia_acc, _fatia_last, _cut_acc, _solta_acc, _chao, _last_cut]:
 		for k in (d as Dictionary).keys():
 			var fora := false
@@ -578,7 +603,11 @@ func esquecer(f: Flyer) -> void:
 				fora = k == f or cadeias.has(k)
 			elif k is Array:
 				for x in k:
-					if x == f or (x is ParticleChain and cadeias.has(x)):
+					# (as chaves têm Flyer, ParticleChain ou o número de um deles)
+					if x is Object:
+						if x == f or (x is ParticleChain and cadeias.has(x)):
+							fora = true
+					elif x is int and (x == f.get_instance_id() or ids.has(x)):
 						fora = true
 			if not fora:
 				var v = d[k]

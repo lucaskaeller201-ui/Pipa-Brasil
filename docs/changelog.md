@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.78.2 — 2026-12-08
+
+- Puxando forte contra a linha do bot, as linhas (e a rabiola) não se atravessam mais.
+- O nó da linha no cabresto virou uma bolinha pequena.
+
 ## 0.78.1 — 2026-12-08
 
 - Biquinho corrigido: a pipinha de papel fica presa na ponta da antena que a pipa já tem, dentro da linha do bico (sem antena nem linha a mais).

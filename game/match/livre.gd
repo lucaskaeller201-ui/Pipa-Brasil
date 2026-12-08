@@ -1336,7 +1336,7 @@ func _process(delta: float) -> void:
 		var n := int(voltas * 10.0)
 		for k in n:
 			var a := float(k) / 10.0 * TAU
-			pts.append(cabresto + tp.basis * Vector3(cos(a) * 0.009, sin(a) * 0.009, -0.004 + 0.003 * float(k) / 10.0))
+			pts.append(cabresto + tp.basis * Vector3(cos(a) * 0.0022, sin(a) * 0.0022, -0.0015 + 0.001 * float(k) / 10.0))   # D-217: nó apertado, uma bolinha (era um anel de 1,8 cm)
 		pts.append(cabresto)
 		_linhas.call("desenhar_cadeia", pts, Estilos.LINHAS[modo.you_line]["cor"], 0.0012, 1.0, 1)
 	if _guardar_ativo() and int(_guardando["fase"]) <= 2 and is_instance_valid(_guardando["v"]):
@@ -1349,7 +1349,7 @@ func _process(delta: float) -> void:
 		var n2 := int(30.0 * resta)
 		for k in n2:
 			var a2 := float(k) / 10.0 * TAU
-			pts2.append(cab2 + tp2.basis * Vector3(cos(a2) * 0.01, sin(a2) * 0.01, -0.004 + 0.003 * float(k) / 10.0))
+			pts2.append(cab2 + tp2.basis * Vector3(cos(a2) * 0.0025, sin(a2) * 0.0025, -0.0015 + 0.001 * float(k) / 10.0))   # D-217
 		if n2 > 1:
 			# a ponta solta pendurada
 			pts2.append(pts2[pts2.size() - 1] + Vector3(0.0, -0.25 * resta, 0.0))

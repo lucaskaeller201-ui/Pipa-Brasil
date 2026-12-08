@@ -69,6 +69,23 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-217 — Linhas não atravessam puxando forte; nó do cabresto pequeno (2026-12-08)
+
+- Puxando forte (abraçando) contra a linha do bot, ainda atravessava às vezes
+  (3 travessias em 10 rodadas do teste, perto da ponta da pipa, com as
+  linhas laçadas). Agora, depois das 2 passadas de sempre, mais uma passada
+  só do contato entre linhas e rabiolas de pipas no ar (laçadas também):
+  0 travessias. Avoadas, aparos e embolos ficam com 2 (com 3 passadas em
+  tudo a física da aparada escapava). Só onde as linhas andam rápido (mais
+  de 6 cm por subpasso, juntas). Custa ~0,1 ms por passo.
+- Com o voo um pouco diferente, os bots atacavam 58% do tempo (o teste da
+  D-202 pede mais de 60%): o fujão e o "alto" atacam um pouco mais
+  (0,55 → 0,65 e 0,65 → 0,72); o teste conta só quem está com a pipa no alto.
+- Conserto: `esquecer` comparava número com pipa (erro quando um bot
+  desistia de uma pipa embolada).
+- O nó da linha no cabresto era um anel de 1,8 cm (parecia um círculo rosa):
+  agora é um nó apertado de ~4 mm, uma bolinha, como na foto do Lucas.
+
 ### D-216 — Fita nos dedos, biquinho, envergada no desbique, rabiola de fita (2026-12-08)
 
 - Fita protetora verde-escura (atadura elástica) no indicador e no médio da
