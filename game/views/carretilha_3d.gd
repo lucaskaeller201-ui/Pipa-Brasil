@@ -1,0 +1,117 @@
+extends Node3D
+## D-204: carretilha 3D (como as das fotos do Lucas): duas laterais
+## estampadas com o anel de furos, a linha enrolada no meio (na cor da sua
+## linha), aro e manivela. Fica na mão esquerda em primeira pessoa e vai para
+## o chão quando o pipeiro dá o nó. Só desenho.
+##
+## O eixo da carretilha é o X local; `giro` gira as laterais e a linha.
+
+const RAIO := 0.075        ## m: raio das laterais
+const LARGURA := 0.075     ## m: distância entre as laterais
+const RAIO_LINHA := 0.058  ## m: a linha enrolada
+const ESPESSURA := 0.005
+
+var _gira: Node3D
+var _mat_linha: StandardMaterial3D
+var giro := 0.0:
+	set(v):
+		giro = v
+		if _gira != null:
+			_gira.rotation.x = v
+
+
+static func lateral_de(modelo: int) -> String:
+	return "res://assets/carretilhas/lateral_%d.png" % clampi(modelo, 0, 4)
+
+
+func _init(modelo := 0, cor_linha := Color(0.9, 0.9, 0.9)) -> void:
+	_gira = Node3D.new()
+	_gira.name = "Gira"
+	add_child(_gira)
+	var tex: Texture2D = load(lateral_de(modelo)) if ResourceLoader.exists(lateral_de(modelo)) else null
+	var mat_lat := StandardMaterial3D.new()
+	mat_lat.albedo_texture = tex
+	mat_lat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat_lat.alpha_scissor_threshold = 0.5
+	mat_lat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_lat.roughness = 0.25
+	mat_lat.metallic_specular = 0.8
+	for lado in [-1.0, 1.0]:
+		var disco := MeshInstance3D.new()
+		disco.mesh = _disco(RAIO)
+		disco.material_override = mat_lat
+		disco.position = Vector3(lado * LARGURA * 0.5, 0.0, 0.0)
+		disco.rotation = Vector3(0.0, 0.0 if lado > 0.0 else PI, 0.0)
+		disco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_gira.add_child(disco)
+		# aro de metal em volta
+		var aro := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = RAIO
+		c.bottom_radius = RAIO
+		c.height = ESPESSURA
+		c.radial_segments = 32
+		c.cap_top = false
+		c.cap_bottom = false
+		aro.mesh = c
+		var ma := StandardMaterial3D.new()
+		ma.albedo_color = Color(0.22, 0.22, 0.26)
+		ma.metallic = 0.7
+		ma.roughness = 0.35
+		ma.cull_mode = BaseMaterial3D.CULL_DISABLED
+		aro.material_override = ma
+		aro.rotation = Vector3(0.0, 0.0, PI * 0.5)
+		aro.position = disco.position
+		_gira.add_child(aro)
+	# a linha enrolada
+	var linha := MeshInstance3D.new()
+	var cl := CylinderMesh.new()
+	cl.top_radius = RAIO_LINHA
+	cl.bottom_radius = RAIO_LINHA
+	cl.height = LARGURA - 0.004
+	cl.radial_segments = 28
+	linha.mesh = cl
+	_mat_linha = StandardMaterial3D.new()
+	_mat_linha.albedo_color = cor_linha
+	var sulco := "res://assets/carretilhas/linha_enrolada.png"
+	if ResourceLoader.exists(sulco):
+		_mat_linha.albedo_texture = load(sulco)
+		_mat_linha.uv1_scale = Vector3(6.0, 1.0, 1.0)
+	_mat_linha.roughness = 0.6
+	linha.material_override = _mat_linha
+	linha.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	_gira.add_child(linha)
+	# manivela (não gira junto com o giro rápido: fica presa na lateral de fora)
+	var cabo := MeshInstance3D.new()
+	var cc := CylinderMesh.new()
+	cc.top_radius = 0.008
+	cc.bottom_radius = 0.008
+	cc.height = 0.03
+	cabo.mesh = cc
+	var mc := StandardMaterial3D.new()
+	mc.albedo_color = Color(0.1, 0.1, 0.12)
+	mc.roughness = 0.4
+	cabo.material_override = mc
+	cabo.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	cabo.position = Vector3(LARGURA * 0.5 + 0.017, RAIO * 0.6, 0.0)
+	_gira.add_child(cabo)
+
+
+func mudar_linha(cor: Color) -> void:
+	if _mat_linha != null:
+		_mat_linha.albedo_color = cor
+
+
+## Disco no plano YZ (normal +X), com UV do círculo.
+static func _disco(r: float, n := 40) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.RIGHT)
+	for k in n:
+		var a0 := TAU * k / n
+		var a1 := TAU * (k + 1) / n
+		for q in [Vector2.ZERO, Vector2(cos(a0), sin(a0)), Vector2(cos(a1), sin(a1))]:
+			var qq: Vector2 = q
+			st.set_uv(Vector2(0.5 + 0.5 * qq.x, 0.5 - 0.5 * qq.y))
+			st.add_vertex(Vector3(0.0, qq.y * r, qq.x * r))
+	return st.commit()

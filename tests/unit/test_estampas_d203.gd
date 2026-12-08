@@ -17,7 +17,8 @@ func test_estampas_existem_e_aparecem() -> void:
 		var tex: Texture2D = load(arq)
 		assert_not_null(tex, "%s: carrega" % e["nome"])
 		if tex != null:
-			assert_true(tex.get_width() >= 1024, "%s: alta resolução (%d px)" % [e["nome"], tex.get_width()])
+			# D-204: fonte em 1024 px, importada em 512 px para a web caber no iPhone
+			assert_true(tex.get_width() >= 512, "%s: resolução boa (%d px)" % [e["nome"], tex.get_width()])
 		var mini := arq.replace("res://assets/pipas/", "res://assets/pipas/miniaturas/")
 		assert_true(ResourceLoader.exists(mini), "%s: miniatura para a tela de escolha" % e["nome"])
 		# a pipa 3D usa a imagem
@@ -32,4 +33,20 @@ func test_estampas_existem_e_aparecem() -> void:
 		p.estilo = e
 		assert_not_null(p._tex, "%s: miniatura carregada" % e["nome"])
 		p.free()
-	assert_eq(n, 12, "12 pipas novas com estampa")
+	assert_eq(n, 23, "12 pipas com estampa (D-203) e 11 ilustradas (D-204)")
+
+
+## D-204: a carretilha 3D com as laterais estampadas (os 5 modelos).
+func test_carretilha_3d_estampada() -> void:
+	var C: GDScript = load("res://game/views/carretilha_3d.gd")
+	for m in 5:
+		var arq: String = C.lateral_de(m)
+		assert_true(ResourceLoader.exists(arq), "lateral %d existe" % m)
+		var c: Node3D = C.new(m, Color(1, 0, 0))
+		var gira: Node3D = c.get_node("Gira")
+		assert_true(gira.get_child_count() >= 5, "laterais, aros, linha e manivela")
+		var disco: MeshInstance3D = gira.get_child(0)
+		assert_not_null((disco.material_override as StandardMaterial3D).albedo_texture, "lateral %d estampada" % m)
+		c.set("giro", 1.0)
+		assert_near(gira.rotation.x, 1.0, 1e-6, "gira com a linha")
+		c.free()

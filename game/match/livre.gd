@@ -31,6 +31,7 @@ const KiteView := preload("res://game/views/kite_view.gd")
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 const LinesView := preload("res://game/views/lines_view.gd")
 const MaosView := preload("res://game/views/maos_view.gd")
+const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
 const BracosView := preload("res://game/views/bracos_view.gd")
 const Visual := preload("res://game/ui/visual.gd")
 const BotaoRedondo := preload("res://game/ui/botao_redondo.gd")
@@ -1270,6 +1271,7 @@ func _process(delta: float) -> void:
 	tq = _medir_tempo("vistas", tq)
 	_posicionar_camera(false)
 	_atualizar_maos(modo.you(), delta)
+	_atualizar_carretilha_3d(delta)   # D-204
 	tq = _medir_tempo("câmera", tq)
 	_linhas.set("camera_position", _camera.global_position)
 	_linhas.set("min_width_per_meter", 2.0 * 2.0 * tan(deg_to_rad(_camera.fov * 0.5)) / altura)
@@ -2333,7 +2335,7 @@ func _mexer_lata() -> void:
 	elif t > NO_DURACAO - 0.4:
 		p = p.lerp(_lata_mao(), smoothstep(NO_DURACAO - 0.4, NO_DURACAO, t))
 	_lata.global_position = p
-	_lata.rotation = Vector3.ZERO
+	_lata.global_basis = Basis(Vector3.FORWARD, PI * 0.5)   # D-204: deitada no chão
 
 
 func _fim_do_no() -> void:
@@ -2342,34 +2344,56 @@ func _fim_do_no() -> void:
 		_lata.visible = false
 
 
-## lata de linha (lata de leite com a linha enrolada, como no bairro)
+## D-204: a carretilha 3D estampada (no lugar da lata de leite): a da linha
+## que você escolheu (cada modelo tem a sua lateral).
 func _nova_lata() -> Node3D:
-	var n := Node3D.new()
-	var corpo := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.055
-	c.bottom_radius = 0.055
-	c.height = 0.12
-	corpo.mesh = c
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.78, 0.8, 0.83)
-	m.metallic = 0.8
-	m.roughness = 0.3
-	corpo.material_override = m
-	n.add_child(corpo)
-	var linha := MeshInstance3D.new()
-	var c2 := CylinderMesh.new()
-	c2.top_radius = 0.06
-	c2.bottom_radius = 0.06
-	c2.height = 0.08
-	linha.mesh = c2
-	var m2 := StandardMaterial3D.new()
-	m2.albedo_color = Estilos.LINHAS[modo.you_line]["cor"]
-	linha.material_override = m2
-	n.add_child(linha)
-	n.position = Vector3(-0.16, -0.3, -0.42)
-	n.rotation = Vector3(0.3, 0.0, 0.6)
+	var l: Dictionary = Estilos.LINHAS[modo.you_line]
+	var n := Carretilha3D.new(int(l.get("carretilha", 0)), l["cor"])
+	n.name = "Carretilha3D"
+	_lata_modelo = int(l.get("carretilha", 0))
+	_lata_linha = modo.you_line
 	return n
+
+
+var _lata_modelo := -1
+var _lata_linha := -1
+var _lata_no_chao := 0.0   ## 0 = na mão, 1 = no chão (vai e volta suave)
+const CARRETILHA_NA_MAO := Vector3(-0.2, -0.165, -0.36)   ## D-204: na câmera (embaixo à esquerda)
+
+
+## D-204: a carretilha na mão esquerda em primeira pessoa (gira com a linha);
+## na largada, enquanto dá o nó do cabresto, ela vai para o chão e volta para
+## a mão no arremesso. No nó da avoada (_no_t), _mexer_lata cuida.
+func _atualizar_carretilha_3d(delta: float) -> void:
+	if _no_t >= 0.0:
+		return
+	var eu := modo.you()
+	var mostrar := _primeira_pessoa and _maos != null and _maos.visible and not _no_lobby and _no_veiculo == null \
+		and (_lanc_fase > 0 or (eu != null and not eu.cut) or modo.you_on_hand)
+	if not mostrar:
+		if _lata != null:
+			_lata.visible = false
+		return
+	if _lata == null or _lata_linha != modo.you_line:
+		if _lata != null:
+			_lata.queue_free()
+		_lata = _nova_lata()
+		add_child(_lata)
+	_lata.visible = true
+	# no chão na hora de amarrar o cabresto; volta para a mão no arremesso
+	var quer_chao := 1.0 if _lanc_fase == 1 else 0.0
+	_lata_no_chao = move_toward(_lata_no_chao, quer_chao, delta / 0.45)
+	var u := smoothstep(0.0, 1.0, _lata_no_chao)
+	# na mão esquerda, embaixo à esquerda da tela, com a lateral estampada
+	# virada para você (como nos jogos de pipa que o Lucas mostrou)
+	var mao := _camera.global_transform * CARRETILHA_NA_MAO
+	var chao := _lata_chao() + Vector3(0.0, -0.02, 0.0)
+	_lata.global_position = mao.lerp(chao, u)
+	# na mão: a lateral para você; no chão: deitada
+	var b_mao := _camera.global_basis * Basis.from_euler(Vector3(0.3, -1.15, 0.15))
+	var b_chao := Basis(Vector3.FORWARD, PI * 0.5)
+	_lata.global_basis = b_mao.slerp(b_chao, u).orthonormalized()
+	_lata.set("giro", _giro_carretilha)
 
 
 ## D-123: rabiola de verdade durante a animação (corrente leve com gravidade,

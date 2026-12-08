@@ -69,6 +69,34 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-204 — Pipas ilustradas, carretilha 3D na mão e no chão (2026-12-07)
+
+O Lucas mandou fotos de outro jogo de pipa com estampas de personagens
+(Naruto, Venom, Homem-Aranha) e carretilhas estampadas na mão esquerda, que
+vão para o chão na hora de dar o nó. Personagens com direitos autorais não
+entram no jogo; no lugar, 11 temas originais no mesmo estilo (fundo
+psicodélico, contorno preto grosso, sombreado, brilho, letras cromadas):
+Caveira em Chamas, Serpente Neon, Palhaço Sinistro, Abóbora Mística, Asas do
+Vento, Lobo da Lua, Olho Cósmico, Coroa Cromada, Polvo Abissal, Fênix de Fogo
+e Raio Tóxico (`tools/estampas/estampas_ilustradas.py`, geradas por código,
+sem imagem de terceiros).
+
+A carretilha da linha (`game/views/carretilha_3d.gd`) agora é 3D: duas
+laterais estampadas (5 modelos, `assets/carretilhas/lateral_N.png`, um por
+modelo de carretilha das linhas), aros, linha enrolada e manivela, girando
+quando a linha corre. Fica na mão esquerda, embaixo à esquerda da tela
+(`CARRETILHA_NA_MAO`), e vai deitar no chão enquanto você amarra a linha
+(`_lanc_fase` 1), voltando para a mão depois. É só visual: a física da linha
+não muda.
+
+Para os dados da web caberem no iPhone (limite de 75 MB do teste), as
+estampas das pipas são importadas em 512 px (`process/size_limit`); o arquivo
+fonte continua em 1024 px. Ficou em 73 MB.
+
+Cabresto: nas fotos, as pipas deles usam duas pernas (topo do papel na
+vareta do meio e a ponta de baixo), com o nó na frente do terço de cima —
+igual ao nosso desde a D-200. Sem mudança.
+
 ### D-203 — Pipas novas com estampa em imagem (2026-12-07)
 
 O Lucas mandou fotos de pipas de plástico impressas e pediu estampas

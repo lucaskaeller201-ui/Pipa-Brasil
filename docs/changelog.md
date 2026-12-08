@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.70.0 — 2026-12-07
+
+- 11 pipas novas ilustradas: Caveira em Chamas, Serpente Neon, Palhaço Sinistro, Abóbora Mística, Asas do Vento, Lobo da Lua, Olho Cósmico, Coroa Cromada, Polvo Abissal, Fênix de Fogo e Raio Tóxico.
+- Carretilha 3D estampada na mão esquerda; vai para o chão na hora de dar o nó e gira quando a linha corre.
+- Cada modelo de carretilha das linhas tem a sua estampa.
+
 ## 0.69.0 — 2026-12-07
 
 - 12 pipas novas com estampas lisas e brilhantes em alta resolução (no fim da lista).
