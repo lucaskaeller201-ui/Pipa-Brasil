@@ -23,6 +23,6 @@ func test_avoou_enrola_a_linha_ate_a_ponta() -> void:
 	print("      [avoou] %.0f m de linha enrolados em %.1f s" % [antes, t])
 	assert_true(viu, "enrolou a linha que ficou")
 	assert_true(modo.you_on_hand, "depois de enrolar, pipa nova na mão")
-	assert_true(t >= minf(antes / FreeMode.ENROLAR_AVOOU_V, 10.0) * 0.8, "não pulou a enrolada")
-	assert_true(t < 13.0, "no máximo ~10 s enrolando")
+	assert_true(t >= minf(antes / FreeMode.ENROLAR_AVOOU_V, 5.0) * 0.8, "não pulou a enrolada")
+	assert_true(t < 7.0, "no máximo ~5 s enrolando")
 	assert_true(modo.world.is_finite_state())

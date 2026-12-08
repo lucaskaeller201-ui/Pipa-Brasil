@@ -3018,7 +3018,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	elif modo.enrolando_avoou:
 		# D-218: avoou: o dedo no furo, enrolando a linha que ficou até a ponta
-		estado = {"modo": "recolher", "t": 0.0}
+		estado = {"modo": "recolher", "t": 0.0, "giro": 5.0}   # D-219: enrolando rápido
 		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
 		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	elif not ocupado:

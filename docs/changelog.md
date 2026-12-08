@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.79.1 — 2026-12-08
+
+- Quando avoa, a linha é enrolada duas vezes mais rápido.
+
 ## 0.79.0 — 2026-12-08
 
 - Quando a sua pipa avoa, o personagem enrola a linha que ficou na carretilha até a ponta.

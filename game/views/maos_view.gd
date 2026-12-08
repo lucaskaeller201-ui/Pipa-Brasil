@@ -455,7 +455,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				alvo["e"] = Transform3D.IDENTITY
 				poses["d"] = {"pinch_tight": 1.0}
 				poses["e"] = {"grip": 1.0}
-				girar = 3.0
+				girar = float(estado.get("giro", 3.0))
 				dedo_no_furo = true
 			"carinho":
 				# D-182: a direita desce até a cabeça do cachorro, palma para

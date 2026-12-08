@@ -945,7 +945,7 @@ func put_you_on_hand() -> void:
 ## o pedaço de linha que ficou na mão até chegar a ponta, e só então pega
 ## outra pipa. A linha encolhe pela física (como recolher), a uns 5 m/s (no
 ## máximo ~10 s, mesmo com muita linha).
-const ENROLAR_AVOOU_V := 5.0
+const ENROLAR_AVOOU_V := 10.0   ## m/s (D-218: 5; o Lucas achou demorado)
 var enrolando_avoou := false
 
 
@@ -959,7 +959,7 @@ func _enrolar_avoou(dt: float) -> void:
 	if eu.line.size() <= 3 or resta <= 0.6:
 		return
 	enrolando_avoou = true
-	eu.line.change_length(-maxf(ENROLAR_AVOOU_V, resta / 10.0) * dt)
+	eu.line.change_length(-maxf(ENROLAR_AVOOU_V, resta / 5.0) * dt)   # no máximo ~5 s
 	players[0]["respawn"] = maxf(float(players[0]["respawn"]), 0.4)   # pipa nova só depois de enrolar
 
 

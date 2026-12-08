@@ -69,6 +69,11 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-219 — Enrolar a linha da avoada mais rápido (2026-12-08)
+
+O Lucas achou demorado: agora 10 m/s (era 5), no máximo ~5 s (era ~10), e a
+carretilha gira mais rápido na mão (5 voltas por segundo).
+
 ### D-218 — Avoou: enrola a linha que ficou na carretilha (2026-12-08)
 
 Quando a sua pipa avoa (cortaram ou a linha rompeu), o pedaço de linha que
