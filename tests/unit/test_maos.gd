@@ -66,17 +66,18 @@ func test_cada_comando_tem_movimento_proprio() -> void:
 	assert_true(_alcance(puxando.slice(30)) > 0.08, "puxando, a braçada leva a mão para trás e para a frente")
 	assert_true(p_mandando.z < p_parado.z - 0.02, "mandando, a mão vai para a frente (deixa a linha correr)")
 	assert_true(_alcance(desb) > 0.02, "o desbico mexe a mão de uma vez")
-	# D-092: na braçada as mãos se revezam (a que segura a linha da pipa troca)
-	var trocas := 0
-	var antes := ""
-	for i in 120:
+	# D-205: puxando, a mão direita põe o dedo num furo da carretilha (na mão
+	# esquerda) e gira rápido; a linha sai do carretel (antes: braçada, D-092)
+	var g0: float = maos.get("giro_carretilha")
+	for i in 60:
 		maos.call("atualizar", cam, {"modo": "voo", "tensao": 5.0, "haul": 3.0}, 1.0 / 60.0)
-		var agora: String = maos.get("_mao_frente")
-		if antes != "" and agora != antes:
-			trocas += 1
-		antes = agora
-	print("      [mãos] braçada: %d trocas de mão em 2 s" % trocas)
-	assert_true(trocas >= 6, "uma mão depois da outra, no ritmo da puxada")
+	var voltas := (float(maos.get("giro_carretilha")) - g0) / TAU
+	print("      [mãos] carretilha: %.1f voltas em 1 s puxando" % voltas)
+	assert_true(bool(maos.get("segura_carretilha")), "a esquerda segura a carretilha no voo")
+	assert_true(voltas >= 1.5, "puxando, a carretilha gira rápido")
+	var furo: Vector3 = maos.call("_furo_pos", int(maos.get("_furo")))
+	assert_true((maos.call("ponto_mao", "d") as Vector3).distance_to(furo) < 0.06, "o dedo vai no furo da carretilha")
+	assert_true((maos.call("ponto_saida") as Vector3).distance_to(maos.call("ponto_carretel")) < 0.001, "girando, a linha sai do carretel")
 	# a mão da frente acompanha o braço da física (Pilot.arm_offset)
 	var recuada := _rodar(cam, maos, {"modo": "voo", "arm": -0.4}, 1.0)
 	var avancada := _rodar(cam, maos, {"modo": "voo", "arm": 0.4}, 1.0)

@@ -69,6 +69,32 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-205 — Carretilha na mão esquerda, dedo no furo; pipas do Lucas (2026-12-08)
+
+O Lucas mostrou um vídeo do Manda Busca: a mão esquerda segura a carretilha
+pelo cabo o tempo todo; a direita desbica e manda linha; para puxar, a
+direita põe o dedo num furo da lateral e gira a carretilha muito rápido. Na
+0.70 a nossa carretilha ficava solta na tela, sem a escala própria das mãos
+(com o zoom da câmera no voo ela saía do lugar e "não estava na mão").
+
+Agora (`maos_view.gd`): no voo e recolhendo, a esquerda fecha no cabo (eixo
+que sai da lateral de trás, `Carretilha3D.CABO`); a carretilha fica no
+referencial das mãos, com a mesma escala (`carretilha_no_mundo`), maior
+(raio 11 cm). Puxando (ou no puxão, ou recolhendo a pipa), a direita vai a
+um furo (o mais perto) e acompanha o furo girando a 1,6–3,2 voltas/s; a
+linha sai do carretel direto para a pipa (`ponto_carretel`). Mandando linha,
+a carretilha gira para trás. A braçada mão sobre mão (D-092, D-141) saiu. Na
+largada a carretilha fica no chão à esquerda (onde aparece enquanto você
+amarra) e volta para a mão quando a pipa sobe. Só desenho: a física da
+linha não muda.
+
+Pipas: 13 estampas novas das imagens que o Lucas gerou com IA
+(`tools/estampas/estampas_do_lucas.py`: recorta, endireita a foto em
+perspectiva, estica o escudo para o topo reto e completa o que falta com a
+própria arte). O Coringa não entrou (personagem da DC). As miniaturas das
+telas de escolha passaram a ter compressão com perda (WebP) para os dados da
+web continuarem abaixo de 75 MB (74 MB).
+
 ### D-204 — Pipas ilustradas, carretilha 3D na mão e no chão (2026-12-07)
 
 O Lucas mandou fotos de outro jogo de pipa com estampas de personagens

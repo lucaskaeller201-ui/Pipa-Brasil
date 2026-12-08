@@ -2307,7 +2307,7 @@ func _amarrar_avoada() -> void:
 ## dá o nó) e volta para a mão no fim.
 func _lata_mao() -> Vector3:
 	if _primeira_pessoa and _maos != null and _maos.visible:
-		return _camera.global_transform * (_maos.call("ponto_mao", "d") as Vector3) + Vector3(0.0, -0.08, 0.0)
+		return (_maos.call("carretilha_no_mundo", _camera) as Transform3D).origin   # D-205
 	var base: Vector3 = modo.players[0]["base"]
 	var fr := _frente_plana()
 	return base + Vector3(0.0, 0.95, 0.0) + fr * 0.3 + Vector3(-fr.z, 0.0, fr.x) * 0.25
@@ -2358,7 +2358,6 @@ func _nova_lata() -> Node3D:
 var _lata_modelo := -1
 var _lata_linha := -1
 var _lata_no_chao := 0.0   ## 0 = na mão, 1 = no chão (vai e volta suave)
-const CARRETILHA_NA_MAO := Vector3(-0.2, -0.165, -0.36)   ## D-204: na câmera (embaixo à esquerda)
 
 
 ## D-204: a carretilha na mão esquerda em primeira pessoa (gira com a linha);
@@ -2380,20 +2379,25 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 		_lata = _nova_lata()
 		add_child(_lata)
 	_lata.visible = true
-	# no chão na hora de amarrar o cabresto; volta para a mão no arremesso
-	var quer_chao := 1.0 if _lanc_fase == 1 else 0.0
-	_lata_no_chao = move_toward(_lata_no_chao, quer_chao, delta / 0.45)
+	# D-205: na mão esquerda (segurando o cabo) enquanto voa; no chão na
+	# largada (dando o nó, levando e erguendo a pipa) e com a pipa na mão
+	var na_mao := bool(_maos.get("segura_carretilha"))
+	_lata_no_chao = move_toward(_lata_no_chao, 0.0 if na_mao else 1.0, delta / 0.45)
 	var u := smoothstep(0.0, 1.0, _lata_no_chao)
-	# na mão esquerda, embaixo à esquerda da tela, com a lateral estampada
-	# virada para você (como nos jogos de pipa que o Lucas mostrou)
-	var mao := _camera.global_transform * CARRETILHA_NA_MAO
-	var chao := _lata_chao() + Vector3(0.0, -0.02, 0.0)
-	_lata.global_position = mao.lerp(chao, u)
-	# na mão: a lateral para você; no chão: deitada
-	var b_mao := _camera.global_basis * Basis.from_euler(Vector3(0.3, -1.15, 0.15))
-	var b_chao := Basis(Vector3.FORWARD, PI * 0.5)
-	_lata.global_basis = b_mao.slerp(b_chao, u).orthonormalized()
-	_lata.set("giro", _giro_carretilha)
+	var t_mao: Transform3D = _maos.call("carretilha_no_mundo", _camera)
+	# no chão à esquerda, onde aparece enquanto você amarra (a pipa fica no meio)
+	var fr := _frente_plana()
+	var chao_e := _lata_chao() + fr * 0.6 - Vector3(-fr.z, 0.0, fr.x) * 0.95 + Vector3(0.0, 0.02, 0.0)
+	var t_chao := Transform3D(Basis(Vector3.FORWARD, PI * 0.5), chao_e)
+	if u <= 0.0:
+		_lata.global_transform = t_mao
+	elif u >= 1.0:
+		_lata.global_transform = t_chao
+	else:
+		var b := Basis(t_mao.basis.x.lerp(t_chao.basis.x, u), t_mao.basis.y.lerp(t_chao.basis.y, u), t_mao.basis.z.lerp(t_chao.basis.z, u))
+		_lata.global_transform = Transform3D(b, t_mao.origin.lerp(t_chao.origin, u))
+	_lata.set("giro", float(_maos.get("giro_carretilha")) if na_mao else _giro_carretilha)
+
 
 
 ## D-123: rabiola de verdade durante a animação (corrente leve com gravidade,

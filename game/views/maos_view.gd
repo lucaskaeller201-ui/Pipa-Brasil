@@ -44,6 +44,20 @@ var _no_linha := false   ## D-140: dando o nó: a sua linha vai da mão direita 
 ## esticados, a linha correndo solta), 0 normal. Os braços (BracosView) leem.
 var jeito := {"d": 0.0, "e": 0.0}
 
+## D-205: a carretilha na mão esquerda (como no Manda Busca): a esquerda segura
+## o cabo da carretilha o voo todo; a direita desbica e manda linha; puxando,
+## a direita põe o dedo num furo da lateral e gira a carretilha rápido,
+## enrolando a linha. Tudo no referencial da câmera (sem a escala_vm).
+const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
+const CARR_CENTRO := Vector3(-0.17, -0.14, -0.45)
+const CARR_EIXO := Vector3(0.62, -0.12, 0.78)   ## para a direita e para você
+var segura_carretilha := false   ## neste quadro a esquerda está com a carretilha
+var giro_carretilha := 0.0       ## rad (o desenho da carretilha lê)
+var _na_carr := 0.0              ## 0 = direita na linha, 1 = dedo no furo
+var _furo := 0
+var _off := {"d": Vector3.ZERO, "e": Vector3.ZERO}   ## ponto da mão no referencial do pulso
+var _carr_resp := 0.0
+
 
 ## tom: 0 = pele clara, 1 = escura (mistura das duas fotos de pele).
 func preparar(tom := 0.45) -> void:
@@ -305,7 +319,14 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	if not pronto:
 		return
 	_t += delta
+	for lado_m in ["d", "e"]:
+		var rz := _mao[lado_m]["raiz"] as Node3D
+		var o := rz.transform.basis.inverse() * (_ponto_mao_modelo(lado_m) - rz.transform.origin)
+		_off[lado_m] = o.limit_length(0.12)
 	var modo: String = estado.get("modo", "voo")
+	segura_carretilha = modo == "voo" or modo == "recolher"
+	var girar := 0.0   ## voltas por segundo da carretilha (+ enrola, - solta)
+	var dedo_no_furo := false
 	_escala = 1.0
 	# D-140: no nó a câmera está com o zoom da pipa no alto: as mãos usam o
 	# mesmo campo de visão próprio do voo (antes ficavam fora da tela)
@@ -338,53 +359,13 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		var pe := {"hold": 1.0}
 		folga_linha = lerpf(0.03, 0.01, tens)
 		if haul > 0.2 or bool(estado.get("puxao", false)):
-			# PUXANDO (D-092): braçada de verdade, no ritmo da puxada — uma mão
-			# fechada puxa da frente até perto do corpo enquanto a outra, aberta,
-			# passa por fora e vai pegar a linha lá na frente; depois trocam.
-			# D-093: no ritmo da linha que entra — cada meia braçada recolhe
-			# ~0,6 m; a mão que puxa desce liso, na velocidade da linha
-			# D-104: mais rápido (cada meia braçada ~0,45 m de linha)
-			var ritmo := clampf(maxf(haul, 0.0) / 0.9, 1.6, 4.6)   # braçadas de cada mão por segundo
+			# PUXANDO (D-205): o dedo no furo da carretilha, girando rápido
+			# (antes, D-092, era braçada mão sobre mão)
+			girar = clampf(maxf(haul, 0.0) / (TAU * Carretilha3D.RAIO_LINHA), 1.6, 3.2)
 			if bool(estado.get("puxao", false)):
-				ritmo = 4.6
+				girar = 3.2
 				forca = 1.0
-			_fase_bracada += delta * ritmo
-			_rapido = true
-			_bracada = true
-			var amp := 0.6 + 0.4 * forca
-			# as duas mãos ficam na tela: pega lá em cima, puxa até embaixo
-			var ponta := {"d": Vector3(0.025, 0.0, -0.56), "e": Vector3(-0.025, -0.005, -0.56)}
-			var corpo := {"d": Vector3(0.08, -0.19, -0.38), "e": Vector3(-0.08, -0.195, -0.38)}
-			var res := {}
-			for lado in ["d", "e"]:
-				var s := fmod(_fase_bracada + (0.0 if lado == "d" else 0.5), 1.0)
-				var sinal := 1.0 if lado == "d" else -1.0
-				var f: Vector3 = ponta[lado]
-				var c: Vector3 = f.lerp(corpo[lado], amp)
-				var pos: Vector3
-				var pitch: float
-				var pose: Dictionary
-				if s < 0.5:
-					# fechada, puxando liso (velocidade constante, sem tranco)
-					var k := s / 0.5
-					pos = f.lerp(c, k)
-					pitch = lerpf(28.0, -12.0, k)
-					pose = {"grip": 1.0}
-				else:
-					# aberta, voltando por fora da outra mão
-					var k := smoothstep(0.0, 1.0, (s - 0.5) / 0.5)
-					var arco := sin(k * PI)
-					pos = c.lerp(f, k) + Vector3(0.05 * sinal, 0.02, 0.03) * arco
-					pitch = lerpf(-12.0, 28.0, k)
-					pose = {"pinch_large": 0.7, "default_pose": 0.3}
-				res[lado] = [pos, pitch, pose]
-			d = res["d"][0]
-			e = res["e"][0]
-			_mao_frente = "d" if d.z < e.z else "e"
-			rd = Vector3(res["d"][1], 9.0, -14.0)
-			re = Vector3(res["e"][1], -12.0, 18.0)
-			pd = res["d"][2]
-			pe = res["e"][2]
+			dedo_no_furo = true
 			folga_linha = 0.012
 		elif haul < -0.2:
 			# MANDANDO: dedos abertos, a linha corre; a outra mão alimenta
@@ -392,11 +373,10 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 			var s := fmod(_fase_alimenta, 1.0)
 			var vai := 0.5 - 0.5 * cos(s * TAU)
 			d += Vector3(0.0, 0.015 * forca, -0.05 * forca) + Vector3(sin(_t * 47.0), cos(_t * 39.0), 0.0) * 0.0015 * forca
-			e += Vector3(0.03 * vai, 0.05 * vai, -0.09 * vai) * (0.5 + 0.5 * forca)
 			rd += Vector3(10.0 * forca, 0.0, -4.0)
-			re += Vector3(15.0 * vai, 0.0, 0.0)
 			pd = {"pinch_large": 0.7 + 0.3 * forca, "pinch_tight": 0.3 - 0.3 * forca}
-			pe = {"pinch_large": vai, "hold": 1.0 - vai}
+			# D-205: a carretilha solta a linha (gira para trás)
+			girar = -clampf(absf(haul) / (TAU * Carretilha3D.RAIO_LINHA), 0.5, 6.0)
 			folga_linha = 0.03 + 0.03 * forca
 		var desde: float = estado.get("desbico", 99.0)
 		jeito["d"] = 0.0
@@ -457,26 +437,14 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				_sem_linha = true
 				_rapido = true
 			"recolher":
-				# D-141: puxando a linha mão sobre mão: uma mão vai lá na frente,
-				# fecha na linha e puxa para trás e para baixo enquanto a outra
-				# volta por cima para pegar de novo
-				var tr: float = estado.get("t", 0.0)
-				for lado in ["d", "e"]:
-					var sx := 1.0 if lado == "d" else -1.0
-					var fase_m := fposmod(tr * 3.0 + (0.0 if lado == "d" else 0.5), 1.0)
-					var frente := Vector3(0.03 * sx, -0.08, -0.56)
-					var tras := Vector3(0.13 * sx, -0.3, -0.3)
-					var pos_m: Vector3
-					if fase_m < 0.5:
-						pos_m = frente.lerp(tras, smoothstep(0.0, 0.5, fase_m))
-						poses[lado] = {"grip": 1.0}
-					else:
-						var k := smoothstep(0.5, 1.0, fase_m)
-						pos_m = tras.lerp(frente, k) + Vector3(0.04 * sx, 0.07 * sin(k * PI), 0.0)
-						poses[lado] = {"default_pose": 1.0}
-					alvo[lado] = Transform3D(_rot(40.0, 10.0 * sx, -30.0 * sx), pos_m)
-				_bracada = true
-				_rapido = true
+				# D-205: a pipa vindo: o dedo no furo, girando a carretilha
+				# (antes, D-141, mão sobre mão)
+				alvo["d"] = Transform3D(_rot(22.0, 9.0, -14.0), Vector3(0.14, -0.17, -0.5))
+				alvo["e"] = Transform3D.IDENTITY
+				poses["d"] = {"pinch_tight": 1.0}
+				poses["e"] = {"grip": 1.0}
+				girar = 3.0
+				dedo_no_furo = true
 			"carinho":
 				# D-182: a direita desce até a cabeça do cachorro, palma para
 				# baixo, e passa para a frente e para trás; a esquerda no joelho
@@ -567,10 +535,16 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				alvo["e"] = Transform3D(_rot(10.0, -10.0, 10.0), Vector3(-0.17, -0.23 + respira, -0.38))
 				poses["d"] = {"hold": 1.0}
 				poses["e"] = {"hold": 1.0}
+	if segura_carretilha:
+		_carretilha_nas_maos(alvo, poses, girar, dedo_no_furo, respira, delta)
+	else:
+		_na_carr = 0.0
 	var k_pos := 1.0 - exp(-(45.0 if _rapido else 16.0) * delta)
 	var k_ded := 1.0 - exp(-(40.0 if _rapido else 14.0) * delta)
 	for lado in ["d", "e"]:
 		_atual[lado] = (_atual[lado] as Transform3D).interpolate_with(alvo[lado], k_pos)
+		if lado == "d" and _na_carr > 0.99:
+			_atual[lado] = alvo[lado]   # D-205: o dedo acompanha o furo sem atraso
 		var t: Transform3D = _atual[lado]
 		if lado == "d" and flick > 0.0:
 			# o estalo vai por cima da suavização (é rápido)
@@ -584,8 +558,76 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	_desenhar_linha()
 
 
+## D-205: onde fica a carretilha (no referencial da câmera, sem a escala_vm):
+## eixo local X = o eixo da carretilha (a lateral estampada virada para você).
+func carretilha_t() -> Transform3D:
+	var a := CARR_EIXO.normalized()
+	var y := (Vector3.UP - a * a.y).normalized()
+	return Transform3D(Basis(a, y, a.cross(y)), CARR_CENTRO + Vector3(0.0, _carr_resp, 0.0))
+
+
+## A carretilha no mundo, com a mesma escala das mãos (campo de visão próprio).
+func carretilha_no_mundo(cam: Camera3D) -> Transform3D:
+	return cam.global_transform * Transform3D(Basis.from_scale(Vector3(_escala, _escala, 1.0)), Vector3.ZERO) * carretilha_t()
+
+
+func _furo_pos(k: int) -> Vector3:
+	var th := deg_to_rad(22.5 + 45.0 * k)
+	var r := Carretilha3D.RAIO * 0.62
+	var p := Basis(Vector3.RIGHT, giro_carretilha) * Vector3(Carretilha3D.LARGURA * 0.5 + 0.004, r * sin(th), r * cos(th))
+	return carretilha_t() * p
+
+
+## Por onde a linha sai da carretilha (em cima do carretel).
+func ponto_carretel() -> Vector3:
+	return carretilha_t() * Vector3(0.0, Carretilha3D.RAIO_LINHA, 0.0)
+
+
+func _carretilha_nas_maos(alvo: Dictionary, poses: Dictionary, girar: float, dedo: bool, respira: float, delta: float) -> void:
+	_carr_resp = respira
+	giro_carretilha = fmod(giro_carretilha + girar * TAU * delta, TAU * 64.0)
+	var ct := carretilha_t()
+	var a := ct.basis.x
+	var cima := ct.basis.y
+	# esquerda: fechada no cabo (que sai da lateral de trás)
+	var cabo := ct * Vector3(-(Carretilha3D.LARGURA * 0.5 + Carretilha3D.CABO * 0.4), 0.0, 0.0)
+	var be := Basis(a, cima, a.cross(cima)) * _rot(0.0, 0.0, -70.0)
+	alvo["e"] = Transform3D(be, cabo - be * (_off["e"] as Vector3))
+	poses["e"] = {"grip": 1.0}
+	# direita: o dedo no furo (entra pela frente, a ponta para dentro da lateral)
+	var antes := _na_carr
+	_na_carr = move_toward(_na_carr, 1.0 if dedo else 0.0, delta / 0.15)
+	if _na_carr <= 0.0:
+		return
+	if antes <= 0.0:
+		var melhor := INF
+		var pm := ponto_mao("d")
+		for k in 8:
+			var dd := _furo_pos(k).distance_to(pm)
+			if dd < melhor:
+				melhor = dd
+				_furo = k
+	var furo := _furo_pos(_furo)
+	var z := a
+	var y := (cima - z * z.dot(cima)).normalized()
+	var bd := Basis(y.cross(z), y, z) * _rot(-20.0, 0.0, 0.0)
+	var t_furo := Transform3D(bd, furo - bd * (_off["d"] as Vector3))
+	var t_linha: Transform3D = alvo["d"]
+	var w := smoothstep(0.0, 1.0, _na_carr)
+	alvo["d"] = Transform3D(t_linha.basis.slerp(bd, w).orthonormalized(), t_linha.origin.lerp(t_furo.origin, w))
+	poses["d"] = {"pinch_tight": 1.0}
+	if _na_carr > 0.99:
+		alvo["d"] = t_furo
+
+
 ## Onde a linha passa na mão (entre o polegar e o indicador), em coordenadas da câmera.
 func ponto_mao(lado := "d") -> Vector3:
+	return _ponto_mao_modelo(lado)
+
+
+## D-205: o ponto da mão no modelo de mão desta vista (sem os braços do
+## personagem): base para levar o dedo ao furo e a mão ao cabo.
+func _ponto_mao_modelo(lado := "d") -> Vector3:
 	if not pronto:
 		return Vector3(0.15, -0.15, -0.4)
 	var m: Dictionary = _mao[lado]
@@ -613,6 +655,8 @@ func ponto_palma(lado := "d") -> Vector3:
 
 
 func ponto_saida() -> Vector3:
+	if segura_carretilha and _na_carr > 0.5:
+		return ponto_carretel()   # D-205: girando a carretilha, a linha sai dela
 	if _mao_frente == "e" and not _bracada:
 		return ponto_mao("e")
 	var pd := ponto_mao("d")
@@ -634,6 +678,13 @@ func ponto_linha_no_mundo(cam: Camera3D, profundidade := 1.5) -> Vector3:
 func _desenhar_linha() -> void:
 	_linha_malha.clear_surfaces()
 	if _sem_linha:
+		return
+	if segura_carretilha:
+		# D-205: da mão direita até o carretel (girando, a linha sai direto dele)
+		if _na_carr > 0.5:
+			return
+		var dois: Array[Vector3] = [ponto_mao("d"), ponto_carretel()]
+		_linha_reta(dois)
 		return
 	# da saída (mão da frente) até a outra mão
 	var d := ponto_saida()
@@ -659,6 +710,18 @@ func _desenhar_linha() -> void:
 	# da mão de trás para baixo (o resto da linha, no chão da laje)
 	pts.append(e + Vector3(0.03, -0.25, 0.12))
 	pts.append(e + Vector3(0.05, -0.6, 0.3))
+	_linha_reta(pts)
+
+
+func _linha_reta(pts: Array[Vector3]) -> void:
+	if pts.size() == 2:
+		# D-205: da mão ao carretel, com uma barriguinha
+		var a0: Vector3 = pts[0]
+		var b0: Vector3 = pts[1]
+		pts = [] as Array[Vector3]
+		for i in 9:
+			var s := i / 8.0
+			pts.append(a0.lerp(b0, s) + Vector3(0.0, -4.0 * s * (1.0 - s) * folga_linha, 0.0))
 	_linha_malha.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_linha_malha.surface_set_color(cor_linha)
 	var largura := 0.0009

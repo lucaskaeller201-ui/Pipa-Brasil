@@ -42,15 +42,16 @@ func test_bracada_alterna_e_dedos_fecham() -> void:
 	var cam: Camera3D = m[0]
 	var b: Node3D = m[1]
 	var estado := {"modo": "voo", "arm": 0.0, "tensao": 6.0, "haul": 4.0}
-	var lo := INF
-	var hi := -INF
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
 	for i in 90:
 		b.call("atualizar", cam, estado, 1.0 / 60.0)
-		var z := (b.call("ponto_mao", "d") as Vector3).z
-		lo = minf(lo, z)
-		hi = maxf(hi, z)
-	print("      [braçada com os braços] mão direita vai e volta %.2f m" % (hi - lo))
-	assert_true(hi - lo > 0.08, "a mão vai e volta na braçada")
+		var p := b.call("ponto_mao", "d") as Vector3
+		lo = lo.min(p)
+		hi = hi.max(p)
+	# D-205: puxando, a mão gira a carretilha (antes: braçada)
+	print("      [carretilha com os braços] mão direita roda %.2f m" % (hi - lo).length())
+	assert_true((hi - lo).length() > 0.08, "a mão roda com a carretilha")
 	var dedos: Dictionary = b.get("_dedos_b")
 	assert_true(dedos.has("r") and dedos.has("l"), "dedos das duas mãos")
 	cam.free()

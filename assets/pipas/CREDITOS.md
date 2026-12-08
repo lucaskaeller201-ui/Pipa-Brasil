@@ -5,3 +5,9 @@ CC0. Nenhum personagem, marca ou bandeira de verdade.
 
 D-204: as 11 pipas ilustradas vêm de tools/estampas/estampas_ilustradas.py
 (temas originais, CC0).
+
+D-205: 13 estampas (leao_coroado, cristo_no_por_do_sol, caveira_de_bone,
+dragao_dourado, coroa_grafite, aguia_dourada, aguia_coroada, cria_da_favela,
+carpa_nas_ondas, leao_de_ouro, por_do_sol_na_praia, dragao_verde,
+bola_coroada) geradas com IA pelo Lucas (dono do projeto) e recortadas por
+tools/estampas/estampas_do_lucas.py.

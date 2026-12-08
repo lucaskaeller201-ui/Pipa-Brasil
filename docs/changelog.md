@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.71.0 — 2026-12-08
+
+- Carretilha maior na mão esquerda, segura pelo cabo; a mão direita desbica e manda linha.
+- Puxando, o dedo vai no furo da carretilha e gira rápido, enrolando a linha.
+- Na largada a carretilha fica no chão enquanto você amarra.
+- 13 pipas novas com as estampas do Lucas: Leão Coroado, Cristo no Pôr do Sol, Caveira de Boné, Dragão Dourado, Coroa Grafite, Águia Dourada, Águia Coroada, Cria da Favela, Carpa nas Ondas, Leão de Ouro, Pôr do Sol na Praia, Dragão Verde e Bola Coroada.
+
 ## 0.70.0 — 2026-12-07
 
 - 11 pipas novas ilustradas: Caveira em Chamas, Serpente Neon, Palhaço Sinistro, Abóbora Mística, Asas do Vento, Lobo da Lua, Olho Cósmico, Coroa Cromada, Polvo Abissal, Fênix de Fogo e Raio Tóxico.
