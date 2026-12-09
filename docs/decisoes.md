@@ -69,6 +69,24 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-220 — O nó na linha da avoada com as linhas nas mãos (2026-12-09)
+
+O Lucas mandou um vídeo de outro jogo em que, ao dar o nó, aparecem as duas
+linhas nas mãos e a vermelha vai dando voltas na branca. No nosso, as mãos
+mexiam mas a linha não aparecia nelas (os primeiros 1,4 s sem linha nenhuma,
+e depois só um fio de uma cor entre as mãos, com a câmera vendo as mãos lá
+embaixo). Agora (`MaosView._desenhar_no`):
+- a esquerda segura a linha da avoada, na cor dela, subindo para a pipa
+  (desde o começo, com a pontinha pendurada enquanto a direita vai à
+  carretilha);
+- a direita traz a ponta da sua linha (na sua cor, descendo até a carretilha
+  no chão); as mãos ficam mais altas e afastadas, e no meio a sua linha dá
+  6 voltas em volta da da avoada, aparecendo uma a uma; no fim as mãos
+  puxam e as voltas se juntam (o nó aperta). A linha nessa hora é um pouco
+  mais grossa para aparecer no celular.
+- Só desenho: o nó na física continua o mesmo (D-133/D-139).
+- Captura nova `--vitrine-no` para conferir.
+
 ### D-219 — Enrolar a linha da avoada mais rápido (2026-12-08)
 
 O Lucas achou demorado: agora 10 m/s (era 5), no máximo ~5 s (era ~10), e a

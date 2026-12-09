@@ -88,6 +88,7 @@ var _primeira_pessoa := true
 var _camera: Camera3D
 var _maos: Node3D               # D-089: as duas mãos em primeira pessoa
 var _vitrine_maos := false
+var _vitrine_no := false
 var _placar_painel: PanelContainer   # D-094: placar completo (abre tocando no placar compacto)
 var _botao_placar: Button
 var _painel_pausa: PanelContainer
@@ -238,6 +239,9 @@ func _ready() -> void:
 			_estilo_av_arg = arg.trim_prefix("--estilo-aparada=").to_int()
 		elif arg == "--guardar":
 			_guardar_arg = 1       # D-106: captura da animação de guardar
+		elif arg == "--vitrine-no":
+			_vitrine_maos = true
+			_vitrine_no = true   # D-220: captura do nó na linha da avoada
 		elif arg == "--vitrine-maos":
 			_vitrine_maos = true   # D-089: captura das mãos em cada movimento
 	if not _semente_dada and not _automatico:
@@ -2835,9 +2839,12 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 	# D-143: dando o nó, a cabeça acompanha o que as mãos fazem: olha para o
 	# chão quando a lata desce e a mão pega a ponta da sua linha, depois para
 	# as mãos dando as voltas e, no fim, volta para a pipa (sem zoom)
-	if _no_t >= 0.0 and _primeira_pessoa:
-		var olhar_baixo := -62.0 if _no_t < 1.5 else -38.0
-		var k_no := smoothstep(0.0, 0.5, _no_t) * (1.0 - smoothstep(NO_DURACAO - 0.5, NO_DURACAO, _no_t))
+	var t_no := _no_t
+	if _vitrine_no:
+		t_no = fmod(modo.world.time, NO_DURACAO + 0.6)
+	if t_no >= 0.0 and _primeira_pessoa:
+		var olhar_baixo := -62.0 if t_no < 1.5 else -38.0
+		var k_no := smoothstep(0.0, 0.5, t_no) * (1.0 - smoothstep(NO_DURACAO - 0.5, NO_DURACAO, t_no))
 		inclinacao = lerpf(inclinacao, olhar_baixo, k_no)
 		fov = lerpf(fov, 72.0, k_no)
 	var desejada := Transform3D(Basis.from_euler(Vector3(deg_to_rad(inclinacao), guinada, 0.0)), olho)
@@ -2966,6 +2973,9 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			estado = {"modo": "amarrar", "fase": (t - 16.0) / 3.0, "pipa": Vector3(0.0, -0.45, -0.55)}
 		else:
 			estado = {"modo": "erguer", "fase": (t - 19.0) / 3.0, "pipa": Vector3(0.0, -0.1 + (t - 19.0) * 0.12, -0.55)}
+		if _vitrine_no:
+			estado = {"modo": "no_linha", "t": fmod(t, NO_DURACAO + 0.6), "dur": NO_DURACAO, "lata": Vector3(0.12, -0.9, -0.5)}
+			_maos.set("cor_avoada", Color(0.92, 0.92, 0.92))
 		_maos.call("atualizar", _camera, estado, delta)
 		return
 	if _lanc_fase >= 1 and _lanc_fase <= 3:
@@ -3014,6 +3024,8 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		# linha, as duas mãos dão as voltas e apertam
 		var lata_cam := _camera.global_transform.affine_inverse() * (_lata.global_position if _lata != null else _lata_chao())
 		estado = {"modo": "no_linha", "t": _no_t, "dur": NO_DURACAO, "lata": lata_cam}
+		var av_no: Flyer = (modo.linha_na_mao as Dictionary).get("av")
+		_maos.set("cor_avoada", _cor_de.get(av_no, Color(0.85, 0.85, 0.85)))   # D-220
 		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
 		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	elif modo.enrolando_avoou:

@@ -31,6 +31,9 @@ var _atual := {}         ## "d"/"e" -> Transform3D suavizado
 var _pesos := {}         ## "d"/"e" -> {pose: peso} suavizado
 var cor_linha := Color(0.95, 0.95, 0.95)
 var cores_linha: Array = []   ## D-151: linha de 2 ou 3 cores (o pedaço nas mãos também)
+var cor_avoada := Color(0.9, 0.9, 0.9)   ## D-220: a linha da avoada (dando o nó)
+var _no_tempo := 0.0   ## D-220
+var _no_dur := 4.4
 var folga_linha := 0.03  ## m de barriga da linha entre as mãos
 var _mao_frente := "d"   ## a mão que segura a linha que vai para a pipa
 var _bracada := false    ## puxando: a linha sai da mão que está mais à frente (sem salto)
@@ -485,6 +488,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				# linha, as duas dão as voltas juntas e no fim puxam para apertar
 				var t: float = estado.get("t", 0.0)
 				var dur: float = estado.get("dur", 4.4)
+				_no_tempo = t
+				_no_dur = dur
 				var lata: Vector3 = estado.get("lata", Vector3(0.12, -0.9, -0.5))
 				# D-143: com a cabeça olhando para o chão a lata aparece: a mão vai
 				# até ela de verdade; se ainda estiver fora da tela, até a borda
@@ -492,33 +497,36 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 					lata = Vector3(clampf(lata.x, 0.05, 0.22), -0.34, -0.42)
 				elif lata.length() > 0.8:
 					lata = lata.normalized() * 0.8   # o braço estica até onde alcança
-				var centro := Vector3(0.0, -0.19, -0.37)
+				# D-220: as mãos mais altas e afastadas (como no vídeo): o nó
+				# aparece no meio, entre elas
+				var centro := Vector3(0.0, -0.13, -0.4)
 				var e_pos := Vector3(-0.1, -0.15, -0.42)
 				var d_pos := Vector3(0.16, -0.24, -0.42)
 				var pd := {"grip": 1.0}
 				var pe := {"pinch_tight": 1.0}
 				var lata_mao := lata + Vector3(0.0, 0.1, 0.0)
-				if t < 1.4:
-					_sem_linha = true   # ainda não pegou a ponta da sua linha
 				if t < 0.8:
 					d_pos = d_pos.lerp(lata_mao, smoothstep(0.0, 0.8, t))
 				elif t < 1.4:
 					d_pos = lata_mao + Vector3(0.0, sin((t - 0.8) / 0.6 * PI) * 0.04, 0.0)
 					pd = {"pinch_tight": 1.0}
 				elif t < 2.0:
-					d_pos = lata_mao.lerp(centro + Vector3(0.04, 0.0, 0.0), smoothstep(1.4, 2.0, t))
+					d_pos = lata_mao.lerp(centro + Vector3(0.11, 0.0, 0.0), smoothstep(1.4, 2.0, t))
 					pd = {"pinch_tight": 1.0}
-					e_pos = e_pos.lerp(centro + Vector3(-0.04, 0.0, 0.0), smoothstep(1.4, 2.0, t))
+					e_pos = e_pos.lerp(centro + Vector3(-0.11, 0.0, 0.0), smoothstep(1.4, 2.0, t))
 				elif t < dur - 0.6:
+					# as voltas: a direita gira pequenininho (enrolando a sua
+					# linha na da avoada), a esquerda segura firme
 					var w := (t - 2.0) * TAU * 1.6
-					d_pos = centro + Vector3(0.035 + cos(w) * 0.03, sin(w) * 0.03, 0.0)
-					e_pos = centro + Vector3(-0.035 - cos(w) * 0.012, -sin(w) * 0.012, 0.0)
+					d_pos = centro + Vector3(0.11 + cos(w) * 0.012, sin(w) * 0.012, 0.0)
+					e_pos = centro + Vector3(-0.11, 0.0, 0.0)
 					var aperta := 0.5 + 0.5 * sin(w)
 					pd = {"pinch_tight": aperta, "pinch_large": 1.0 - aperta}
 				else:
+					# aperta: as mãos se afastam puxando
 					var k := smoothstep(dur - 0.6, dur - 0.2, t)
-					d_pos = centro + Vector3(0.035 + 0.09 * k, -0.04 * k, 0.0)
-					e_pos = centro + Vector3(-0.035 - 0.06 * k, 0.05 * k, 0.0)
+					d_pos = centro + Vector3(0.11 + 0.04 * k, -0.01 * k, 0.0)
+					e_pos = centro + Vector3(-0.11 - 0.04 * k, 0.01 * k, 0.0)
 					pd = {"grip": 1.0}
 				alvo["d"] = Transform3D(_rot(15.0, 20.0, -35.0), d_pos)
 				alvo["e"] = Transform3D(_rot(15.0, -20.0, 35.0), e_pos)
@@ -735,10 +743,8 @@ func _desenhar_linha() -> void:
 	if _bracada and ponto_mao("e").z < ponto_mao("d").z:
 		e = ponto_mao("d")
 	if _no_linha:
-		# D-140: da mão esquerda (linha da avoada, que sobe) à direita (a sua,
-		# que desce até a lata no chão)
-		d = ponto_mao("e")
-		e = ponto_mao("d")
+		_desenhar_no()
+		return
 	var pts: Array[Vector3] = []
 	# D-149: mão fechada (puxando/desbicando): a linha sai por cima do
 	# indicador mas passa por dentro da palma antes de ir para a outra mão
@@ -756,6 +762,69 @@ func _desenhar_linha() -> void:
 	_linha_reta(pts)
 
 
+## D-220: o nó como no vídeo que o Lucas mandou: a esquerda segura a linha da
+## avoada (na cor dela, subindo para a pipa), a direita a sua (descendo para a
+## carretilha no chão); as pontas se cruzam entre as mãos e a sua linha vai
+## dando voltas em volta da da avoada (as voltas aparecem uma a uma) e no fim
+## o nó aperta (as voltas se juntam).
+func _desenhar_no() -> void:
+	var t := _no_tempo
+	var e := ponto_mao("e")
+	var d := ponto_mao("d")
+	var cor_sua := cor_linha
+	var cores_sua := cores_linha
+	# a linha da avoada: da mão esquerda para cima (a pipa); a física desenha o resto
+	var sobe: Array[Vector3] = [e + Vector3(-0.02, 0.35, -0.6), e]
+	var pega := t >= 1.4   # a direita já pegou a ponta da sua linha na carretilha
+	if not pega:
+		# a ponta da linha da avoada fica pendurada da mão
+		sobe.append(e + Vector3(0.04, -0.05, 0.0))
+		sobe.append(e + Vector3(0.05, -0.12, 0.02))
+		cor_linha = cor_avoada
+		cores_linha = []
+		_linha_reta(sobe)
+		cor_linha = cor_sua
+		cores_linha = cores_sua
+		return
+	# o ponto do nó: entre as mãos, um pouco abaixo (a linha pesa)
+	var k := e.lerp(d, 0.5) + Vector3(0.0, -0.008, 0.0)
+	_largura_linha = 0.0015   # de perto, no meio da tela: a linha mais visível
+	var eixo := (e - d).normalized()
+	# a ponta da avoada passa do nó (sobra um rabinho)
+	sobe.append(k)
+	sobe.append(k - eixo * 0.025 + Vector3(0.0, -0.008, 0.0))
+	cor_linha = cor_avoada
+	cores_linha = []
+	_linha_reta(sobe)
+	cor_linha = cor_sua
+	cores_linha = cores_sua
+	# a sua: do chão (a carretilha) até a mão direita e até o nó
+	var minha: Array[Vector3] = [d + Vector3(0.05, -0.6, 0.3), d + Vector3(0.03, -0.25, 0.12), d]
+	for i in range(1, 5):
+		var u := i / 4.0
+		minha.append(d.lerp(k, u) + Vector3(0.0, -0.006 * sin(u * PI), 0.0))
+	# as voltas: começam em t = 2 s e vão até dur - 0.6; depois aperta
+	var voltas := clampf((t - 2.0) / maxf(_no_dur - 2.6, 0.1), 0.0, 1.0) * 6.0
+	var aperta := smoothstep(_no_dur - 0.6, _no_dur - 0.2, t)
+	var comp := lerpf(0.05, 0.022, aperta)
+	var raio := lerpf(0.006, 0.0035, aperta)
+	if voltas > 0.0:
+		var lado := eixo.cross(Vector3.UP).normalized()
+		if lado.length() < 0.1:
+			lado = Vector3.FORWARD
+		var cima := lado.cross(eixo).normalized()
+		var n := int(ceil(voltas * 10.0))
+		for j in n + 1:
+			var a := (float(j) / 10.0) * TAU
+			var ao_longo := (float(j) / 10.0) / 6.0 * comp
+			minha.append(k + eixo * ao_longo + (lado * cos(a) + cima * sin(a)) * raio)
+	_linha_reta(minha)
+	_largura_linha = 0.0009
+
+
+var _largura_linha := 0.0009
+
+
 func _linha_reta(pts: Array[Vector3]) -> void:
 	if pts.size() == 2:
 		# D-205: da mão ao carretel, com uma barriguinha
@@ -767,7 +836,7 @@ func _linha_reta(pts: Array[Vector3]) -> void:
 			pts.append(a0.lerp(b0, s) + Vector3(0.0, -4.0 * s * (1.0 - s) * folga_linha, 0.0))
 	_linha_malha.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_linha_malha.surface_set_color(cor_linha)
-	var largura := 0.0009
+	var largura := _largura_linha
 	var acum := 0.0
 	for i in pts.size() - 1:
 		var a := pts[i]
