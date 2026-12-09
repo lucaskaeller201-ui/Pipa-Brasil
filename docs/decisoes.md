@@ -90,6 +90,14 @@ Pedido do Lucas (0.69.0):
   2,4 s para dar tempo de ler a dica e some em 0,45 s. Imagens: 4 capturas
   do próprio jogo sem a interface (`--sem-hud`), em 1920×1080 (4K pesaria
   ~33 MB de memória cada no iPhone); 12 dicas e frases.
+- 0.82.1: o Lucas mandou 3 imagens (feitas com IA) como modelo da tela.
+  Seguimos o layout delas (nome com coroa e pinceladas verde/amarela/azul no
+  alto à esquerda, dica centralizada numa pílula escura com lâmpada e
+  palavra-chave em amarelo, barra amarela larga centralizada, etapa e
+  porcentagem embaixo à direita), mas com fundo capturado do nosso jogo
+  (5 imagens: fim de tarde no Bairro, Morro e Praia com um leve tom de pôr do
+  sol, noite no Bairro, mãos com a carretilha). As imagens dele não entram no
+  jogo: têm marcas de roupa e escudo de time, e não mostram o nosso jogo.
 - Nenhuma mudança na física ou na jogabilidade.
 
 ### D-221 — Bots mais agressivos, pegar pela rabiola, arrebentar a sua linha, cor da linha na carretilha, menos mensagens (2026-12-09)

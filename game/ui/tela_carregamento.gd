@@ -8,25 +8,27 @@ extends Control
 ## etapa()). Sem imagem (ainda baixando na web), usa um céu desenhado.
 
 const Visual := preload("res://game/ui/visual.gd")
+const Logo := preload("res://game/ui/logo.gd")
 
 const PASTA := "extras/telas/"
-const IMAGENS := ["tela_1.jpg", "tela_2.jpg", "tela_3.jpg", "tela_4.jpg"]
+const IMAGENS := ["tela_1.jpg", "tela_2.jpg", "tela_3.jpg", "tela_4.jpg", "tela_5.jpg"]
 const TEMPO_MINIMO := 2.4   ## dá tempo de ler a dica
 const SUMIR := 0.45
 
+## Entre *asteriscos* fica em amarelo (como nas imagens de referência).
 const DICAS := [
-	"Deslize para cima para mandar linha e para baixo para puxar.",
-	"Um toque dá um tenteio; dois toques viram a pipa.",
-	"Segure o dedo por 1 segundo para dar um puxão forte.",
-	"Pipa avoada passando baixo? Corra e pegue pela rabiola!",
-	"Amarre uma avoada na sua linha e enrole até a carretilha.",
-	"Linha ruim? \"Arrebentar linha\" (dois toques) solta a sua pipa.",
-	"No lobby você troca o mapa, a hora do dia e os gráficos.",
-	"A música do lobby tem volume próprio nas Configurações.",
-	"Rabiola comprida deixa a pipa mais firme no vento.",
-	"Fique de olho na seta do vento no canto da tela.",
-	"Céu cheio de pipa é dia bom na laje.",
-	"Aqui a briga é só no jogo: brinque com segurança e longe da rede elétrica.",
+	"Deslize para cima para *mandar linha* e para baixo para puxar.",
+	"Use o *tenteio* (um toque) para mudar a direção da sua pipa.",
+	"Dois toques *viram* a pipa para o outro lado.",
+	"Segure o dedo por 1 segundo para dar um *puxão* forte.",
+	"Pipa avoada passando baixo? Pegue pela *rabiola*!",
+	"Amarre uma *avoada* na sua linha e enrole até a carretilha.",
+	"Linha ruim? *Arrebentar linha* (dois toques) solta a sua pipa.",
+	"No lobby você troca o *mapa*, a hora do dia e os gráficos.",
+	"A *música* do lobby tem volume próprio nas Configurações.",
+	"Rabiola comprida deixa a pipa mais *firme* no vento.",
+	"Use o *vento* a seu favor: fique de olho na seta no canto da tela.",
+	"Aqui a briga é só no jogo: solte pipa *longe da rede elétrica*.",
 ]
 
 var textura: Texture2D
@@ -38,6 +40,7 @@ var _t := 0.0
 var _terminou := false
 var _sumindo := -1.0
 var _zoom_dir := 1.0
+var _degrade: GradientTexture2D
 
 
 static func sortear_dica(rng: RandomNumberGenerator) -> String:
@@ -53,6 +56,28 @@ func _init() -> void:
 	rng.randomize()
 	dica = sortear_dica(rng)
 	_zoom_dir = 1.0 if rng.randf() < 0.5 else -1.0
+	# o mesmo nome do lobby (PIPA branca, BRASIL amarela, a pipa e o slogan)
+	var logo: Control = Logo.new()
+	logo.position = Vector2(20.0, 8.0)
+	add_child(logo)
+	# a coroa em cima do P (na frente do nome)
+	var coroa := Control.new()
+	coroa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coroa.position = Vector2(92.0, 30.0)
+	coroa.rotation = -0.35
+	coroa.draw.connect(func() -> void:
+		Visual.icone(coroa, "coroa", Vector2.ZERO, 34.0, Color(0.03, 0.06, 0.16))
+		Visual.icone(coroa, "coroa", Vector2(0.0, -2.0), 30.0))
+	add_child(coroa)
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.01, 0.05, 0.0))
+	g.set_color(1, Color(0.02, 0.01, 0.05, 0.6))
+	_degrade = GradientTexture2D.new()
+	_degrade.gradient = g
+	_degrade.width = 4
+	_degrade.height = 64
+	_degrade.fill_from = Vector2(0.0, 0.0)
+	_degrade.fill_to = Vector2(0.0, 1.0)
 
 
 func etapa(fracao: float, texto: String) -> void:
@@ -96,35 +121,79 @@ func _draw() -> void:
 		var n := 24
 		for i in n:
 			var a := float(i) / n
-			var c := Color(0.18, 0.45, 0.85).lerp(Color(1.0, 0.68, 0.38), a)
+			var c := Color(0.25, 0.2, 0.55).lerp(Color(1.0, 0.55, 0.25), a)
 			draw_rect(Rect2(0.0, tela.y * a, tela.x, tela.y / n + 1.0), c)
-	# escurece embaixo para o texto aparecer
-	var faixa := 230.0
-	for i in 20:
-		var a := float(i) / 20.0
-		draw_rect(Rect2(0.0, tela.y - faixa + faixa * a, tela.x, faixa / 20.0 + 1.0), Color(0.01, 0.02, 0.06, 0.15 + 0.6 * a))
-	# dica
-	var margem := 48.0
-	var largura := tela.x - margem * 2.0
-	var f := Visual.fonte(700)
-	Visual.texto(self, Vector2(margem, tela.y - 150.0), "DICA", 18, Visual.AMARELO, 800, 5)
-	draw_string_outline(f, Vector2(margem, tela.y - 116.0), dica, HORIZONTAL_ALIGNMENT_LEFT, largura, 26, 6, Color(0, 0, 0, 0.8))
-	draw_string(f, Vector2(margem, tela.y - 116.0), dica, HORIZONTAL_ALIGNMENT_LEFT, largura, 26, Visual.BRANCO)
-	# barra de carregamento (cápsula) e a etapa atual
-	var barra := Rect2(margem, tela.y - 74.0, largura, 18.0)
-	draw_rect(barra.grow(3.0), Color(0, 0, 0, 0.55))
-	draw_rect(barra, Color(1, 1, 1, 0.14))
-	var cheio := Rect2(barra.position, Vector2(barra.size.x * mostrado, barra.size.y))
-	draw_rect(cheio, Visual.AMARELO)
-	draw_rect(Rect2(cheio.position, Vector2(cheio.size.x, 5.0)), Color(1, 1, 1, 0.35))
-	# a pipinha correndo na ponta da barra
-	var p := Vector2(cheio.end.x, barra.position.y - 16.0 + sin(_t * 5.0) * 3.0)
-	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -14), p + Vector2(11, -2), p + Vector2(0, 14), p + Vector2(-11, -2)]), Color(0.95, 0.2, 0.15))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -14), p + Vector2(11, -2), p + Vector2(0, -2)]), Visual.AMARELO)
-	Visual.texto(self, Vector2(margem, tela.y - 26.0), texto_etapa, 18, Visual.BRANCO, 600, 5)
+	# um véu quente de fim de tarde por cima, e escurecido embaixo
+	draw_rect(Rect2(Vector2.ZERO, tela), Color(0.45, 0.2, 0.35, 0.12))
+	var faixa := 220.0
+	draw_texture_rect(_degrade, Rect2(0.0, tela.y - faixa, tela.x, faixa), false)
+	# pinceladas verde, amarela e azul atrás do nome (o Logo é um filho)
+	Visual.pincel(self, Vector2(285.0, 112.0), Vector2(400.0, 66.0), Color(0.1, 0.62, 0.22, 0.9), 21)
+	Visual.pincel(self, Vector2(300.0, 150.0), Vector2(390.0, 58.0), Color(1.0, 0.82, 0.12, 0.85), 22)
+	Visual.pincel(self, Vector2(285.0, 186.0), Vector2(370.0, 54.0), Color(0.12, 0.3, 0.8, 0.9), 23)
+	# dica no meio, numa pílula escura, com a lâmpada
+	var f := Visual.fonte(650)
+	var fb := Visual.fonte(800)
+	var tam_t := 21
+	var partes := dica.split("*")
+	var larg := Visual.largura("Dica: ", tam_t, 800)
+	for k in partes.size():
+		larg += Visual.largura(partes[k], tam_t, 650)
+	var cy := tela.y - 112.0
+	var pill := Rect2(tela.x * 0.5 - larg * 0.5 - 52.0, cy - 22.0, larg + 80.0, 44.0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.02, 0.06, 0.62)
+	sb.set_corner_radius_all(22)
+	sb.anti_aliasing = true
+	draw_style_box(sb, pill)
+	_lampada(Vector2(pill.position.x + 30.0, cy))
+	var x := pill.position.x + 54.0
+	var base := cy + 7.0
+	draw_string(fb, Vector2(x, base), "Dica: ", HORIZONTAL_ALIGNMENT_LEFT, -1, tam_t, Visual.BRANCO)
+	x += Visual.largura("Dica: ", tam_t, 800)
+	for k in partes.size():
+		var cor := Visual.AMARELO if k % 2 == 1 else Visual.BRANCO
+		draw_string(f, Vector2(x, base), partes[k], HORIZONTAL_ALIGNMENT_LEFT, -1, tam_t, cor)
+		x += Visual.largura(partes[k], tam_t, 650)
+	# barra de carregamento: cápsula larga no meio, amarela brilhando
+	var bl := minf(tela.x * 0.62, 1100.0)
+	var barra := Rect2(tela.x * 0.5 - bl * 0.5, tela.y - 70.0, bl, 22.0)
+	var trilho := StyleBoxFlat.new()
+	trilho.bg_color = Color(0.03, 0.03, 0.06, 0.75)
+	trilho.set_corner_radius_all(11)
+	trilho.set_border_width_all(2)
+	trilho.border_color = Color(1, 1, 1, 0.22)
+	trilho.anti_aliasing = true
+	draw_style_box(trilho, barra.grow(3.0))
+	if mostrado > 0.01:
+		var cheio := Rect2(barra.position, Vector2(maxf(barra.size.x * mostrado, 22.0), barra.size.y))
+		var brilho := StyleBoxFlat.new()
+		brilho.bg_color = Color(1.0, 0.75, 0.1, 0.25)
+		brilho.set_corner_radius_all(16)
+		brilho.anti_aliasing = true
+		draw_style_box(brilho, cheio.grow(5.0))
+		var enche := StyleBoxFlat.new()
+		enche.bg_color = Color(1.0, 0.8, 0.08)
+		enche.set_corner_radius_all(11)
+		enche.anti_aliasing = true
+		draw_style_box(enche, cheio)
+		var luz := StyleBoxFlat.new()
+		luz.bg_color = Color(1.0, 0.95, 0.6, 0.55)
+		luz.set_corner_radius_all(4)
+		draw_style_box(luz, Rect2(cheio.position + Vector2(10.0, 4.0), Vector2(maxf(cheio.size.x - 20.0, 2.0), 4.0)))
+	# embaixo, à direita: a etapa e a porcentagem
 	var pct := "%d%%" % int(round(mostrado * 100.0))
-	Visual.texto(self, Vector2(barra.end.x - Visual.largura(pct, 18, 800), tela.y - 26.0), pct, 18, Visual.AMARELO, 800, 5)
-	# o nome do jogo no alto
-	var tf := Visual.fonte_titulo()
-	draw_string_outline(tf, Vector2(margem, 86.0), "PIPA BRASIL", HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 14, Color(0.03, 0.06, 0.16))
-	draw_string(tf, Vector2(margem, 86.0), "PIPA BRASIL", HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Visual.BRANCO)
+	var lp := Visual.largura(pct, 30, 800)
+	Visual.texto(self, Vector2(barra.end.x - lp, tela.y - 18.0), pct, 30, Visual.AMARELO, 800, 6)
+	var le := Visual.largura(texto_etapa, 18, 650)
+	Visual.texto(self, Vector2(barra.end.x - lp - 14.0 - le, tela.y - 22.0), texto_etapa, 18, Visual.BRANCO, 650, 5)
+
+
+func _lampada(c: Vector2) -> void:
+	var amarelo := Color(1.0, 0.82, 0.15)
+	for k in 7:
+		var a := -PI + PI * float(k) / 6.0
+		draw_line(c + Vector2(cos(a), sin(a)) * 15.0 + Vector2(0, -3), c + Vector2(cos(a), sin(a)) * 19.0 + Vector2(0, -3), amarelo, 2.0, true)
+	draw_arc(c + Vector2(0, -3), 9.0, 0.0, TAU, 24, amarelo, 2.5, true)
+	draw_line(c + Vector2(-4, 8), c + Vector2(4, 8), amarelo, 2.5)
+	draw_line(c + Vector2(-3, 12), c + Vector2(3, 12), amarelo, 2.5)

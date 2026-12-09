@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.82.1 — 2026-12-09
+
+- Tela de carregamento no estilo das imagens que o Lucas mandou: nome PIPA BRASIL com coroa e pinceladas verde, amarela e azul, dica numa pílula com lâmpada e a palavra-chave em amarelo, barra amarela larga no meio e "Carregando... 72%" embaixo à direita. As imagens de fundo são do próprio jogo (fim de tarde no Bairro, no Morro e na Praia, a noite no Bairro e as mãos com a carretilha).
+
 ## 0.82.0 — 2026-12-09
 
 - Músicas do Lucas no lobby (a versão trap funk e a música 2), em ordem sorteada a cada vez que o jogo abre; quando uma acaba, entra a outra.
