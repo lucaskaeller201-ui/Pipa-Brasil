@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.82.0 — 2026-12-09
+
+- Músicas do Lucas no lobby (a versão trap funk e a música 2), em ordem sorteada a cada vez que o jogo abre; quando uma acaba, entra a outra.
+- Volume baixinho por padrão; nas Configurações (engrenagem) dá para deixar Desligada, Baixa, Média ou Alta (fica salvo).
+- Ao apertar Jogar, a música some aos poucos e aparece uma tela de carregamento com imagem do jogo, dica e barra de progresso (cobre a travadinha da entrada).
+
 ## 0.81.0 — 2026-12-09
 
 - Bots mais agressivos: vão até a sua pipa, varrem por cima da linha e laçam mais.

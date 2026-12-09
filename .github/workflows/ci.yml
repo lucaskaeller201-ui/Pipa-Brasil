@@ -194,6 +194,11 @@ jobs:
           # jogo de novo na memória do Safari e abria a versão velha. Quem já
           # tinha recebe este no lugar: apaga o que estava guardado e se desinstala.
           cp tools/web/index.service.worker.js build/web/index.service.worker.js
+          # D-222: músicas do lobby e imagens da tela de carregamento ficam ao
+          # lado da página (fora do pacote do jogo, que está no limite do iPhone)
+          mkdir -p build/web/extras/musica build/web/extras/telas
+          cp extras/musica/*.ogg build/web/extras/musica/
+          cp extras/telas/*.jpg build/web/extras/telas/
           (cd build/web && zip -q -r ../pipa-brasil-web.zip .)
 
       - name: Preparar a página para jogar no navegador (iPhone)

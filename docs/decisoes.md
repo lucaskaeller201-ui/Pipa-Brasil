@@ -69,6 +69,29 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-222 — Músicas do lobby e tela de carregamento (2026-12-09)
+
+- Músicas: as duas do Lucas (feitas por ele com IA; ele trocou a 1ª, funk,
+  pela versão trap funk), em OGG com volume igualado (-18 LUFS), em
+  `extras/musica/`. Tocam só no lobby; a ordem é sorteada a cada abertura do
+  jogo e continua ao voltar ao lobby; quando uma acaba, entra a outra. Ao
+  apertar Jogar somem em 1,5 s. Volume da música separado do som do jogo,
+  nas Configurações: Desligada 0 / Baixa 0,15 / Média 0,3 (padrão) / Alta
+  0,5 — mesmo no máximo fica abaixo dos sons da pipa. Fica salvo.
+- Web: o pacote do jogo está no limite do iPhone (74 de 75 MB), então
+  `extras/` sai do pacote da web (exclude_filter) e o CI copia as músicas e
+  imagens para o lado da página; o jogo baixa em segundo plano só a música
+  que vai tocar (e guarda só ela na memória). Sem internet, o jogo segue sem
+  música. Android e Windows levam tudo dentro.
+- Tela de carregamento: o mundo já está montado no lobby; a travadinha ao
+  apertar Jogar é o primeiro quadro pelos olhos (mãos, carretilha, câmera).
+  Agora a tela aparece primeiro (um quadro desenhado), a partida começa por
+  baixo dela e a barra segue os quadros reais (5 etapas); fica no mínimo
+  2,4 s para dar tempo de ler a dica e some em 0,45 s. Imagens: 4 capturas
+  do próprio jogo sem a interface (`--sem-hud`), em 1920×1080 (4K pesaria
+  ~33 MB de memória cada no iPhone); 12 dicas e frases.
+- Nenhuma mudança na física ou na jogabilidade.
+
 ### D-221 — Bots mais agressivos, pegar pela rabiola, arrebentar a sua linha, cor da linha na carretilha, menos mensagens (2026-12-09)
 
 - Bots: iam para a altura da linha do alvo (que sai de outra laje) e ficavam

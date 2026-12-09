@@ -24,6 +24,8 @@ const Natureza := preload("res://game/vida/natureza.gd")
 const Folhas := preload("res://game/vida/folhas.gd")
 const Veiculo := preload("res://game/vida/veiculo.gd")
 const Sons := preload("res://game/audio/sons.gd")
+const Musica := preload("res://game/audio/musica.gd")
+const TelaCarregamento := preload("res://game/ui/tela_carregamento.gd")
 const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
@@ -175,6 +177,7 @@ var _titulo_pipa: Control
 const ARQUIVO_PREFERENCIAS := "user://preferencias.json"
 var _mapa_arg := ""
 var _hora_arg := ""
+var _sem_hud := false
 var _inicio_arg := false
 var _escolha_arg := false
 var _cantos: Control
@@ -184,6 +187,8 @@ var _estatisticas := {"cortes": 0, "aparadas": 0, "perdidas": 0, "melhor_sequenc
 
 
 var _sons: Node   ## D-145: sons do jogo
+var _musica: Node   ## D-222: músicas do lobby
+var _botao_musica: Button
 
 
 func _ready() -> void:
@@ -194,6 +199,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--auto":
 			_automatico = true
+		elif arg == "--sem-hud":
+			_sem_hud = true   # D-222: capturas para a tela de carregamento
 		elif arg == "--terceira":
 			_primeira_pessoa = false
 		elif arg.begins_with("--semente="):
@@ -281,13 +288,19 @@ func _ready() -> void:
 		modo.bots_para_a_mao()   # D-079: os bots também colocam a pipa no alto
 	_carregar_estatisticas()
 	_aplicar_giro()
+	_musica = Musica.new()
+	_musica.name = "Musica"
+	add_child(_musica)
 	_carregar_preferencias()
+	_texto_musica()
+	_preparar_imagem_carga()
 	_iniciar_economia()
 	if Bairro.MAPAS.has(_mapa_arg):
 		_mapa = _mapa_arg
 	if Ambiente.HORAS.has(_hora_arg):
 		_hora = _hora_arg
 	_no_lobby = (not _automatico or _inicio_arg) and not _largada_arg and _andar_arg == Vector2.ZERO and _dirigir_arg == "" and not _escolha_linha_arg
+	_musica.tocando_no_lobby = _no_lobby
 	_aplicar_graficos()
 	_montar_cenario()
 	for i in modo.players.size():
@@ -917,6 +930,9 @@ func _carregar_preferencias() -> void:
 		var ns: Variant = (dados as Dictionary).get("som", null)
 		if (ns is float or ns is int) and int(ns) >= 0 and int(ns) < NIVEIS_SOM.size():
 			_nivel_som = int(ns)
+		var nm: Variant = (dados as Dictionary).get("musica", null)
+		if (nm is float or nm is int) and int(nm) >= 0 and int(nm) < Musica.NIVEIS.size() and _musica != null:
+			_musica.nivel = int(nm)
 		var vb: Variant = (dados as Dictionary).get("vibrar", null)
 		if vb is bool:
 			vibrar = vb
@@ -939,6 +955,7 @@ func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
+			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -3688,6 +3705,8 @@ func _criar_interface() -> void:
 	_camada_marcas = camada
 	camada.name = "Interface"
 	add_child(camada)
+	if _sem_hud:
+		camada.visible = false
 	var raiz := Control.new()
 	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3921,6 +3940,15 @@ func _criar_interface() -> void:
 		if vibrar:
 			_pulso_vibrar())   # o toque no botão já testa (no iPhone precisa ser num toque)
 	_texto_vibrar()
+	# D-222: volume da música do lobby (fica salvo)
+	_botao_musica = _botao_capsula(caixa, "", Visual.AZUL)
+	_botao_musica.name = "Musica"
+	_botao_musica.add_to_group("botao_livre")
+	_botao_musica.pressed.connect(func() -> void:
+		_musica.trocar_nivel()
+		_texto_musica()
+		_salvar_preferencias())
+	_texto_musica()
 	_botao_lobby = _botao_capsula(caixa, "Voltar ao lobby", Visual.AZUL)
 	_botao_lobby.name = "VoltarLobby"
 	_botao_lobby.add_to_group("botao_livre")
@@ -5280,10 +5308,79 @@ func _voltar_ao_lobby() -> void:
 		_painel_pausa.visible = false
 		_no_lobby = true
 		_lobby.visible = true
+		_musica.tocando_no_lobby = true
 		_fps_descanso()
 
 
+func _texto_musica() -> void:
+	if _botao_musica != null and _musica != null:
+		_botao_musica.text = "Música do lobby: " + String(Musica.NOMES[_musica.nivel])
+
+
+## D-222: imagem da tela de carregamento, sorteada e preparada ainda no
+## lobby (na web é baixada em segundo plano; fica fora do pacote do jogo).
+var _imagem_carga: Texture2D
+var _http_carga: HTTPRequest
+var _tela_carga: Control
+
+
+func _preparar_imagem_carga() -> void:
+	var nome := String(TelaCarregamento.IMAGENS[randi() % TelaCarregamento.IMAGENS.size()])
+	if not OS.has_feature("web"):
+		var t: Variant = load("res://" + TelaCarregamento.PASTA + nome)
+		if t is Texture2D:
+			_imagem_carga = t
+		return
+	_http_carga = HTTPRequest.new()
+	add_child(_http_carga)
+	_http_carga.request_completed.connect(func(res: int, cod: int, _h: PackedStringArray, corpo: PackedByteArray) -> void:
+		if res == HTTPRequest.RESULT_SUCCESS and cod == 200:
+			var img := Image.new()
+			if img.load_jpg_from_buffer(corpo) == OK:
+				_imagem_carga = ImageTexture.create_from_image(img)
+		_http_carga.queue_free()
+		_http_carga = null)
+	var base := String(JavaScriptBridge.eval("location.href.split('#')[0].split('?')[0].replace(/[^\\/]*$/, '')", true))
+	_http_carga.request(base + TelaCarregamento.PASTA + nome)
+
+
+## Ao apertar Jogar: primeiro aparece a tela de carregamento (um quadro
+## desenhado), depois a partida começa por baixo dela; as etapas seguem os
+## quadros reais da partida (o primeiro, pelos olhos, é o mais pesado).
 func _jogar() -> void:
+	if not _no_lobby or is_instance_valid(_tela_carga):
+		return
+	if _musica != null:
+		_musica.tocando_no_lobby = false   # D-222: some aos poucos
+	var camada := CanvasLayer.new()
+	camada.name = "Carregamento"
+	camada.layer = 100
+	add_child(camada)
+	var tela: Control = TelaCarregamento.new()
+	tela.textura = _imagem_carga
+	camada.add_child(tela)
+	tela.tree_exited.connect(camada.queue_free)
+	_tela_carga = tela
+	tela.etapa(0.08, "Subindo na laje...")
+	if DisplayServer.get_name() == "headless":   # testes: sem quadros desenhados
+		_comecar_partida()
+		tela.terminar()
+		return
+	await RenderingServer.frame_post_draw   # a tela já está na frente
+	_comecar_partida()
+	tela.etapa(0.35, "Preparando as mãos e a carretilha...")
+	await RenderingServer.frame_post_draw   # 1º quadro pelos olhos (o pesado)
+	tela.etapa(0.6, "Esticando a linha...")
+	await RenderingServer.frame_post_draw
+	tela.etapa(0.8, "Chamando a galera das lajes...")
+	await RenderingServer.frame_post_draw
+	tela.etapa(0.92, "Sentindo o vento...")
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(tela):
+		tela.terminar()
+
+
+func _comecar_partida() -> void:
 	_no_lobby = false
 	_fps_descanso()   # D-202
 	_inicio_jogo = modo.world.time
