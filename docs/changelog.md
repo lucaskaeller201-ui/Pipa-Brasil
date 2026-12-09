@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.82.7 — 2026-12-09
+
+- Conserto: no iPhone o site recarregava sozinho até dar erro (o jogo passava do limite de memória do Safari depois das músicas e imagens novas).
+- Na web, a música agora toca pelo próprio navegador (fora da memória do jogo) e começa no primeiro toque na tela (regra do iPhone).
+- Imagens da tela de carregamento menores na web, baixadas só depois que o jogo abriu; ícone em 512×512.
+
 ## 0.82.6 — 2026-12-09
 
 - Ícone novo do jogo (tela de início do iPhone, app do Android e Windows): a arte PIPA BRASIL do Lucas, com a coroa, a pipa verde e amarela e o Cristo.

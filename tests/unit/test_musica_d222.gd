@@ -77,7 +77,7 @@ func test_musicas_e_telas_fora_do_pacote_da_web() -> void:
 				assert_false(exc.contains("extras"), "Android/Windows levam as músicas dentro")
 	var ci := FileAccess.get_file_as_string("res://.github/workflows/ci.yml")
 	assert_true(ci.contains("extras/musica/*.ogg build/web/extras/musica/"), "o CI põe as músicas ao lado da página")
-	assert_true(ci.contains("extras/telas/*.jpg build/web/extras/telas/"), "e as imagens de carregamento")
+	assert_true(ci.contains("extras/telas/web/*.jpg build/web/extras/telas/"), "e as imagens de carregamento")
 
 
 func test_tela_de_carregamento() -> void:

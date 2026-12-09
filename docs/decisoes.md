@@ -111,6 +111,15 @@ Pedido do Lucas (0.69.0):
   feito com a arte que o Lucas mandou (feita por ele com IA): a arte inteira
   cabe na largura e o céu continua em cima e embaixo num degradê com as cores
   da própria imagem. Importado com compressão com perda (160 KB no pacote).
+- 0.82.7: no iPhone o site recarregava sozinho e caía ("ocorreu um problema
+  repetidamente") logo depois de abrir o lobby: memória. Baixar a música para
+  dentro do jogo e abri-la ali (cópias de ~2 MB cada), a imagem de 1920×1080
+  (≈16 MB entre imagem e textura) e o ícone de 1024 somaram demais para o
+  Safari. Agora: a música na web toca num <audio> da página com ganho do Web
+  Audio (zero memória do jogo; o iPhone não deixa mudar o volume do <audio>
+  direto) e liga no primeiro toque; a imagem da tela de carregamento na web é
+  1280×720 (`extras/telas/web/`, ~120 KB), baixada 6 s depois de abrir e
+  solta da memória quando a tela some; ícone em 512×512.
 - Nenhuma mudança na física ou na jogabilidade.
 
 ### D-221 — Bots mais agressivos, pegar pela rabiola, arrebentar a sua linha, cor da linha na carretilha, menos mensagens (2026-12-09)

@@ -5325,6 +5325,10 @@ var _tela_carga: Control
 
 func _preparar_imagem_carga() -> void:
 	var nome := String(TelaCarregamento.IMAGENS[randi() % TelaCarregamento.IMAGENS.size()])
+	if OS.has_feature("web"):
+		# 0.82.7: na web, só depois que o jogo abriu (a abertura é o pico de
+		# memória do Safari)
+		await get_tree().create_timer(6.0).timeout
 	_imagem_da_tela(nome, func(t: Texture2D) -> void: _imagem_carga = t)
 
 
@@ -5362,6 +5366,7 @@ func _jogar() -> void:
 	add_child(camada)
 	var tela: Control = TelaCarregamento.new()
 	tela.textura = _imagem_carga
+	_imagem_carga = null   # some com a tela (memória do iPhone)
 	camada.add_child(tela)
 	tela.tree_exited.connect(camada.queue_free)
 	_tela_carga = tela
