@@ -1,7 +1,7 @@
 extends Control
 ## Logo PIPA BRASIL da página inicial (D-095): letras grossas (Luckiest Guy),
 ## PIPA branca e BRASIL amarela com contorno escuro, pinceladas verde e amarela
-## embaixo, a pipa colorida com a linha, e o "Solta · Tenteia · Apára · Briga".
+## embaixo, a pipa colorida com a linha, e o "Solta · Tenteia · Apara · Briga".
 
 const Visual := preload("res://game/ui/visual.gd")
 
@@ -60,7 +60,7 @@ func _draw() -> void:
 		pts.append(baixo + Vector2(-40.0 * s + 60.0 * sin(s * PI * 1.6), 70.0 * s - 30.0 * sin(s * PI)) + Vector2(sin(t * 2.0 + s * 4.0) * 2.0, 0.0))
 	draw_polyline(pts, Color(1, 1, 1, 0.9), 2.5, true)
 	# slogan
-	var slogan := "Solta · Tenteia · Apára · Briga"
+	var slogan := "Solta · Tenteia · Apara · Briga"
 	var f := Visual.fonte(780)
 	draw_set_transform(Vector2(70.0, 252.0), -0.04, Vector2.ONE)
 	draw_string_outline(f, Vector2.ZERO, slogan, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 9, Color(0.03, 0.06, 0.16))

@@ -1,8 +1,12 @@
 # Histórico de alterações
 
+## 0.82.3 — 2026-12-09
+
+- Slogan corrigido: "Apara" sem acento (paroxítona terminada em "a"), no lobby e na tela de carregamento.
+
 ## 0.82.2 — 2026-12-09
 
-- Na tela de carregamento, o nome PIPA BRASIL é o mesmo das imagens do Lucas (letras de pincel, coroa e as cores verde, amarela e azul), com "Solta · Tenteia · Apára · Briga!" embaixo.
+- Na tela de carregamento, o nome PIPA BRASIL é o mesmo das imagens do Lucas (letras de pincel, coroa e as cores verde, amarela e azul), com "Solta · Tenteia · Apara · Briga!" embaixo.
 
 ## 0.82.1 — 2026-12-09
 

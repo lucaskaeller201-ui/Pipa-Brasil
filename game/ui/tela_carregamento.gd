@@ -144,7 +144,7 @@ func _draw() -> void:
 		var lt := logo_textura.get_size()
 		var lw := 540.0
 		draw_texture_rect(logo_textura, Rect2(Vector2(22.0, 10.0), Vector2(lw, lw * lt.y / lt.x)), false)
-		var slogan := "Solta · Tenteia · Apára · Briga!"
+		var slogan := "Solta · Tenteia · Apara · Briga!"
 		var fs := Visual.fonte(800)
 		draw_set_transform(Vector2(150.0, 312.0), -0.06, Vector2.ONE)
 		draw_string_outline(fs, Vector2.ZERO, slogan, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 10, Color(0.02, 0.02, 0.05))
