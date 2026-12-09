@@ -41,6 +41,16 @@ var _terminou := false
 var _sumindo := -1.0
 var _zoom_dir := 1.0
 var _degrade: GradientTexture2D
+var _logo_desenhado: Control
+var _coroa: Control
+## O nome PIPA BRASIL com a coroa, recortado da imagem do Lucas (feita por
+## ele com IA). Sem ele (ainda baixando na web), vale o nome desenhado.
+var logo_textura: Texture2D:
+	set(t):
+		logo_textura = t
+		if _logo_desenhado != null:
+			_logo_desenhado.visible = t == null
+			_coroa.visible = t == null
 
 
 static func sortear_dica(rng: RandomNumberGenerator) -> String:
@@ -58,6 +68,7 @@ func _init() -> void:
 	_zoom_dir = 1.0 if rng.randf() < 0.5 else -1.0
 	# o mesmo nome do lobby (PIPA branca, BRASIL amarela, a pipa e o slogan)
 	var logo: Control = Logo.new()
+	_logo_desenhado = logo
 	logo.position = Vector2(20.0, 8.0)
 	add_child(logo)
 	# a coroa em cima do P (na frente do nome)
@@ -69,6 +80,7 @@ func _init() -> void:
 		Visual.icone(coroa, "coroa", Vector2.ZERO, 34.0, Color(0.03, 0.06, 0.16))
 		Visual.icone(coroa, "coroa", Vector2(0.0, -2.0), 30.0))
 	add_child(coroa)
+	_coroa = coroa
 	var g := Gradient.new()
 	g.set_color(0, Color(0.02, 0.01, 0.05, 0.0))
 	g.set_color(1, Color(0.02, 0.01, 0.05, 0.6))
@@ -128,9 +140,28 @@ func _draw() -> void:
 	var faixa := 220.0
 	draw_texture_rect(_degrade, Rect2(0.0, tela.y - faixa, tela.x, faixa), false)
 	# pinceladas verde, amarela e azul atrás do nome (o Logo é um filho)
+	if logo_textura != null:
+		var lt := logo_textura.get_size()
+		var lw := 540.0
+		draw_texture_rect(logo_textura, Rect2(Vector2(22.0, 10.0), Vector2(lw, lw * lt.y / lt.x)), false)
+		var slogan := "Solta · Tenteia · Apára · Briga!"
+		var fs := Visual.fonte(800)
+		draw_set_transform(Vector2(150.0, 312.0), -0.06, Vector2.ONE)
+		draw_string_outline(fs, Vector2.ZERO, slogan, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 10, Color(0.02, 0.02, 0.05))
+		draw_string(fs, Vector2.ZERO, slogan, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Visual.BRANCO)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		_pinceladas()
+	_resto(tela)
+
+
+func _pinceladas() -> void:
 	Visual.pincel(self, Vector2(285.0, 112.0), Vector2(400.0, 66.0), Color(0.1, 0.62, 0.22, 0.9), 21)
 	Visual.pincel(self, Vector2(300.0, 150.0), Vector2(390.0, 58.0), Color(1.0, 0.82, 0.12, 0.85), 22)
 	Visual.pincel(self, Vector2(285.0, 186.0), Vector2(370.0, 54.0), Color(0.12, 0.3, 0.8, 0.9), 23)
+
+
+func _resto(tela: Vector2) -> void:
 	# dica no meio, numa pílula escura, com a lâmpada
 	var f := Visual.fonte(650)
 	var fb := Visual.fonte(800)

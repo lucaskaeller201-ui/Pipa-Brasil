@@ -198,7 +198,7 @@ jobs:
           # lado da página (fora do pacote do jogo, que está no limite do iPhone)
           mkdir -p build/web/extras/musica build/web/extras/telas
           cp extras/musica/*.ogg build/web/extras/musica/
-          cp extras/telas/*.jpg build/web/extras/telas/
+          cp extras/telas/*.jpg extras/telas/*.png build/web/extras/telas/
           (cd build/web && zip -q -r ../pipa-brasil-web.zip .)
 
       - name: Preparar a página para jogar no navegador (iPhone)

@@ -5320,28 +5320,34 @@ func _texto_musica() -> void:
 ## D-222: imagem da tela de carregamento, sorteada e preparada ainda no
 ## lobby (na web é baixada em segundo plano; fica fora do pacote do jogo).
 var _imagem_carga: Texture2D
-var _http_carga: HTTPRequest
+var _logo_carga: Texture2D
 var _tela_carga: Control
 
 
 func _preparar_imagem_carga() -> void:
 	var nome := String(TelaCarregamento.IMAGENS[randi() % TelaCarregamento.IMAGENS.size()])
+	_imagem_da_tela(nome, func(t: Texture2D) -> void: _imagem_carga = t)
+	_imagem_da_tela("logo.png", func(t: Texture2D) -> void: _logo_carga = t)
+
+
+## Native: vem de dentro do jogo. Web: baixada ao lado da página (JPG ou PNG).
+func _imagem_da_tela(nome: String, pronto: Callable) -> void:
 	if not OS.has_feature("web"):
 		var t: Variant = load("res://" + TelaCarregamento.PASTA + nome)
 		if t is Texture2D:
-			_imagem_carga = t
+			pronto.call(t)
 		return
-	_http_carga = HTTPRequest.new()
-	add_child(_http_carga)
-	_http_carga.request_completed.connect(func(res: int, cod: int, _h: PackedStringArray, corpo: PackedByteArray) -> void:
+	var http := HTTPRequest.new()
+	add_child(http)
+	http.request_completed.connect(func(res: int, cod: int, _h: PackedStringArray, corpo: PackedByteArray) -> void:
 		if res == HTTPRequest.RESULT_SUCCESS and cod == 200:
 			var img := Image.new()
-			if img.load_jpg_from_buffer(corpo) == OK:
-				_imagem_carga = ImageTexture.create_from_image(img)
-		_http_carga.queue_free()
-		_http_carga = null)
+			var ok := img.load_png_from_buffer(corpo) if nome.ends_with(".png") else img.load_jpg_from_buffer(corpo)
+			if ok == OK:
+				pronto.call(ImageTexture.create_from_image(img))
+		http.queue_free())
 	var base := String(JavaScriptBridge.eval("location.href.split('#')[0].split('?')[0].replace(/[^\\/]*$/, '')", true))
-	_http_carga.request(base + TelaCarregamento.PASTA + nome)
+	http.request(base + TelaCarregamento.PASTA + nome)
 
 
 ## Ao apertar Jogar: primeiro aparece a tela de carregamento (um quadro
@@ -5358,6 +5364,7 @@ func _jogar() -> void:
 	add_child(camada)
 	var tela: Control = TelaCarregamento.new()
 	tela.textura = _imagem_carga
+	tela.logo_textura = _logo_carga
 	camada.add_child(tela)
 	tela.tree_exited.connect(camada.queue_free)
 	_tela_carga = tela

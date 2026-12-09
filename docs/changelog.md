@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.82.2 — 2026-12-09
+
+- Na tela de carregamento, o nome PIPA BRASIL é o mesmo das imagens do Lucas (letras de pincel, coroa e as cores verde, amarela e azul), com "Solta · Tenteia · Apára · Briga!" embaixo.
+
 ## 0.82.1 — 2026-12-09
 
 - Tela de carregamento no estilo das imagens que o Lucas mandou: nome PIPA BRASIL com coroa e pinceladas verde, amarela e azul, dica numa pílula com lâmpada e a palavra-chave em amarelo, barra amarela larga no meio e "Carregando... 72%" embaixo à direita. As imagens de fundo são do próprio jogo (fim de tarde no Bairro, no Morro e na Praia, a noite no Bairro e as mãos com a carretilha).

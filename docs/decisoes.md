@@ -98,6 +98,11 @@ Pedido do Lucas (0.69.0):
   (5 imagens: fim de tarde no Bairro, Morro e Praia com um leve tom de pôr do
   sol, noite no Bairro, mãos com a carretilha). As imagens dele não entram no
   jogo: têm marcas de roupa e escudo de time, e não mostram o nosso jogo.
+- 0.82.2: o Lucas quis o nome igual ao das imagens. O nome com a coroa e as
+  pinceladas foi recortado da 3ª imagem dele (feita por ele com IA; só o
+  nome, sem pessoas nem marcas) em PNG com transparência
+  (`extras/telas/logo.png`, 631×327). Na web é baixado junto com a imagem de
+  fundo; se ainda não chegou, vale o nome desenhado.
 - Nenhuma mudança na física ou na jogabilidade.
 
 ### D-221 — Bots mais agressivos, pegar pela rabiola, arrebentar a sua linha, cor da linha na carretilha, menos mensagens (2026-12-09)
