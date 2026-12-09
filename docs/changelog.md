@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.82.4 — 2026-12-09
+
+- Slogan novo, pedido pelo Lucas: "Solte, combata, apare, viva essa emoção!" (lobby e tela de carregamento).
+
 ## 0.82.3 — 2026-12-09
 
 - Slogan corrigido: "Apara" sem acento (paroxítona terminada em "a"), no lobby e na tela de carregamento.
