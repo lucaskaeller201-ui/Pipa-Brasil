@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.82.6 — 2026-12-09
+
+- Ícone novo do jogo (tela de início do iPhone, app do Android e Windows): a arte PIPA BRASIL do Lucas, com a coroa, a pipa verde e amarela e o Cristo.
+
 ## 0.82.5 — 2026-12-09
 
 - O lobby também usa a logo nova (PIPA BRASIL com a coroa e as pinceladas), igual à da tela de carregamento.

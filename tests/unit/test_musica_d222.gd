@@ -120,3 +120,14 @@ func test_jogar_mostra_a_tela_de_carregamento() -> void:
 	assert_eq(float((tela as Control).get("alvo")), 1.0, "carregou tudo")
 	assert_eq((tela as Control).find_children("*", "Control", false, false).size(), 1, "o nome PIPA BRASIL em cima")
 	raiz.free()
+
+
+## D-222: o ícone do jogo (tela de início do celular, app Android e Windows)
+## é a arte PIPA BRASIL do Lucas, quadrada.
+func test_icone_do_jogo() -> void:
+	var caminho := String(ProjectSettings.get_setting("application/config/icon", ""))
+	assert_eq(caminho, "res://icon.png", "ícone novo")
+	var img := Image.load_from_file(ProjectSettings.globalize_path(caminho))
+	assert_not_null(img)
+	assert_eq(img.get_width(), img.get_height(), "quadrado")
+	assert_true(img.get_width() >= 512, "grande o bastante para o celular")
