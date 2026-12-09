@@ -220,6 +220,23 @@ func you() -> Flyer:
 	return players[0]["flyer"]
 
 
+## D-221: a mensagem é sobre você? (o Lucas: mostrar só o que eu faço e o
+## que acontece comigo). As que não citam nenhum rival são suas; as que citam
+## um rival só contam se falam de você ("Você", "sua", "seu").
+func sobre_voce(msg: String) -> bool:
+	var cita_rival := false
+	for i in range(1, players.size()):
+		if msg.contains(String(players[i]["name"])):
+			cita_rival = true
+			break
+	if not cita_rival:
+		return true
+	for w in ["Você", "você", "sua ", "seu ", "Sua ", "Seu ", "sua!", "seu!", "sua.", "seu."]:
+		if msg.contains(w):
+			return true
+	return false
+
+
 func take_messages() -> Array[String]:
 	var m := _messages
 	_messages = []
@@ -589,7 +606,18 @@ func _mira(i: int) -> float:
 	if outro == null or outro.cut:
 		return float(p.get("mira_livre", 0.0))
 	var d := outro.kite.position - me.hand_position
-	return clampf(rad_to_deg(atan2(d.x, -d.z)), -50.0, 50.0)
+	var az := rad_to_deg(atan2(d.x, -d.z))
+	# D-221: chegando perto, varre de um lado para o outro do alvo (tenteia
+	# por cima da linha dele) para cruzar e laçar, em vez de ficar parado
+	var perto := outro.kite.position.distance_to(me.kite.position)
+	if perto < VARRE_PERTO:
+		var k := 1.0 - perto / VARRE_PERTO
+		az += sin(world.time * float(p.get("varre_w", 2.2)) + float(i) * 1.7) * VARRE_GRAUS * (0.4 + 0.6 * k)
+	return clampf(az, -55.0, 55.0)
+
+
+const VARRE_PERTO := 45.0   ## D-221: m entre as pipas para começar a varrer
+const VARRE_GRAUS := 26.0
 
 
 ## D-124: o "humor" de cada bot muda de tempos em tempos, conforme o jeito
@@ -644,6 +672,8 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	p["humor"] = humor
 	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.5 else 0   # D-157: o fujão às vezes encara
 	p["humor_t"] = _rng.randf_range(3.0, 6.0) if perfil == "doido" else _rng.randf_range(5.0, 10.0)   # D-157: decide mais vezes; D-202: ainda mais
+	p["varre_w"] = _rng.randf_range(1.6, 3.0)   # D-221: o ritmo de cada um varrer
+	p["passa"] = _rng.randf_range(-2.0, 8.0)   # D-221: chega um pouco antes ou passa por cima
 	p["mira_livre"] = _rng.randf_range(-25.0, 25.0) if perfil == "alto" else _rng.randf_range(-45.0, 45.0)
 	var faixa := Vector2(65.0, 88.0) if perfil == "alto" else Vector2(25.0, 60.0)
 	if humor == "defesa":
@@ -677,6 +707,9 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	p["alvo"] = alvo
 
 
+const ATAQUE_DE := 30.0   ## D-221: m para chegar junto mandando linha (D-202: 45, mas fazia a linha sobrar)
+
+
 func _alvo_sumiu(p: Dictionary) -> bool:
 	var a := int(p.get("alvo", -1))
 	if String(p.get("humor", "")) != "ataque" or a < 0:
@@ -694,14 +727,24 @@ func _alvo_sumiu(p: Dictionary) -> bool:
 func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	var perfil := String(p["profile"])
 	var rajada := float(p.get("rajada", 0.0))
+	if f.holding > 0:
+		p["rajada"] = 0.0   # D-221: com avoada no aparo, traz (manda busca), sem rajada
+		rajada = 0.0
 	if rajada > 0.0:
 		p["rajada"] = rajada - dt
 		f.input.haul_speed = float(p.get("rajada_v", -2.5))
+		f.input.reel_in = false   # D-221: nunca as duas coisas juntas (dava NaN)
 		return
 	if _lacado(f):
 		_relo_do_bot(p, f, perfil, dt)
 		return
 	p["relo_t"] = -1.0
+	# D-221: linha sobrando demais (a pipa baixa e longe, "parada"): abraça a
+	# linha como o jogador (até 5 m/s) para voltar ao jogo
+	var bot_s: BotPilot = p["bot"]
+	if bot_s != null and f.line_length() > bot_s.line_target + 15.0 and f.input.haul_speed <= 0.0:
+		f.input.haul_speed = clampf((f.line_length() - bot_s.line_target) * 0.12, 2.0, 5.0)
+		f.input.reel_in = false
 	var alvo := int(p.get("alvo", -1))
 	if String(p.get("humor", "")) != "ataque" or alvo < 0 or alvo >= players.size():
 		return
@@ -709,10 +752,20 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	if o == null or o.cut:
 		return
 	var d := o.kite.position.distance_to(f.kite.position)
-	if d < 45.0 and _rng.randf() < dt / 0.5:   # D-202: parte para cima de mais longe (45 m) e mais vezes   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
+	# D-221: vai de verdade até a pipa do alvo: quer a linha do tamanho da
+	# distância da mão dele até ela (antes copiava o tamanho da linha do alvo,
+	# que sai de outra laje: ficavam a ~70 m um do outro)
+	var bot_a: BotPilot = p["bot"]
+	if bot_a != null:
+		var quer := o.kite.position.distance_to(f.hand_position) + float(p.get("passa", 4.0))
+		bot_a.line_target = clampf(quer, 20.0, 95.0)
+	# D-221: a rajada (chegar junto mandando linha) só de perto e sem já
+	# estar com linha sobrando (antes, de 45 m, mandava linha demais: a pipa
+	# ia lá longe e baixa, parada)
+	if d < ATAQUE_DE and f.line_length() < float(bot_a.line_target if bot_a != null else 999.0) + 10.0 and _rng.randf() < dt / 0.3:   # D-202: parte para cima de mais longe (45 m) e mais vezes   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
 		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
 		# D-202: mais ágil: chega com a linha toda (4 m/s, o máximo do jogador)
-		p["rajada"] = _rng.randf_range(1.2, 3.0)
+		p["rajada"] = _rng.randf_range(1.5, 3.5)
 		p["rajada_v"] = 4.0 if perfil == "tecnico" and _rng.randf() < 0.5 else -4.0
 
 
@@ -1331,6 +1384,12 @@ func _avoada_livre(f: Flyer) -> bool:
 func xepar(mao: Vector3) -> String:
 	if _you_bot:
 		return ""
+	if not rabiola_na_mao.is_empty():
+		var agora := world.time
+		_puxar_rabiola(clampf(agora - float(rabiola_na_mao.get("t", agora)), 0.0, 0.1), mao)   # D-221: puxando pela rabiola
+		if not rabiola_na_mao.is_empty():
+			rabiola_na_mao["t"] = agora
+		return ""
 	for f in world.flyers:
 		var av: Flyer = f
 		if not _avoada_livre(av) or _agendada(av) and not av.lost:
@@ -1361,7 +1420,59 @@ func xepar(mao: Vector3) -> String:
 		if eu == null and you_on_hand and perto < tl.size() - 2 and linha_na_mao.is_empty():
 			_segurar_linha(av, tl, perto, mao)
 			return "segurou"
+	# D-221: a rabiola da avoada passando ao alcance da mão: pega por ela
+	if rabiola_na_mao.is_empty():
+		for f in world.flyers:
+			var av: Flyer = f
+			if not _avoada_livre(av) or av.tail == null or av.kite.definition.tail_hidden:
+				continue
+			var tt := av.tail
+			for i in range(tt.size() - 1, -1, -1):
+				var q := tt.pos[i]
+				if Vector2(q.x - mao.x, q.z - mao.z).length() < LINHA_ALCANCE and q.y > mao.y - 1.6 and q.y < mao.y + 1.1:
+					_pegar_pela_rabiola(av, i, mao)
+					return "rabiola"
 	return ""
+
+
+## D-221: pegou a avoada pela rabiola: a mão segura a rabiola ali (física:
+## esse pedaço fica preso na mão) e vai puxando, juntando a rabiola, até a
+## pipa chegar; aí ela vai para o estoque (enrola a rabiola e guarda nas
+## costas, como a xepa).
+var rabiola_na_mao := {}
+const RABIOLA_PUXA := 2.5   ## m/s juntando a rabiola
+
+
+func _pegar_pela_rabiola(av: Flyer, idx: int, mao: Vector3) -> void:
+	world.combat.forget(av)
+	rabiola_na_mao = {"av": av, "idx": idx, "mao": mao, "t": world.time}
+	_messages.append("Pegou pela rabiola! Puxando a pipa…")
+
+
+func _puxar_rabiola(dt: float, mao: Vector3) -> void:
+	if rabiola_na_mao.is_empty():
+		return
+	var av: Flyer = rabiola_na_mao["av"]
+	if not world.flyers.has(av) or av.captured or av.tail == null or not av.cut:
+		rabiola_na_mao = {}
+		return
+	var tt := av.tail
+	var idx := mini(int(rabiola_na_mao["idx"]), tt.size() - 1)
+	rabiola_na_mao["mao"] = mao
+	tt.pos[idx] = mao
+	tt.prev[idx] = mao
+	tt.vel[idx] = Vector3.ZERO
+	tt.inv_mass[idx] = 0.0
+	# junta a rabiola entre a pipa e a mão (os pedaços encolhem)
+	var junta := RABIOLA_PUXA * dt / float(maxi(idx, 1))
+	for i in idx:
+		tt.rest[i] = maxf(tt.rest[i] - junta, 0.01)
+	var resta := 0.0
+	for i in idx:
+		resta += tt.rest[i]
+	if av.kite.position.distance_to(mao) < 1.4 or resta < 0.4:
+		rabiola_na_mao = {}
+		_xepa(av)
 
 
 # ---------------- D-133: segurar a linha da avoada e amarrar na sua ----------------
@@ -1393,6 +1504,22 @@ func _mao_na_linha() -> void:
 	# D-139: acabou a linha da avoada: não dá mais linha (só puxar) até o nó
 	if av.input.haul_speed < 0.0 and av.line.rest_total() >= float(linha_na_mao.get("max", INF)) - 0.05:
 		av.input.haul_speed = 0.0
+
+
+## D-221: arrebentar a sua linha de propósito, perto da mão: a pipa vai
+## embora como avoada (com a linha dela), e dá para pegar de novo e amarrar
+## na sua linha, como qualquer avoada. A linha rompe pela física (desgaste
+## além da resistência, como num corte), sem dar corte para ninguém.
+func arrebentar_minha() -> bool:
+	var eu := you()
+	if eu == null or eu.cut or eu.line == null or eu.line.size() < 3 or _you_bot:
+		return false
+	eu.line.last_contact = null
+	eu.line.add_wear(1, 0.5, eu.line.strength * 3.0)
+	linha_na_mao = {}
+	no_da_linha = {}
+	_messages.append("Você arrebentou a sua linha: a pipa virou avoada!")
+	return true
 
 
 ## Soltar a linha (sem amarrar): para de contar como "segurando" (a pipa

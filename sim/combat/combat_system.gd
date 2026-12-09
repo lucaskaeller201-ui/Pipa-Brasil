@@ -242,6 +242,11 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 			var fb: Flyer = _owners[p[2]]
 			if fa == null or fb == null or fa.cut or fb.cut:
 				continue
+			# nem com avoada presa na linha (o aparo puxa a linha à parte: com a
+			# passada extra dava NaN mandando linha rápido)
+			if fa.holding > 0 or fb.holding > 0 or fa.caught_by != null or fb.caught_by != null \
+					or (not embolos.is_empty() and (no_embolo(fa) or no_embolo(fb))):
+				continue
 			var ca: ParticleChain = _chains[p[0]]
 			var cb: ParticleChain = _chains[p[2]]
 			if ca.mov_max + cb.mov_max < CONTACT_EXTRA_MOV:

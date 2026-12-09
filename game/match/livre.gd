@@ -454,6 +454,10 @@ func _linha_com_no(fl: Flyer, cor_sua: Color) -> bool:
 		_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos)), cor_av, 0.0012, 1.0, 4)
 		return true
 	var m := float(nd["m"])
+	if fl.line.rest_total() < m - 0.05:
+		# D-221: o nó já está na carretilha: a linha toda é a da avoada
+		_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos)), cor_av, 0.0012, 1.0, 4)
+		return true
 	var k := 0
 	var soma := 0.0
 	for i in range(fl.line.rest.size() - 1, -1, -1):
@@ -979,7 +983,8 @@ func _physics_process(delta: float) -> void:
 	_medir_tempo("passo", t0)
 	_passos += 1
 	for msg in modo.take_messages():
-		_avisar(msg)
+		if modo.sobre_voce(msg):   # D-221: só o que é com você
+			_avisar(msg)
 
 
 const PUXADA_MEDIA := 0.08      ## s: janela da média do dedo (os toques chegam aos pulos)
@@ -1258,6 +1263,7 @@ func _process(delta: float) -> void:
 	_andar(delta)
 	_roupas(delta)
 	_atualizar_amarrar(delta)
+	_atualizar_arrebentar(delta)   # D-221
 	_animar_bonecos(delta)
 	tq = _medir_tempo("bonecos", tq)
 	if _no_lobby and _titulo_pipa != null:
@@ -2314,6 +2320,33 @@ func _atualizar_amarrar(delta: float) -> void:
 				_mostrar_banner("NÓ DADO! A avoada está na sua linha.")
 
 
+var _botao_arrebentar: Button
+var _arrebentar_confirma := 0.0   ## D-221: s para o segundo toque confirmar
+
+
+func _atualizar_arrebentar(delta: float) -> void:
+	if _botao_arrebentar == null:
+		return
+	var eu := modo.you()
+	var pode := eu != null and not eu.cut and _lanc_fase == 0 and not modo.you_on_hand and _no_t < 0.0 and not _guardar_ativo()
+	_botao_arrebentar.visible = pode and (_botao_pular == null or not _botao_pular.visible)
+	if _arrebentar_confirma > 0.0:
+		_arrebentar_confirma -= delta
+		if _arrebentar_confirma <= 0.0:
+			_botao_arrebentar.text = "ARREBENTAR\nLINHA"
+
+
+func _toque_arrebentar() -> void:
+	if _arrebentar_confirma <= 0.0:
+		_arrebentar_confirma = 2.0
+		_botao_arrebentar.text = "TOQUE DE\nNOVO"
+		return
+	_arrebentar_confirma = 0.0
+	_botao_arrebentar.text = "ARREBENTAR\nLINHA"
+	if modo.arrebentar_minha():
+		_tremor = 0.15
+
+
 func _amarrar_avoada() -> void:
 	if (modo.linha_na_mao as Dictionary).is_empty() or _no_t >= 0.0:
 		return
@@ -2322,6 +2355,7 @@ func _amarrar_avoada() -> void:
 	_avisar("Pegando a lata e dando o nó na linha da avoada…")
 	if _lata == null:
 		_lata = _nova_lata()
+		_lata_cor = Color(-1, -1, -1)
 		add_child(_lata)
 	_lata.visible = true
 	_mexer_lata()
@@ -2397,12 +2431,23 @@ var _lata_modelo := -1
 var _lata_linha := -1
 var _lata_no_chao := 0.0   ## 0 = na mão, 1 = no chão (vai e volta suave)
 var _lata_chao_fixo := Vector3.INF
+var _lata_cor := Color(-1, -1, -1)   ## D-221
 var _catraca_giro := 0.0   ## D-213: o giro da carretilha no quadro anterior   ## D-206: onde a carretilha foi posta no chão
 
 
 ## D-204: a carretilha na mão esquerda em primeira pessoa (gira com a linha);
 ## na largada, enquanto dá o nó do cabresto, ela vai para o chão e volta para
 ## a mão no arremesso. No nó da avoada (_no_t), _mexer_lata cuida.
+## D-221: depois do nó na linha da avoada, recolhendo, o nó entra na
+## carretilha: a linha que está na mão e por cima do carretel é a da avoada
+## (na cor dela) até você mandar linha e o nó sair de novo.
+func _no_na_carretilha() -> bool:
+	var nd: Dictionary = modo.no_da_linha
+	var eu := modo.you()
+	return eu != null and not eu.cut and eu.line != null and not nd.is_empty() \
+		and nd.get("av") == eu and eu.line.rest_total() < float(nd["m"]) - 0.05
+
+
 func _atualizar_carretilha_3d(delta: float) -> void:
 	if _no_t >= 0.0:
 		return
@@ -2417,6 +2462,7 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 		if _lata != null:
 			_lata.queue_free()
 		_lata = _nova_lata()
+		_lata_cor = Color(-1, -1, -1)
 		add_child(_lata)
 	_lata.visible = true
 	# D-205: na mão esquerda (segurando o cabo) enquanto voa; no chão na
@@ -2445,6 +2491,14 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 		var b := Basis(t_mao.basis.x.lerp(t_chao.basis.x, u), t_mao.basis.y.lerp(t_chao.basis.y, u), t_mao.basis.z.lerp(t_chao.basis.z, u))
 		_lata.global_transform = Transform3D(b, t_mao.origin.lerp(t_chao.origin, u))
 	_lata.set("giro", float(_maos.get("giro_carretilha")) if na_mao else _giro_carretilha)
+	# D-221: a linha por cima do carretel: a da avoada se o nó já entrou
+	var eu_c := modo.you()
+	var cor_carr: Color = Estilos.LINHAS[modo.you_line]["cor"]
+	if _no_na_carretilha():
+		cor_carr = _cor_de.get(eu_c, cor_carr)
+	if cor_carr != _lata_cor:
+		_lata_cor = cor_carr
+		_lata.call("mudar_linha", cor_carr)
 	_som_catraca(na_mao, delta)
 
 
@@ -3047,8 +3101,13 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		estado["desbico"] = eu.tenteio_age
 		estado["lado"] = _ultimo_lado
 		estado["puxao"] = eu.pilot.is_pulling(modo.world.time)
-		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
-		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
+		if _no_na_carretilha():
+			# D-221: o nó já passou para a carretilha: na mão é a linha da avoada
+			_maos.set("cor_linha", _cor_de.get(eu, Estilos.LINHAS[modo.you_line]["cor"]))
+			_maos.set("cores_linha", [])
+		else:
+			_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
+			_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	_maos.call("atualizar", _camera, estado, delta)
 
 
@@ -3661,6 +3720,29 @@ func _criar_interface() -> void:
 	_botao_amarrar.pressed.connect(_amarrar_avoada)
 	raiz.add_child(_botao_amarrar)
 	_criar_loja_e_missoes(raiz)   # D-181
+	# D-221: arrebentar a sua linha (a pipa vira avoada); dois toques
+	_botao_arrebentar = Button.new()
+	_botao_arrebentar.name = "Arrebentar"
+	_botao_arrebentar.text = "ARREBENTAR\nLINHA"
+	_botao_arrebentar.focus_mode = Control.FOCUS_NONE
+	_botao_arrebentar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_botao_arrebentar.offset_left = -150.0
+	_botao_arrebentar.offset_right = -50.0
+	_botao_arrebentar.offset_top = -320.0
+	_botao_arrebentar.offset_bottom = -220.0
+	_botao_arrebentar.add_theme_font_size_override("font_size", 13)
+	var eab := StyleBoxFlat.new()
+	eab.bg_color = Color(0.2, 0.03, 0.03, 0.35)
+	eab.set_corner_radius_all(50)
+	eab.border_color = Color(1.0, 0.35, 0.3, 0.75)
+	eab.set_border_width_all(3)
+	_botao_arrebentar.add_theme_stylebox_override("normal", eab)
+	_botao_arrebentar.add_theme_stylebox_override("hover", eab)
+	_botao_arrebentar.add_theme_stylebox_override("pressed", eab)
+	_botao_arrebentar.add_to_group("botao_livre")
+	_botao_arrebentar.visible = false
+	_botao_arrebentar.pressed.connect(_toque_arrebentar)
+	raiz.add_child(_botao_arrebentar)
 	# D-121: botão de pular (some com a pipa no alto)
 	_botao_pular = Button.new()
 	_botao_pular.name = "Pular"

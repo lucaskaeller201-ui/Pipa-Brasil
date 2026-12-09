@@ -69,6 +69,34 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-221 — Bots mais agressivos, pegar pela rabiola, arrebentar a sua linha, cor da linha na carretilha, menos mensagens (2026-12-09)
+
+- Bots: iam para a altura da linha do alvo (que sai de outra laje) e ficavam
+  a ~66 m dele; agora querem a linha do tamanho da distância da mão deles
+  até a pipa do alvo (chegam junto: ~49 m em média); perto (< 45 m) varrem de
+  um lado para o outro do alvo (±26°) para cruzar a linha; chegam mandando
+  linha (rajada) só de perto (< 30 m) e sem linha sobrando; com linha
+  sobrando demais (pipa baixa e longe, "parada") abraçam a linha como o
+  jogador. Medido em 6 partidas de 2 min com 7 pipas: 53 laços e 38 cortes
+  (antes 41 e 33). Mesmos comandos do jogador. Na rajada o bot não recolhe
+  ao mesmo tempo, e com avoada no aparo não dá rajada.
+- Conserto: a passada extra de contato (D-217) pula pares em embolo ou com
+  avoada presa (dava NaN quando um embolo virava aparo).
+- Pegar a avoada pela rabiola: a rabiola passando ao alcance da mão, você
+  pega por ela (aquele pedaço fica preso na mão, pela física) e vai juntando
+  a rabiola (2,5 m/s) até a pipa chegar; aí vai para o estoque com a
+  animação de enrolar a rabiola e guardar (a da xepa).
+- Arrebentar a sua linha: com a pipa no alto, o botão ARREBENTAR LINHA (no
+  lugar do PULAR, dois toques para confirmar) rompe a linha perto da mão
+  (desgaste além da resistência, sem corte para ninguém); a pipa vai embora
+  como avoada e dá para pegar a linha dela e amarrar de novo.
+- Cor da linha na carretilha: depois do nó na linha da avoada, recolhendo, o
+  nó entra na carretilha: a linha na mão, por cima do carretel e a do céu
+  ficam na cor da avoada; mandando linha, quando o nó sai volta a sua cor
+  (a quantidade de linha da avoada é a de quando você deu o nó).
+- Mensagens: só as que são com você (sem nenhum rival citado, ou citando
+  "você", "sua", "seu"); as entre bots não aparecem mais.
+
 ### D-220 — O nó na linha da avoada com as linhas nas mãos (2026-12-09)
 
 O Lucas mandou um vídeo de outro jogo em que, ao dar o nó, aparecem as duas

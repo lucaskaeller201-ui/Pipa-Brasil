@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.81.0 — 2026-12-09
+
+- Bots mais agressivos: vão até a sua pipa, varrem por cima da linha e laçam mais.
+- Dá para pegar a avoada pela rabiola: puxa, enrola a rabiola e guarda.
+- Botão ARREBENTAR LINHA: a sua pipa vira avoada (dá para pegar e amarrar de novo).
+- A linha da avoada amarrada aparece na carretilha na cor dela quando o nó entra.
+- Só aparecem as mensagens do que é com você.
+
 ## 0.80.0 — 2026-12-09
 
 - Dando o nó na linha da avoada, as duas linhas aparecem nas mãos e a sua vai dando voltas na dela até apertar.
