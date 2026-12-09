@@ -5320,14 +5320,12 @@ func _texto_musica() -> void:
 ## D-222: imagem da tela de carregamento, sorteada e preparada ainda no
 ## lobby (na web é baixada em segundo plano; fica fora do pacote do jogo).
 var _imagem_carga: Texture2D
-var _logo_carga: Texture2D
 var _tela_carga: Control
 
 
 func _preparar_imagem_carga() -> void:
 	var nome := String(TelaCarregamento.IMAGENS[randi() % TelaCarregamento.IMAGENS.size()])
 	_imagem_da_tela(nome, func(t: Texture2D) -> void: _imagem_carga = t)
-	_imagem_da_tela("logo.png", func(t: Texture2D) -> void: _logo_carga = t)
 
 
 ## Native: vem de dentro do jogo. Web: baixada ao lado da página (JPG ou PNG).
@@ -5364,7 +5362,6 @@ func _jogar() -> void:
 	add_child(camada)
 	var tela: Control = TelaCarregamento.new()
 	tela.textura = _imagem_carga
-	tela.logo_textura = _logo_carga
 	camada.add_child(tela)
 	tela.tree_exited.connect(camada.queue_free)
 	_tela_carga = tela

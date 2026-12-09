@@ -103,6 +103,10 @@ Pedido do Lucas (0.69.0):
   nome, sem pessoas nem marcas) em PNG com transparência
   (`extras/telas/logo.png`, 631×327). Na web é baixado junto com a imagem de
   fundo; se ainda não chegou, vale o nome desenhado.
+- 0.82.5: a pedido do Lucas, a logo nova vale também no lobby. Ela foi para
+  dentro do jogo (`game/ui/logo_pipa_brasil.png`, compressão com perda: 65 KB)
+  para aparecer logo na abertura; `logo.gd` desenha a imagem e o slogan
+  "Solte, combata, apare, viva essa emoção!" e é o mesmo nas duas telas.
 - Nenhuma mudança na física ou na jogabilidade.
 
 ### D-221 — Bots mais agressivos, pegar pela rabiola, arrebentar a sua linha, cor da linha na carretilha, menos mensagens (2026-12-09)

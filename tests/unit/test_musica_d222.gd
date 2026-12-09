@@ -77,14 +77,16 @@ func test_musicas_e_telas_fora_do_pacote_da_web() -> void:
 				assert_false(exc.contains("extras"), "Android/Windows levam as músicas dentro")
 	var ci := FileAccess.get_file_as_string("res://.github/workflows/ci.yml")
 	assert_true(ci.contains("extras/musica/*.ogg build/web/extras/musica/"), "o CI põe as músicas ao lado da página")
-	assert_true(ci.contains("extras/telas/*.jpg extras/telas/*.png build/web/extras/telas/"), "e as imagens de carregamento")
+	assert_true(ci.contains("extras/telas/*.jpg build/web/extras/telas/"), "e as imagens de carregamento")
 
 
 func test_tela_de_carregamento() -> void:
 	for nome in TelaCarregamento.IMAGENS:
 		assert_true(FileAccess.file_exists("res://" + TelaCarregamento.PASTA + nome), "imagem: %s" % nome)
 	assert_true(TelaCarregamento.DICAS.size() >= 8, "várias dicas")
-	assert_true(FileAccess.file_exists("res://extras/telas/logo.png"), "o nome PIPA BRASIL recortado")
+	assert_true(FileAccess.file_exists("res://game/ui/logo_pipa_brasil.png"), "o nome PIPA BRASIL com a coroa (imagem do Lucas)")
+	var Logo := load("res://game/ui/logo.gd")
+	assert_eq(String(Logo.SLOGAN), "Solte, combata, apare, viva essa emoção!", "o slogan do Lucas")
 	var tela: Control = TelaCarregamento.new()
 	tree.root.add_child(tela)
 	assert_true(String(tela.get("dica")) != "", "sorteou uma dica")
@@ -116,5 +118,5 @@ func test_jogar_mostra_a_tela_de_carregamento() -> void:
 	var tela: Variant = raiz.get("_tela_carga")
 	assert_true(tela is Control and is_instance_valid(tela), "a tela de carregamento aparece")
 	assert_eq(float((tela as Control).get("alvo")), 1.0, "carregou tudo")
-	assert_not_null((tela as Control).get("logo_textura"), "o nome com a coroa da imagem do Lucas")
+	assert_eq((tela as Control).find_children("*", "Control", false, false).size(), 1, "o nome PIPA BRASIL em cima")
 	raiz.free()

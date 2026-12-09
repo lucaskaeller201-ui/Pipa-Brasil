@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://i0hpvn4xsgg3"
-path="res://.godot/imported/logo.png-68d67daf1ca8365c03e55147eb3eb18e.ctex"
+uid="uid://brlemb0am4bs"
+path="res://.godot/imported/logo_pipa_brasil.png-dcc531037858c0de7f21afab54e18b93.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://extras/telas/logo.png"
-dest_files=["res://.godot/imported/logo.png-68d67daf1ca8365c03e55147eb3eb18e.ctex"]
+source_file="res://game/ui/logo_pipa_brasil.png"
+dest_files=["res://.godot/imported/logo_pipa_brasil.png-dcc531037858c0de7f21afab54e18b93.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
