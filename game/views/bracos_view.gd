@@ -33,6 +33,18 @@ func preparar(tom := 0.45) -> void:
 	usar_personagem(modelo)
 
 
+## D-226: a pele dos braços no tom escolhido (orig: a pele do personagem).
+var _tom_mul := Vector3.ONE
+
+
+func usar_tom(alvo: Color, orig: Color) -> void:
+	var a := alvo.srgb_to_linear()
+	var o := orig.srgb_to_linear()
+	_tom_mul = Vector3(a.r / maxf(o.r, 0.001), a.g / maxf(o.g, 0.001), a.b / maxf(o.b, 0.001))
+	for sm in _mats_vm:
+		(sm as ShaderMaterial).set_shader_parameter("tom_mul", _tom_mul)
+
+
 ## Troca o personagem (o mesmo do corpo do jogador).
 func usar_personagem(i: int) -> void:
 	modelo = i
@@ -91,6 +103,7 @@ func usar_personagem(i: int) -> void:
 					sm.set_shader_parameter("tem_relevo", true)
 				if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 					sm.set_shader_parameter("recorte", bm.alpha_scissor_threshold)
+			sm.set_shader_parameter("tom_mul", _tom_mul)
 			mi.set_surface_override_material(s, sm)
 			_mats_vm.append(sm)
 	_preparar_maos()

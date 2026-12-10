@@ -156,6 +156,19 @@ static func icone(c: CanvasItem, nome: String, p: Vector2, r: float, cor := BRAN
 			c.draw_line(p + Vector2(0, -r), p + Vector2(0, r * 0.75), Color(0, 0, 0, 0.25), r * 0.06)
 			c.draw_line(p + Vector2(-r * 0.72, -r * 0.2), p + Vector2(r * 0.72, -r * 0.2), Color(0, 0, 0, 0.25), r * 0.06)
 			c.draw_polyline(PackedVector2Array([p + Vector2(0, r * 0.75), p + Vector2(r * 0.15, r * 1.0), p + Vector2(-r * 0.05, r * 1.2)]), cor, r * 0.07, true)
+		"bone":
+			# D-226: boné de aba
+			c.draw_circle(p + Vector2(0, r * 0.05), r * 0.62, Color(0.2, 0.35, 0.85))
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.62, r * 0.1), p + Vector2(r * 0.62, r * 0.1), p + Vector2(r * 0.62, r * 0.25), p + Vector2(-r * 0.62, r * 0.25)]), Color(0.2, 0.35, 0.85))
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(r * 0.3, r * 0.12), p + Vector2(r * 1.0, r * 0.2), p + Vector2(r * 0.95, r * 0.36), p + Vector2(r * 0.3, r * 0.3)]), Color(0.12, 0.22, 0.6))
+		"cordao":
+			c.draw_arc(p + Vector2(0, -r * 0.25), r * 0.6, 0.15, PI - 0.15, 20, Color(1.0, 0.8, 0.3), 2.5, true)
+			c.draw_circle(p + Vector2(0, r * 0.5), r * 0.22, Color(1.0, 0.8, 0.3))
+		"pele":
+			c.draw_circle(p, r * 0.72, Color(0.67, 0.46, 0.34))
+			c.draw_circle(p + Vector2(-r * 0.25, -r * 0.1), r * 0.08, Color(0.1, 0.06, 0.04))
+			c.draw_circle(p + Vector2(r * 0.25, -r * 0.1), r * 0.08, Color(0.1, 0.06, 0.04))
+			c.draw_arc(p + Vector2(0, r * 0.1), r * 0.3, 0.4, PI - 0.4, 10, Color(0.1, 0.06, 0.04), 2.0, true)
 		"camisa":
 			# D-224: camiseta de time (vermelha e preta, listrada)
 			var cam := PackedVector2Array([p + Vector2(-r * 0.35, -r * 0.75), p + Vector2(-r * 0.95, -r * 0.4), p + Vector2(-r * 0.7, 0.0),

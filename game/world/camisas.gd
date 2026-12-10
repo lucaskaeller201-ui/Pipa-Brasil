@@ -76,6 +76,7 @@ static func material(base: Material, i: int, modelo: String, pe_y := -79.36, cab
 	m.set_shader_parameter("n_cores", int(t.get("n", 2)))
 	m.set_shader_parameter("listras", float(t.get("listras", 7.0)))
 	m.set_shader_parameter("pele", PELES.get(modelo, Color(0.8, 0.6, 0.48)))
+	m.set_shader_parameter("alvo", PELES.get(modelo, Color(0.8, 0.6, 0.48)))
 	var u := absf(cabeca_y - pe_y) / 1.49   # unidades do esqueleto por metro
 	m.set_shader_parameter("pe_ate", pe_y + 0.02 * u)
 	m.set_shader_parameter("sola_ate", pe_y - 0.075 * u)

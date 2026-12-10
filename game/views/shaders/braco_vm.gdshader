@@ -23,6 +23,7 @@ void vertex() {
 // corpo inteiro tem 512 px, então no braço de perto a cor vem de um nível
 // mais liso da foto, com poros, veias de leve e o brilho do sol.
 uniform float pele_detalhe = 1.0;
+uniform vec3 tom_mul = vec3(1.0);   // D-226: cor de pele escolhida (multiplica a pele)
 
 float _h(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -49,6 +50,7 @@ void fragment() {
 	float rv = _ruido(uv_v);
 	float veia = smoothstep(0.9, 1.0, 1.0 - abs(rv * 2.0 - 1.0)) * pele;
 	base = mix(base, base * vec3(0.82, 0.85, 0.96), veia * 0.2);
+	base = mix(base, base * tom_mul, pele);
 	ALBEDO = base * 0.86;   // a pele saía alaranjada demais contra o céu claro
 	if (recorte > 0.0) {
 		ALPHA = c.a;

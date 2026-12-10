@@ -69,6 +69,34 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-226 — Visual (morros, pôr do sol, pipas ao fundo), bambu e visual do pipeiro (2026-12-10)
+
+- O Lucas escolheu: o visual (morros da Praia, pôr do sol, pipas ao fundo),
+  só o bambu nas coisas de jogo, e boné, cordão e cor de pele no lobby.
+- Morros da Praia: malha própria (16 anéis × 36 lados) com perfil de pão de
+  açúcar (paredão e topo redondo) a morro de mata, borda irregular; shader
+  `pedra_mato`: granito cinza com veios de chuva onde é íngreme, mata onde a
+  encosta deita e no pé. Sem a névoa do jogo (a 400 m ela apagava tudo num
+  bege só); no lugar, um "véu de ar" próprio na cor da névoa da hora.
+- Pôr do sol: faixa do crepúsculo mais alta (0,55 do céu) e mais forte
+  (0,68), alto do céu puxando para o roxo; sol mais laranja e forte; luz
+  ambiente 35% do céu e o resto quente (1,0; 0,62; 0,45).
+- Pipas de enfeite: 30 (18 no celular) num MultiMesh só (1 desenho), de 150 a
+  420 m, sem física (longe demais para encostar em algo), balanço no shader;
+  não aparecem à noite.
+- Bambu: botão BAMBU andando sem pipa no alto; vara de 4,5 m da mão direita
+  para onde você olha (no mínimo 35° para cima). A ponta entra no lugar da
+  mão no `xepar()` (mesma regra de pegar pipa, linha e rabiola); ao pegar,
+  o bambu desce em ~1 s e o ponto preso desce junto até a mão. Os bots não
+  usam (é uma ferramenta, não um comando de voo).
+- Pessoa: `usar_bone` (o boné medido no GLB, 6 opções), `usar_cordao`
+  (corrente oval na base do pescoço com medalhinha, presa ao osso do
+  pescoço; prata/dourado), `tom_de_pele` (4 tons; os shaders da roupa e do
+  rosto só trocam o que tem cor de pele, comparando a cor sem o claro/escuro
+  com a pele medida do personagem). Braços da 1ª pessoa: `usar_tom`. Lobby:
+  segunda linha de cápsulas (Camisa, Boné, Cordão, Pele), salvos em
+  "bone", "cordao", "pele". Alguns bots usam cordão.
+
 ### D-225 — Tela travada no céu e braços sumindo (2026-12-10)
 
 - O Lucas, jogando na Praia à noite com a pipa no alto: a tela ficou só no

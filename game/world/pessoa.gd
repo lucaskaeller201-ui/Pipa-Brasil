@@ -109,6 +109,147 @@ func vestir(i: int) -> bool:
 	return false
 
 
+## D-226: o visual escolhido no lobby (boné, cordão, cor de pele).
+const TONS := [
+	["Clara", Color(0.93, 0.74, 0.62)], ["Morena clara", Color(0.82, 0.6, 0.46)],
+	["Morena", Color(0.67, 0.46, 0.34)], ["Negra", Color(0.42, 0.27, 0.2)],
+]
+const BONES := [
+	["Sem boné", Color(0, 0, 0, 0)], ["Preto", Color(0.06, 0.06, 0.07)], ["Branco", Color(0.92, 0.92, 0.9)],
+	["Vermelho", Color(0.75, 0.08, 0.1)], ["Azul", Color(0.08, 0.2, 0.6)], ["Verde", Color(0.05, 0.45, 0.2)],
+]
+const CORDOES := [["Sem cordão", Color(0, 0, 0, 0)], ["Prata", Color(0.86, 0.87, 0.9)], ["Dourado", Color(1.0, 0.77, 0.28)]]
+const SHADER_PELE := preload("res://game/world/shaders/pele_tom.gdshader")
+
+var tom := -1
+var cordao := 0
+var _cordao_no: Node3D
+
+
+func usar_bone(i: int) -> void:
+	if _modelo == null:
+		return
+	var b: Array = BONES[posmod(i, BONES.size())]
+	var cor: Color = b[1]
+	for no in _modelo.find_children("bone_cap*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		mi.visible = cor.a > 0.0
+		if cor.a > 0.0:
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = cor
+			mat.roughness = 0.85
+			mi.material_override = mat
+
+
+## Tom de pele: rosto, braços, mãos, pescoço e canelas (o shader só mexe no
+## que tem cor de pele). i < 0: a pele do próprio personagem.
+func tom_de_pele(i: int) -> void:
+	tom = i
+	if _modelo == null or not Camisas.PELES.has(_nome_modelo):
+		return
+	var orig: Color = Camisas.PELES[_nome_modelo]
+	var alvo: Color = orig if i < 0 else (TONS[i % TONS.size()][1] as Color)
+	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		if mi.mesh == null or mi.name.begins_with("bone_cap"):
+			continue
+		var corpo := mi.get_surface_override_material(0)
+		if corpo is ShaderMaterial:
+			(corpo as ShaderMaterial).set_shader_parameter("alvo", alvo)
+		# o rosto: a 2ª superfície (mapa da cabeça)
+		if mi.mesh.get_surface_count() > 1:
+			var base := mi.mesh.surface_get_material(1)
+			if base is StandardMaterial3D and (base as StandardMaterial3D).albedo_texture != null:
+				var b := base as StandardMaterial3D
+				var sm := mi.get_surface_override_material(1) as ShaderMaterial
+				if sm == null or sm.shader != SHADER_PELE:
+					sm = ShaderMaterial.new()
+					sm.shader = SHADER_PELE
+					sm.set_shader_parameter("foto", b.albedo_texture)
+					if b.normal_enabled and b.normal_texture != null:
+						sm.set_shader_parameter("relevo", b.normal_texture)
+						sm.set_shader_parameter("tem_relevo", 1.0)
+					mi.set_surface_override_material(1, sm)
+				sm.set_shader_parameter("pele", orig)
+				sm.set_shader_parameter("alvo", alvo)
+
+
+## Cordão no pescoço (0 sem, 1 prata, 2 dourado): uma corrente fina que cai
+## um pouco mais na frente, com uma medalhinha.
+func usar_cordao(i: int) -> void:
+	cordao = posmod(i, CORDOES.size())
+	if _cordao_no != null:
+		_cordao_no.queue_free()
+		_cordao_no = null
+	var cor: Color = CORDOES[cordao][1]
+	if cor.a <= 0.0 or _esq == null:
+		return
+	var pesc := _achar_osso("neck")
+	var pe := int(_ossos.get("pe_d", -1))
+	var cab := int(_ossos.get("cabeca", -1))
+	if pesc < 0 or pe < 0 or cab < 0:
+		return
+	var rp := _esq.get_bone_global_rest(pesc)
+	var y_pe := _esq.get_bone_global_rest(pe).origin.y
+	var u := absf(_esq.get_bone_global_rest(cab).origin.y - y_pe) / 1.49   # unidades por metro
+	var dedo := _achar_osso("r toe0")
+	var frente := Vector3(0, 0, 1)
+	if dedo >= 0:
+		var d := _esq.get_bone_global_rest(dedo).origin - _esq.get_bone_global_rest(pe).origin
+		d.y = 0.0
+		if d.length() > 0.001:
+			frente = d.normalized()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = cor
+	mat.metallic = 0.35          # metal de verdade fica preto sem reflexo no celular
+	mat.roughness = 0.3
+	mat.emission_enabled = true
+	mat.emission = cor * 0.25
+	var anel := MeshInstance3D.new()
+	var toro := TorusMesh.new()
+	toro.inner_radius = CORDAO_RAIO - 0.0035
+	toro.outer_radius = CORDAO_RAIO + 0.0035
+	toro.rings = 24
+	toro.ring_segments = 6
+	anel.mesh = toro
+	anel.material_override = mat
+	anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var medalha := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.014
+	cil.bottom_radius = 0.014
+	cil.height = 0.003
+	cil.radial_segments = 12
+	medalha.mesh = cil
+	medalha.material_override = mat
+	medalha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# no espaço do esqueleto: o anel em volta da base do pescoço, inclinado
+	# (a frente cai mais), e a medalha pendurada na frente
+	var normal := Vector3.UP.rotated(frente.cross(Vector3.UP).normalized(), -deg_to_rad(CORDAO_INCLINA))
+	var f2 := (frente - normal * frente.dot(normal)).normalized()
+	var base := Basis(normal.cross(f2).normalized(), normal, f2)
+	var centro := rp.origin + frente * (CORDAO_FRENTE * u) - Vector3.UP * (CORDAO_ABAIXO * u)
+	var anexo := BoneAttachment3D.new()
+	anexo.bone_idx = pesc
+	_esq.add_child(anexo)
+	var no := Node3D.new()
+	anexo.add_child(no)
+	var t_esq := Transform3D(base.scaled_local(Vector3(u, u, u * CORDAO_OVAL)), centro)   # oval: a frente fica para fora do peito
+	no.transform = rp.affine_inverse() * t_esq
+	no.add_child(anel)
+	medalha.position = Vector3(0.0, -0.012, CORDAO_RAIO)   # local: z = frente
+	medalha.rotation = Vector3(PI * 0.5, 0, 0)
+	no.add_child(medalha)
+	_cordao_no = anexo
+
+
+const CORDAO_RAIO := 0.092      ## m
+const CORDAO_OVAL := 1.25       ## mais comprido para a frente
+const CORDAO_INCLINA := 22.0    ## ° (a frente mais baixa)
+const CORDAO_FRENTE := 0.05     ## m à frente da base do pescoço
+const CORDAO_ABAIXO := 0.03     ## m abaixo da base do pescoço
+
+
 ## Compatível com a chamada do Boneco (cores viram a escolha do personagem).
 func construir(_pele: Color, camisa: Color, _bermuda: Color, bone := true) -> void:
 	construir_pessoa(int(absf(camisa.h) * 97.0) % MODELOS.size(), bone, camisa.darkened(0.35))

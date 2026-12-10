@@ -27,6 +27,7 @@ const Sons := preload("res://game/audio/sons.gd")
 const Musica := preload("res://game/audio/musica.gd")
 const TelaCarregamento := preload("res://game/ui/tela_carregamento.gd")
 const Camisas := preload("res://game/world/camisas.gd")
+const PipasEnfeite := preload("res://game/world/pipas_enfeite.gd")
 const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
@@ -192,6 +193,13 @@ var _musica: Node   ## D-222: músicas do lobby
 var _botao_musica: Button
 var _meu_time := 0   ## D-224: camisa de time do seu pipeiro (Camisas.TIMES; 0 = Brasil)
 var _botao_time: Button
+## D-226: o visual do seu pipeiro (Pessoa.BONES / CORDOES / TONS)
+var _meu_bone := 1
+var _meu_cordao := 0
+var _minha_pele := 2
+var _botao_bone: Button
+var _botao_cordao: Button
+var _botao_pele: Button
 
 
 func _ready() -> void:
@@ -325,6 +333,7 @@ func _ready() -> void:
 	_maos.name = "Maos"
 	_camera.add_child(_maos)
 	_maos.call("preparar", 0.45)
+	_tom_nos_bracos()
 	if not _automatico:
 		modo.put_you_on_hand()
 	_criar_interface()
@@ -355,7 +364,15 @@ func _montar_cenario() -> void:
 	add_child(_cenario)
 	move_child(_cenario, 0)
 	Ambiente.criar(_cenario, _hora, _mapa)
+	Bairro._mat_morros = null
 	Bairro.criar(_cenario, Bairro.LAJES.size(), 7, _mapa)   # D-124: todas as lajes (bots entram e saem)
+	var we := _cenario.find_children("*", "WorldEnvironment", true, false)
+	if not we.is_empty() and (we[0] as WorldEnvironment).environment != null:
+		Bairro.ar_dos_morros((we[0] as WorldEnvironment).environment.fog_light_color)   # D-226
+	# D-226: pipas de enfeite ao fundo (só visual; um desenho por quadro)
+	var cor_ar: Color = (we[0] as WorldEnvironment).environment.fog_light_color if not we.is_empty() else Color(0.75, 0.78, 0.85)
+	if _hora != "noite":
+		PipasEnfeite.criar(_cenario, 18 if _celular else 30, hash(_mapa + _hora), cor_ar)
 	modo.world.obstacles = Bairro.obstaculos   # D-079: a linha e a pipa não atravessam
 	modo.world.terreno = Bairro.terreno        # D-152: no morro o chão é a encosta (nos outros, null = reto)
 	modo.bots_no_chao = true   # D-196: um em cada três bots solta do chão e anda por aí
@@ -935,6 +952,10 @@ func _carregar_preferencias() -> void:
 		var ns: Variant = (dados as Dictionary).get("som", null)
 		if (ns is float or ns is int) and int(ns) >= 0 and int(ns) < NIVEIS_SOM.size():
 			_nivel_som = int(ns)
+		for chave in [["bone", "_meu_bone", Pessoa.BONES.size()], ["cordao", "_meu_cordao", Pessoa.CORDOES.size()], ["pele", "_minha_pele", Pessoa.TONS.size()]]:
+			var v: Variant = (dados as Dictionary).get(chave[0], null)
+			if (v is float or v is int) and int(v) >= 0 and int(v) < int(chave[2]):
+				set(chave[1], int(v))
 		var tm: Variant = (dados as Dictionary).get("time", null)
 		if (tm is float or tm is int) and int(tm) >= 0 and int(tm) < Camisas.TIMES.size():
 			_meu_time = int(tm)
@@ -964,6 +985,7 @@ func _salvar_preferencias() -> void:
 	if f != null:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
 			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO, "time": _meu_time,
+			"bone": _meu_bone, "cordao": _meu_cordao, "pele": _minha_pele,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -2019,6 +2041,12 @@ func _andar(delta: float) -> void:
 		_joy.soltar(_joy.dedo)
 	if _botao_pular != null:
 		_botao_pular.visible = pode and not _andar_guardando()
+	if _botao_bambu != null:
+		_botao_bambu.visible = _pode_andar() and not _andar_guardando()
+		_botao_bambu.text = "BAIXAR\nBAMBU" if _com_bambu else "BAMBU"
+		if not _pode_andar() and _com_bambu:
+			_com_bambu = false
+	_atualizar_bambu()
 	if _no_veiculo != null:
 		return   # o andador acompanha o veículo (em _veiculos)
 	if not _sentado.is_empty():
@@ -2057,9 +2085,20 @@ func _andar(delta: float) -> void:
 		var mao := nova + Vector3(0.0, 1.15, 0.0)
 		if eu != null and eu.pilot != null:
 			mao = eu.pilot.hand_position
+		if _com_bambu:
+			mao = ponta_do_bambu()   # D-226: quem pega é a ponta do bambu
+		elif _bambu_desce > 0.0:
+			# pegou: o bambu desce em ~1 s trazendo a linha/pipa até a mão
+			_bambu_desce = maxf(_bambu_desce - delta, 0.0)
+			mao = mao.lerp(_ponta_pegou, _bambu_desce)
 		var fez: String = modo.xepar(mao)
 		if fez != "":
 			Input.vibrate_handheld(60)
+			if _com_bambu:
+				_com_bambu = false
+				_bambu_desce = 1.0
+				_ponta_pegou = mao
+				_avisar("Pegou com o bambu!")
 	# D-168: pipa de outro arriada ao alcance: pegar (arrebenta a linha) ou deixar
 	if _botao_roubar != null:
 		var pode_roubar := false
@@ -2727,6 +2766,91 @@ func _guardar_ponto() -> Vector3:
 
 var _ultimo_toque_ms := -100000
 var _botao_pular: Button
+## D-226: bambu (vara de ~4,5 m) para alcançar avoada alta
+const BAMBU_COMPRIMENTO := 4.5
+var _botao_bambu: Button
+var _com_bambu := false
+var _bambu_desce := 0.0
+var _ponta_pegou := Vector3.ZERO
+var _bambu: Node3D
+
+
+func _alternar_bambu() -> void:
+	_com_bambu = not _com_bambu
+
+
+## A vara sai da mão direita apontando para onde você olha (no mínimo 35°
+## para cima): olhando para a linha da avoada, a ponta vai até ela.
+func _direcao_bambu() -> Vector3:
+	var pitch := deg_to_rad(maxf(_olhar_pitch, 35.0))
+	var yaw := deg_to_rad(_olhar_yaw)
+	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)).normalized()
+
+
+func _mao_do_bambu() -> Vector3:
+	var base: Vector3 = modo.players[0]["base"]
+	var yaw := deg_to_rad(_olhar_yaw)
+	var direita := Vector3(cos(yaw), 0.0, -sin(yaw))
+	return base + Vector3(0.0, 1.2, 0.0) + direita * 0.28
+
+
+func ponta_do_bambu() -> Vector3:
+	return _mao_do_bambu() + _direcao_bambu() * (BAMBU_COMPRIMENTO - 0.3)
+
+
+func _atualizar_bambu() -> void:
+	if not _com_bambu and _bambu_desce <= 0.0:
+		if _bambu != null:
+			_bambu.visible = false
+		return
+	if _bambu == null:
+		_bambu = _criar_bambu()
+		add_child(_bambu)
+	_bambu.visible = true
+	var d := _direcao_bambu()
+	if not _com_bambu:
+		d = d.lerp(Vector3(d.x, 0.15, d.z), 1.0 - _bambu_desce).normalized()   # descendo
+	var lado := d.cross(Vector3.UP)
+	if lado.length() < 0.01:
+		lado = Vector3.RIGHT
+	var b := Basis(lado.normalized(), d, lado.normalized().cross(d).normalized())
+	_bambu.global_transform = Transform3D(b, _mao_do_bambu())
+
+
+## Vara de bambu: gomos verde-amarelados com os nós mais escuros.
+func _criar_bambu() -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "Bambu"
+	var gomos := 6
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72, 0.68, 0.36)
+	mat.roughness = 0.55
+	var mat_no := StandardMaterial3D.new()
+	mat_no.albedo_color = Color(0.45, 0.4, 0.2)
+	for k in gomos:
+		var g := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		var r := lerpf(0.03, 0.018, float(k) / gomos)
+		c.top_radius = r * 0.95
+		c.bottom_radius = r
+		c.height = BAMBU_COMPRIMENTO / gomos
+		c.radial_segments = 8
+		c.rings = 1
+		g.mesh = c
+		g.material_override = mat
+		g.position = Vector3(0.0, (float(k) + 0.5) * BAMBU_COMPRIMENTO / gomos - 0.3, 0.0)
+		raiz.add_child(g)
+		var n := MeshInstance3D.new()
+		var cn := CylinderMesh.new()
+		cn.top_radius = r * 1.12
+		cn.bottom_radius = r * 1.12
+		cn.height = 0.025
+		cn.radial_segments = 8
+		n.mesh = cn
+		n.material_override = mat_no
+		n.position = Vector3(0.0, float(k + 1) * BAMBU_COMPRIMENTO / gomos - 0.3, 0.0)
+		raiz.add_child(n)
+	return raiz
 var _botao_roubar: Button   ## D-168
 var _botao_carinho: Button  ## D-179
 var _cao_perto: Node3D = null
@@ -3838,6 +3962,16 @@ func _criar_interface() -> void:
 	_botao_roubar.pressed.connect(_roubar_pipa)
 	_botao_roubar.visible = false
 	raiz.add_child(_botao_roubar)
+	# D-226: bambu para pegar avoada alta (linha, rabiola ou a pipa)
+	_botao_bambu = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button
+	_botao_bambu.name = "Bambu"
+	_botao_bambu.text = "BAMBU"
+	_botao_bambu.offset_left = -270.0
+	_botao_bambu.offset_right = -170.0
+	_botao_bambu.offset_top = -320.0
+	_botao_bambu.offset_bottom = -220.0
+	_botao_bambu.pressed.connect(_alternar_bambu)
+	raiz.add_child(_botao_bambu)
 	# D-179: fazer carinho no cachorro
 	_botao_carinho = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button   # sem copiar o "pegar a pipa"
 	_botao_carinho.name = "Carinho"
@@ -4498,6 +4632,10 @@ func _criar_corpo(i: int) -> void:
 		# D-112: boné medido na cabeça (no GLB) em 2 de cada 3 pipeiros
 		corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
 		corpo.call("vestir", _time_de(i))   # D-224: camisa de time, short preto e chinelo
+		if i == 0:
+			_vestir_meu(corpo)   # D-226: boné, cordão e pele escolhidos no lobby
+		elif i % 3 == 1:
+			corpo.call("usar_cordao", 1 + (i / 3) % 2)   # alguns bots de cordão
 	else:
 		corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
 	# D-122: os pipeiros Rocketbox têm poucas peças: fazem sombra (menos no Leve)
@@ -5244,14 +5382,33 @@ func _criar_lobby(raiz: Control) -> void:
 	_botao_som = BotaoCapsula.new("seletor", "som", "Som")
 	_botao_som.pressed.connect(_trocar_som)
 	linha.add_child(_botao_som)
+	# D-226: segunda linha: o visual do seu pipeiro
+	var linha2 := HBoxContainer.new()
+	linha2.position = Vector2(46.0, 476.0)
+	linha2.add_theme_constant_override("separation", 10)
+	_lobby.add_child(linha2)
 	_botao_time = BotaoCapsula.new("seletor", "camisa", "Camisa")
 	_botao_time.name = "Camisa"
 	_botao_time.custom_minimum_size.x = 214.0   # nomes como "Internacional"
 	_botao_time.pressed.connect(_trocar_time)
-	linha.add_child(_botao_time)
+	linha2.add_child(_botao_time)
+	_botao_bone = BotaoCapsula.new("seletor", "bone", "Boné")
+	_botao_bone.name = "Bone"
+	_botao_bone.pressed.connect(_trocar_visual.bind("bone"))
+	linha2.add_child(_botao_bone)
+	_botao_cordao = BotaoCapsula.new("seletor", "cordao", "Cordão")
+	_botao_cordao.name = "Cordao"
+	_botao_cordao.custom_minimum_size.x = 196.0
+	_botao_cordao.pressed.connect(_trocar_visual.bind("cordao"))
+	linha2.add_child(_botao_cordao)
+	_botao_pele = BotaoCapsula.new("seletor", "pele", "Pele")
+	_botao_pele.name = "Pele"
+	_botao_pele.custom_minimum_size.x = 210.0
+	_botao_pele.pressed.connect(_trocar_visual.bind("pele"))
+	linha2.add_child(_botao_pele)
 	var recorde: Button = BotaoCapsula.new("recorde", "trofeu", "Meu recorde", "%d cortes" % int(_estatisticas["cortes"]))
 	recorde.name = "Recorde"
-	recorde.position = Vector2(56.0, 480.0)
+	recorde.position = Vector2(56.0, 556.0)
 	recorde.size = recorde.custom_minimum_size
 	recorde.pressed.connect(func() -> void:
 		_avisar("%d cortes · %d aparadas · melhor sequência %d" % [_estatisticas["cortes"], _estatisticas["aparadas"], _estatisticas["melhor_sequencia"]]))
@@ -5291,6 +5448,35 @@ func _time_de(i: int) -> int:
 	return 1 + int(posmod(_semente * 7919 + i * 104729, Camisas.TIMES.size() - 1)) if i % 5 != 0 else 0
 
 
+func _vestir_meu(corpo: Node) -> void:
+	if corpo == null or not corpo.has_method("usar_bone"):
+		return
+	corpo.call("usar_bone", _meu_bone)
+	corpo.call("usar_cordao", _meu_cordao)
+	corpo.call("tom_de_pele", _minha_pele)
+
+
+func _tom_nos_bracos() -> void:
+	if _maos != null and _maos.has_method("usar_tom"):
+		var orig: Color = Camisas.PELES.get(Pessoa.MODELOS[0], Color(0.73, 0.52, 0.42))
+		_maos.call("usar_tom", Pessoa.TONS[_minha_pele][1], orig)
+
+
+func _trocar_visual(qual: String) -> void:
+	match qual:
+		"bone":
+			_meu_bone = (_meu_bone + 1) % Pessoa.BONES.size()
+		"cordao":
+			_meu_cordao = (_meu_cordao + 1) % Pessoa.CORDOES.size()
+		"pele":
+			_minha_pele = (_minha_pele + 1) % Pessoa.TONS.size()
+			_tom_nos_bracos()
+	if not _corpos.is_empty():
+		_vestir_meu(_corpos[0])
+	_salvar_preferencias()
+	_atualizar_lobby()
+
+
 func _trocar_time() -> void:
 	_meu_time = (_meu_time + 1) % Camisas.TIMES.size()
 	if not _corpos.is_empty() and _corpos[0].has_method("vestir"):
@@ -5312,6 +5498,10 @@ func _atualizar_lobby() -> void:
 		_botao_som.set("valor", NOMES_SOM[_nivel_som])
 	if _botao_time != null:
 		_botao_time.set("valor", Camisas.nome(_meu_time))
+	if _botao_bone != null:
+		_botao_bone.set("valor", String(Pessoa.BONES[_meu_bone][0]))
+		_botao_cordao.set("valor", String(Pessoa.CORDOES[_meu_cordao][0]))
+		_botao_pele.set("valor", String(Pessoa.TONS[_minha_pele][0]))
 	_botao_mapa.set("valor", String(Bairro.NOMES_MAPAS[_mapa]))
 	_botao_hora.set("valor", String(Ambiente.HORAS[_hora]["nome"]))
 	_botao_graficos.set("valor", String(NOMES_GRAFICOS[_graficos]).get_slice(" ", 0))

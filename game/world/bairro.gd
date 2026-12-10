@@ -2580,25 +2580,70 @@ static func _guarda_sol(pai: Node3D, base: Vector3, cor: Color) -> void:
 	pai.add_child(m)
 
 
-## Morros verdes saindo do mar (como os do Rio), dos dois lados da praia.
+static var _mat_morros: ShaderMaterial
+
+
+## D-226: a cor do ar longe (a névoa da hora do dia) no véu dos morros.
+static func ar_dos_morros(cor: Color) -> void:
+	if _mat_morros != null:
+		_mat_morros.set_shader_parameter("ar", cor)
+
+
+## Morros saindo do mar (como os do Rio), dos dois lados da praia.
+## D-226: eram meias-esferas cinza; agora pão de açúcar: paredão de pedra
+## íngreme com o topo arredondado e mata nas encostas mais deitadas.
 static func _morros_verdes(pai: Node3D) -> void:
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://game/world/shaders/morro.gdshader")
-	mat.set_shader_parameter("topo_verde", -60.0)
-	mat.set_shader_parameter("so_mata", true)
-	for d in [Vector4(-330.0, -420.0, 90.0, 150.0), Vector4(-250.0, -470.0, 60.0, 90.0),
-			Vector4(320.0, -450.0, 110.0, 120.0), Vector4(40.0, -900.0, 260.0, 70.0)]:
+	mat.shader = load("res://game/world/shaders/pedra_mato.gdshader")
+	_mat_morros = mat
+	# [x, z, raio da base, altura, forma (0 = pão de açúcar, 1 = morro de mata), semente]
+	for d in [[-330.0, -420.0, 82.0, 155.0, 0.0, 1], [-250.0, -470.0, 65.0, 90.0, 0.5, 2],
+			[320.0, -450.0, 115.0, 135.0, 0.2, 3], [40.0, -900.0, 260.0, 80.0, 1.0, 4]]:
 		var m := MeshInstance3D.new()
-		var malha := SphereMesh.new()
-		malha.radius = d.z
-		malha.height = d.w * 2.0
-		malha.radial_segments = 24
-		malha.rings = 12
-		m.mesh = malha
+		m.mesh = malha_morro(float(d[2]), float(d[3]), float(d[4]), int(d[5]))
 		m.material_override = mat
-		m.position = Vector3(d.x, 0.0, d.y)
+		m.position = Vector3(float(d[0]), -2.0, float(d[1]))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pai.add_child(m)
+
+
+## Malha de um morro: anéis do pé ao topo. forma 0: lados quase em pé e topo
+## redondo (pão de açúcar); 1: encosta mais deitada (morro de mata). Bordas
+## irregulares (ruído no raio) e um pouco mais comprido num sentido.
+static func malha_morro(raio: float, altura: float, forma: float, semente: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var aneis := 16
+	var lados := 36
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semente
+	var fases := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
+	var alonga := 1.0 + rng.randf_range(0.1, 0.35)
+	var pts: Array = []
+	for a in aneis + 1:
+		var h := float(a) / aneis
+		# perfil: pão de açúcar (paredão) misturado com domo deitado
+		var r_pao := pow(maxf(1.0 - pow(h, 2.4), 0.0), 0.42)
+		var r_domo := sqrt(maxf(1.0 - h, 0.0)) * (1.0 - h * 0.25)
+		var rr := lerpf(r_pao, r_domo, forma)
+		var linha: Array = []
+		for s in lados:
+			var ang := TAU * float(s) / lados
+			var irreg := 1.0 + 0.09 * sin(ang * 3.0 + fases[0]) + 0.05 * sin(ang * 7.0 + fases[1] + h * 3.0) + 0.03 * sin(ang * 13.0 + fases[2])
+			var r := raio * rr * irreg
+			linha.append(Vector3(cos(ang) * r * alonga, h * altura * (1.0 + 0.04 * sin(ang * 2.0 + fases[2])), sin(ang) * r))
+		pts.append(linha)
+	for a in aneis:
+		for s in lados:
+			var s2 := (s + 1) % lados
+			var p00: Vector3 = pts[a][s]
+			var p01: Vector3 = pts[a][s2]
+			var p10: Vector3 = pts[a + 1][s]
+			var p11: Vector3 = pts[a + 1][s2]
+			for v in [p00, p10, p11, p00, p11, p01]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
 
 
 # ---------------------------------------------------------------------------

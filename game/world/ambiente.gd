@@ -12,7 +12,7 @@ const HORAS := {
 		"baixo": Color(0.5, 0.55, 0.6), "nuvens": 0.38, "sol_cor": Color(1.0, 0.98, 0.94), "sol_forca": 1.1,
 		"sol_rot": Vector3(-62.0, 50.0, 0.0), "nevoa": Color(0.6, 0.72, 0.88), "nevoa_d": 0.001, "ambiente": 0.4, "brilho": false},
 	"por_do_sol": {"nome": "Pôr do sol", "topo": Color(0.13, 0.24, 0.52), "horizonte": Color(1.0, 0.58, 0.28),
-		"baixo": Color(0.32, 0.22, 0.16), "nuvens": 0.5, "sol_cor": Color(1.0, 0.74, 0.42), "sol_forca": 1.4,
+		"baixo": Color(0.32, 0.22, 0.16), "nuvens": 0.5, "sol_cor": Color(1.0, 0.66, 0.34), "sol_forca": 1.5,
 		"sol_rot": Vector3(-14.0, 60.0, 0.0), "nevoa": Color(0.95, 0.66, 0.45), "nevoa_d": 0.0035, "ambiente": 0.9},
 	# D-135: noite com lua e os postes acesos (Bairro.luzes_da_noite)
 	# D-150: começo de noite — azul (não preto), muitas estrelas, lua sem ofuscar
@@ -63,7 +63,7 @@ static func _ceu_foto(hora: String) -> Dictionary:
 	var nevoa := Color(float(hz[0]), float(hz[1]), float(hz[2])) * 0.7
 	m.set_shader_parameter("cor_baixo", nevoa)
 	if hora == "por_do_sol":
-		m.set_shader_parameter("crepusculo", Vector4(0.95, 0.55, 0.78, 0.45))
+		m.set_shader_parameter("crepusculo", Vector4(0.95, 0.52, 0.8, 0.68))   # D-226: mais rosa/laranja (era 0,45)
 	return {"material": m, "elevacao": clampf(float(info["sol_elevacao"]), 4.0, 75.0), "nevoa": nevoa}
 
 
@@ -113,6 +113,11 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	if hora == "manha" or hora == "meio_dia":
 		env.tonemap_exposure -= 0.08   # D-223: de dia estava claro/lavado demais
 	env.tonemap_white = 6.0
+	if hora == "por_do_sol":
+		# D-226: a luz de fim de tarde é quente também nas sombras (a foto do
+		# céu é azulada longe do sol e deixava a laje fria)
+		env.ambient_light_sky_contribution = 0.35
+		env.ambient_light_color = Color(1.0, 0.62, 0.45)
 	if hora == "noite":
 		env.tonemap_exposure = 1.15
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

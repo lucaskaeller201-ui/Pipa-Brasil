@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.85.0 — 2026-12-10
+
+- Morros da Praia de pedra e mata (como o Pão de Açúcar), no lugar das meias-esferas cinza.
+- Pôr do sol mais quente: céu com faixa rosa/laranja mais alta e o alto arroxeado, luz e sombras douradas.
+- Pipas de enfeite ao fundo, com rabiola balançando (só visual, levíssimas).
+- Bambu: andando sem pipa no alto, o botão BAMBU levanta uma vara de 4,5 m; a ponta pega a linha, a rabiola ou a pipa de uma avoada alta e desce trazendo para a mão.
+- No lobby, junto com a Camisa: Boné (sem, preto, branco, vermelho, azul, verde), Cordão (sem, prata, dourado) e Pele (clara, morena clara, morena, negra). Fica salvo; vale para o corpo e para os braços da primeira pessoa.
+
 ## 0.84.2 — 2026-12-10
 
 - Achada a causa da tela travada: depois de cortarem a sua pipa, se você pegasse outra (avoada pela linha, amarrar, subir outra) antes da "pipa nova" chegar, a linha da pipa que voava era desligada e a conta estragava. Corrigido.

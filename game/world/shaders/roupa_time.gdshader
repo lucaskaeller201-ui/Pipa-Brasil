@@ -16,6 +16,16 @@ uniform int estilo = 0;        // 0 lisa, 1 listras em pé, 2 listras deitadas, 
 uniform int n_cores = 2;       // listras com 2 ou 3 cores
 uniform float listras = 7.0;
 uniform vec3 pele : source_color = vec3(0.8, 0.6, 0.48);
+// D-226: tom de pele escolhido (= pele: sem troca)
+uniform vec3 alvo : source_color = vec3(0.8, 0.6, 0.48);
+
+vec3 tingir(vec3 c) {
+	vec3 cn = c / max(c.r + c.g + c.b, 1e-4);
+	vec3 pn = pele / max(pele.r + pele.g + pele.b, 1e-4);
+	float w = 1.0 - smoothstep(0.035, 0.09, distance(cn, pn));
+	w *= smoothstep(0.02, 0.08, max(c.r, max(c.g, c.b)));
+	return mix(c, c * (alvo / max(pele, vec3(1e-3))), w);
+}
 // Alturas no espaço do esqueleto (o vértice já vem com o esqueleto; no
 // Rocketbox é em centímetros a partir da bacia): calculadas pelos ossos.
 uniform float pe_ate = -77.0;     // até aqui é pé (chinelo)
@@ -66,7 +76,7 @@ vec3 desenho(float lu, float lv, bool manga) {
 void fragment() {
 	vec2 uv = UV;
 	vec3 t = texture(corpo, uv).rgb;
-	vec3 cor = t;
+	vec3 cor = tingir(t);   // braços, mãos e pescoço com o tom escolhido
 	float lum = dot(textureLod(corpo, uv, 2.5).rgb, vec3(0.299, 0.587, 0.114));   // borrado: some a estampa original, ficam as dobras
 	float media = dot(textureLod(corpo, uv, 5.0).rgb, vec3(0.299, 0.587, 0.114));
 	float dobra = clamp(lum / max(media, 0.03), 0.55, 1.35);   // as dobras do pano continuam
@@ -75,12 +85,12 @@ void fragment() {
 	float rug = 0.85;
 	if (altura < pe_ate) {
 		if (lado && uv.y < 0.46) {
-			cor = pele;                       // canela
+			cor = alvo;                       // canela
 		} else {
 			// chinelo: sola preta, pé de pele e a tira preta
 			bool na_sola = altura < sola_ate;
 			bool na_tira = altura > tira.x && altura < tira.y;
-			cor = (na_sola || na_tira) ? vec3(0.025) : pele * 0.92;
+			cor = (na_sola || na_tira) ? vec3(0.025) : alvo * 0.92;
 			rug = 0.6;
 		}
 	} else if (centro && altura > tronco_de) {
@@ -101,7 +111,7 @@ void fragment() {
 			cor = vec3(0.03) * dobra + vec3(0.01);   // short preto
 			rug = 0.7;
 		} else {
-			cor = pele * mix(0.9, 1.05, clamp(dobra - 0.5, 0.0, 1.0));   // canela
+			cor = alvo * mix(0.9, 1.05, clamp(dobra - 0.5, 0.0, 1.0));   // canela
 		}
 	}
 	ALBEDO = cor;
