@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.86.2 — 2026-12-10
+
+- A catraca volta a ser a de antes (o Lucas não gostou da nova), só mais alta.
+
 ## 0.86.1 — 2026-12-10
 
 - Bambu: depois de pegar a avoada ele desce e é guardado sozinho (antes ficava na mão, até com a pipa no alto). Andando, a vara e as mãos balançam juntas com o passo.

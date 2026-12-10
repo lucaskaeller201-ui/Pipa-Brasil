@@ -69,6 +69,12 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-229 — Catraca antiga de volta (2026-12-10)
+
+- O Lucas não gostou da catraca nova de D-228: volta o laço de D-213
+  (assets/sons/catraca_loop.ogg e catraca() em gerar_sons.py); fica o
+  volume maior de D-228 (0,3).
+
 ### D-228 — Bambu guardado sozinho, rabiola à vista, sons de fundo limpos (2026-12-10)
 
 - Bambu: o tempo de descer (`_bambu_desce`, agora BAMBU_GUARDA = 0,6 s)
