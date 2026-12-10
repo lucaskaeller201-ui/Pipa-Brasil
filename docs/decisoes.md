@@ -69,6 +69,28 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-225 — Tela travada no céu e braços sumindo (2026-12-10)
+
+- O Lucas, jogando na Praia à noite com a pipa no alto: a tela ficou só no
+  céu e os toques não faziam nada; ao apertar ARREBENTAR LINHA voltou, mas as
+  mãos (1ª pessoa) sumiram de vez (print com a linha de desempenho normal:
+  30 fps, 33 ms).
+- Causa provável: a conta da sua pipa ficou com número inválido (NaN). A
+  câmera mira a pipa e se aproxima a partir de onde estava; as mãos também
+  são suavizadas assim — e qualquer conta com NaN continua NaN. Arrebentando,
+  a pipa saiu e a câmera da pipa na mão é posta direto (voltou), mas as mãos
+  continuaram NaN. Em 2 × 4 partidas de 3 min só com bots (sem cenário) e em
+  partidas do jogo inteiro na Praia à noite não apareceu NaN: é raro, não
+  achamos o caminho exato.
+- Rede de segurança (não muda a física):
+  - FreeMode._sem_nan(): a cada quadro, uma pipa com número inválido
+    (pipa, linha, rabiola ou linha solta) sai do jogo como se a linha
+    arrebentasse: a sua volta para a mão com aviso, a do bot ele sobe outra,
+    a avoada some;
+  - câmera: se ficar inválida, volta para os olhos do pipeiro;
+  - mãos (MaosView) e mão do corpo (Pessoa): suavização inválida volta para
+    o alvo.
+
 ### D-224 — Camisas de time, short preto e chinelo (2026-12-10)
 
 - Pedido do Lucas: personagem "cria de favela" com camisa de time (Brasil,

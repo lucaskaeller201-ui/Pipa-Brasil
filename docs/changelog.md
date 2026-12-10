@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.84.1 — 2026-12-10
+
+- Conserto: com a pipa no alto a tela podia ficar só no céu, sem dar para mexer, e depois os braços sumiam. Agora, se a conta de uma pipa estragar, ela sai como se a linha arrebentasse ("A linha embolou e arrebentou!") e a câmera e as mãos voltam sozinhas.
+
 ## 0.84.0 — 2026-12-10
 
 - Camisas de time: a seleção e os 20 clubes da Série A 2026, nas cores e listras de cada um (sem escudo nem marca), com short preto e chinelo.

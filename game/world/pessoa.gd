@@ -439,7 +439,9 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	# D-154: a mão da física muda só nos passos da física (no celular, 1 ou 2
 	# por quadro): o braço seguia aos trancos e tremia. Alisada (sem atraso
 	# perceptível: ~50 ms).
-	if _mao_s == Vector3.INF or _mao_s.distance_to(mao) > 1.5:
+	if not mao.is_finite():
+		mao = _mao_s if _mao_s.is_finite() else global_position + Vector3(0.3, 1.2, -0.4)   # D-225
+	if not _mao_s.is_finite() or _mao_s.distance_to(mao) > 1.5:
 		_mao_s = mao
 	else:
 		_mao_s = _mao_s.lerp(mao, 1.0 - exp(-20.0 * delta))

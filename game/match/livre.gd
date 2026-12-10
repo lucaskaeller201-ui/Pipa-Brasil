@@ -2765,6 +2765,28 @@ func trocar_zoom() -> void:
 	_avisar("Zoom %dx" % int(ZOOMS[zoom_nivel]) if zoom_nivel > 0 else "Zoom normal")
 
 
+## D-225: se a conta da câmera estragar (número inválido, NaN), a tela ficava
+## só no céu e não voltava (a câmera vai se aproximando do alvo a partir de
+## onde estava: inválido continua inválido). Volta para os olhos do pipeiro.
+func _camera_sem_nan() -> void:
+	var t := _camera.global_transform
+	if t.origin.is_finite() and t.basis.x.is_finite() and t.basis.y.is_finite() and t.basis.z.is_finite() \
+			and is_finite(_olhar_yaw) and is_finite(_olhar_pitch):
+		return
+	if not is_finite(_olhar_yaw):
+		_olhar_yaw = 0.0
+	if not is_finite(_olhar_pitch):
+		_olhar_pitch = 0.0
+	var base: Vector3 = modo.players[0]["base"]
+	if not base.is_finite():
+		base = Vector3.ZERO
+	_camera.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(_olhar_pitch), deg_to_rad(_olhar_yaw), 0.0)), base + Vector3(0.0, 1.62, 0.0))
+	camera_consertada += 1
+
+
+var camera_consertada := 0
+
+
 func _posicionar_camera(imediato: bool) -> void:
 	if _fov_sem_zoom > 0.0:
 		_camera.fov = _fov_sem_zoom
@@ -2772,6 +2794,7 @@ func _posicionar_camera(imediato: bool) -> void:
 		_camera.global_transform = _cam_sem_carinho   # D-182: sem acumular o abaixar
 		_cam_carinho_aplicado = false
 	_posicionar_camera_sem_zoom(imediato)
+	_camera_sem_nan()
 	if _carinho_ativo() and _no_veiculo == null and not _no_lobby:
 		# D-182: abaixa (em primeira pessoa: os olhos descem e olham o cachorro)
 		_cam_sem_carinho = _camera.global_transform

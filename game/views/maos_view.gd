@@ -307,6 +307,12 @@ func _rumo_pesos(lado: String, alvo: Dictionary, k: float) -> void:
 		var a: float = p.get(nome, 0.0)
 		var b: float = alvo.get(nome, 0.0)
 		p[nome] = lerpf(a, b, k)
+		if not is_finite(p[nome]):
+			p[nome] = b if is_finite(b) else 0.0   # D-225
+
+
+static func _finito(t: Transform3D) -> bool:
+	return t.origin.is_finite() and t.basis.x.is_finite() and t.basis.y.is_finite() and t.basis.z.is_finite()
 
 
 static func _rot(pitch: float, yaw: float, roll: float) -> Basis:
@@ -565,6 +571,9 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		_atual[lado] = (_atual[lado] as Transform3D).interpolate_with(alvo[lado], k_pos)
 		if lado == "d" and _na_carr > 0.99:
 			_atual[lado] = alvo[lado]   # D-205: o dedo acompanha o furo sem atraso
+		if not _finito(_atual[lado]):
+			# D-225: um número inválido (NaN) não pode sumir com as mãos para sempre
+			_atual[lado] = alvo[lado] if _finito(alvo[lado]) else Transform3D(Basis(), Vector3(0.2 if lado == "d" else -0.2, -0.25, -0.42))
 		var t: Transform3D = _atual[lado]
 		if lado == "d" and flick > 0.0:
 			# o estalo vai por cima da suavização (é rápido)
@@ -572,7 +581,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 			t.origin += Vector3(0.012 * lado_toque, 0.01, 0.045) * flick
 		elif lado == "e" and flick > 0.0 and not segura_carretilha:
 			t.origin += Vector3(0.0, 0.0, 0.015) * flick   # D-206: com a carretilha, a esquerda fica parada
-		(_mao[lado]["raiz"] as Node3D).transform = t
+		if _finito(t):
+			(_mao[lado]["raiz"] as Node3D).transform = t
 		_rumo_pesos(lado, poses[lado], k_ded)
 		_aplicar_pesos(lado)
 	_desenhar_linha()

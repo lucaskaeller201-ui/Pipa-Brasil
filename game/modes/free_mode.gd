@@ -426,6 +426,58 @@ func update(dt: float) -> void:
 		if world.time >= float(r[1]):
 			world.remove_flyer(r[0])
 			_remocoes.erase(r)
+	_sem_nan()
+
+
+## D-225: rede de segurança. Se a conta de alguma pipa estragar (número
+## inválido, NaN — raro, num contato muito forte), ela não pode travar a
+## tela: a câmera seguia a sua pipa "em lugar nenhum" (só céu, sem dar para
+## mexer). A pipa estragada sai do jogo como se a linha tivesse arrebentado:
+## a sua volta para a mão, a do bot ele sobe outra, a avoada some.
+var nan_consertados := 0
+
+
+static func estragada(f: Flyer) -> bool:
+	var k := f.kite
+	if not (k.position.is_finite() and k.velocity.is_finite() and k.rotation.is_finite() and k.angular_velocity.is_finite()):
+		return true
+	for c in [f.line, f.tail, f.trailing_line]:
+		if c == null:
+			continue
+		var ch: ParticleChain = c
+		for i in ch.size():
+			if not (ch.pos[i].is_finite() and ch.prev[i].is_finite()):
+				return true
+	return false
+
+
+func _sem_nan() -> void:
+	for f in world.flyers.duplicate():
+		var fl: Flyer = f
+		if not estragada(fl):
+			continue
+		nan_consertados += 1
+		if not rabiola_na_mao.is_empty() and rabiola_na_mao.get("av") == fl:
+			rabiola_na_mao = {}
+		if not linha_na_mao.is_empty() and linha_na_mao.get("av") == fl:
+			linha_na_mao = {}
+		_remocoes = _remocoes.filter(func(r: Array) -> bool: return r[0] != fl)
+		world.remove_flyer(fl)
+		for i in players.size():
+			var p: Dictionary = players[i]
+			if p["flyer"] != fl:
+				continue
+			p["flyer"] = null
+			if i == 0:
+				enrolando_avoou = false
+				if not _you_bot:
+					you_on_hand = true
+					players[0]["respawn"] = -1.0
+					_messages.append("A linha embolou e arrebentou! Pegue outra pipa.")
+				else:
+					p["respawn"] = 1.0
+			else:
+				p["respawn"] = 2.0
 
 
 const PRESA_DESISTE := 14.0   ## D-149: s tentando soltar a pipa presa até desistir
