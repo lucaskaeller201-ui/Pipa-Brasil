@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.84.0 — 2026-12-10
+
+- Camisas de time: a seleção e os 20 clubes da Série A 2026, nas cores e listras de cada um (sem escudo nem marca), com short preto e chinelo.
+- No lobby, o botão "Camisa" escolhe o seu time (fica salvo). Os bots também vestem camisa de time.
+
 ## 0.83.0 — 2026-12-09
 
 - Celular mais frio: o 3D é desenhado com ~16% menos pontos no Ultra eficiente, a sombra do sol vai até 45 m (era 60) e o som da música para de vez durante a partida.

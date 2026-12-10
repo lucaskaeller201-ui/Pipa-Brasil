@@ -156,6 +156,15 @@ static func icone(c: CanvasItem, nome: String, p: Vector2, r: float, cor := BRAN
 			c.draw_line(p + Vector2(0, -r), p + Vector2(0, r * 0.75), Color(0, 0, 0, 0.25), r * 0.06)
 			c.draw_line(p + Vector2(-r * 0.72, -r * 0.2), p + Vector2(r * 0.72, -r * 0.2), Color(0, 0, 0, 0.25), r * 0.06)
 			c.draw_polyline(PackedVector2Array([p + Vector2(0, r * 0.75), p + Vector2(r * 0.15, r * 1.0), p + Vector2(-r * 0.05, r * 1.2)]), cor, r * 0.07, true)
+		"camisa":
+			# D-224: camiseta de time (vermelha e preta, listrada)
+			var cam := PackedVector2Array([p + Vector2(-r * 0.35, -r * 0.75), p + Vector2(-r * 0.95, -r * 0.4), p + Vector2(-r * 0.7, 0.0),
+				p + Vector2(-r * 0.5, -r * 0.15), p + Vector2(-r * 0.5, r * 0.8), p + Vector2(r * 0.5, r * 0.8), p + Vector2(r * 0.5, -r * 0.15),
+				p + Vector2(r * 0.7, 0.0), p + Vector2(r * 0.95, -r * 0.4), p + Vector2(r * 0.35, -r * 0.75), p + Vector2(0, -r * 0.5)])
+			c.draw_colored_polygon(cam, Color(0.85, 0.1, 0.12))
+			for k in 3:
+				var y := -r * 0.25 + k * r * 0.35
+				c.draw_rect(Rect2(p + Vector2(-r * 0.5, y), Vector2(r, r * 0.14)), Color(0.05, 0.05, 0.06))
 		"mapa":
 			c.draw_circle(p + Vector2(0, -r * 0.2), r * 0.55, Color(0.35, 0.65, 1.0))
 			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.48, 0), p + Vector2(r * 0.48, 0), p + Vector2(0, r * 0.9)]), Color(0.35, 0.65, 1.0))

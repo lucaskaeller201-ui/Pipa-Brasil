@@ -8,7 +8,12 @@ extends Node3D
 ## Se os modelos não estiverem no jogo, `disponivel()` devolve false e a
 ## partida continua com o Boneco antigo.
 
-const MODELOS := ["Male_Adult_01", "Male_Adult_17", "Male_Adult_04", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11", "Male_Adult_20"]
+## D-224: pipeiros só com os personagens de camiseta (mesmo mapa de roupa: o
+## shader da camisa de time sabe onde fica a camisa, o short e o pé). Os de
+## jaqueta (17, 04) continuam andando na rua (OUTROS).
+const MODELOS := ["Male_Adult_01", "Male_Adult_20", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11"]
+const OUTROS := ["Male_Adult_17", "Male_Adult_04"]
+const Camisas := preload("res://game/world/camisas.gd")
 const PASTA := "res://assets/personagens/"
 
 var _modelo: Node3D
@@ -25,6 +30,8 @@ var _mao_s := Vector3.INF   ## D-154: a mão da física alisada (ela anda aos pa
 var _abraco := 0.0
 var _olhar := Vector3.ZERO
 var _bone_no: Node3D
+var _nome_modelo := ""
+var time := -1   ## D-224: camisa de time vestida (-1: a roupa original)
 
 
 static func disponivel() -> bool:
@@ -46,6 +53,7 @@ func construir_modelo(nome: String, bone: bool, cor := Color(0.2, 0.2, 0.25)) ->
 	if cena == null:
 		return
 	_modelo = cena.instantiate() as Node3D
+	_nome_modelo = nome
 	# o glTF olha para +Z; o pipeiro do jogo olha para -Z (como o Boneco)
 	_modelo.rotation.y = PI
 	add_child(_modelo)
@@ -75,6 +83,30 @@ func construir_modelo(nome: String, bone: bool, cor := Color(0.2, 0.2, 0.25)) ->
 			mat.roughness = 0.85
 			mi.material_override = mat
 	_preparar_dedos()
+
+
+## D-224: veste a camisa do time i (com short preto e chinelo) trocando o
+## material da superfície do corpo. Só nos personagens de MODELOS.
+func vestir(i: int) -> bool:
+	if _modelo == null or not Camisas.PELES.has(_nome_modelo):
+		return false
+	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		if mi.mesh == null or mi.name.begins_with("bone_cap"):
+			continue
+		for s in mi.mesh.get_surface_count():
+			var base := mi.mesh.surface_get_material(s)
+			if base is StandardMaterial3D and (base as StandardMaterial3D).albedo_texture != null \
+					and (base as StandardMaterial3D).albedo_texture.resource_path.get_file().begins_with(_nome_modelo + "_Map") and s == 0:
+				var pe_y := -79.36
+				var cab_y := 69.19
+				if _esq != null and int(_ossos.get("pe_d", -1)) >= 0 and int(_ossos.get("cabeca", -1)) >= 0:
+					pe_y = _esq.get_bone_global_rest(int(_ossos["pe_d"])).origin.y
+					cab_y = _esq.get_bone_global_rest(int(_ossos["cabeca"])).origin.y
+				mi.set_surface_override_material(s, Camisas.material(base, i, _nome_modelo, pe_y, cab_y))
+				time = i
+				return true
+	return false
 
 
 ## Compatível com a chamada do Boneco (cores viram a escolha do personagem).

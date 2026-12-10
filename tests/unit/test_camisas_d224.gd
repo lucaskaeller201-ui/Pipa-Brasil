@@ -1,0 +1,69 @@
+extends "res://tests/test_case.gd"
+## D-224: camisas de time (Série A 2026 + seleção), short preto e chinelo,
+## para o seu pipeiro e para os bots; escolha no lobby, fica salva.
+
+const Camisas := preload("res://game/world/camisas.gd")
+const Pessoa := preload("res://game/world/pessoa.gd")
+
+const SERIE_A_2026 := ["Athletico-PR", "Atlético-MG", "Bahia", "Botafogo", "Bragantino", "Chapecoense",
+	"Corinthians", "Coritiba", "Cruzeiro", "Flamengo", "Fluminense", "Grêmio", "Internacional",
+	"Mirassol", "Palmeiras", "Remo", "Santos", "São Paulo", "Vasco", "Vitória"]
+
+
+func test_os_20_da_serie_a_e_a_selecao() -> void:
+	var nomes := []
+	for t in Camisas.TIMES:
+		nomes.append(String(t["nome"]))
+	assert_eq(nomes[0], "Brasil", "a seleção primeiro")
+	for n in SERIE_A_2026:
+		assert_true(nomes.has(n), "tem o %s" % n)
+	assert_eq(nomes.size(), 21)
+
+
+func test_todo_pipeiro_tem_o_mapa_de_roupa() -> void:
+	for m in Pessoa.MODELOS:
+		assert_true(Camisas.PELES.has(m), "o shader conhece a roupa do %s" % m)
+
+
+func test_vestir_troca_o_material_do_corpo() -> void:
+	if not Pessoa.disponivel():
+		return
+	for k in Pessoa.MODELOS.size():
+		var p: Node3D = Pessoa.new()
+		tree.root.add_child(p)
+		p.call("construir_pessoa", k, true, Color.RED)
+		assert_true(bool(p.call("vestir", 10)), "vestiu (%s)" % Pessoa.MODELOS[k])
+		var achou := false
+		for mi in p.find_children("*", "MeshInstance3D", true, false):
+			var m: Material = (mi as MeshInstance3D).get_surface_override_material(0)
+			if m is ShaderMaterial and (m as ShaderMaterial).shader == Camisas.SHADER:
+				achou = true
+				assert_eq((m as ShaderMaterial).get_shader_parameter("estilo"), Camisas.LISTRAS_DEITADAS, "Flamengo: listras deitadas")
+		assert_true(achou, "camisa no corpo")
+		p.free()
+
+
+func test_lobby_escolhe_e_salva_e_bots_vestem() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	var bs := raiz.find_children("Camisa", "Button", true, false)
+	assert_eq(bs.size(), 1, "botão Camisa no lobby")
+	var antes := int(raiz.get("_meu_time"))
+	(bs[0] as Button).pressed.emit()
+	var depois := int(raiz.get("_meu_time"))
+	assert_eq(depois, (antes + 1) % Camisas.TIMES.size(), "troca o time")
+	var f := FileAccess.open("user://preferencias.json", FileAccess.READ)
+	assert_true(f != null and f.get_as_text().contains('"time"'), "fica salvo")
+	var corpos: Array = raiz.get("_corpos")
+	if Pessoa.disponivel():
+		assert_eq(int(corpos[0].get("time")), depois, "o seu pipeiro veste")
+		var vestidos := 0
+		for c in corpos:
+			if int(c.get("time")) >= 0:
+				vestidos += 1
+		assert_eq(vestidos, corpos.size(), "os bots também vestem camisa")
+	for k in Camisas.TIMES.size() - 1:
+		(bs[0] as Button).pressed.emit()
+	assert_eq(int(raiz.get("_meu_time")), antes, "dá a volta")
+	raiz.free()

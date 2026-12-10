@@ -26,6 +26,7 @@ const Veiculo := preload("res://game/vida/veiculo.gd")
 const Sons := preload("res://game/audio/sons.gd")
 const Musica := preload("res://game/audio/musica.gd")
 const TelaCarregamento := preload("res://game/ui/tela_carregamento.gd")
+const Camisas := preload("res://game/world/camisas.gd")
 const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
@@ -189,6 +190,8 @@ var _estatisticas := {"cortes": 0, "aparadas": 0, "perdidas": 0, "melhor_sequenc
 var _sons: Node   ## D-145: sons do jogo
 var _musica: Node   ## D-222: músicas do lobby
 var _botao_musica: Button
+var _meu_time := 0   ## D-224: camisa de time do seu pipeiro (Camisas.TIMES; 0 = Brasil)
+var _botao_time: Button
 
 
 func _ready() -> void:
@@ -932,6 +935,9 @@ func _carregar_preferencias() -> void:
 		var ns: Variant = (dados as Dictionary).get("som", null)
 		if (ns is float or ns is int) and int(ns) >= 0 and int(ns) < NIVEIS_SOM.size():
 			_nivel_som = int(ns)
+		var tm: Variant = (dados as Dictionary).get("time", null)
+		if (tm is float or tm is int) and int(tm) >= 0 and int(tm) < Camisas.TIMES.size():
+			_meu_time = int(tm)
 		var nm: Variant = (dados as Dictionary).get("musica", null)
 		if (nm is float or nm is int) and int(nm) >= 0 and int(nm) < Musica.NIVEIS.size() and _musica != null:
 			_musica.nivel = int(nm)
@@ -957,7 +963,7 @@ func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
-			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO,
+			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO, "time": _meu_time,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -4468,6 +4474,7 @@ func _criar_corpo(i: int) -> void:
 	if corpo.has_method("construir_pessoa"):
 		# D-112: boné medido na cabeça (no GLB) em 2 de cada 3 pipeiros
 		corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
+		corpo.call("vestir", _time_de(i))   # D-224: camisa de time, short preto e chinelo
 	else:
 		corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
 	# D-122: os pipeiros Rocketbox têm poucas peças: fazem sombra (menos no Leve)
@@ -5214,6 +5221,11 @@ func _criar_lobby(raiz: Control) -> void:
 	_botao_som = BotaoCapsula.new("seletor", "som", "Som")
 	_botao_som.pressed.connect(_trocar_som)
 	linha.add_child(_botao_som)
+	_botao_time = BotaoCapsula.new("seletor", "camisa", "Camisa")
+	_botao_time.name = "Camisa"
+	_botao_time.custom_minimum_size.x = 214.0   # nomes como "Internacional"
+	_botao_time.pressed.connect(_trocar_time)
+	linha.add_child(_botao_time)
 	var recorde: Button = BotaoCapsula.new("recorde", "trofeu", "Meu recorde", "%d cortes" % int(_estatisticas["cortes"]))
 	recorde.name = "Recorde"
 	recorde.position = Vector2(56.0, 480.0)
@@ -5248,6 +5260,22 @@ const NOMES_SOM := ["Alto", "Médio", "Baixo", "Desligado"]
 var _nivel_som := 0
 
 
+## D-224: o seu time é o escolhido no lobby; cada bot ganha um time sorteado
+## pela semente da partida (fica o mesmo enquanto ele estiver lá).
+func _time_de(i: int) -> int:
+	if i == 0:
+		return _meu_time
+	return 1 + int(posmod(_semente * 7919 + i * 104729, Camisas.TIMES.size() - 1)) if i % 5 != 0 else 0
+
+
+func _trocar_time() -> void:
+	_meu_time = (_meu_time + 1) % Camisas.TIMES.size()
+	if not _corpos.is_empty() and _corpos[0].has_method("vestir"):
+		_corpos[0].call("vestir", _meu_time)
+	_salvar_preferencias()
+	_atualizar_lobby()
+
+
 func _trocar_som() -> void:
 	_nivel_som = (_nivel_som + 1) % NIVEIS_SOM.size()
 	if _sons != null:
@@ -5259,6 +5287,8 @@ func _trocar_som() -> void:
 func _atualizar_lobby() -> void:
 	if _botao_som != null:
 		_botao_som.set("valor", NOMES_SOM[_nivel_som])
+	if _botao_time != null:
+		_botao_time.set("valor", Camisas.nome(_meu_time))
 	_botao_mapa.set("valor", String(Bairro.NOMES_MAPAS[_mapa]))
 	_botao_hora.set("valor", String(Ambiente.HORAS[_hora]["nome"]))
 	_botao_graficos.set("valor", String(NOMES_GRAFICOS[_graficos]).get_slice(" ", 0))

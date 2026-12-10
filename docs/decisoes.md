@@ -69,6 +69,30 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-224 — Camisas de time, short preto e chinelo (2026-12-10)
+
+- Pedido do Lucas: personagem "cria de favela" com camisa de time (Brasil,
+  Flamengo e os clubes da Série A), short preto e chinelo; os bots também.
+- Marcas ficam de fora (escudo dos clubes, CBF, Nike, Kenner): são marcas
+  registradas. Cada camisa tem só as cores e o desenho do clube (listras em
+  pé ou deitadas, de 2 ou 3 cores, faixa no peito, faixa diagonal ou lisa com
+  a barra da manga). Short preto liso e chinelo preto de dedo.
+- Times: seleção + Série A 2026 (Athletico-PR, Atlético-MG, Bahia, Botafogo,
+  Bragantino, Chapecoense, Corinthians, Coritiba, Cruzeiro, Flamengo,
+  Fluminense, Grêmio, Internacional, Mirassol, Palmeiras, Remo, Santos, São
+  Paulo, Vasco, Vitória).
+- Como: shader `roupa_time` no lugar do material do corpo dos personagens
+  Rocketbox que têm o mesmo mapa de roupa (Male_Adult 01, 09, 11, 16, 20):
+  coluna do meio = camisa, laterais em cima = short (até a coxa) e canela,
+  faixa do meio = mangas; as dobras do pano vêm da textura original borrada.
+  O pé e a mão dividem o mesmo pedaço do mapa: o pé é separado pela altura do
+  vértice no espaço do esqueleto (centímetros a partir da bacia no Rocketbox),
+  calculada pelos ossos do pé e da cabeça, não por número fixo. Os
+  personagens de jaqueta (17, 04) saíram dos pipeiros e seguem como pedestres.
+- Lobby: botão "Camisa" (dá a volta nos 21; fica salvo em "time"). Bots: time
+  sorteado pela semente da partida (1 em cada 5 com a do Brasil).
+- Visto numa captura com 10 personagens (camisa, short e chinelo certos).
+
 ### D-223 — Celular mais frio e cores menos lavadas (2026-12-09)
 
 - O Lucas disse que o celular voltou a esquentar e que o jogo está "claro,

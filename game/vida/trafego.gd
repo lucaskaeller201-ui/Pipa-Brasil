@@ -379,7 +379,7 @@ func _modelos_disponiveis() -> Dictionary:
 	var adultos: Array = []
 	var mulheres: Array = []
 	var criancas: Array = []
-	for nome in Pessoa.MODELOS:
+	for nome in Pessoa.MODELOS + Pessoa.OUTROS:
 		adultos.append(nome)
 	for k in range(1, 21):
 		var f := "Female_Adult_%02d" % k
