@@ -69,6 +69,36 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-228 — Bambu guardado sozinho, rabiola à vista, sons de fundo limpos (2026-12-10)
+
+- Bambu: o tempo de descer (`_bambu_desce`, agora BAMBU_GUARDA = 0,6 s)
+  corria só no bloco "pode andar"; com a pipa no alto ele parava e o bambu
+  ficava na mão. Agora corre em `_atualizar_bambu(delta)`. Segurando a linha
+  ou a rabiola de uma avoada, o bambu é guardado e o botão some. Andando,
+  `_bambu_balanco` (no espaço da câmera, o mesmo ritmo das mãos soltas) mexe
+  a vara e o ponto das mãos juntos; a ponta balança um pouco para o lado.
+- Rabiola ao enrolar: os pontos vinham do céu arrastando; o chão era
+  procurado só 25 cm acima de onde o ponto já estava (ele atravessava a laje
+  num passo) e a rabiola ficava pendurada para fora da laje, atrás da
+  mureta, ou debaixo dela. Agora: o chão é procurado a partir de onde o ponto
+  estava; quando a pipa chega na mão (`_rabiola_amontoar`) a rabiola fica
+  pendurada da pipa até o chão e o resto amontoado à frente e à direita; e o
+  barbante da rabiola só estica (amontoado, não empurra os pontos). Só
+  desenho; a física das pipas não muda.
+- Sons: o "som esquisito que se repete" era o laço das folhas (o volume dele
+  sobe e some num ciclo de ~3 s) e o vento de fundo tinha rajadas fortes no
+  meio do laço. Os dois saíram. Veículos estacionados (Trafego.estacionados)
+  ficavam com o motor ligado em marcha lenta para sempre (o ronco perto da
+  casinha da rua): agora só tocam com alguém dirigindo. Pássaros 0,5 → 0,2
+  (e mais espaçados), passos 0,55/0,38 → 0,22/0,15.
+- Toque duplo: o 2º toque chega com o tranco do 1º ainda correndo
+  (tenteio_age não volta a subir), então tocava um "fuip" só; o 2º toque
+  agora agenda o seu (40 ms depois).
+- Catraca: laço novo (tools/sons/gerar_sons.py, catraca()): 80 cliques
+  certinhos em 2 s (emenda sem tropeçar), estalo 3–8 kHz + "tim" metálico
+  3,4/5,1 kHz + "toc" de plástico, um dente sim outro não mais forte; volume
+  0,12 → 0,3.
+
 ### D-227 — Celular mais frio, bambu nas mãos, roubo só na laje, pipas grandes (2026-12-10)
 
 - Aquecimento (investigação): no print do Lucas o quadro é 33 ms = jogo 1,9 +

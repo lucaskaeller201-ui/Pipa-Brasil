@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.86.1 — 2026-12-10
+
+- Bambu: depois de pegar a avoada ele desce e é guardado sozinho (antes ficava na mão, até com a pipa no alto). Andando, a vara e as mãos balançam juntas com o passo.
+- Rabiola ao enrolar: quando a avoada ou a aparada chega na mão, a rabiola fica pendurada da pipa e amontoada no chão da laje, à vista. Antes ela podia ficar pendurada para fora da laje (ou atravessar o chão), e você via a animação de enrolar sem a rabiola.
+- Sons: saíram o chiado das folhas (o "sopro" que subia, sumia e voltava a cada ~3 s) e o vento de fundo com rajadas; carro e moto estacionados ficam de motor desligado (o ronco perto da casinha da rua); passarinhos e passos mais baixos.
+- Toque duplo: agora são dois "fuip" de tenteio, um para cada toque.
+- Catraca da carretilha nova: cliques de metal mais nítidos e ritmados, e mais alta.
+
 ## 0.86.0 — 2026-12-10
 
 - Saíram as pipas de enfeite ao fundo (confundiam com as pipas de verdade).

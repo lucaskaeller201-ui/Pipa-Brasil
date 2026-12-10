@@ -643,17 +643,12 @@ func _audio(delta: float) -> void:
 	var agora := modo.world.time
 	var ativo := not _no_lobby and not get_tree().paused
 	# vento: mais forte no alto e com a rajada
-	var vento_aqui: float = modo.world.wind.sample(cam + Vector3(0.0, 2.0, 0.0), agora).length()
 	# D-196: vento do ambiente bem baixinho e sem crescer com a pipa no alto
-	_sons.call("laco", "vento", "vento_loop", (0.05 + 0.015 * vento_aqui) * (1.0 if ativo else 0.35), 0.85 + 0.03 * vento_aqui, 2.0, delta)
-	# folhas: perto de árvore, balançando com o vento
-	var perto_arvore := 99.0
-	for b in Bairro.obstaculos.bolas:
-		var c: Vector3 = b[0]
-		var d := Vector2(c.x - cam.x, c.z - cam.z).length() - float(b[1])
-		if d < perto_arvore:
-			perto_arvore = d
-	_sons.call("laco", "folhas", "folhas_loop", clampf(1.0 - perto_arvore / 14.0, 0.0, 1.0) * (0.6 + 0.12 * vento_aqui) * (1.0 if ativo else 0.0), 1.0, 2.0, delta)
+	# D-228: o vento de fundo (com rajadas fortes de vez em quando) e o
+	# chiado das folhas (um sopro que sobe, some e volta a cada ~3 s: o
+	# "som esquisito que se repete" que o Lucas ouvia) saíram a pedido dele
+	_sons.call("laco", "vento", "vento_loop", 0.0, 1.0, 2.0, delta)
+	_sons.call("laco", "folhas", "folhas_loop", 0.0, 1.0, 2.0, delta)
 	if not ativo:
 		for k in ["ronco", "ar", "zunido", "puxando", "lata"]:
 			_sons.call("laco", k, "pipa_ronco_loop", 0.0, 1.0, 8.0, delta)
@@ -661,9 +656,9 @@ func _audio(delta: float) -> void:
 	# pássaros cantando de vez em quando, num poleiro ou árvore por perto
 	_som_passaro_t -= delta
 	if _som_passaro_t <= 0.0:
-		_som_passaro_t = randf_range(3.0, 9.0)
+		_som_passaro_t = randf_range(6.0, 14.0)   # D-228: menos vezes
 		var onde := cam + Vector3(randf_range(-18.0, 18.0), randf_range(3.0, 8.0), randf_range(-18.0, 18.0))
-		_sons.call("tocar_em", "passaro_%d" % (randi() % 4 + 1), onde, 0.5, randf_range(0.93, 1.08), 45.0)
+		_sons.call("tocar_em", "passaro_%d" % (randi() % 4 + 1), onde, 0.2, randf_range(0.93, 1.08), 45.0)   # D-228: mais baixo (era 0,5)
 	# passos (concreto, grama, telha), pulo e queda
 	if _andador != null and _no_veiculo == null:
 		var h := Vector2(_andador.vel.x, _andador.vel.z).length()
@@ -687,11 +682,11 @@ func _audio(delta: float) -> void:
 				elif Bairro._na_rua(p.x, p.z, 1.0, 1.0):
 					tipo = "concreto"
 				var n := 3 if tipo == "telha" else 4
-				_sons.call("tocar", "passo_%s_%d" % [tipo, randi() % n + 1], (0.55 if h > 3.5 else 0.38), randf_range(0.92, 1.08))
+				_sons.call("tocar", "passo_%s_%d" % [tipo, randi() % n + 1], (0.22 if h > 3.5 else 0.15), randf_range(0.92, 1.08))   # D-228: passos mais baixos (eram 0,55/0,38)
 		if not _andador.no_chao and not _som_no_ar and _andador.vel.y > 2.0:
-			_sons.call("tocar", "pulo", 0.5)
+			_sons.call("tocar", "pulo", 0.3)
 		if _andador.no_chao and _som_no_ar and _som_vel_y < -3.0:
-			_sons.call("tocar", "aterrissar", clampf(-_som_vel_y / 8.0, 0.3, 0.8))
+			_sons.call("tocar", "aterrissar", clampf(-_som_vel_y / 8.0, 0.2, 0.45))
 		_som_no_ar = not _andador.no_chao
 		_som_vel_y = _andador.vel.y
 	# veículos: motor (carro, moto) ou catraca (bicicleta), o seu mais alto
@@ -707,8 +702,11 @@ func _audio(delta: float) -> void:
 			var vel_v := float(v.get("v"))
 			var meu := v == _no_veiculo
 			var vol := 0.0
-			if dist < 40.0 and v.visible:
-				vol = 1.0 if meu else 0.7
+			# D-228: estacionado (ninguém dirigindo) fica de motor desligado:
+			# o carro/moto parado perto da casinha da rua roncava sem parar
+			var estacionado: bool = not meu and _trafego.get("estacionados").has(v)
+			if dist < 40.0 and v.visible and not estacionado:
+				vol = 1.0 if meu else 0.5
 			if tipo_v == "bicicleta":
 				_sons.call("laco_3d", v, "bicicleta_loop", v, vol * clampf(absf(vel_v) / 4.0, 0.0, 1.0) * 0.6, 0.8 + absf(vel_v) * 0.06, 20.0, delta)
 			else:
@@ -2049,11 +2047,19 @@ func _andar(delta: float) -> void:
 	if _botao_pular != null:
 		_botao_pular.visible = pode and not _andar_guardando()
 	if _botao_bambu != null:
-		_botao_bambu.visible = _pode_andar() and not _andar_guardando()
+		# D-228: segurando a linha ou a rabiola de uma avoada (pegou), o bambu
+		# é guardado sozinho e o botão some até terminar
+		var pegando: bool = modo != null and (not (modo.linha_na_mao as Dictionary).is_empty() \
+			or not (modo.rabiola_na_mao as Dictionary).is_empty())
+		_botao_bambu.visible = _pode_andar() and not _andar_guardando() and not pegando
 		_botao_bambu.text = "BAIXAR\nBAMBU" if _com_bambu else "BAMBU"
-		if not _pode_andar() and _com_bambu:
+		if not _pode_andar():
 			_com_bambu = false
-	_atualizar_bambu()
+			_bambu_desce = 0.0   # a pipa subiu (ou foi guardar): o bambu some
+		elif pegando and _com_bambu:
+			_com_bambu = false
+			_bambu_desce = maxf(_bambu_desce, BAMBU_GUARDA)
+	_atualizar_bambu(delta)
 	if _no_veiculo != null:
 		return   # o andador acompanha o veículo (em _veiculos)
 	if not _sentado.is_empty():
@@ -2101,19 +2107,19 @@ func _andar(delta: float) -> void:
 			if fez_b != "":
 				Input.vibrate_handheld(60)
 				_com_bambu = false
-				_bambu_desce = 1.0
+				_bambu_desce = BAMBU_GUARDA
 				_ponta_pegou = mao
 				_avisar("Pegou com o bambu!")
 		elif _bambu_desce > 0.0:
-			# pegou: o bambu desce em ~1 s trazendo a linha/pipa até a mão
-			_bambu_desce = maxf(_bambu_desce - delta, 0.0)
-			mao = mao.lerp(_ponta_pegou, _bambu_desce)
+			# pegou: o bambu desce trazendo a linha/pipa até a mão (o tempo
+			# corre em _atualizar_bambu, mesmo sem poder andar: D-228)
+			mao = mao.lerp(_ponta_pegou, _bambu_desce / BAMBU_GUARDA)
 		var fez: String = modo.xepar(mao) if fez_b == "" else ""
 		if fez != "":
 			Input.vibrate_handheld(60)
 			if _com_bambu:
 				_com_bambu = false
-				_bambu_desce = 1.0
+				_bambu_desce = BAMBU_GUARDA
 				_ponta_pegou = mao
 				_avisar("Pegou com o bambu!")
 	# D-168: pipa de outro arriada ao alcance: pegar (arrebenta a linha) ou deixar
@@ -2272,6 +2278,7 @@ func _guardar_passo(delta: float) -> void:
 				_olhar_yaw = rad_to_deg(atan2(-_guardar_dir.x, -_guardar_dir.z))
 				_olhar_pitch = -32.0
 				if _sons != null: _sons.call("tocar", "papel_pipa", 0.35)   # D-145: a pipa chega na mão
+				_rabiola_amontoar(g.get("rab", {}), v, g["def"])   # D-228
 				g["t"] = 0.0
 				if bool(g["sua"]):
 					_avisar("Desamarrando a linha do cabresto…")
@@ -2496,7 +2503,7 @@ func _som_catraca(na_mao: bool, delta: float) -> void:
 	if absf(voltas) > 40.0:
 		voltas = 0.0   # a volta do contador (fmod)
 	var enrola := na_mao and voltas > 0.4
-	_sons.call("laco", "catraca", "catraca_loop", 0.12 if enrola else 0.0, clampf(voltas / 2.2, 0.6, 1.7), 14.0, delta)
+	_sons.call("laco", "catraca", "catraca_loop", 0.3 if enrola else 0.0, clampf(voltas / 2.2, 0.6, 1.7), 14.0, delta)   # D-228: mais alta (era 0,12)
 
 
 func _nova_lata() -> Node3D:
@@ -2605,8 +2612,8 @@ func _rabiola_passo(rab: Dictionary, ancora: Vector3, dt: float) -> void:
 		for i in n - 1:
 			var d := p[i + 1] - p[i]
 			var l := d.length()
-			if l < 1e-6:
-				continue
+			if l <= seg:
+				continue   # D-228: rabiola é barbante: estica, mas amontoa sem empurrar
 			var corr := d * ((l - seg) / l)
 			if i == 0:
 				p[i + 1] -= corr
@@ -2615,7 +2622,11 @@ func _rabiola_passo(rab: Dictionary, ancora: Vector3, dt: float) -> void:
 				p[i + 1] -= corr * 0.5
 	if Bairro.solidos != null:
 		for i in range(1, n):
-			var ch := Bairro.solidos.chao(p[i].x, p[i].z, p[i].y + 0.25)
+			# D-228: procura o chão a partir de onde o ponto ESTAVA (q): caindo
+			# do alto, num passo ele passava mais de 25 cm da laje, achava a
+			# rua lá embaixo e a rabiola sumia debaixo da laje (a animação de
+			# enrolar acontecia sem a rabiola aparecer)
+			var ch := Bairro.solidos.chao(p[i].x, p[i].z, maxf(p[i].y, q[i].y) + 0.25)
 			if p[i].y < ch + 0.01:
 				p[i].y = ch + 0.01
 				q[i] = q[i].lerp(p[i], 0.5)   # atrito no chão
@@ -2664,6 +2675,45 @@ func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 				mexeu = true
 	saida.append(pts[pts.size() - 1])
 	return saida if mexeu else pts
+
+
+## D-228: a pipa chegou na mão: a rabiola (que vinha arrastando do céu e
+## podia ter ficado pendurada para fora da laje, atrás da mureta) fica
+## pendurada da pipa até o chão e o resto amontoado no chão ali na frente, à
+## vista enquanto você enrola (o Lucas via a animação de enrolar sem a
+## rabiola nas avoadas e aparadas).
+func _rabiola_amontoar(rab: Dictionary, v: Node3D, def: KiteDefinition) -> void:
+	if rab.is_empty() or not is_instance_valid(v):
+		return
+	var p: PackedVector3Array = rab["p"]
+	var q: PackedVector3Array = rab["q"]
+	var n := p.size()
+	var a := _rabiola_ancora(v, def)
+	var chao := a.y - 1.2
+	if Bairro.solidos != null:
+		chao = Bairro.solidos.chao(a.x, a.z, a.y)
+	var seg := float(rab["seg"])
+	var frente := Vector3(_guardar_dir.x, 0.0, _guardar_dir.z)
+	if frente.length() < 0.1:
+		frente = Vector3(0.0, 0.0, -1.0)
+	frente = frente.normalized()
+	# o monte fica à frente e à direita (atrás da pipa, a pipa na mão o escondia)
+	var monte := Vector3(a.x, chao + 0.01, a.z) + frente * 0.7 + frente.cross(Vector3.UP) * 0.6
+	var h := 0.0
+	for i in n:
+		var pt: Vector3
+		if a.y - h > chao + 0.02:
+			pt = a + Vector3(0.0, -h, 0.0)
+			h += seg
+		else:
+			# espiral no chão (as voltas da rabiola amontoada)
+			var k := float(i) * 1.9
+			var r := 0.08 + 0.012 * float(i)
+			pt = monte + Vector3(cos(k) * minf(r, 0.35), 0.0, sin(k) * minf(r, 0.35))
+		p[i] = pt
+		q[i] = pt
+	rab["p"] = p
+	rab["q"] = q
 
 
 ## D-123: ponta da rabiola na pipa.
@@ -2799,6 +2849,16 @@ var _bambu: Node3D
 
 func _alternar_bambu() -> void:
 	_com_bambu = not _com_bambu
+	if not _com_bambu:
+		_bambu_desce = 0.0   # baixar: guarda na hora
+
+
+## D-228: depois de pegar, o bambu desce e é guardado sozinho (era 1 s e o
+## tempo só corria podendo andar: com a pipa no alto ele ficava na mão).
+const BAMBU_GUARDA := 0.6
+## D-228: andando, a vara e as mãos balançam com o passo (no espaço da câmera)
+var _bambu_fase := 0.0
+var _bambu_balanco := Vector3.ZERO
 
 
 ## A vara sai da mão direita apontando para onde você olha (no mínimo 35°
@@ -2816,7 +2876,7 @@ const BAMBU_NA_TELA := Vector3(0.16, -0.32, -0.36)
 
 func _mao_do_bambu() -> Vector3:
 	if _primeira_pessoa and _camera != null:
-		return _camera.global_transform * BAMBU_NA_TELA
+		return _camera.global_transform * (BAMBU_NA_TELA + _bambu_balanco)
 	var base: Vector3 = modo.players[0]["base"]
 	var yaw := deg_to_rad(_olhar_yaw)
 	var direita := Vector3(cos(yaw), 0.0, -sin(yaw))
@@ -2827,7 +2887,18 @@ func ponta_do_bambu() -> Vector3:
 	return _mao_do_bambu() + _direcao_bambu() * (BAMBU_COMPRIMENTO - 0.3)
 
 
-func _atualizar_bambu() -> void:
+func _atualizar_bambu(delta: float = 0.0) -> void:
+	if not _com_bambu:
+		_bambu_desce = maxf(_bambu_desce - delta, 0.0)
+	# D-228: o passo balança a vara e as mãos juntas (antes as mãos ficavam
+	# paradas na vara enquanto você andava)
+	var v := 0.0
+	if _andador != null:
+		v = clampf(Vector2(_andador.vel.x, _andador.vel.z).length() / 6.0, 0.0, 1.0)
+	_bambu_fase += delta * (1.1 + 1.0 * v) * minf(v * 4.0, 1.0)
+	var bal := sin(_bambu_fase * TAU) * v
+	var passo := absf(sin(_bambu_fase * TAU)) * v
+	_bambu_balanco = Vector3(0.03 * bal, -0.025 * passo, 0.02 * bal)
 	if not _com_bambu and _bambu_desce <= 0.0:
 		if _bambu != null:
 			_bambu.visible = false
@@ -2845,8 +2916,10 @@ func _atualizar_bambu() -> void:
 		add_child(_bambu)
 	_bambu.visible = true
 	var d := _direcao_bambu()
+	if _primeira_pessoa and _camera != null:
+		d = (d + _camera.global_transform.basis.x * (0.05 * bal)).normalized()   # a ponta balança junto
 	if not _com_bambu:
-		d = d.lerp(Vector3(d.x, 0.15, d.z), 1.0 - _bambu_desce).normalized()   # descendo
+		d = d.lerp(Vector3(d.x, 0.15, d.z), 1.0 - _bambu_desce / BAMBU_GUARDA).normalized()   # descendo
 	_dir_bambu = d
 	var origem := _mao_do_bambu()
 	var lado := d.cross(Vector3.UP)
@@ -3321,7 +3394,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	if (_com_bambu or _bambu_desce > 0.0) and _bambu != null and _bambu.visible:
 		# D-227: as duas mãos na vara (a carretilha some)
-		estado = {"modo": "bambu", "base": BAMBU_NA_TELA, "dir": _camera.global_transform.basis.inverse() * _dir_bambu}
+		estado = {"modo": "bambu", "base": BAMBU_NA_TELA + _bambu_balanco, "dir": _camera.global_transform.basis.inverse() * _dir_bambu}
 	_maos.call("atualizar", _camera, estado, delta)
 
 
@@ -3499,6 +3572,15 @@ func _som_do_tenteio(eu: Flyer) -> void:
 	if a < 0.03 and _tenteio_antes > 0.12 and _sons != null:
 		_sons.call("tocar", "tenteio_%d" % (randi() % 3 + 1), 0.55, randf_range(0.94, 1.06))
 	_tenteio_antes = a
+	# D-228: no toque duplo o 2º toque chega com o 1º tranco ainda correndo
+	# (a idade do tenteio não volta a subir): tocava um "fuip" só
+	var agora_ms := Time.get_ticks_msec()
+	if _tenteio_extra_ms > 0 and agora_ms >= _tenteio_extra_ms and _sons != null:
+		_tenteio_extra_ms = 0
+		_sons.call("tocar", "tenteio_%d" % (randi() % 3 + 1), 0.5, randf_range(0.98, 1.1))
+
+
+var _tenteio_extra_ms := 0
 
 
 ## Tenteio pelo toque (D-041).
@@ -3507,6 +3589,9 @@ func _tentear() -> void:
 		return
 	if modo.you() != null:
 		missoes.notar("tenteio")   # D-181
+		var eu_t: Flyer = modo.you()
+		if not eu_t.cut and eu_t.tenteio_age < 0.12:
+			_tenteio_extra_ms = Time.get_ticks_msec() + 40   # D-228: o 2º do duplo também soa
 		# D-227: o "fuip" do tenteio agora toca quando a pipa dá o tranco de
 		# verdade (em _som_do_tenteio), não no toque: assim também soa nos
 		# tenteios do "colocar no alto", um som para cada tranco

@@ -536,19 +536,23 @@ def puxada():
 # Baixo e seco, para não confundir com a pipa sendo puxada.
 
 def catraca():
-    rng = np.random.default_rng(213)
+    # D-228: mais alta e mais "gostosa" (pedido do Lucas): cliques
+    # regulares de metal (lingueta batendo nos dentes): estalo curto de 3–8 kHz,
+    # um "tim" metálico de ~8 ms (3,4 e 5,1 kHz) e o "toc" do corpo de
+    # plástico; um dente sim, outro não, um pouco mais forte. 80 cliques em 2 s
+    # certinhos: o laço emenda sem cruzar (o ritmo não tropeça na emenda).
+    rng = np.random.default_rng(228)
     n = int(2.0 * SR)
     y = np.zeros(n)
-    pos = 0.0
-    while True:
-        p = int(pos * SR)
-        if p >= n - int(0.02 * SR):
-            break
-        m = int(0.012 * SR)
-        tt = np.arange(m) / SR
-        clique = bp(ruido(m + 256), 2000, 4500, 2)[256:] * np.exp(-tt / 0.003)
-        toc = np.sin(2 * np.pi * (1150 + rng.uniform(-60, 60)) * tt) * np.exp(-tt / 0.0025) * 0.35
-        y[p:p + m] += rng.uniform(0.75, 1.0) * (clique + toc)
-        pos += 0.025 * rng.uniform(0.9, 1.1)
-    y = lp(y, 7000, 2) + 0.03 * bp(ruido(n), 1500, 5000, 2)
-    salvar("catraca_loop", laco(y, 0.05), pico=0.5)
+    m = int(0.03 * SR)
+    tt = np.arange(m) / SR
+    for k in range(80):
+        p = int(k * n / 80)
+        est = bp(ruido(m + 256), 3000, 8000, 2)[256:] * np.exp(-tt / 0.0015)
+        tim = (np.sin(2 * np.pi * 3400 * tt) + 0.6 * np.sin(2 * np.pi * 5100 * tt)) * np.exp(-tt / 0.008) * 0.35
+        toc = np.sin(2 * np.pi * (900 + rng.uniform(-30, 30)) * tt) * np.exp(-tt / 0.004) * 0.45
+        c = (1.0 if k % 2 == 0 else 0.8) * rng.uniform(0.92, 1.0) * (est + tim + toc)
+        idx = (p + np.arange(m)) % n   # a cauda do último volta para o começo
+        y[idx] += c
+    y = lp(y, 9000, 2)
+    salvar("catraca_loop", y, pico=0.8)
