@@ -71,3 +71,22 @@ func test_bot_pega_ou_deixa_a_pipa_na_laje_dele() -> void:
 			deixou += 1
 	print("      [roubo] bots que pegaram: %d · que deixaram: %d" % [pegou, deixou])
 	assert_true(pegou > 0 and deixou > 0, "é escolha: uns pegam, outros deixam")
+
+
+## D-227: só a pipa que cai na SUA laje (você em cima da casa); na rua, do
+## lado do bot com a pipa arriada, não dá.
+func test_so_na_sua_laje() -> void:
+	var modo := FreeMode.new(3, 1, false)
+	var f: Flyer = modo.players[1]["flyer"]
+	var rua := Vector3(20.0, 0.0, 20.0)
+	modo.players[0]["base"] = rua
+	modo.players[1]["base"] = rua + Vector3(2.0, 0.0, 0.0)
+	f.kite.reset_pose(rua + Vector3(0.8, 0.3, 0.5), Quaternion.IDENTITY)
+	assert_null(modo.roubavel(rua + Vector3(0.0, 1.15, 0.0)), "na rua não dá")
+	var laje := Vector3(20.0, 6.0, 20.0)
+	modo.players[0]["base"] = laje
+	modo.players[1]["base"] = laje + Vector3(2.0, 0.0, 0.0)
+	f.kite.reset_pose(laje + Vector3(0.8, 0.3, 0.5), Quaternion.IDENTITY)
+	assert_null(modo.roubavel(laje + Vector3(0.0, 1.15, 0.0)), "o dono está do lado, na mesma laje: não dá")
+	modo.players[1]["base"] = laje + Vector3(30.0, -6.0, 0.0)
+	assert_eq(modo.roubavel(laje + Vector3(0.0, 1.15, 0.0)), f, "caiu na sua laje e o dono está longe: dá")

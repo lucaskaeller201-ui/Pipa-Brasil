@@ -99,6 +99,35 @@ func _mm(malha: Mesh, cores: bool, mat: Material, n: int) -> MultiMeshInstance3D
 	return mi
 
 
+## D-227: grama e flores em pedaços de 32 m (cada um com o seu lugar): o
+## que está fora da tela ou longe (tufinho de 30 cm a 60 m nem aparece) não
+## é desenhado. Antes era um bloco só do bairro inteiro, desenhado sempre
+## (o maior peso de triângulos do celular, junto com as plantas).
+const PEDACO := 32.0
+
+
+func _mm_em_pedacos(malha: Mesh, cores: bool, mat: Material, itens: Array, alcance: float) -> void:
+	var grupos := {}
+	for it in itens:
+		var t: Transform3D = it[0]
+		var chave := Vector2i(floori(t.origin.x / PEDACO), floori(t.origin.z / PEDACO))
+		if not grupos.has(chave):
+			grupos[chave] = []
+		grupos[chave].append(it)
+	for chave in grupos:
+		var lista: Array = grupos[chave]
+		var centro := Vector3((chave.x + 0.5) * PEDACO, 0.0, (chave.y + 0.5) * PEDACO)
+		var mi := _mm(malha, cores, mat, lista.size())
+		mi.position = centro
+		mi.visibility_range_end = alcance + PEDACO * 0.7
+		mi.visibility_range_end_margin = 6.0
+		for i in lista.size():
+			var t: Transform3D = lista[i][0]
+			mi.multimesh.set_instance_transform(i, Transform3D(t.basis, t.origin - centro))
+			if cores:
+				mi.multimesh.set_instance_color(i, lista[i][1])
+
+
 func _flores(leve: bool) -> void:
 	var por_canteiro := 24 if leve else 50   # D-138: mais flores
 	var lista: Array = []
@@ -134,15 +163,17 @@ func _flores(leve: bool) -> void:
 	mat_caule.albedo_color = Color(0.22, 0.48, 0.18)
 	mat_caule.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_caule.roughness = 0.9
-	var flores := _mm(_malha_flor(), true, mat_flor, lista.size())
-	var folhas := _mm(_malha_tufo(1.0, 0.16), false, mat_caule, lista.size())
+	var it_flor: Array = []
+	var it_caule: Array = []
 	for i in lista.size():
 		var p: Vector3 = lista[i][0]
 		var h: float = lista[i][2]
 		var giro := Basis(Vector3.UP, _rng.randf() * TAU)
-		flores.multimesh.set_instance_transform(i, Transform3D(giro * Basis(Vector3.RIGHT, _rng.randf_range(-0.25, 0.25)), p + Vector3(0.0, h, 0.0)))
-		flores.multimesh.set_instance_color(i, lista[i][1])
-		folhas.multimesh.set_instance_transform(i, Transform3D(giro.scaled(Vector3(1.0, h * 0.9, 1.0)), p))
+		it_flor.append([Transform3D(giro * Basis(Vector3.RIGHT, _rng.randf_range(-0.25, 0.25)), p + Vector3(0.0, h, 0.0)), lista[i][1]])
+		it_caule.append([Transform3D(giro.scaled(Vector3(1.0, h * 0.9, 1.0)), p), Color.WHITE])
+	var alcance := 55.0 if Bairro.celular else 110.0
+	_mm_em_pedacos(_malha_flor(), true, mat_flor, it_flor, alcance)
+	_mm_em_pedacos(_malha_tufo(1.0, 0.16), false, mat_caule, it_caule, alcance)
 
 
 ## D-152: só onde tem chão do mapa (no morro, dentro da comunidade).
@@ -191,10 +222,11 @@ func _grama(leve: bool) -> void:
 	mat.albedo_color = Color(0.36, 0.55, 0.22)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 0.95
-	var mi := _mm(_malha_tufo(0.32, 0.3), false, mat, pontos.size())
+	var itens: Array = []
 	for i in pontos.size():
 		var s := _rng.randf_range(0.6, 1.3)
-		mi.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.3), s)), pontos[i]))
+		itens.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.3), s)), pontos[i]), Color.WHITE])
+	_mm_em_pedacos(_malha_tufo(0.32, 0.3), false, mat, itens, 45.0 if Bairro.celular else 90.0)
 
 
 # ---------------- bichos ----------------

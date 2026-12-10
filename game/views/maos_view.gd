@@ -52,7 +52,7 @@ var jeito := {"d": 0.0, "e": 0.0}
 ## a direita põe o dedo num furo da lateral e gira a carretilha rápido,
 ## enrolando a linha. Tudo no referencial da câmera (sem a escala_vm).
 const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
-const CARR_CENTRO := Vector3(-0.16, -0.1, -0.46)
+const CARR_CENTRO := Vector3(-0.1555, -0.0989, -0.4581)   ## D-227: anda meia largura a mais no eixo: o cabo (a mão esquerda) fica no mesmo lugar
 const CARR_EIXO := Vector3(0.9, 0.22, 0.38)   ## D-206: quase de frente, um pouco para a direita
 var segura_carretilha := false   ## neste quadro a esquerda está com a carretilha
 var giro_carretilha := 0.0       ## rad (o desenho da carretilha lê)
@@ -351,7 +351,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	var poses := {}
 	var flick := 0.0
 	_mao_frente = "d"
-	_sem_linha = modo == "solto" or modo == "volante" or modo == "carinho"
+	_sem_linha = modo == "solto" or modo == "volante" or modo == "carinho" or modo == "bambu"
 	_no_linha = modo == "no_linha"
 	_rapido = false
 	_bracada = false
@@ -555,6 +555,27 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 					Vector3(-0.2, -0.245 + respira - 0.012 * passo + pulo, -0.43 + 0.07 * balanco))
 				poses["d"] = {"default_pose": 0.55, "grip": 0.45}
 				poses["e"] = {"default_pose": 0.55, "grip": 0.45}
+			"bambu":
+				# D-227: as duas mãos fechadas na vara de bambu: a direita embaixo,
+				# a esquerda mais acima (como quem levanta uma vara comprida)
+				var base_b: Vector3 = estado.get("base", Vector3(0.13, -0.42, -0.3))
+				var dir_b: Vector3 = (estado.get("dir", Vector3.UP) as Vector3).normalized()
+				# como a esquerda fecha no cabo da carretilha: o eixo X da mão
+				# ao longo da vara e o Z apontando para o cotovelo
+				var p_d := base_b + dir_b * 0.06
+				var p_e := base_b + dir_b * 0.4
+				var zd := Vector3(0.32, -0.45, -0.1) - p_d
+				zd = (zd - dir_b * dir_b.dot(zd)).normalized()
+				var xd := dir_b * BAMBU_SENTIDO_D
+				var bd := Basis(xd, zd.cross(xd), zd)
+				var ze := Vector3(-0.3, -0.42, -0.2) - p_e
+				ze = (ze - dir_b * dir_b.dot(ze)).normalized()
+				var xe := dir_b * BAMBU_SENTIDO_E
+				var be := Basis(xe, ze.cross(xe), ze)
+				alvo["d"] = Transform3D(bd, p_d - bd * (_off["d"] as Vector3))
+				alvo["e"] = Transform3D(be, p_e - be * (_off["e"] as Vector3) + BAMBU_AJUSTE_E)
+				poses["d"] = {"grip": 1.0}
+				poses["e"] = {"grip": 1.0}
 			_:
 				# pipa ainda na mão, escolhendo: mãos baixas e soltas
 				alvo["d"] = Transform3D(_rot(10.0, 10.0, -10.0), Vector3(0.17, -0.21 + respira, -0.4))
@@ -586,6 +607,12 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		_rumo_pesos(lado, poses[lado], k_ded)
 		_aplicar_pesos(lado)
 	_desenhar_linha()
+
+
+## D-227: pegada no bambu (ajustada vendo as capturas)
+const BAMBU_SENTIDO_D := 1.0
+const BAMBU_SENTIDO_E := 1.0
+const BAMBU_AJUSTE_E := Vector3(0.085, -0.01, 0.0)   ## a mão de cima fecha em volta da vara
 
 
 ## D-205: onde fica a carretilha (no referencial da câmera, sem a escala_vm):

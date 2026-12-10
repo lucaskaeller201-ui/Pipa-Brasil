@@ -6,10 +6,10 @@ extends Node3D
 ##
 ## O eixo da carretilha é o X local; `giro` gira as laterais e a linha.
 
-const RAIO := 0.12         ## m: raio das laterais (D-207: maior, como na foto do Lucas)
-const LARGURA := 0.105     ## m: distância entre as laterais (D-213: carretel mais largo, como as de verdade)
+const RAIO := 0.134        ## D-227: 0,12 → 0,134 (o Lucas: um pouco maior). m: raio das laterais (D-207: maior, como na foto do Lucas)
+const LARGURA := 0.115     ## D-227: 0,105 → 0,115. m: distância entre as laterais (D-213: carretel mais largo, como as de verdade)
 const CABO := 0.1         ## m: o cabo atrás, onde a mão esquerda segura (D-207)
-const RAIO_LINHA := 0.106  ## m: a linha enrolada (D-213: cheia, quase até a borda)
+const RAIO_LINHA := 0.119  ## D-227: 0,106 → 0,119. m: a linha enrolada (D-213: cheia, quase até a borda)
 const ESPESSURA := 0.005
 
 var _gira: Node3D
@@ -123,9 +123,13 @@ func _sem_sombra(n: Node) -> void:
 		_sem_sombra(c)
 
 
-func mudar_linha(cor: Color) -> void:
+func mudar_linha(cor: Color, cores: Array = []) -> void:
 	if _mat_linha != null:
-		_mat_linha.set_shader_parameter("cor", cor)
+		_mat_linha.set_shader_parameter("cor", cores[0] if cores.size() > 1 else cor)
+		_mat_linha.set_shader_parameter("n_cores", mini(cores.size(), 3) if cores.size() > 1 else 1)
+		if cores.size() > 1:
+			_mat_linha.set_shader_parameter("cor2", cores[1])
+			_mat_linha.set_shader_parameter("cor3", cores[2] if cores.size() > 2 else cores[0])
 
 
 ## Disco no plano YZ (normal +X), com UV do círculo.

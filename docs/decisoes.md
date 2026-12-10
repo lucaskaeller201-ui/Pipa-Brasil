@@ -69,6 +69,61 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-227 — Celular mais frio, bambu nas mãos, roubo só na laje, pipas grandes (2026-12-10)
+
+- Aquecimento (investigação): no print do Lucas o quadro é 33 ms = jogo 1,9 +
+  física 5,4 + "desenho/navegador" 26. Esse último é o RESTO do quadro (inclui
+  a espera dos 30 FPS), então não prova que a placa está cheia; o que dá para
+  medir aqui é quanto a cena manda desenhar. Ferramentas novas:
+  tools/medir_triangulos.gd (esconde uma parte por vez com a cena parada) e
+  tools/medir_desenho.gd. Achados (modo celular, Praia de manhã): ~530 mil
+  triângulos por quadro (contando a sombra do sol). Os maiores: grama e
+  flores (um bloco só do bairro inteiro, desenhado sempre: 112 mil),
+  plantas juntadas (moitas, samambaias, árvores, coqueiros: a malha juntada
+  ficava no ponto 0, então nunca saía de cena por distância), a roupa do
+  varal (~38 mil: grade de 4 cm), ~1600 caixas-d'água do morro (50 mil no
+  Bairro) e pedestres/carros longe. O Bairro chegava a 660 mil.
+- Feito (não muda a física nem o jogo):
+  - grama e flores em pedaços de 32 m, cada um no seu lugar: fora da tela ou
+    a mais de 45/55 m (celular; 90/110 no computador) não são desenhados;
+  - plantas juntadas com o seu lugar e alcance: moitas/samambaias/vasos até
+    55 m e sem sombra no celular, árvores e coqueiros até 130 m;
+  - roupa do varal com grade de 10 cm no celular; caixas-d'água com 6 lados e
+    sem anéis no celular;
+  - carros e pedestres a mais de 90 m não são desenhados no celular;
+  - chão e paredes sem mapa de relevo (normal) e sem textura de oclusão no
+    celular (relevo_on = 0): uma leitura de textura e conta de luz a menos
+    em quase toda a tela;
+  - formas prontas (cilindro, esfera, cápsula, toro) com detalhe do tamanho
+    delas (o padrão do Godot é 64 lados);
+  - pipas de enfeite (D-226) removidas a pedido.
+  Resultado: Praia 528 → 423 mil triângulos olhando o mar (menos ainda para
+  os lados), e as plantas e a grama longe/fora da tela deixam de pesar.
+- Linha da avoada: ao segurar a linha de uma avoada, o pedaço de baixo da mão
+  (a sobra) agora sai do jogo (ficava pendurado na mão e na carretilha depois
+  do nó, "um pedacinho de linha amarela").
+- Carretilha com linha de 2–3 cores: o shader da linha enrolada pinta cada
+  volta em pedacinhos de cada cor.
+- Bambu: modo "bambu" nas mãos (as duas fechadas na vara, a de baixo à
+  direita; a carretilha e a pipa da mão somem); em 1ª pessoa a vara sai de
+  BAMBU_NA_TELA. `FreeMode.xepar_bambu(a, b)`: a vara inteira (35% → ponta)
+  pega a pipa, a linha ou a rabiola de uma avoada a menos de 0,7 m, mesmo a
+  "agendada" por um bot (antes só a ponta, e a pipa passava pela vara).
+- Roubo (D-168): para você, só se a pipa caiu na SUA laje — você acima de
+  1,5 m (em cima de uma casa), a pipa no chão dela e o dono a mais de 8 m ou
+  em outra altura. Os bots continuam como antes.
+- Som do tenteio: toca quando a pipa dá o tranco de verdade (tenteio_age
+  volta a 0), um para cada tranco — também nos toques do "colocar no alto"
+  (antes tocava no toque do dedo e não no colocar no alto).
+- Murcha no tenteio (vídeo do Manda Busca): carga visual 0,8 com subida em
+  0,1 s e volta (era 0,45, D-216). Só desenho; a física não muda.
+- Pipas grandes: "escala" no estilo (multiplica a escala das gigantes, área e
+  peso juntos); 4 novas no fim da lista (para não mudar o número das
+  salvas): 1,2 a 1,5 m, rabiola 20–25 m. Voam estáveis a ~24 m em 60 s.
+- Carretilha: RAIO 0,12 → 0,134, LARGURA 0,105 → 0,115, linha 0,106 → 0,119;
+  CARR_CENTRO anda meia largura a mais no eixo para o cabo (a mão esquerda)
+  ficar no mesmo lugar. O teste do braço que não atravessa continua passando.
+
 ### D-226 — Visual (morros, pôr do sol, pipas ao fundo), bambu e visual do pipeiro (2026-12-10)
 
 - O Lucas escolheu: o visual (morros da Praia, pôr do sol, pipas ao fundo),

@@ -5,6 +5,10 @@ shader_type spatial;
 
 uniform vec4 cor : source_color = vec4(0.9, 0.9, 0.9, 1.0);
 uniform float brilho = 1.0;
+// D-227: linha de 2 ou 3 cores: cada volta é feita de pedacinhos de cada cor
+uniform vec4 cor2 : source_color = vec4(0.9, 0.9, 0.9, 1.0);
+uniform vec4 cor3 : source_color = vec4(0.9, 0.9, 0.9, 1.0);
+uniform int n_cores = 1;
 
 float _h(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -26,7 +30,14 @@ void fragment() {
 	float camada = _ruido(uv * vec2(6.0, 24.0));   // partes mais cheias e mais fundas
 	float aspero = _ruido(uv * vec2(1200.0, 420.0));
 	// D-211: na mesma cor da linha que sai dela (antes saía bem mais escura)
-	vec3 c = cor.rgb * (0.86 + 0.14 * fio) * (0.94 + 0.12 * aspero) * (0.95 + 0.08 * camada);
+	vec3 base = cor.rgb;
+	if (n_cores > 1) {
+		float volta = floor(f);
+		float pedaco = _h(vec2(floor(uv.x * 48.0 + volta * 0.61), volta));
+		float k = floor(pedaco * float(n_cores));
+		base = k < 0.5 ? cor.rgb : (k < 1.5 ? cor2.rgb : cor3.rgb);
+	}
+	vec3 c = base * (0.86 + 0.14 * fio) * (0.94 + 0.12 * aspero) * (0.95 + 0.08 * camada);
 	ALBEDO = c;
 	ROUGHNESS = 0.82 - 0.22 * fio;
 	SPECULAR = 0.45;
@@ -39,5 +50,5 @@ void fragment() {
 	float pisca = step(0.962, r) * clamp(0.35 + 0.65 * sin(r * 91.0 + dot(VIEW, vec3(13.0, 7.0, 5.0)) * 9.0 + TIME * 1.5), 0.0, 1.0);
 	// a linha no céu é desenhada sem sombra: aqui um pouco de luz própria
 	// para a cor bater com ela
-	EMISSION = cor.rgb * 0.4 + vec3(1.0, 1.0, 0.97) * ponto * pisca * 2.0 * brilho;
+	EMISSION = base * 0.4 + vec3(1.0, 1.0, 0.97) * ponto * pisca * 2.0 * brilho;
 }

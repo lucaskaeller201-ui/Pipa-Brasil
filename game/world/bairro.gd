@@ -278,6 +278,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	if not no_morro:
 		_escadas_das_casas(lajes)   # D-152: no morro as casas ficam na encosta (sem escada por fora)
 	_fechar_detalhes(raiz)
+	_simplificar_primitivas(raiz)   # D-227: cilindros e esferas com menos triângulos
 	_juntar_malhas(raiz)   # D-152: menos desenhos por quadro (FPS no celular)
 	solidos = _montar_solidos(praia)
 
@@ -1136,7 +1137,9 @@ static func _varal(pai: Node3D, base: Vector3, largura: float, rng: RandomNumber
 		mat_roupa.shader = load("res://game/world/shaders/roupa.gdshader")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var passo := 0.07 if qualidade == "leve" else 0.04
+	# D-227: a roupa do varal tinha ~40 mil triângulos (passo de 4 cm); no
+	# celular 10 cm já balança igual de longe
+	var passo := 0.1 if celular else (0.07 if qualidade == "leve" else 0.04)
 	var x := -largura * 0.5 + 0.4
 	var k := 0
 	while x < largura * 0.5 - 0.4:
@@ -2216,8 +2219,8 @@ static func _favela_morro(pai: Node3D) -> void:
 	cil.top_radius = 0.75
 	cil.bottom_radius = 0.65
 	cil.height = 1.0
-	cil.radial_segments = 8
-	cil.rings = 1
+	cil.radial_segments = 6 if celular else 8   # D-227: centenas de caixas d'água ao longe
+	cil.rings = 0
 	mc.mesh = cil
 	mc.instance_count = caixas_dagua.size()
 	for k in caixas_dagua.size():
@@ -2467,8 +2470,8 @@ static func _favela(pai: Node3D, ruido: FastNoiseLite) -> void:
 	cil.top_radius = 0.75
 	cil.bottom_radius = 0.65
 	cil.height = 1.0
-	cil.radial_segments = 8
-	cil.rings = 1
+	cil.radial_segments = 6 if celular else 8   # D-227: centenas de caixas d'água ao longe
+	cil.rings = 0
 	mc.mesh = cil
 	mc.instance_count = caixas_dagua.size()
 	for k in caixas_dagua.size():
@@ -3148,6 +3151,55 @@ static func _prisma(st, a: Vector3, b: Vector3, r: float) -> void:
 static var juntadas := 0
 
 
+## D-227: o cenário tinha ~530 mil triângulos por quadro no celular. Muitos
+## vinham de formas prontas do Godot (cilindro, esfera, cápsula) com o
+## detalhe padrão: um cilindro tem 64 lados e uma esfera 64 × 32 (4 mil
+## triângulos) — para um poste, uma caixa-d'água ou um vaso a 30 m. Aqui elas
+## ganham um detalhe do tamanho delas (no máximo 16 lados; esfera 16 × 8).
+static var _primitivas_simples := {}
+
+
+static func _simplificar_primitivas(raiz: Node) -> void:
+	_primitivas_simples.clear()
+	for no in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		var m := mi.mesh
+		if not (m is PrimitiveMesh):
+			continue
+		var nova := simples(m as PrimitiveMesh)
+		if nova != m:
+			mi.mesh = nova
+
+
+static func simples(m: PrimitiveMesh) -> PrimitiveMesh:
+	if _primitivas_simples.has(m):
+		return _primitivas_simples[m]
+	var n: PrimitiveMesh = m
+	if m is CylinderMesh and ((m as CylinderMesh).radial_segments > 16 or (m as CylinderMesh).rings > 1):
+		var c := m.duplicate() as CylinderMesh
+		var r := maxf(c.top_radius, c.bottom_radius)
+		c.radial_segments = clampi(int(r * 40.0) + 6, 6, 16)
+		c.rings = 0
+		n = c
+	elif m is SphereMesh and ((m as SphereMesh).radial_segments > 16 or (m as SphereMesh).rings > 8):
+		var s := m.duplicate() as SphereMesh
+		s.radial_segments = clampi(int(s.radius * 24.0) + 8, 8, 16)
+		s.rings = clampi(s.radial_segments / 2, 4, 8)
+		n = s
+	elif m is CapsuleMesh and ((m as CapsuleMesh).radial_segments > 16 or (m as CapsuleMesh).rings > 4):
+		var k := m.duplicate() as CapsuleMesh
+		k.radial_segments = 12
+		k.rings = 3
+		n = k
+	elif m is TorusMesh and ((m as TorusMesh).rings > 24 or (m as TorusMesh).ring_segments > 12):
+		var t := m.duplicate() as TorusMesh
+		t.rings = 20
+		t.ring_segments = 8
+		n = t
+	_primitivas_simples[m] = n
+	return n
+
+
 static func _juntar_malhas(raiz: Node3D) -> void:
 	juntadas = 0
 	# D-157: junta direto em listas (o SurfaceTool.append_from fazia a memória
@@ -3240,9 +3292,23 @@ static func _juntar_malhas(raiz: Node3D) -> void:
 			continue
 		var junta := MeshInstance3D.new()
 		junta.name = "Juntas%d" % juntadas
-		junta.mesh = g.malha()
+		var planta := _tipo_planta(chave[0])
+		if planta != "":
+			# D-227: plantas (moita, samambaia, árvore, coqueiro) por bloco, com o
+			# seu lugar: longe ou fora da tela não são desenhadas (antes a malha
+			# ficava no ponto 0 e era desenhada sempre, com milhares de folhas)
+			var c := g.centro()
+			junta.mesh = g.malha(c)
+			junta.position = c
+			var pequena := planta == "pequena"
+			junta.visibility_range_end = (55.0 if pequena else 130.0) if celular else (110.0 if pequena else 260.0)
+			junta.visibility_range_end_margin = 8.0
+		else:
+			junta.mesh = g.malha()
 		junta.material_override = chave[0]
 		junta.cast_shadow = chave[1]
+		if planta == "pequena" and celular:
+			junta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # moitinha: a sombra nem aparece
 		raiz.add_child(junta)
 		juntadas += 1
 	for par in tirar:
@@ -3349,9 +3415,20 @@ class Juntador:
 			for k in vs.size():
 				idx.append(base + k)
 
-	func malha() -> ArrayMesh:
+	func centro() -> Vector3:
+		if v.is_empty():
+			return Vector3.ZERO
+		var a := AABB(v[0], Vector3.ZERO)
+		for p in v:
+			a = a.expand(p)
+		return a.get_center()
+
+	func malha(desloca := Vector3.ZERO) -> ArrayMesh:
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
+		if desloca != Vector3.ZERO:
+			for k in v.size():
+				v[k] -= desloca
 		arr[Mesh.ARRAY_VERTEX] = v
 		arr[Mesh.ARRAY_NORMAL] = nor
 		arr[Mesh.ARRAY_TANGENT] = tan
@@ -3362,6 +3439,20 @@ class Juntador:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		return m
+
+
+## "pequena" (moita, samambaia, vaso, flor), "arvore" ou "" (não é planta).
+static func _tipo_planta(mat: Material) -> String:
+	if not (mat is BaseMaterial3D) or (mat as BaseMaterial3D).albedo_texture == null:
+		return ""
+	var nome := (mat as BaseMaterial3D).albedo_texture.resource_path.get_file().to_lower()
+	for p in ["shrub", "fern", "potted", "plant", "flor", "grass", "bush", "moita"]:
+		if nome.contains(p):
+			return "pequena"
+	for p in ["tree", "coqueiro", "palm", "arvore", "folha", "leaf", "branch"]:
+		if nome.contains(p):
+			return "arvore"
+	return ""
 
 
 static func _material_juntavel(mat: Material) -> bool:

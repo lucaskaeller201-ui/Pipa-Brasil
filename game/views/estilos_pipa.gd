@@ -320,6 +320,17 @@ const ESTILOS := [
 		"cores": [Color(0.3, 0.92, 0.25), Color(0.6, 1.0, 0.2), Color(0.3, 0.92, 0.25), BRANCO], "fitas": [Color(0.3, 0.92, 0.25), Color(0.6, 1.0, 0.2)], "velocidade": 58, "forca": 100, "rabiola": 15},
 	{"nome": "Plástico Amarelo Neon", "m": [80, 64, 60, 18, 30, 32], "padrao": "liso", "material": "laminado", "bico": true, "estampa": "res://assets/pipas/plastico_amarelo_neon.png",
 		"cores": [Color(0.95, 0.95, 0.15), Color(1.0, 0.85, 0.1), Color(0.95, 0.95, 0.15), BRANCO], "fitas": [Color(0.95, 0.95, 0.15), Color(1.0, 0.85, 0.1)], "velocidade": 58, "forca": 100, "rabiola": 15},
+	# D-227: pipas grandes (o Lucas: mais largas e compridas, com rabiola
+	# maior). "escala" cresce a pipa além do que a rabiola já cresce
+	# (área e peso juntos, como nas gigantes da D-151)
+	{"nome": "Pipão Largo 1,2 m", "m": [120, 112, 104, 34, 40, 46], "padrao": "raios", "gigante": true, "escala": 1.15,
+		"cores": [AZUL, BRANCO, VERMELHO, AZUL], "fitas": [AZUL, BRANCO, VERMELHO], "velocidade": 42, "forca": 165, "rabiola": 20},
+	{"nome": "Pipão Comprido 1,4 m", "m": [140, 96, 90, 40, 48, 52], "padrao": "listras_v", "gigante": true, "escala": 1.2,
+		"cores": [PRETO, AMARELO, VERMELHO, PRETO], "fitas": [PRETO, AMARELO], "velocidade": 41, "forca": 170, "rabiola": 25},
+	{"nome": "Mucha Gigante 1,5 m", "m": [150, 122, 112, 40, 54, 56], "padrao": "estrela", "gigante": true, "escala": 1.28,
+		"cores": [VERDE, AMARELO, AZUL, VERDE], "fitas": [VERDE, AMARELO, AZUL], "velocidade": 40, "forca": 178, "rabiola": 25},
+	{"nome": "Raia Gigante 1,3 m", "m": [130, 118, 110, 58, 0, 72], "padrao": "v", "gigante": true, "escala": 1.18,
+		"cores": [ROXO, BRANCO, ROXO, PRETO], "fitas": [ROXO, BRANCO], "velocidade": 43, "forca": 160, "rabiola": 20},
 ]
 
 

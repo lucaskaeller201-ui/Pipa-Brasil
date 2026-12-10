@@ -16,6 +16,10 @@ varying vec3 normal_mundo;
 
 // D-067: fotos CC0 de reboco, tijolo e concreto (laje)
 uniform float texturas = 0.0;
+// D-227: no celular o relevo (mapa de normais) do chão e das paredes fica
+// desligado: uma leitura de textura e conta de luz a menos em quase toda a
+// tela; de longe e na tela pequena não se nota.
+uniform float relevo_on = 1.0;
 uniform sampler2D t_reboco : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D n_reboco : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_tijolo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -30,6 +34,10 @@ uniform float com_arm = 0.0;
 uniform vec3 m_reboco = vec3(0.68);
 uniform vec3 m_tijolo = vec3(0.4);
 uniform vec3 m_concreto = vec3(0.45);
+
+vec3 _n(sampler2D s, vec2 uv) {
+	return relevo_on > 0.5 ? texture(s, uv).rgb : vec3(0.5, 0.5, 1.0);
+}
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233)) + semente) * 43758.5453);
@@ -53,7 +61,7 @@ void fragment() {
 		c = mix(vec3(0.55, 0.54, 0.52), vec3(0.45, 0.44, 0.43), m * 0.6);
 		if (texturas > 0.5) {
 			c = texture(t_concreto, mundo.xz / 2.0).rgb / m_concreto * vec3(0.52, 0.51, 0.49);
-			nm = texture(n_concreto, mundo.xz / 2.0).rgb;
+			nm = _n(n_concreto, mundo.xz / 2.0);
 			if (com_arm > 0.5) {
 				vec3 arm = texture(a_concreto, mundo.xz / 2.0).rgb;
 				c *= mix(1.0, arm.r, 0.8);
@@ -73,7 +81,7 @@ void fragment() {
 			c = mix(c, vec3(0.62, 0.58, 0.52), clamp(junta, 0.0, 1.0));
 			if (texturas > 0.5) {
 				c = texture(t_tijolo, vec2(u, -v) / 1.1).rgb / m_tijolo * vec3(0.55, 0.3, 0.22);
-				nm = texture(n_tijolo, vec2(u, -v) / 1.1).rgb;
+				nm = _n(n_tijolo, vec2(u, -v) / 1.1);
 				if (com_arm > 0.5) {
 					vec3 arm = texture(a_tijolo, vec2(u, -v) / 1.1).rgb;
 					c *= mix(1.0, arm.r, 0.85);   // juntas fundas mais escuras
@@ -97,7 +105,7 @@ void fragment() {
 					c = barra_cor * (0.95 - mancha) * mix(vec3(1.0), det, 0.8);
 					if (mundo.y > 0.9) c *= 0.75;
 				}
-				nm = texture(n_reboco, vec2(u, -v) / 2.0).rgb;
+				nm = _n(n_reboco, vec2(u, -v) / 2.0);
 				if (com_arm > 0.5) {
 					vec3 arm = texture(a_reboco, vec2(u, -v) / 2.0).rgb;
 					c *= mix(1.0, arm.r, 0.7);
@@ -138,7 +146,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = rug;
 	if (texturas > 0.5) {
-		NORMAL_MAP = nm;
+		if (relevo_on > 0.5) { NORMAL_MAP = nm; }
 		NORMAL_MAP_DEPTH = 0.8;
 	}
 }

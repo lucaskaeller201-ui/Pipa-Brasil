@@ -27,7 +27,7 @@ const Sons := preload("res://game/audio/sons.gd")
 const Musica := preload("res://game/audio/musica.gd")
 const TelaCarregamento := preload("res://game/ui/tela_carregamento.gd")
 const Camisas := preload("res://game/world/camisas.gd")
-const PipasEnfeite := preload("res://game/world/pipas_enfeite.gd")
+const TexturasLeve := preload("res://game/world/texturas.gd")
 const Joystick := preload("res://game/ui/joystick.gd")
 const PELES := [Color(0.55, 0.36, 0.24), Color(0.85, 0.64, 0.48), Color(0.4, 0.26, 0.18), Color(0.72, 0.5, 0.35)]
 const BERMUDAS := [Color(0.15, 0.25, 0.55), Color(0.2, 0.2, 0.22), Color(0.5, 0.42, 0.3), Color(0.1, 0.45, 0.25)]
@@ -369,10 +369,6 @@ func _montar_cenario() -> void:
 	var we := _cenario.find_children("*", "WorldEnvironment", true, false)
 	if not we.is_empty() and (we[0] as WorldEnvironment).environment != null:
 		Bairro.ar_dos_morros((we[0] as WorldEnvironment).environment.fog_light_color)   # D-226
-	# D-226: pipas de enfeite ao fundo (só visual; um desenho por quadro)
-	var cor_ar: Color = (we[0] as WorldEnvironment).environment.fog_light_color if not we.is_empty() else Color(0.75, 0.78, 0.85)
-	if _hora != "noite":
-		PipasEnfeite.criar(_cenario, 18 if _celular else 30, hash(_mapa + _hora), cor_ar)
 	modo.world.obstacles = Bairro.obstaculos   # D-079: a linha e a pipa não atravessam
 	modo.world.terreno = Bairro.terreno        # D-152: no morro o chão é a encosta (nos outros, null = reto)
 	modo.bots_no_chao = true   # D-196: um em cada três bots solta do chão e anda por aí
@@ -410,6 +406,11 @@ func _montar_cenario() -> void:
 		for no in _trafego.find_children("*", "GeometryInstance3D", true, false):
 			if not (no.get_parent() is Skeleton3D):
 				(no as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# D-227: carro e pedestre a mais de 90 m (do tamanho de um grão na
+			# tela do celular) não são desenhados
+			if (no as GeometryInstance3D).visibility_range_end <= 0.0:
+				(no as GeometryInstance3D).visibility_range_end = 90.0
+				(no as GeometryInstance3D).visibility_range_end_margin = 6.0
 	_natureza = Natureza.new()
 	_natureza.name = "Natureza"
 	_cenario.add_child(_natureza)
@@ -771,6 +772,7 @@ func _audio(delta: float) -> void:
 		elif vp - _som_vento_liso > 1.6 and _som_rajada_espera <= 0.0:
 			_som_rajada_espera = 4.0
 			pass   # D-196: sem o som de rajada
+		_som_do_tenteio(eu)
 		# desbicada: a pipa gira rápido (puxão)
 		if eu.kite.angular_velocity.length() > 6.5 and _som_desbica_espera <= 0.0 and puxa > 0.5:
 			_som_desbica_espera = 0.7
@@ -860,6 +862,7 @@ func _aplicar_graficos() -> void:
 	var celular := OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile") or _celular_arg
 	_celular = celular
 	Bairro.celular = celular
+	TexturasLeve.leve = celular   # D-227: sem relevo no chão e nas paredes no celular
 	# D-083: sombra do sol mais simples no celular (2 faixas, até 70 m; no
 	# Leve, 1 faixa): cada faixa desenha a cena inteira de novo
 	Ambiente.sombra_faixas = 4 if not celular else 1   # D-164: no celular, uma faixa (ver Ambiente)
@@ -1477,7 +1480,11 @@ func _atualizar_vistas() -> void:
 		elif not fl.cut and fl.tenteio_age < 0.6:
 			# D-216: em todo desbique/tenteio a pipa enverga no tranco (como no
 			# vídeo que o Lucas mandou) e volta
-			carga_v = maxf(carga_v, 0.45 * exp(-fl.tenteio_age * 5.0))   # D-216: de leve (o Lucas: na vida real enverga bem menos que no outro jogo)
+			# D-227: o Lucas quer a murchada do vídeo do Manda Busca em cada
+			# tenteio: murcha rápido no tranco (0,1 s) e volta (era 0,45 de leve)
+			var a_t := fl.tenteio_age
+			var murcha := (a_t / 0.1) if a_t < 0.1 else exp(-(a_t - 0.1) * 5.0)
+			carga_v = maxf(carga_v, 0.8 * murcha)
 		(_vistas[fl] as Node3D).call("envergar", carga_v, clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
 	for fl in _vistas.keys():
 		if not vivos.has(fl):
@@ -2085,13 +2092,23 @@ func _andar(delta: float) -> void:
 		var mao := nova + Vector3(0.0, 1.15, 0.0)
 		if eu != null and eu.pilot != null:
 			mao = eu.pilot.hand_position
+		var fez_b := ""
 		if _com_bambu:
-			mao = ponta_do_bambu()   # D-226: quem pega é a ponta do bambu
+			# D-227: a vara inteira pega (do meio até a ponta), não só a ponta
+			var a_b := _mao_do_bambu() + _direcao_bambu() * (BAMBU_COMPRIMENTO * 0.35)
+			fez_b = modo.xepar_bambu(a_b, ponta_do_bambu())
+			mao = ponta_do_bambu()
+			if fez_b != "":
+				Input.vibrate_handheld(60)
+				_com_bambu = false
+				_bambu_desce = 1.0
+				_ponta_pegou = mao
+				_avisar("Pegou com o bambu!")
 		elif _bambu_desce > 0.0:
 			# pegou: o bambu desce em ~1 s trazendo a linha/pipa até a mão
 			_bambu_desce = maxf(_bambu_desce - delta, 0.0)
 			mao = mao.lerp(_ponta_pegou, _bambu_desce)
-		var fez: String = modo.xepar(mao)
+		var fez: String = modo.xepar(mao) if fez_b == "" else ""
 		if fez != "":
 			Input.vibrate_handheld(60)
 			if _com_bambu:
@@ -2516,7 +2533,7 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 	if _no_t >= 0.0:
 		return
 	var eu := modo.you()
-	var mostrar := _primeira_pessoa and _maos != null and _maos.visible and not _no_lobby and _no_veiculo == null \
+	var mostrar := _primeira_pessoa and _maos != null and _maos.visible and not _no_lobby and _no_veiculo == null and not _com_bambu and _bambu_desce <= 0.0 \
 		and (_lanc_fase > 0 or (eu != null and not eu.cut) or modo.you_on_hand or modo.enrolando_avoou)
 	if not mostrar:
 		if _lata != null:
@@ -2558,11 +2575,14 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 	# D-221: a linha por cima do carretel: a da avoada se o nó já entrou
 	var eu_c := modo.you()
 	var cor_carr: Color = Estilos.LINHAS[modo.you_line]["cor"]
+	var cores_carr: Array = Estilos.LINHAS[modo.you_line].get("cores", [])
 	if _no_na_carretilha():
 		cor_carr = _cor_de.get(eu_c, cor_carr)
-	if cor_carr != _lata_cor:
-		_lata_cor = cor_carr
-		_lata.call("mudar_linha", cor_carr)
+		cores_carr = []
+	var chave_cor := Color(cor_carr.r, cor_carr.g, cor_carr.b, 0.5 + cores_carr.size() * 0.1)
+	if chave_cor != _lata_cor:
+		_lata_cor = chave_cor
+		_lata.call("mudar_linha", cor_carr, cores_carr)   # D-227: com as 2–3 cores da linha
 	_som_catraca(na_mao, delta)
 
 
@@ -2771,6 +2791,8 @@ const BAMBU_COMPRIMENTO := 4.5
 var _botao_bambu: Button
 var _com_bambu := false
 var _bambu_desce := 0.0
+var _dir_bambu := Vector3.UP
+var _pipa_escondida_bambu := false
 var _ponta_pegou := Vector3.ZERO
 var _bambu: Node3D
 
@@ -2787,7 +2809,14 @@ func _direcao_bambu() -> Vector3:
 	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)).normalized()
 
 
+## D-227: em 1ª pessoa a vara sai de baixo, à direita, segura pelas duas
+## mãos (BAMBU_NA_TELA: onde a mão de baixo fica, no espaço da câmera).
+const BAMBU_NA_TELA := Vector3(0.16, -0.32, -0.36)
+
+
 func _mao_do_bambu() -> Vector3:
+	if _primeira_pessoa and _camera != null:
+		return _camera.global_transform * BAMBU_NA_TELA
 	var base: Vector3 = modo.players[0]["base"]
 	var yaw := deg_to_rad(_olhar_yaw)
 	var direita := Vector3(cos(yaw), 0.0, -sin(yaw))
@@ -2802,7 +2831,15 @@ func _atualizar_bambu() -> void:
 	if not _com_bambu and _bambu_desce <= 0.0:
 		if _bambu != null:
 			_bambu.visible = false
+		if _pipa_escondida_bambu:
+			_pipa_escondida_bambu = false
+			if is_instance_valid(_pipa_mao):
+				_pipa_mao.visible = true
 		return
+	# D-227: com as duas mãos na vara a pipa da mão fica guardada
+	if is_instance_valid(_pipa_mao) and _pipa_mao.visible:
+		_pipa_mao.visible = false
+		_pipa_escondida_bambu = true
 	if _bambu == null:
 		_bambu = _criar_bambu()
 		add_child(_bambu)
@@ -2810,11 +2847,13 @@ func _atualizar_bambu() -> void:
 	var d := _direcao_bambu()
 	if not _com_bambu:
 		d = d.lerp(Vector3(d.x, 0.15, d.z), 1.0 - _bambu_desce).normalized()   # descendo
+	_dir_bambu = d
+	var origem := _mao_do_bambu()
 	var lado := d.cross(Vector3.UP)
 	if lado.length() < 0.01:
 		lado = Vector3.RIGHT
 	var b := Basis(lado.normalized(), d, lado.normalized().cross(d).normalized())
-	_bambu.global_transform = Transform3D(b, _mao_do_bambu())
+	_bambu.global_transform = Transform3D(b, origem)
 
 
 ## Vara de bambu: gomos verde-amarelados com os nós mais escuros.
@@ -3280,6 +3319,9 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		else:
 			_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
 			_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
+	if (_com_bambu or _bambu_desce > 0.0) and _bambu != null and _bambu.visible:
+		# D-227: as duas mãos na vara (a carretilha some)
+		estado = {"modo": "bambu", "base": BAMBU_NA_TELA, "dir": _camera.global_transform.basis.inverse() * _dir_bambu}
 	_maos.call("atualizar", _camera, estado, delta)
 
 
@@ -3447,15 +3489,27 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 		d["puxou"] = true   # este dedo é de puxar (enquanto estiver na tela)
 
 
+## D-227: um "fuip" para cada tranco de tenteio da sua pipa (o seu toque ou
+## os toques automáticos ao colocar no alto), no instante em que ele acontece.
+var _tenteio_antes := 99.0
+
+
+func _som_do_tenteio(eu: Flyer) -> void:
+	var a := eu.tenteio_age
+	if a < 0.03 and _tenteio_antes > 0.12 and _sons != null:
+		_sons.call("tocar", "tenteio_%d" % (randi() % 3 + 1), 0.55, randf_range(0.94, 1.06))
+	_tenteio_antes = a
+
+
 ## Tenteio pelo toque (D-041).
 func _tentear() -> void:
 	if _lanc_fase > 0:
 		return
 	if modo.you() != null:
 		missoes.notar("tenteio")   # D-181
-		# D-194: o "fuip" do tenteio (3 variações, tom um pouco diferente)
-		if _sons != null:
-			_sons.call("tocar", "tenteio_%d" % (randi() % 3 + 1), 0.55, randf_range(0.94, 1.06))
+		# D-227: o "fuip" do tenteio agora toca quando a pipa dá o tranco de
+		# verdade (em _som_do_tenteio), não no toque: assim também soa nos
+		# tenteios do "colocar no alto", um som para cada tranco
 	var agora := Time.get_ticks_msec() / 1000.0
 	if _eh_toque_duplo(agora):
 		# 2º toque do duplo: a direção anda 30° (D-050). Duplos seguidos

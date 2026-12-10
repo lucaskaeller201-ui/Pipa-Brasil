@@ -1200,7 +1200,7 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 	if gigante and r > 8.0:
 		# D-151: rabiola gigante só sobe em pipa grande (como na vida real):
 		# a pipa cresce com a rabiola (área e peso juntos, a vareta é a mesma)
-		var esc := 1.2 + 0.025 * (r - 8.0)
+		var esc := (1.2 + 0.025 * (r - 8.0)) * float(e.get("escala", 1.0))   # D-227: as pipas grandes
 		var tri := PackedVector3Array()
 		for q in d.triangles:
 			tri.append(q * esc)
@@ -1496,6 +1496,62 @@ func xepar(mao: Vector3) -> String:
 	return ""
 
 
+## D-227: pegar com o bambu. A vara inteira (de a até a ponta b) encosta: a
+## pipa, a linha ou a rabiola de uma avoada que passar a menos de BAMBU_RAIO
+## da vara. (Com a mão sozinha o ponto era só a ponta e a pipa passava "por
+## dentro" do bambu sem pegar; e a avoada que um bot estava indo buscar não
+## valia.) Devolve "" ou o que pegou ("xepa", "segurou", "rabiola").
+const BAMBU_RAIO := 0.7
+
+
+func xepar_bambu(a: Vector3, b: Vector3) -> String:
+	if _you_bot or not rabiola_na_mao.is_empty():
+		return ""
+	var melhor := ""
+	var melhor_d := BAMBU_RAIO
+	var alvo: Array = []
+	for f in world.flyers:
+		var av: Flyer = f
+		if not _avoada_livre(av):
+			continue
+		var dk := _dist_segmento(av.kite.position, a, b)
+		if dk < melhor_d + 0.3:   # a pipa é grande: um pouco mais de folga
+			melhor_d = dk - 0.3
+			melhor = "xepa"
+			alvo = [av]
+		for c in [av.trailing_line, av.tail]:
+			if c == null:
+				continue
+			var ch: ParticleChain = c
+			for i in ch.size():
+				var d := _dist_segmento(ch.pos[i], a, b)
+				if d < melhor_d:
+					melhor_d = d
+					melhor = "segurou" if c == av.trailing_line else "rabiola"
+					alvo = [av, i]
+	if melhor == "":
+		return ""
+	var av2: Flyer = alvo[0]
+	match melhor:
+		"xepa":
+			_xepa(av2)
+		"segurou":
+			if you() != null or not you_on_hand or not linha_na_mao.is_empty() or int(alvo[1]) >= av2.trailing_line.size() - 2:
+				return ""
+			_segurar_linha(av2, av2.trailing_line, int(alvo[1]), b)
+		"rabiola":
+			if av2.kite.definition.tail_hidden:
+				return ""
+			_pegar_pela_rabiola(av2, int(alvo[1]), b)
+	return melhor
+
+
+static func _dist_segmento(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
 ## D-221: pegou a avoada pela rabiola: a mão segura a rabiola ali (física:
 ## esse pedaço fica preso na mão) e vai puxando, juntando a rabiola, até a
 ## pipa chegar; aí ela vai para o estoque (enrola a rabiola e guarda nas
@@ -1639,8 +1695,31 @@ func roubavel(mao: Vector3, quem := 0, alcance := ROUBO_ALCANCE) -> Flyer:
 			continue
 		var k := fl.kite.position
 		if Vector2(k.x - mao.x, k.z - mao.z).length() < alcance and k.y > mao.y - 2.2 and k.y < mao.y + 1.0:
+			if quem == 0 and not _caiu_na_sua_laje(fl):
+				continue
 			return fl
 	return null
+
+
+## D-227: você só pega a pipa dos outros que CAIU NA SUA LAJE (você em cima de
+## uma casa, a pipa no chão dela e o dono longe, em outra casa). Na rua, do
+## lado do bot com a pipa arriada no chão, não vale.
+const LAJE_MIN := 1.5   ## m: acima disto você está em cima de uma casa
+
+
+func _caiu_na_sua_laje(fl: Flyer) -> bool:
+	var base: Vector3 = players[0]["base"]
+	if base.y < LAJE_MIN:
+		return false
+	var k := fl.kite.position
+	if k.y < base.y - 0.6 or k.y > base.y + 1.6:
+		return false   # não está no chão da sua laje
+	var dono := fl.tag if (not fl.cut and fl.tag >= 0) else -1
+	if dono > 0:
+		var b_dono: Vector3 = players[dono]["base"]
+		if Vector2(b_dono.x - base.x, b_dono.z - base.z).length() < 8.0 and absf(b_dono.y - base.y) < 1.5:
+			return false   # o dono está ali do lado, na mesma laje
+	return true
 
 
 ## Você arrebenta a linha da pipa arriada perto da sua mão e ela vai para o
@@ -1986,10 +2065,10 @@ func _amarrar(av: Flyer, tl: ParticleChain, idx: int, eu: Flyer) -> void:
 
 func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> void:
 	world.combat.forget(av)
-	# o pedaço de baixo da mão fica solto; o de cima (até a pipa) vira a sua linha
+	# o de cima (até a pipa) vira a sua linha. D-227: o pedaço de baixo da mão
+	# (a sobra da linha da avoada) sai: ficava pendurado na mão e na carretilha
+	# depois do nó, um "pedacinho de linha" da cor da avoada
 	var nova := tl.split(idx) if idx > 0 else tl
-	if idx > 0:
-		world.loose_chains.append(tl)
 	var pl := Pilot.new()
 	pl.base = players[0]["base"]
 	pl.hand_position += pl.base

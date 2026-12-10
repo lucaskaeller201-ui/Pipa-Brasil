@@ -16,7 +16,7 @@ func test_bambu_pega_a_rabiola_alta_e_traz_para_a_mao() -> void:
 	var raiz := _cena()
 	raiz.call("_jogar")
 	var modo = raiz.get("modo")
-	for i in 240:
+	for i in 900:
 		modo.update(DT)
 	assert_true(bool(raiz.call("_pode_andar")), "andando com a pipa na mão")
 	var bb: Button = raiz.get("_botao_bambu")
@@ -41,9 +41,11 @@ func test_bambu_pega_a_rabiola_alta_e_traz_para_a_mao() -> void:
 	av.tag = -1
 	var n := av.tail.size() - 1
 	for i in 4:
+		# D-227: encostando no meio da vara (não só na ponta) já pega
 		ponta = raiz.call("ponta_do_bambu")
-		av.tail.pos[n] = ponta
-		av.tail.prev[n] = ponta
+		var meio: Vector3 = (raiz.call("_mao_do_bambu") as Vector3).lerp(ponta, 0.7) + Vector3(0.3, 0.0, 0.0)
+		av.tail.pos[n] = meio
+		av.tail.prev[n] = meio
 		raiz.call("_process", DT)
 		if not (modo.rabiola_na_mao as Dictionary).is_empty():
 			break
@@ -78,16 +80,32 @@ func test_bone_cordao_e_pele_no_lobby() -> void:
 	raiz.free()
 
 
-func test_morros_da_praia_e_pipas_de_enfeite() -> void:
+func test_morros_da_praia() -> void:
 	var Bairro := load("res://game/world/bairro.gd")
 	var m: ArrayMesh = Bairro.malha_morro(80.0, 150.0, 0.0, 1)
 	var aabb := m.get_aabb()
 	assert_true(aabb.size.y > 140.0 and aabb.size.x > 120.0, "morro do tamanho pedido")
-	var Enfeite := load("res://game/world/pipas_enfeite.gd")
-	var pai := Node3D.new()
-	tree.root.add_child(pai)
-	var mi: MultiMeshInstance3D = Enfeite.criar(pai, 20, 1, Color.WHITE)
-	assert_eq(mi.multimesh.instance_count, 20)
-	for p in (mi.get_meta("posicoes") as PackedVector3Array):
-		assert_true(Vector2(p.x, p.z).length() >= 150.0, "de enfeite: longe (sem física, ninguém encosta)")
-	pai.free()
+
+
+func test_bambu_pega_a_pipa_que_passa_pela_vara() -> void:
+	var modo := FreeMode.new(3, 5, false)
+	for i in 900:
+		modo.update(DT)
+	var av: Flyer = null
+	for k in range(1, modo.players.size()):
+		var f: Flyer = modo.players[k]["flyer"]
+		if f != null and not f.cut:
+			av = f
+			break
+	assert_not_null(av)
+	av.line.last_contact = null
+	av.line.add_wear(av.line.size() / 2, 0.5, av.line.strength * 3.0)
+	for i in 10:
+		modo.update(DT)
+	av.tag = -1
+	var a := Vector3(0.0, 7.0, 0.0)
+	var b := Vector3(0.0, 11.5, -1.5)
+	av.kite.position = a.lerp(b, 0.6) + Vector3(0.5, 0.0, 0.0)   # a pipa encostando no meio da vara
+	var estoque := int(modo.players[0]["stock"])
+	assert_eq(modo.xepar_bambu(a, b), "xepa", "pegou a pipa com a vara")
+	assert_eq(int(modo.players[0]["stock"]), estoque + 1)

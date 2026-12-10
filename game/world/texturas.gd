@@ -81,9 +81,14 @@ static func aplicar(mat: ShaderMaterial, vagas: Array) -> bool:
 		mat.set_shader_parameter("n_" + String(v), relevo(String(v)))
 		var m: Color = MEDIA[String(v)]
 		mat.set_shader_parameter("m_" + String(v), Vector3(m.r, m.g, m.b))
-		var a := arm(String(v))
+		var a := arm(String(v)) if not leve else null
 		if a != null:
 			mat.set_shader_parameter("a_" + String(v), a)
 			mat.set_shader_parameter("com_arm", 1.0)
 	mat.set_shader_parameter("texturas", 1.0)
+	mat.set_shader_parameter("relevo_on", 0.0 if leve else 1.0)   # D-227
 	return true
+
+
+## D-227: no celular: sem relevo nem ocl./aspereza por textura no chão e nas paredes.
+static var leve := false

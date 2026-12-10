@@ -1,5 +1,17 @@
 # Histórico de alterações
 
+## 0.86.0 — 2026-12-10
+
+- Saíram as pipas de enfeite ao fundo (confundiam com as pipas de verdade).
+- Depois de pegar uma avoada pela linha e dar o nó, não sobra mais o pedacinho da linha dela pendurado na mão/carretilha.
+- Linha de 2 ou 3 cores: a carretilha mostra as cores da linha (pedacinhos de cada cor), não uma cor só.
+- Celular mais leve e mais frio: a cena desenha bem menos triângulos (grama, flores e plantas só perto de você e na tela; roupa do varal e caixas-d'água mais leves; carros e pessoas a mais de 90 m não são desenhados), e o chão e as paredes sem relevo de textura no celular.
+- Bambu: segurado com as duas mãos (a carretilha e a pipa da mão somem); a vara inteira pega (não só a ponta), inclusive a avoada que um bot estava indo buscar.
+- Pegar a pipa dos outros só quando ela cai na SUA laje (você em cima da casa e o dono longe), não na rua do lado do bot.
+- O "fuip" do tenteio toca no tranco de verdade da pipa, um para cada tenteio, também ao colocar no alto. A pipa murcha mais em cada tenteio, como no vídeo do Manda Busca.
+- 4 pipas grandes novas (até 1,5 m, rabiola de 20 e 25 m): Pipão Largo, Pipão Comprido, Mucha Gigante e Raia Gigante.
+- Carretilha um pouco maior (raio 12 → 13,4 cm), com a mão no mesmo lugar e sem atravessar.
+
 ## 0.85.0 — 2026-12-10
 
 - Morros da Praia de pedra e mata (como o Pão de Açúcar), no lugar das meias-esferas cinza.
