@@ -90,6 +90,18 @@ Pedido do Lucas (0.69.0):
   - câmera: se ficar inválida, volta para os olhos do pipeiro;
   - mãos (MaosView) e mão do corpo (Pessoa): suavização inválida volta para
     o alvo.
+- 0.84.2, a causa: com o jogador "pondo a mão" aleatoriamente (mandar,
+  puxar, recolher, toques, puxões; 3 min, 6 bots) o NaN apareceu em 2 de 6
+  partidas. Antes dele havia uma pipa com piloto, sem corte e SEM LINHA
+  (tag −1) no mesmo lugar da sua: depois de cortarem a sua, a "pipa nova"
+  fica marcada para daqui a pouco (respawn); se nesse tempo você pega outra
+  pipa (avoada pela linha, amarrar, subir), quando o tempo vencia o
+  `_para_a_mao()` desligava a linha da pipa que estava VOANDO e a deixava no
+  mundo. Ela ficava no ar sem linha, encostada na sua, e a conta estragava.
+  Agora: com pipa sua voando, a pipa nova marcada é cancelada; `_para_a_mao`
+  tira do mundo uma pipa não cortada (nunca a deixa sem linha); e o subpasso
+  da pipa ignora piloto sem linha. Depois disso: 0 NaN e 0 erros nas mesmas
+  6 partidas. Teste: test_nan_d225.
 
 ### D-224 — Camisas de time, short preto e chinelo (2026-12-10)
 

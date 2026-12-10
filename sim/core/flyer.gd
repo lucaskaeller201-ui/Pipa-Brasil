@@ -99,7 +99,7 @@ func bridle_position() -> Vector3:
 func begin_substep(wind: WindField, t: float, h: float) -> void:
 	var k := kite
 	var d := k.definition
-	if pilot != null and not cut:
+	if pilot != null and not cut and line != null:
 		var dir := (bridle_position() - pilot.shoulder_position()).normalized()
 		var delta := pilot.update(h, t, input, dir, tension, line.rest_total())
 		line_rate = absf(delta) / h + absf(pilot.arm_velocity) * 0.5

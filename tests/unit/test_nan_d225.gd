@@ -56,3 +56,30 @@ func test_camera_e_maos_se_recuperam() -> void:
 			raiz.call("_process", DT)
 		assert_true((atual["d"] as Transform3D).origin.is_finite(), "a mão volta")
 	raiz.free()
+
+
+## A causa achada: com a "pipa nova" para chegar (depois de cortarem a sua),
+## pegar outra pipa (avoada pela linha, amarrar, subir outra) e o tempo da
+## pipa nova vencer desligava a linha da pipa que estava voando: ficava uma
+## pipa sem linha no ar, em cima da sua — a conta estragava (NaN).
+func test_pipa_nova_atrasada_nao_desliga_a_que_voa() -> void:
+	var modo := FreeMode.new(2, 3, false)
+	for i in 240:
+		modo.update(DT)
+	var velha := modo.you()
+	assert_true(modo.arrebentar_minha())
+	for i in 30:
+		modo.update(DT)
+	modo.players[0]["respawn"] = 0.5   # a pipa nova ainda vai chegar
+	modo.enrolando_avoou = false
+	modo.launch_you()                  # mas você já subiu outra
+	var nova := modo.you()
+	assert_true(nova != null and nova != velha)
+	for i in 120:
+		modo.update(DT)
+	assert_eq(modo.you(), nova, "a que voa continua sua")
+	assert_not_null(nova.line, "e com linha")
+	for f in modo.world.flyers:
+		var fl: Flyer = f
+		assert_false(fl.pilot != null and not fl.cut and fl.line == null, "nenhuma pipa voando sem linha")
+	assert_true(modo.world.is_finite_state())

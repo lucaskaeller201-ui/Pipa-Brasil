@@ -349,7 +349,14 @@ func update(dt: float) -> void:
 			_enrolar_avoou(dt)
 		if float(p["respawn"]) >= 0.0:
 			p["respawn"] = float(p["respawn"]) - dt
-			if float(p["respawn"]) < 0.0:
+			var atual: Flyer = p["flyer"]
+			if i == 0 and atual != null and not atual.cut and world.flyers.has(atual):
+				# D-225: já tem pipa nova voando (pegou uma avoada pela linha, amarrou,
+				# subiu outra): a "pipa nova" que estava para chegar não vem mais.
+				# Antes ela vinha e desligava a linha da pipa que estava voando: a
+				# pipa ficava no ar sem linha, em cima da sua, e a conta estragava.
+				p["respawn"] = -1.0
+			elif float(p["respawn"]) < 0.0:
 				if i == 0 and not _you_bot:
 					_para_a_mao()
 				else:
@@ -1070,7 +1077,9 @@ func _enrolar_avoou(dt: float) -> void:
 
 func _para_a_mao() -> void:
 	var velha: Flyer = players[0]["flyer"]
-	if velha != null:
+	if velha != null and not velha.cut:
+		world.remove_flyer(velha)   # D-225: nunca deixa uma pipa voando sem linha
+	elif velha != null:
 		velha.tag = -1
 		velha.line = null
 	players[0]["flyer"] = null

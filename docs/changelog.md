@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.84.2 — 2026-12-10
+
+- Achada a causa da tela travada: depois de cortarem a sua pipa, se você pegasse outra (avoada pela linha, amarrar, subir outra) antes da "pipa nova" chegar, a linha da pipa que voava era desligada e a conta estragava. Corrigido.
+
 ## 0.84.1 — 2026-12-10
 
 - Conserto: com a pipa no alto a tela podia ficar só no céu, sem dar para mexer, e depois os braços sumiam. Agora, se a conta de uma pipa estragar, ela sai como se a linha arrebentasse ("A linha embolou e arrebentou!") e a câmera e as mãos voltam sozinhas.
