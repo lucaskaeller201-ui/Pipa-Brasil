@@ -864,7 +864,9 @@ func _aplicar_graficos() -> void:
 				# D-215: 0,8 → 0,72, sombra dura e filtro 2× (o tempo do quadro no
 				# iPhone é quase todo desenho: 28 de 33 ms; menos pontos para
 				# pintar = menos calor)
-				vp.scaling_3d_scale = 0.72
+				# D-223: 0,72 → 0,66 (o celular voltou a esquentar; ~16% menos
+				# pontos para pintar)
+				vp.scaling_3d_scale = 0.66
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X
 				RenderingServer.directional_shadow_atlas_set_size(1024, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)

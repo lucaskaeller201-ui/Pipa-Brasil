@@ -94,12 +94,12 @@ void fragment() {
 			// calçadão de pedra portuguesa: as ondas pretas e brancas
 			float ondinha = sin(p.x * 0.55) * 1.1;
 			float faixa = fract((p.y + ondinha) / 1.6);
-			cor = faixa < 0.5 ? vec3(0.08, 0.08, 0.09) : vec3(0.92, 0.9, 0.85);
+			cor = faixa < 0.5 ? vec3(0.08, 0.08, 0.09) : vec3(0.8, 0.77, 0.7);
 			rug = 0.55;
 		} else {
 			// areia clara, mais escura e molhada perto do mar
 			float molhada = smoothstep(-80.0, -95.0, p.y);
-			vec3 seca = mix(vec3(0.86, 0.77, 0.58), vec3(0.92, 0.84, 0.66), n);
+			vec3 seca = mix(vec3(0.66, 0.55, 0.39), vec3(0.72, 0.6, 0.43), n);   // D-223: areia dourada (era quase branca)
 			cor = mix(seca, vec3(0.62, 0.52, 0.38), molhada);
 			rug = mix(0.95, 0.35, molhada);
 		}
@@ -127,7 +127,7 @@ void fragment() {
 			} else {
 				float molhada = smoothstep(-80.0, -95.0, p.y);
 				vec3 det = foto(t_areia, p, 2.5) / m_areia;
-				cor = mix(vec3(0.9, 0.82, 0.64), vec3(0.6, 0.5, 0.37), molhada) * det;
+				cor = mix(vec3(0.7, 0.58, 0.41), vec3(0.48, 0.39, 0.28), molhada) * det;   // D-223: areia dourada (era quase branca)
 				nm = texture(n_areia, p / 2.5).rgb;
 			}
 		} else if (r.x > 1.5) {

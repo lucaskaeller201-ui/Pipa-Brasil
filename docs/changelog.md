@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.83.0 — 2026-12-09
+
+- Celular mais frio: o 3D é desenhado com ~16% menos pontos no Ultra eficiente, a sombra do sol vai até 45 m (era 60) e o som da música para de vez durante a partida.
+- Cores: a areia da praia ficou dourada (estava quase branca), o calçadão menos estourado, e de dia a imagem tem menos exposição, mais contraste e mais cor.
+
 ## 0.82.7 — 2026-12-09
 
 - Conserto: no iPhone o site recarregava sozinho até dar erro (o jogo passava do limite de memória do Safari depois das músicas e imagens novas).

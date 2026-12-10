@@ -69,6 +69,25 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-223 — Celular mais frio e cores menos lavadas (2026-12-09)
+
+- O Lucas disse que o celular voltou a esquentar e que o jogo está "claro,
+  branco" (a areia de dia quase branca). Medido no computador com 9 bots, o
+  quadro é ~10 ms (física 5,6 ms; linhas 2,2; trânsito 1,5; bonecos 0,8) e
+  ~790 desenhos (sombra do sol ~170). No iPhone o quadro já era quase todo
+  desenho (D-215). Mudanças só no celular, sem mexer na física:
+  - Ultra eficiente: 3D a 0,66 da tela (era 0,72; ~16% menos pontos);
+  - sombra do sol até 45 m (era 60): menos objetos desenhados de novo;
+  - música (web): o Web Audio da música é suspenso quando ela para (na
+    partida), em vez de ficar ligado à toa.
+- Cores (todas as plataformas): areia seca (0,66–0,72; 0,55–0,6; 0,39–0,43),
+  dourada, era (0,86–0,92; 0,77–0,84; 0,58–0,66); com foto, (0,7; 0,58; 0,41).
+  Calçadão branco 0,92 → 0,8. Manhã e meio-dia com exposição −0,08; correção
+  de cor com contraste 1,12 (era 1,07) e saturação 1,15 (era 1,1).
+- Nada apagado: as texturas e modelos grandes são carregados pelo nome
+  montado no código; espaço em disco não é o que esquenta (é desenhar a cada
+  quadro).
+
 ### D-222 — Músicas do lobby e tela de carregamento (2026-12-09)
 
 - Músicas: as duas do Lucas (feitas por ele com IA; ele trocou a 1ª, funk,

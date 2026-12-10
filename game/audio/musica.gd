@@ -38,7 +38,7 @@ if (!window.pbMusica) { window.pbMusica = (function () {
 	return {
 		iniciar: function (l, primeira) { lista = l; i = primeira; fonte(); },
 		volume: function (v) { vol = v; aplicar(); },
-		ligar: function (s) { ligada = s; if (s) { if (ctx && lista.length && a.paused) { a.play().catch(function () {}); } } else { a.pause(); } }
+		ligar: function (s) { ligada = s; if (s) { if (ctx && ctx.state !== 'running') { ctx.resume(); } if (ctx && lista.length && a.paused) { a.play().catch(function () {}); } } else { a.pause(); if (ctx && ctx.state === 'running') { ctx.suspend(); } } }
 	};
 })(); }
 """

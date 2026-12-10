@@ -110,6 +110,8 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	env.tonemap_exposure = 0.95 if foto.is_empty() else 0.85
 	if hora == "meio_dia":
 		env.tonemap_exposure -= 0.07   # D-122: meio-dia sem estourar as pipas no céu claro
+	if hora == "manha" or hora == "meio_dia":
+		env.tonemap_exposure -= 0.08   # D-223: de dia estava claro/lavado demais
 	env.tonemap_white = 6.0
 	if hora == "noite":
 		env.tonemap_exposure = 1.15
@@ -125,8 +127,9 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	# D-102: correção de cor (como num filme): um pouco mais de contraste e de
 	# cor, para o cenário não ficar "lavado". Barato (uma conta por pixel).
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.07
-	env.adjustment_saturation = 1.1
+	# D-223: mais contraste e cor (o Lucas achou tudo claro, "branco")
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.15
 	env.adjustment_brightness = 1.0
 
 	var mundo := WorldEnvironment.new()
@@ -145,7 +148,7 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	# misturam e a borda some devagar (sem "linha" de sombra aparecendo)
 	# D-164: no celular, uma faixa só (até 60 m): cada faixa desenha de novo
 	# tudo o que faz sombra (eram ~370 desenhos a mais por quadro no iPhone)
-	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else (85.0 if sombra_faixas == 2 else 60.0)
+	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else (85.0 if sombra_faixas == 2 else 45.0)   # D-223: celular 60 → 45 m (menos coisas desenhadas de novo na sombra)
 	sol.directional_shadow_blend_splits = true
 	sol.directional_shadow_fade_start = 0.7
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if sombra_faixas >= 4 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sombra_faixas == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL)
