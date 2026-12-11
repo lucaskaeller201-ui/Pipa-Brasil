@@ -69,6 +69,21 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-234 — Céu azul quase como o antigo (2026-12-11)
+
+- O Lucas achou o céu de D-233 claro demais e pediu o azul "quase como o
+  antigo, com as nuvens reais como o antigo".
+- `tools/ceus/ceus_ldr.py`: saturação por pixel (azul 1,7, meio-dia 1,9, pôr
+  do sol 1,3; as nuvens, que são as partes claras, vão para 0,55: brancas e
+  acinzentadas, sem amarelar), o céu sem nuvem escurece para 62% (azul mais
+  fundo e mais contraste com as nuvens), joelho 0,6 e teto 0,97 (nuvens mais
+  brancas, ainda sem estourar: ≤ 0,02% de pixels brancos no teste).
+- Tonemap volta ao ACES (o AgX tirava a cor do azul), com exposição menor
+  (manhã 0,85, meio-dia 0,8, pôr do sol 0,9, noite 1,15) e saturação geral
+  1,1; energia do céu 1,0. Medido no quadro da 1ª pessoa de manhã: céu
+  RGB ≈ (69, 120, 200) (antes de D-233 era (0, 42, 160), quase azul puro;
+  em D-233 (121, 159, 221)).
+
 ### D-233 — Visual "tarde de laje" e otimização gráfica para uso longo (2026-12-11)
 
 Pedido do Lucas (com autorização para o plano todo): visual natural e leve,

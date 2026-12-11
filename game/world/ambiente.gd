@@ -37,8 +37,8 @@ static var celular_leve := false   ## D-166: no celular, sem brilho (glow) e cé
 static var _ceus_info := {}
 ## D-233: "tarde de laje": céu natural, luz quente, sombras azuladas, sem
 ## filtro de saturação na tela inteira
-const ENERGIA_CEU := 0.95
-const EXPOSICAO := {"manha": 1.05, "meio_dia": 1.0, "por_do_sol": 1.0, "noite": 1.35}
+const ENERGIA_CEU := 1.0
+const EXPOSICAO := {"manha": 0.85, "meio_dia": 0.8, "por_do_sol": 0.9, "noite": 1.15}
 
 
 ## Material do céu de foto da hora, com o sol e a exposição medidos pelo
@@ -115,7 +115,9 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# D-233: AgX trata os brilhos fortes como uma câmera (sem estourar nuvens,
 	# papel de pipa e areia) e não satura demais; ACES deixava tudo "gritando"
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	# D-234: o AgX tirava a cor do azul do céu (o Lucas quer o azul quase como
+	# o antigo); com o céu 8 bits as nuvens já não estouram no ACES
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	# Brilho (glow) só no pôr do sol: de dia ele estourava as cores claras.
 	env.glow_enabled = bool(h.get("brilho", true)) and not celular_leve   # D-166: o brilho borra a tela inteira várias vezes por quadro
 	env.ambient_light_energy = float(h["ambiente"])
@@ -148,7 +150,7 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	# vinha do céu estourado e do tonemap. Com AgX, só um toque de contraste e
 	# a cor das coisas como ela é.
 	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.06
+	env.adjustment_saturation = 1.1
 	env.adjustment_brightness = 1.0
 
 	var mundo := WorldEnvironment.new()

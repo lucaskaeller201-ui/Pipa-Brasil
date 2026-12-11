@@ -20,8 +20,8 @@ func test_luz_e_cor_naturais() -> void:
 	for hora in ["manha", "meio_dia", "por_do_sol", "noite"]:
 		var a := _ambiente(hora)
 		var env: Environment = a[1]
-		assert_eq(env.tonemap_mode, Environment.TONE_MAPPER_AGX, "%s: tonemap AgX" % hora)
-		assert_true(env.adjustment_saturation <= 1.071, "%s: sem filtro de saturação forte (%.2f)" % [hora, env.adjustment_saturation])
+		assert_eq(env.tonemap_mode, Environment.TONE_MAPPER_ACES, "%s: tonemap ACES (D-234)" % hora)
+		assert_true(env.adjustment_saturation <= 1.101, "%s: sem filtro de saturação forte (%.2f)" % [hora, env.adjustment_saturation])
 		assert_true(env.adjustment_contrast <= 1.081, "%s: contraste suave (%.2f)" % [hora, env.adjustment_contrast])
 		assert_false(env.glow_enabled and Ambiente.celular_leve, "sem brilho no celular")
 		if hora == "noite":

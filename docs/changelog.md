@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.88.1 — 2026-12-11
+
+- Céu azul forte de volta, quase como o antigo, com nuvens brancas e de verdade (sem estourar e sem amarelar). Cor geral um pouco mais viva.
+
 ## 0.88.0 — 2026-12-11
 
 - Visual novo, "tarde de laje": céu azul natural com nuvens que não estouram no branco, pôr do sol dourado mais equilibrado, areia bege, chão, paredes, telhas e morros foscos (sem brilho de plástico), coqueiros com folhas verdes (antes ficavam pretas contra o céu) e cor geral sem o filtro forte de saturação.

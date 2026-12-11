@@ -21,10 +21,12 @@ import numpy as np
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(os.path.dirname(AQUI))
-JOELHO = 0.45
-TETO = 0.92
-SATURACAO = 1.05
-SATURACAO_HORA = {"por_do_sol": 1.12, "meio_dia": 1.25}   # pôr do sol guarda o dourado/rosa; o meio-dia da foto é enevoado
+JOELHO = 0.6
+TETO = 0.97
+SATURACAO = 1.7   # D-234: o Lucas quer o azul quase como o antigo
+SATURACAO_HORA = {"por_do_sol": 1.3, "meio_dia": 1.9}
+AZUL_FUNDO = 0.62
+NUVEM_SAT = 0.55   # D-234: nuvem quase sem cor (a do meio-dia amarelava)   # pôr do sol guarda o dourado/rosa; o meio-dia da foto é enevoado
 
 
 def curva(x):
@@ -52,7 +54,15 @@ def main(pasta):
         rgb *= 0.6 / max(float(dados["mediana_ceu"]), 0.02)
         lum = (rgb * np.array([0.2126, 0.7152, 0.0722], np.float32)).sum(axis=2, keepdims=True)
         sat = SATURACAO_HORA.get(hora, SATURACAO)
-        rgb = lum + (rgb - lum) * sat
+        # o azul ganha cor; as nuvens (claras) ficam neutras, brancas e
+        # acinzentadas como nuvem de verdade (sem amarelar nem ciano)
+        w = np.clip((lum - 0.35) / (1.4 - 0.35), 0.0, 1.0)
+        w = w * w * (3.0 - 2.0 * w)
+        sat_px = sat * (1.0 - w) + NUVEM_SAT * w
+        rgb = lum + (rgb - lum) * sat_px
+        # D-234: azul mais fundo (o antigo era quase azul puro): o céu sem
+        # nuvem escurece, as nuvens ficam como estão (mais contraste entre os dois)
+        rgb = rgb * (AZUL_FUNDO + (1.0 - AZUL_FUNDO) * w)
         lum2 = (rgb * np.array([0.2126, 0.7152, 0.0722], np.float32)).sum(axis=2, keepdims=True)
         # comprime pela luminância (mantém a cor das nuvens, sem desbotar)
         fator = curva(np.maximum(lum2, 1e-6)) / np.maximum(lum2, 1e-6)
