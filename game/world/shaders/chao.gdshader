@@ -107,8 +107,9 @@ void fragment() {
 		} else {
 			// areia clara, mais escura e molhada perto do mar
 			float molhada = smoothstep(-80.0, -95.0, p.y);
-			vec3 seca = mix(vec3(0.66, 0.55, 0.39), vec3(0.72, 0.6, 0.43), n);   // D-223: areia dourada (era quase branca)
-			cor = mix(seca, vec3(0.62, 0.52, 0.38), molhada);
+			// D-233: bege natural (era dourada: D-223; antes quase branca)
+			vec3 seca = mix(vec3(0.55, 0.47, 0.35), vec3(0.62, 0.54, 0.41), n);
+			cor = mix(seca, vec3(0.34, 0.28, 0.21), molhada);
 			rug = mix(0.95, 0.35, molhada);
 		}
 	} else if (r.x > 1.5) {
@@ -135,7 +136,10 @@ void fragment() {
 			} else {
 				float molhada = smoothstep(-80.0, -95.0, p.y);
 				vec3 det = foto(t_areia, p, 2.5) / m_areia;
-				cor = mix(vec3(0.7, 0.58, 0.41), vec3(0.48, 0.39, 0.28), molhada) * det;   // D-223: areia dourada (era quase branca)
+				// D-233: bege natural com variação larga e discreta (manchas de
+				// areia mais fofa/mais batida), molhada mais escura perto do mar
+				vec3 seca = mix(vec3(0.55, 0.47, 0.35), vec3(0.62, 0.54, 0.41), (macro - 0.85) / 0.3);
+				cor = mix(seca, vec3(0.32, 0.26, 0.19), molhada) * mix(vec3(1.0), det, 0.7);
 				nm = _n(n_areia, p / 2.5);
 			}
 		} else if (r.x > 1.5) {
@@ -168,4 +172,7 @@ void fragment() {
 	}
 	ALBEDO = cor;
 	ROUGHNESS = rug;
+	// D-233: chão fosco (o padrão 0,5 dava brilho de plástico no reboco,
+	// no asfalto e na areia seca contra o sol)
+	SPECULAR = mix(0.2, 0.45, clamp((0.9 - rug) * 2.0, 0.0, 1.0));
 }

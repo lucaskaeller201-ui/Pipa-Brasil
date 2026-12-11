@@ -41,6 +41,7 @@ const Visual := preload("res://game/ui/visual.gd")
 const BotaoRedondo := preload("res://game/ui/botao_redondo.gd")
 const BotaoCapsula := preload("res://game/ui/botao_capsula.gd")
 const Logo := preload("res://game/ui/logo.gd")
+const Diagnostico := preload("res://game/ui/diagnostico.gd")   ## D-233
 
 ## Ajustes finos (também na tela, no botão "Ajustes"):
 ## velocidade do giro mandando linha (graus/s) e força da puxada (m/s de linha
@@ -409,7 +410,8 @@ func _montar_cenario() -> void:
 			# D-227: carro e pedestre a mais de 90 m (do tamanho de um grão na
 			# tela do celular) não são desenhados
 			if (no as GeometryInstance3D).visibility_range_end <= 0.0:
-				(no as GeometryInstance3D).visibility_range_end = 90.0
+				# D-233: 90 → 70 m (eram ~70 desenhos por quadro do trânsito)
+				(no as GeometryInstance3D).visibility_range_end = 70.0
 				(no as GeometryInstance3D).visibility_range_end_margin = 6.0
 	_natureza = Natureza.new()
 	_natureza.name = "Natureza"
@@ -540,21 +542,66 @@ var _escala_base := -1.0
 ## D-139: no celular, a resolução do 3D se ajusta sozinha: caindo de 40 fps,
 ## desenha com um pouco menos de pontos (quase não se nota); passando de 55,
 ## volta para a do modo gráfico escolhido. Menos trabalho para a placa de vídeo.
-func _resolucao_dinamica() -> void:
-	if not _celular or _automatico:
+func _resolucao_dinamica(fps_teste := -1.0) -> void:
+	if not _celular or (_automatico and fps_teste < 0.0):
 		return
 	var vp := get_viewport()
 	if vp == null:
 		return
 	if _escala_base < 0.0:
 		_escala_base = vp.scaling_3d_scale
-	var fps := Engine.get_frames_per_second()
+	var fps := Engine.get_frames_per_second() if fps_teste < 0.0 else fps_teste
 	# D-169: relativo ao limite (com 30 FPS travados, 30 é o normal, não lento)
 	var alvo := float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
-	if fps < alvo * 0.67 and vp.scaling_3d_scale > maxf(0.45, _escala_base - 0.25):
+	# D-233: quando o aparelho fica lento por muito tempo (calor: o iPhone
+	# reduz a velocidade), primeiro a sombra do sol fica mais curta e depois
+	# sai; só então a resolução 3D cai. A sombra longe quase não se vê; a
+	# resolução se vê na tela toda. Volta tudo quando o FPS se recupera.
+	if fps < alvo * 0.8:
+		_lento_s += 0.5
+		_folga_s = 0.0
+	elif fps > alvo * 0.95:
+		_folga_s += 0.5
+		_lento_s = 0.0
+	if _lento_s >= CALOR_LENTO_S and _degrau_calor < 2:
+		_degrau_calor += 1
+		_lento_s = 0.0
+		_aplicar_degrau_calor()
+		return
+	if _folga_s >= CALOR_FOLGA_S and _degrau_calor > 0 and vp.scaling_3d_scale >= _escala_base - 0.001:
+		_degrau_calor -= 1
+		_folga_s = 0.0
+		_aplicar_degrau_calor()
+		return
+	if fps < alvo * 0.67 and _degrau_calor >= 2 and vp.scaling_3d_scale > maxf(0.45, _escala_base - 0.25):
 		vp.scaling_3d_scale -= 0.05
 	elif fps > alvo * 0.92 and vp.scaling_3d_scale < _escala_base:
 		vp.scaling_3d_scale = minf(_escala_base, vp.scaling_3d_scale + 0.05)
+
+
+## D-233: degraus de economia por calor (0 = normal, 1 = sombra curta, 2 = sem sombra)
+var _degrau_calor := 0
+var _lento_s := 0.0
+var _folga_s := 0.0
+const CALOR_LENTO_S := 8.0    ## s seguidos abaixo de 80% do limite de FPS para descer um degrau
+const CALOR_FOLGA_S := 40.0   ## s seguidos no limite para subir um degrau
+
+
+func _sol() -> DirectionalLight3D:
+	var s := find_children("*", "DirectionalLight3D", true, false)
+	return s[0] if not s.is_empty() else null
+
+
+func _aplicar_degrau_calor() -> void:
+	var sol := _sol()
+	if sol == null:
+		return
+	var base: float = sol.get_meta("sombra_base", sol.directional_shadow_max_distance)
+	sol.set_meta("sombra_base", base)
+	var com_sombra: bool = sol.get_meta("com_sombra", sol.shadow_enabled)
+	sol.set_meta("com_sombra", com_sombra)
+	sol.directional_shadow_max_distance = base * (0.65 if _degrau_calor >= 1 else 1.0)
+	sol.shadow_enabled = com_sombra and _degrau_calor < 2
 
 
 ## D-140: o pipeiro não atravessa carro, moto nem bicicleta (parados ou no
@@ -865,6 +912,14 @@ func _aplicar_graficos() -> void:
 	# Leve, 1 faixa): cada faixa desenha a cena inteira de novo
 	Ambiente.sombra_faixas = 4 if not celular else 1   # D-164: no celular, uma faixa (ver Ambiente)
 	Ambiente.celular_leve = celular   # D-166
+	# D-233: no Leve do celular (aparelho fraco) o sol não faz sombra: a
+	# passada de sombra desenha a cena de novo. As paredes já têm a sombra de
+	# contato pintada no pé (parede.gdshader), o que mantém a profundidade.
+	Ambiente.sombra_ligada = not (celular and _nivel() == "leve")
+	var sol_g := _sol()
+	if sol_g != null:
+		sol_g.set_meta("com_sombra", Ambiente.sombra_ligada)
+		sol_g.shadow_enabled = Ambiente.sombra_ligada and _degrau_calor < 2
 	# D-137: no celular, no máximo 2 passos de física por quadro: quando um
 	# quadro atrasa, não acumula passos (era isso que derrubava para 15 fps:
 	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
@@ -967,6 +1022,9 @@ func _carregar_preferencias() -> void:
 		if vb is bool:
 			vibrar = vb
 			_texto_vibrar()
+		var dg: Variant = (dados as Dictionary).get("diagnostico", null)
+		if dg is bool:
+			_diag_salvo = dg
 		if GRAFICOS.has(String((dados as Dictionary).get("graficos", ""))):
 			_graficos = String(dados["graficos"])
 		# D-130: pipa e linha equipadas (arquivos antigos não têm: fica o padrão;
@@ -987,6 +1045,7 @@ func _salvar_preferencias() -> void:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
 			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO, "time": _meu_time,
 			"bone": _meu_bone, "cordao": _meu_cordao, "pele": _minha_pele,
+			"diagnostico": _diag != null and _diag.ligado,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -1157,6 +1216,38 @@ var _vib_js := false
 const VIBRA_A_CADA := 0.15   ## s entre um pulso e outro enquanto cruza
 
 
+## D-233: painel de diagnóstico (Configurações)
+var _diag: PanelContainer
+var _botao_diag: Button
+var _pior_quadro := 0.0
+var _diag_salvo := false   ## lido das preferências antes da tela existir
+
+
+func _texto_diag() -> void:
+	if _botao_diag != null:
+		_botao_diag.text = "Diagnóstico de desempenho: " + ("Ligado" if _diag != null and _diag.ligado else "Desligado")
+
+
+func _amostra_diag(fps: float, quadro_ms: float, jogo_ms: float, fisica_ms: float) -> void:
+	if _diag == null:
+		return
+	var av := 0
+	for f in modo.world.flyers:
+		if (f as Flyer).cut:
+			av += 1
+	_diag.info = {"gráficos": NOMES_GRAFICOS.get(_graficos, _graficos), "mapa": _mapa, "hora": _hora,
+		"aparelho": "celular" if _celular else "computador", "limite de FPS": Engine.max_fps}
+	_diag.amostra({"fps": fps, "quadro": quadro_ms, "jogo": jogo_ms, "fisica": fisica_ms,
+		"resto": maxf(quadro_ms - jogo_ms - fisica_ms, 0.0), "pior": _pior_quadro * 1000.0,
+		"desenhos": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		"tri": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		"escala": get_viewport().scaling_3d_scale, "pipas": modo.world.flyers.size(), "avoadas": av,
+		"economia": _degrau_calor,
+		"objetos": Performance.get_monitor(Performance.OBJECT_COUNT),
+		"memoria": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0})
+	_pior_quadro = 0.0
+
+
 func _texto_vibrar() -> void:
 	if _botao_vibrar != null:
 		_botao_vibrar.text = "Vibrar ao cruzar: " + ("Ligado" if vibrar else "Desligado")
@@ -1231,6 +1322,7 @@ func _process(delta: float) -> void:
 	# D-082: quadros por segundo ao lado da versão (para ver se está travando)
 	_fps_t += delta
 	_tempo_quadros += delta
+	_pior_quadro = maxf(_pior_quadro, delta)
 	if _versao != null and _fps_t > 0.5:
 		_fps_t = 0.0
 		_resolucao_dinamica()
@@ -1248,6 +1340,8 @@ func _process(delta: float) -> void:
 			jogo_ms += int(_tempos.get(k0, 0)) / q0 / 1000.0
 		var fisica_ms := int(_tempos.get("passo", 0)) / q0 / 1000.0
 		_tempo_quadros = 0.0
+		if not _no_lobby:
+			_amostra_diag(Engine.get_frames_per_second(), quadro_ms, jogo_ms, fisica_ms)
 		_versao.text = "PIPA BRASIL %s · build %s · %d fps · média: quadro %.0f ms = jogo %.1f + física %.1f + desenho/navegador %.1f · %d desenhos · pior lógica %.0f ms" % [ProjectSettings.get_setting("application/config/version", "?"), BuildInfo.COMMIT, Engine.get_frames_per_second(), quadro_ms, jogo_ms, fisica_ms, maxf(quadro_ms - jogo_ms - fisica_ms, 0.0), des, logica]
 		# D-086: segunda linha com o detalhe (para o Lucas mandar no print)
 		var q := maxf(_quadros, 1.0)
@@ -3711,6 +3805,8 @@ func _atualizar_textos(eu: Flyer) -> void:
 	_sobreposicao.visible = not _no_lobby
 	_cantos.visible = not _no_lobby
 	_versao.visible = not _no_lobby
+	if _diag != null:
+		_diag.visible = _diag.ligado and not _no_lobby
 	var agora := Time.get_ticks_msec() / 1000.0
 	if agora - _textos_t < 0.25 and not _automatico:
 		return
@@ -4261,6 +4357,19 @@ func _criar_interface() -> void:
 		_texto_musica()
 		_salvar_preferencias())
 	_texto_musica()
+	# D-233: painel de diagnóstico (fica salvo)
+	_diag = Diagnostico.new()
+	raiz.add_child(_diag)
+	_diag.mostrar(_diag_salvo)
+	_diag.visible = _diag_salvo and not _no_lobby
+	_botao_diag = _botao_capsula(caixa, "", Visual.AZUL)
+	_botao_diag.name = "Diagnostico"
+	_botao_diag.add_to_group("botao_livre")
+	_botao_diag.pressed.connect(func() -> void:
+		_diag.mostrar(not _diag.ligado)
+		_texto_diag()
+		_salvar_preferencias())
+	_texto_diag()
 	_botao_lobby = _botao_capsula(caixa, "Voltar ao lobby", Visual.AZUL)
 	_botao_lobby.name = "VoltarLobby"
 	_botao_lobby.add_to_group("botao_livre")

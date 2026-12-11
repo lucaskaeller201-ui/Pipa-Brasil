@@ -4,8 +4,8 @@ render_mode fog_disabled;   // a névoa da cidade apagava a pedra e a mata (fica
 // com veios escuros de chuva) onde é íngreme, mata verde onde dá para
 // segurar terra (encosta mais deitada e o pé do morro).
 
-uniform vec3 pedra : source_color = vec3(0.55, 0.54, 0.52);
-uniform vec3 pedra_escura : source_color = vec3(0.27, 0.25, 0.23);
+uniform vec3 pedra : source_color = vec3(0.62, 0.61, 0.58);   // D-233: granito mais claro (contra o sol ficava quase preto)
+uniform vec3 pedra_escura : source_color = vec3(0.38, 0.36, 0.33);
 uniform vec3 mata : source_color = vec3(0.13, 0.27, 0.1);
 uniform vec3 mata_clara : source_color = vec3(0.28, 0.42, 0.16);
 uniform vec3 ar : source_color = vec3(0.7, 0.75, 0.85);   // cor do ar longe (a névoa do horizonte)
@@ -50,4 +50,5 @@ void fragment() {
 	// de longe a sombra nunca fica preta: o ar entre você e o morro clareia
 	EMISSION = ar * veu * 0.9 + cor * 0.14;
 	ROUGHNESS = mix(0.75, 0.95, tem_mata);
+	SPECULAR = 0.25;   // D-233
 }

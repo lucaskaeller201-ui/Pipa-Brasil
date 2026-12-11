@@ -30,16 +30,24 @@ static func criar_por_do_sol(pai: Node3D, com_marcos := true) -> void:
 ## D-083: quantas faixas de sombra o sol usa (4 no computador, menos no
 ## celular — a cena escolhe pela qualidade dos gráficos).
 static var sombra_faixas := 4
+static var sombra_ligada := true   ## D-233
 static var celular_leve := false   ## D-166: no celular, sem brilho (glow) e céu atualizado aos poucos
 
 
 static var _ceus_info := {}
+## D-233: "tarde de laje": céu natural, luz quente, sombras azuladas, sem
+## filtro de saturação na tela inteira
+const ENERGIA_CEU := 0.95
+const EXPOSICAO := {"manha": 1.05, "meio_dia": 1.0, "por_do_sol": 1.0, "noite": 1.35}
 
 
 ## Material do céu de foto da hora, com o sol e a exposição medidos pelo
 ## tools/baixar_ceus.py (assets/ceus/ceus.json). Vazio se não houver foto.
 static func _ceu_foto(hora: String) -> Dictionary:
-	var caminho := "res://assets/ceus/%s.hdr" % hora
+	# D-233: céu de foto em 8 bits (tools/ceus/ceus_ldr.py), já com os brilhos
+	# fortes comprimidos: era um HDR de 1536 px em ponto flutuante (~9 MB de
+	# textura, nuvens estouradas no branco)
+	var caminho := "res://assets/ceus/%s.webp" % hora
 	if not ResourceLoader.exists(caminho):
 		return {}
 	if _ceus_info.is_empty():
@@ -57,13 +65,16 @@ static func _ceu_foto(hora: String) -> Dictionary:
 	m.shader = load("res://game/world/shaders/ceu_foto.gdshader")
 	m.set_shader_parameter("foto", load(caminho))
 	m.set_shader_parameter("foto_sol_u", float(info["sol_azimute"]) / 360.0)
-	# exposição: o céu (sem o sol) fica com o mesmo brilho do céu de antes
-	m.set_shader_parameter("energia", 0.6 / maxf(float(info["mediana_ceu"]), 0.02))
+	# exposição: a foto já vem com o brilho certo (ceus_ldr.py usa a mesma
+	# conta de antes, 0,6 / mediana do céu)
+	m.set_shader_parameter("energia", ENERGIA_CEU * float({"por_do_sol": 1.1, "meio_dia": 0.9}.get(hora, 1.0)))
 	var hz: Array = info["horizonte"]
 	var nevoa := Color(float(hz[0]), float(hz[1]), float(hz[2])) * 0.7
 	m.set_shader_parameter("cor_baixo", nevoa)
 	if hora == "por_do_sol":
-		m.set_shader_parameter("crepusculo", Vector4(0.95, 0.52, 0.8, 0.68))   # D-226: mais rosa/laranja (era 0,45)
+		# D-226: mais rosa/laranja (era 0,45); D-233: dourado mais forte e
+		# rosa mais quente (com o céu 8 bits a faixa ficava pálida)
+		m.set_shader_parameter("crepusculo", Vector4(1.0, 0.58, 0.62, 0.82))
 	return {"material": m, "elevacao": clampf(float(info["sol_elevacao"]), 4.0, 75.0), "nevoa": nevoa}
 
 
@@ -102,16 +113,14 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	env.sky = ceu
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	# D-233: AgX trata os brilhos fortes como uma câmera (sem estourar nuvens,
+	# papel de pipa e areia) e não satura demais; ACES deixava tudo "gritando"
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	# Brilho (glow) só no pôr do sol: de dia ele estourava as cores claras.
 	env.glow_enabled = bool(h.get("brilho", true)) and not celular_leve   # D-166: o brilho borra a tela inteira várias vezes por quadro
 	env.ambient_light_energy = float(h["ambiente"])
-	env.ambient_light_sky_contribution = 0.7 if foto.is_empty() else 0.55
-	env.tonemap_exposure = 0.95 if foto.is_empty() else 0.85
-	if hora == "meio_dia":
-		env.tonemap_exposure -= 0.07   # D-122: meio-dia sem estourar as pipas no céu claro
-	if hora == "manha" or hora == "meio_dia":
-		env.tonemap_exposure -= 0.08   # D-223: de dia estava claro/lavado demais
+	env.ambient_light_sky_contribution = 0.7 if foto.is_empty() else 0.6
+	env.tonemap_exposure = float(EXPOSICAO.get(hora, 1.0))
 	env.tonemap_white = 6.0
 	if hora == "por_do_sol":
 		# D-226: a luz de fim de tarde é quente também nas sombras (a foto do
@@ -119,8 +128,11 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 		env.ambient_light_sky_contribution = 0.35
 		env.ambient_light_color = Color(1.0, 0.62, 0.45)
 	if hora == "noite":
-		env.tonemap_exposure = 1.15
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		# D-233: o céu da noite se mexe (estrelas, nuvens): com reflexo do céu o
+		# Godot refazia o mapa de reflexo a cada quadro. A luz da noite já vem de
+		# uma cor fixa; o reflexo também.
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		env.ambient_light_color = Color(0.36, 0.43, 0.68)   # D-150: um pouco mais de luz azul (não um breu)
 		env.glow_intensity = 0.55   # D-150: a lua brilha sem estourar
 		env.glow_bloom = 0.05           # D-122: o branco só satura bem mais alto (céu não chapa)
@@ -132,9 +144,11 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	# D-102: correção de cor (como num filme): um pouco mais de contraste e de
 	# cor, para o cenário não ficar "lavado". Barato (uma conta por pixel).
 	env.adjustment_enabled = true
-	# D-223: mais contraste e cor (o Lucas achou tudo claro, "branco")
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 1.15
+	# D-223 pedia mais contraste e cor (1,12 e 1,15); D-233: o "claro demais"
+	# vinha do céu estourado e do tonemap. Com AgX, só um toque de contraste e
+	# a cor das coisas como ela é.
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.06
 	env.adjustment_brightness = 1.0
 
 	var mundo := WorldEnvironment.new()
@@ -147,13 +161,16 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	sol.name = "Sol"
 	sol.light_color = h["sol_cor"]
 	sol.light_energy = float(h["sol_forca"])
-	sol.shadow_enabled = true
+	sol.shadow_enabled = sombra_ligada   # D-233: no Leve do celular, sem sombra do sol
 	# D-140: no celular a sombra ia só até 55 m e o limite andava junto com o
 	# pipeiro (onde tinha sombra virava sol). Agora vai até 85 m, as faixas se
 	# misturam e a borda some devagar (sem "linha" de sombra aparecendo)
 	# D-164: no celular, uma faixa só (até 60 m): cada faixa desenha de novo
 	# tudo o que faz sombra (eram ~370 desenhos a mais por quadro no iPhone)
-	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else (85.0 if sombra_faixas == 2 else 45.0)   # D-223: celular 60 → 45 m (menos coisas desenhadas de novo na sombra)
+	# D-223: celular 60 → 45 m; D-233: 45 → 35 m (a faixa única fica com mais
+	# pontos por metro, borda menos serrilhada, e menos coisas são desenhadas de
+	# novo; longe, a sombra de contato pintada nas paredes segura a aparência)
+	sol.directional_shadow_max_distance = 120.0 if sombra_faixas >= 4 else (85.0 if sombra_faixas == 2 else 35.0)
 	sol.directional_shadow_blend_splits = true
 	sol.directional_shadow_fade_start = 0.7
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if sombra_faixas >= 4 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sombra_faixas == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL)

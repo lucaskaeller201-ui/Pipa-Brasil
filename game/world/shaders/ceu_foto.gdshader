@@ -3,7 +3,8 @@ shader_type sky;
 // ficar exatamente onde está a luz do sol do jogo (a luz e as sombras batem
 // com o céu). Abaixo do horizonte, um degradê para a cor da névoa.
 
-uniform sampler2D foto : filter_linear, repeat_enable;
+// D-233: foto 8 bits (sRGB), só a metade de cima (do horizonte ao zênite)
+uniform sampler2D foto : source_color, filter_linear, repeat_enable;
 uniform float foto_sol_u = 0.5;      // onde (0..1, da esquerda) está o sol na foto
 uniform float energia = 1.0;
 uniform vec3 cor_baixo : source_color = vec3(0.5, 0.55, 0.6);
@@ -18,8 +19,9 @@ void sky() {
 	float az = atan(d.x, -d.z);
 	float u = fract((az - az_sol) / (2.0 * PI) + foto_sol_u);
 	float el = asin(clamp(d.y, -1.0, 1.0));
-	float v = 0.5 - el / PI;
-	vec3 c = texture(foto, vec2(u, clamp(v, 0.0, 0.5))).rgb * energia;
+	float v = 1.0 - 2.0 * el / PI;
+	// textureLod: sem mipmap, a emenda da volta (u 1 → 0) não faz uma faixa borrada
+	vec3 c = textureLod(foto, vec2(u, clamp(v, 0.0, 1.0)), 0.0).rgb * energia;
 	// D-122: o sol da foto vale milhares (HDR); multiplicado, estourava o céu
 	// em volta e a luz do céu nas superfícies (meio-dia "lavado"). Os
 	// brilhos fortes são comprimidos devagar (o disco do sol continua o mais
@@ -35,10 +37,10 @@ void sky() {
 		float lado_sol = clamp(dot(normalize(vec2(d.x, d.z)), normalize(vec2(L.x, L.z))) * 0.5 + 0.5, 0.0, 1.0);
 		vec3 tinta = mix(crepusculo.rgb, vec3(1.0, 0.62, 0.32), lado_sol * lado_sol);
 		float lum = dot(c, vec3(0.3, 0.5, 0.2));
-		c = mix(c, tinta * max(lum, 0.25) * 1.25, faixa * crepusculo.a);
+		c = mix(c, tinta * max(lum, 0.3) * 1.35, faixa * crepusculo.a);
 		// D-226: o alto do céu puxa para o roxo/anil, como na foto de fim de tarde
 		float alto = smoothstep(0.15, 0.85, d.y);
-		c *= mix(vec3(1.0), vec3(0.8, 0.62, 1.0), alto * crepusculo.a);
+		c *= mix(vec3(1.0), vec3(0.78, 0.66, 0.95), alto * crepusculo.a);
 	}
 	if (d.y < 0.0) {
 		c = mix(c, cor_baixo, smoothstep(0.0, -0.08, d.y));

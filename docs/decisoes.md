@@ -69,6 +69,57 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-233 — Visual "tarde de laje" e otimização gráfica para uso longo (2026-12-11)
+
+Pedido do Lucas (com autorização para o plano todo): visual natural e leve,
+desempenho sustentado no iPhone (esquenta depois de 10–20 min), sem mexer em
+física, controles, bots ou cortes. Backup: marca `backup-antes-auditoria-grafica`
+(0.87.0). Auditoria e plano no doc "PIPA BRASIL — Auditoria gráfica e térmica
++ nova direção de arte".
+
+- **Diagnóstico** (`game/ui/diagnostico.gd`): painel em Configurações, salvo
+  nas preferências. A cada 0,5 s recebe FPS, quadro, jogo, física, resto,
+  pior quadro, desenhos, triângulos, resolução 3D, pipas, avoadas, degrau de
+  economia, objetos e memória; fecha uma linha por minuto (até 90) e copia
+  um relatório. Temperatura não aparece (o navegador não informa).
+- **Luz e cor**: tonemap ACES → AgX (brilhos fortes sem estourar);
+  saturação 1,15 → 1,06 e contraste 1,12 → 1,08 (D-223 tinha subido para
+  compensar o céu estourado); exposição por hora numa tabela (manhã 1,05,
+  meio-dia 1,0, pôr do sol 1,0, noite 1,35). À noite o reflexo do céu fica
+  desligado: o céu da noite usa TIME e o Godot refazia o mapa de reflexo a
+  cada quadro.
+- **Céu**: os HDR de 1536 px em ponto flutuante (sem mipmaps, ~4,7 MB cada no
+  pacote) viram WebP 8 bits de 2048 × 512, só a metade de cima
+  (`tools/ceus/ceus_ldr.py`): mesma exposição de antes, brilhos comprimidos
+  com um joelho em 0,45 até 0,92 (nuvens com volume, nenhum pixel branco
+  estourado no teste), saturação por hora (1,05; meio-dia 1,25 porque a foto
+  é enevoada; pôr do sol 1,12); no jogo, energia 0,95 (meio-dia × 0,9,
+  pôr do sol × 1,1). `ceu_foto.gdshader` lê com `textureLod` (sem
+  faixa na emenda). Pôr do sol: faixa dourada/rosa mais forte (o céu 8 bits
+  ficava pálido). Os HDR saíram do repositório (estão no histórico).
+- **Materiais**: `SPECULAR` explícito em chão (0,2 no fosco, até 0,45 no
+  liso/molhado), paredes (0,22; vidro 0,5), telhas (0,25), morros e pedras
+  (0,2–0,25); o padrão 0,5 dava brilho de plástico. Areia bege (seca ~0,55,
+  0,47, 0,35 linear, molhada mais escura) com variação larga e discreta.
+  Granito dos morros mais claro. Coqueiros: folhas com recorte (alpha
+  scissor) no lugar da transparência com pré-passada, verde mais vivo e
+  foscas.
+- **Sombra**: celular 45 → 35 m (faixa única com mais definição, menos coisas
+  redesenhadas); Leve do celular sem sombra (`Ambiente.sombra_ligada`); as
+  paredes já têm a sombra de contato pintada no pé.
+- **Economia por calor** (`_resolucao_dinamica`): 8 s seguidos abaixo de 80%
+  do limite de FPS → degrau 1 (sombra a 65% da distância); mais 8 s →
+  degrau 2 (sem sombra); só então a resolução 3D cai como antes. 40 s
+  seguidos no limite (e a resolução de volta) → sobe um degrau.
+- **Menos desenhos**: pássaros, borboletas e beija-flores (3 desenhos cada,
+  até ~190) só até 45/18/24 m; grama e flores em pedaços de 64 m (eram 32);
+  trânsito no celular até 70 m (era 90).
+- Medido no servidor (desenho por software, não é o iPhone), Bairro em 3ª
+  pessoa, modo celular: 566.791 → 511.406 triângulos e 665 → 582 desenhos
+  por quadro; só a Natureza (grama, flores, bichos): 88 → 34 desenhos. Shaders de parede e chão: o
+  "ruído" deles é um `sin` por chamada (barato); não foi trocado por
+  textura para não mudar o desenho das paredes sem ganho medido.
+
 ### D-232 — Avoada pela linha nas duas mãos, Bairro grande, Morro sem teletransporte, anti-trava (2026-12-11)
 
 - Segurando a linha de uma avoada (`linha_na_mao`, antes do nó) a linha não

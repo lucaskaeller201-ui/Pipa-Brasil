@@ -103,7 +103,10 @@ func _mm(malha: Mesh, cores: bool, mat: Material, n: int) -> MultiMeshInstance3D
 ## que está fora da tela ou longe (tufinho de 30 cm a 60 m nem aparece) não
 ## é desenhado. Antes era um bloco só do bairro inteiro, desenhado sempre
 ## (o maior peso de triângulos do celular, junto com as plantas).
-const PEDACO := 32.0
+## D-233: 32 → 64 m: com 32 m eram ~90 desenhos por quadro só de grama e
+## flores (3 camadas × ~25 pedaços à vista); 64 m dá ~1/3 disso e quase os
+## mesmos triângulos (o alcance de cada pedaço ficou mais justo)
+const PEDACO := 64.0
 
 
 func _mm_em_pedacos(malha: Mesh, cores: bool, mat: Material, itens: Array, alcance: float) -> void:
@@ -119,7 +122,7 @@ func _mm_em_pedacos(malha: Mesh, cores: bool, mat: Material, itens: Array, alcan
 		var centro := Vector3((chave.x + 0.5) * PEDACO, 0.0, (chave.y + 0.5) * PEDACO)
 		var mi := _mm(malha, cores, mat, lista.size())
 		mi.position = centro
-		mi.visibility_range_end = alcance + PEDACO * 0.7
+		mi.visibility_range_end = alcance + PEDACO * 0.45
 		mi.visibility_range_end_margin = 6.0
 		for i in lista.size():
 			var t: Transform3D = lista[i][0]
@@ -231,7 +234,11 @@ func _grama(leve: bool) -> void:
 
 # ---------------- bichos ----------------
 
-func _asa(pai: Node3D, lado: float, tam: Vector2, cor: Color) -> Node3D:
+## D-233: cada bicho são 3 desenhos (corpo e duas asas); com ~50 pássaros,
+## 10 borboletas e 3 beija-flores eram até ~190 desenhos por quadro, quase
+## todos de bichos de 5 a 16 cm longe demais para aparecer (menos de um ponto
+## na tela). Agora cada um só é desenhado até `alcance` metros da câmera.
+func _asa(pai: Node3D, lado: float, tam: Vector2, cor: Color, alcance := 45.0) -> Node3D:
 	var piv := Node3D.new()
 	pai.add_child(piv)
 	var mi := MeshInstance3D.new()
@@ -246,11 +253,13 @@ func _asa(pai: Node3D, lado: float, tam: Vector2, cor: Color) -> Node3D:
 	mi.rotation.x = -PI * 0.5
 	mi.position = Vector3(lado * tam.x * 0.5, 0.0, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = alcance
+	mi.visibility_range_end_margin = 4.0
 	piv.add_child(mi)
 	return piv
 
 
-func _bicho(corpo_cor: Color, corpo_tam: Vector3) -> Node3D:
+func _bicho(corpo_cor: Color, corpo_tam: Vector3, alcance := 45.0) -> Node3D:
 	var n := Node3D.new()
 	add_child(n)
 	var mi := MeshInstance3D.new()
@@ -263,8 +272,15 @@ func _bicho(corpo_cor: Color, corpo_tam: Vector3) -> Node3D:
 	mi.material_override = m
 	mi.rotation.x = PI * 0.5
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = alcance
+	mi.visibility_range_end_margin = 4.0
 	n.add_child(mi)
 	return n
+
+
+const ALCANCE_PASSARO := 45.0     ## m (pássaro de 16 cm)
+const ALCANCE_BORBOLETA := 18.0   ## m (borboleta de 5 cm)
+const ALCANCE_BEIJA_FLOR := 24.0  ## m
 
 
 func _bando(n: int) -> void:
@@ -281,15 +297,15 @@ func _bando(n: int) -> void:
 
 func _borboleta(centro: Vector3) -> void:
 	var cor: Color = [Color(1.0, 0.65, 0.1), Color(0.95, 0.95, 0.4), Color(0.3, 0.55, 1.0), Color(1.0, 1.0, 1.0)][_rng.randi() % 4]
-	var b := _bicho(Color(0.1, 0.08, 0.06), Vector3(0.008, 0.0, 0.04))
-	var asas := [_asa(b, -1.0, Vector2(0.05, 0.06), cor), _asa(b, 1.0, Vector2(0.05, 0.06), cor)]
+	var b := _bicho(Color(0.1, 0.08, 0.06), Vector3(0.008, 0.0, 0.04), ALCANCE_BORBOLETA)
+	var asas := [_asa(b, -1.0, Vector2(0.05, 0.06), cor, ALCANCE_BORBOLETA), _asa(b, 1.0, Vector2(0.05, 0.06), cor, ALCANCE_BORBOLETA)]
 	b.position = centro + Vector3(0.0, 0.6, 0.0)
 	_borboletas.append({"n": b, "asas": asas, "centro": centro, "fase": _rng.randf() * 100.0})
 
 
 func _beija_flor(centro: Vector3) -> void:
-	var b := _bicho(Color(0.1, 0.45, 0.3), Vector3(0.015, 0.0, 0.09))
-	var asas := [_asa(b, -1.0, Vector2(0.07, 0.025), Color(0.25, 0.3, 0.28)), _asa(b, 1.0, Vector2(0.07, 0.025), Color(0.25, 0.3, 0.28))]
+	var b := _bicho(Color(0.1, 0.45, 0.3), Vector3(0.015, 0.0, 0.09), ALCANCE_BEIJA_FLOR)
+	var asas := [_asa(b, -1.0, Vector2(0.07, 0.025), Color(0.25, 0.3, 0.28), ALCANCE_BEIJA_FLOR), _asa(b, 1.0, Vector2(0.07, 0.025), Color(0.25, 0.3, 0.28), ALCANCE_BEIJA_FLOR)]
 	b.position = centro + Vector3(0.0, 0.8, 0.0)
 	_beija.append({"n": b, "asas": asas, "alvo": centro, "t": 0.0, "parado": 0.0})
 

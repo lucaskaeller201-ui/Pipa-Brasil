@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.88.0 — 2026-12-11
+
+- Visual novo, "tarde de laje": céu azul natural com nuvens que não estouram no branco, pôr do sol dourado mais equilibrado, areia bege, chão, paredes, telhas e morros foscos (sem brilho de plástico), coqueiros com folhas verdes (antes ficavam pretas contra o céu) e cor geral sem o filtro forte de saturação.
+- Céu de foto 8 bits: ~14 MB a menos no download da página e ~9 MB a menos de textura na placa de vídeo.
+- Painel de diagnóstico (Configurações → Diagnóstico de desempenho): FPS, tempos e desenhos por minuto, com "Copiar relatório" para mandar.
+- Economia por calor: se o celular fica lento por muito tempo, primeiro a sombra do sol encurta e depois sai; só então a resolução cai. Volta sozinho.
+- Menos trabalho por quadro: pássaros e borboletas longe não são desenhados, grama e flores em pedaços maiores, trânsito até 70 m, sombra do celular até 35 m. No Bairro, na mesma cena: de 665 para 582 desenhos e de 567 mil para 511 mil triângulos por quadro (medido no servidor, não no iPhone).
+- Gráficos Leve no celular: sem sombra do sol (para aparelho fraco).
+
 ## 0.87.0 — 2026-12-11
 
 - Segurando a linha de uma avoada (antes do nó): a linha fica nas duas mãos (puxa mão sobre mão, como antes da carretilha) e a carretilha fica no chão. No "Amarrar na minha linha" a mão pega a carretilha no chão, dá o nó, e aí sim dá para enrolar rápido.

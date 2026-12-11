@@ -63,4 +63,5 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
+	SPECULAR = 0.2;   // D-233
 }

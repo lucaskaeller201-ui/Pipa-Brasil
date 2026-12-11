@@ -1581,6 +1581,21 @@ static func _carregar_palmas() -> void:
 				t = (no as Node3D).transform * t
 			no = no.get_parent()
 		var malha := (mi as MeshInstance3D).mesh
+		# D-233: folhas do coqueiro com recorte (alpha scissor) no lugar da
+		# transparência com pré-passada de profundidade (duas passadas por
+		# coqueiro e ordenação), um verde um pouco mais vivo (contra o céu
+		# claro elas ficavam pretas) e foscas
+		for sup in malha.get_surface_count():
+			var mt := malha.surface_get_material(sup) as StandardMaterial3D
+			if mt != null and not mt.has_meta("d233"):
+				mt = mt.duplicate()
+				mt.set_meta("d233", true)
+				mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mt.alpha_scissor_threshold = 0.45
+				mt.albedo_color = Color(1.12, 1.18, 1.0)
+				mt.roughness = 0.9
+				mt.metallic_specular = 0.25
+				malha.surface_set_material(sup, mt)
 		var caixa := t * malha.get_aabb()
 		# pé do tronco = média dos vértices mais baixos; copa = dos mais altos
 		# (nos coqueiros tortos o pé não fica no meio da caixa)

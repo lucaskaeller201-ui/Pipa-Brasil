@@ -145,6 +145,8 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = rug;
+	// D-233: reboco, tijolo e concreto foscos; vidro continua brilhando
+	SPECULAR = rug < 0.3 ? 0.5 : 0.22;
 	if (texturas > 0.5) {
 		if (relevo_on > 0.5) { NORMAL_MAP = nm; }
 		NORMAL_MAP_DEPTH = 0.8;

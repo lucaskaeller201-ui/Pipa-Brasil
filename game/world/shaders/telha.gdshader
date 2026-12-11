@@ -43,5 +43,6 @@ void fragment() {
 		NORMAL_MAP_DEPTH = 1.0;
 	}
 	ALBEDO = barro;
-	ROUGHNESS = 0.8;
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.25;   // D-233: telha fosca
 }
