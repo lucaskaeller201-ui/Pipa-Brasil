@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## Ferramentas — 2026-12-11
+
+- Instalada a Skill `3d-sky-background` do Claude Code (céu, neblina, sol e pôr do sol) em `.claude/skills/`. O jogo não mudou (D-230).
+
 ## 0.86.2 — 2026-12-10
 
 - A catraca volta a ser a de antes (o Lucas não gostou da nova), só mais alta.

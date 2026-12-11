@@ -69,6 +69,17 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-230 — Skill de céu para o Claude Code (2026-12-11)
+
+- O Lucas pediu a Skill "Three.js Environment Design". O jogo é Godot 4.7
+  (não usa Three.js) e não existe Skill com esse nome; ele escolheu a
+  `3d-sky-background` (MengTo/Skills, licença MIT, commit 05c9baf).
+- Instalada em `.claude/skills/3d-sky-background/`, sem alterar o texto
+  original. Só Markdown, sem scripts nem comandos. `ORIGEM.md` guarda a
+  origem, a verificação e a tabela three.js → Godot.
+- Nenhum arquivo do jogo mudou (gráficos, física, controles, dependências).
+  Backup do estado anterior no ramo `backup-antes-skill-ceu`.
+
 ### D-229 — Catraca antiga de volta (2026-12-10)
 
 - O Lucas não gostou da catraca nova de D-228: volta o laço de D-213
