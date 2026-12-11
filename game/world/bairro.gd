@@ -3081,23 +3081,7 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 	mi_c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(mi_c)
 	_acender_janelas(raiz)
-	if _mat_piscina != null:
-		_mat_piscina.set_shader_parameter("noite", 1.0)   # D-150: luz da piscina acesa
-	# D-150: o Cristo iluminado (como de verdade, luz branca)
-	for no in pai.find_children("Cristo", "Node3D", true, false):
-		for mi in (no as Node3D).find_children("*", "MeshInstance3D", true, false):
-			var pedra := (mi as MeshInstance3D).material_override as StandardMaterial3D
-			if pedra != null and not pedra.emission_enabled:
-				pedra = pedra.duplicate()   # D-152: o material pode ser o mesmo de outras peças
-				(mi as MeshInstance3D).material_override = pedra
-				pedra.emission_enabled = true
-				pedra.emission = Color(0.85, 0.9, 1.0)
-				pedra.emission_energy_multiplier = 1.6
-	# D-150: o morro lá longe também acende
-	for no in pai.find_children("Casinhas", "MultiMeshInstance3D", true, false):
-		var mt := (no as MultiMeshInstance3D).material_override as ShaderMaterial
-		if mt != null:
-			mt.set_shader_parameter("noite", 1.0)
+	acender_noite(pai, true)
 	# luzes de verdade nas mais perto do jogador (só no computador)
 	perto.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(centro) < b.distance_squared_to(centro))
 	for i in mini(luzes_reais, perto.size()):
@@ -3109,6 +3093,35 @@ static func luzes_da_noite(pai: Node3D, centro: Vector3, luzes_reais: int) -> vo
 		luz.omni_attenuation = 1.4
 		luz.shadow_enabled = false
 		raiz.add_child(luz)
+
+
+## D-235: acende ou apaga as luzes da noite (postes, janelas, piscina, Cristo,
+## o morro lá longe) sem refazer nada: o ciclo de dia e noite chama ao
+## anoitecer e ao amanhecer.
+static func acender_noite(pai: Node3D, ligado: bool) -> void:
+	var v := 1.0 if ligado else 0.0
+	for raiz in pai.find_children("LuzesDaNoite", "Node3D", true, false):
+		(raiz as Node3D).visible = ligado
+	if _mat_piscina != null:
+		_mat_piscina.set_shader_parameter("noite", v)   # D-150: luz da piscina acesa
+	# D-150: o Cristo iluminado (como de verdade, luz branca)
+	for no in pai.find_children("Cristo", "Node3D", true, false):
+		for mi in (no as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var pedra := (mi as MeshInstance3D).material_override as StandardMaterial3D
+			if pedra == null:
+				continue
+			if not pedra.has_meta("d235"):
+				pedra = pedra.duplicate()   # D-152: o material pode ser o mesmo de outras peças
+				pedra.set_meta("d235", true)
+				(mi as MeshInstance3D).material_override = pedra
+			pedra.emission_enabled = ligado
+			pedra.emission = Color(0.85, 0.9, 1.0)
+			pedra.emission_energy_multiplier = 1.6
+	# D-150: o morro lá longe também acende
+	for no in pai.find_children("Casinhas", "MultiMeshInstance3D", true, false):
+		var mt := (no as MultiMeshInstance3D).material_override as ShaderMaterial
+		if mt != null:
+			mt.set_shader_parameter("noite", v)
 
 
 ## D-150: à noite, parte das janelas acende (luz amarelada de lâmpada, umas

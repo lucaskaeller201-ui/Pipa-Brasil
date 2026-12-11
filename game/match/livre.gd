@@ -22,6 +22,7 @@ const Trafego := preload("res://game/vida/trafego.gd")
 const Cachorro := preload("res://game/vida/cachorro.gd")
 const Natureza := preload("res://game/vida/natureza.gd")
 const Folhas := preload("res://game/vida/folhas.gd")
+const CicloDia := preload("res://game/world/ciclo_dia.gd")   ## D-235
 const Veiculo := preload("res://game/vida/veiculo.gd")
 const Sons := preload("res://game/audio/sons.gd")
 const Musica := preload("res://game/audio/musica.gd")
@@ -165,7 +166,7 @@ var _painel_mao: PanelContainer     # escolher pipa e linha e colocar no alto (D
 var _lobby: Control
 var _no_lobby := false
 var _mapa := "bairro"
-var _hora := "por_do_sol"
+var _hora := "ciclo"   ## D-235: "ciclo" = dia e noite passando sozinhos (padrão)
 var _cenario: Node3D
 var _botao_mapa: Button
 var _botao_hora: Button
@@ -180,6 +181,7 @@ var _titulo_pipa: Control
 const ARQUIVO_PREFERENCIAS := "user://preferencias.json"
 var _mapa_arg := ""
 var _hora_arg := ""
+var _ciclo_veloz := 1.0
 var _sem_hud := false
 var _inicio_arg := false
 var _escolha_arg := false
@@ -222,6 +224,8 @@ func _ready() -> void:
 			_mapa_arg = arg.trim_prefix("--mapa=")
 		elif arg.begins_with("--hora="):
 			_hora_arg = arg.trim_prefix("--hora=")
+		elif arg.begins_with("--ciclo-veloz="):
+			_ciclo_veloz = float(arg.trim_prefix("--ciclo-veloz="))   # D-235: captura do dia e noite acelerado
 		elif arg == "--inicio":
 			_inicio_arg = true
 		elif arg == "--escolha":
@@ -364,7 +368,8 @@ func _montar_cenario() -> void:
 	_cenario.name = "Cenario"
 	add_child(_cenario)
 	move_child(_cenario, 0)
-	Ambiente.criar(_cenario, _hora, _mapa)
+	var hora_ini := _hora if _hora != "ciclo" else "manha"
+	Ambiente.criar(_cenario, hora_ini, _mapa)
 	Bairro._mat_morros = null
 	Bairro.criar(_cenario, Bairro.LAJES.size(), 7, _mapa)   # D-124: todas as lajes (bots entram e saem)
 	var we := _cenario.find_children("*", "WorldEnvironment", true, false)
@@ -425,8 +430,20 @@ func _montar_cenario() -> void:
 	_folhas.set("mundo", Bairro.solidos)
 	_cenario.add_child(_folhas)
 	# D-135: à noite os postes acendem (luz de verdade só no computador)
-	if _hora == "noite":
+	if _hora == "noite" or _hora == "ciclo":
 		Bairro.luzes_da_noite(_cenario, Vector3.ZERO, 0 if _celular else 10)
+	# D-235: dia e noite passando sozinhos (as luzes da rua já existem, apagadas)
+	_ciclo = null
+	if _hora == "ciclo":
+		Bairro.acender_noite(_cenario, hora_ini == "noite")
+		_ciclo = CicloDia.new()
+		_ciclo.name = "CicloDia"
+		_cenario.add_child(_ciclo)
+		var we_c := _cenario.find_children("*", "WorldEnvironment", true, false)
+		var sol_c := _cenario.find_children("*", "DirectionalLight3D", true, false)
+		if not we_c.is_empty() and not sol_c.is_empty():
+			_ciclo.call("comecar", we_c[0], sol_c[0], _cenario, hora_ini)
+			_ciclo.set("velocidade", _ciclo_veloz)
 
 
 ## D-150: pedaços soltos caindo (linha cortada, rabiola fatiada) e as
@@ -1003,8 +1020,11 @@ func _carregar_preferencias() -> void:
 	if dados is Dictionary:
 		if Bairro.MAPAS.has(String((dados as Dictionary).get("mapa", ""))):
 			_mapa = String(dados["mapa"])
-		if Ambiente.HORAS.has(String((dados as Dictionary).get("hora", ""))):
-			_hora = String(dados["hora"])
+		var hs := String((dados as Dictionary).get("hora", ""))
+		# D-235: quem tinha uma hora salva passa para o dia e noite automático
+		# uma vez (depois, a escolha dele vale de novo)
+		if bool((dados as Dictionary).get("ciclo_d235", false)) and (Ambiente.HORAS.has(hs) or hs == "ciclo"):
+			_hora = hs
 		var ns: Variant = (dados as Dictionary).get("som", null)
 		if (ns is float or ns is int) and int(ns) >= 0 and int(ns) < NIVEIS_SOM.size():
 			_nivel_som = int(ns)
@@ -1025,6 +1045,12 @@ func _carregar_preferencias() -> void:
 		var dg: Variant = (dados as Dictionary).get("diagnostico", null)
 		if dg is bool:
 			_diag_salvo = dg
+		var pb: Variant = (dados as Dictionary).get("puxar_botao", null)
+		if pb is bool:
+			puxar_com_botao = pb
+		var ts: Variant = (dados as Dictionary).get("toque_solta", null)
+		if ts is bool:
+			toque_solta_linha = ts
 		if GRAFICOS.has(String((dados as Dictionary).get("graficos", ""))):
 			_graficos = String(dados["graficos"])
 		# D-130: pipa e linha equipadas (arquivos antigos não têm: fica o padrão;
@@ -1042,10 +1068,11 @@ func _carregar_preferencias() -> void:
 func _salvar_preferencias() -> void:
 	var f := FileAccess.open(ARQUIVO_PREFERENCIAS, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
+		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "ciclo_d235": true, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
 			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO, "time": _meu_time,
 			"bone": _meu_bone, "cordao": _meu_cordao, "pele": _minha_pele,
 			"diagnostico": _diag != null and _diag.ligado,
+			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -1143,6 +1170,11 @@ func _ler_comandos(eu: Flyer, delta: float) -> void:
 	# D-196: mandando linha (dedo deslizando para cima) dá para tentear e
 	# desbicar ao mesmo tempo, como na vida real: o toque e o puxão continuam
 	# (o tranco no bico), mas a linha segue saindo
+	# D-235: depois do tranco do toque, a carretilha solta um pouco de linha
+	if _solta_pendente and modo.world.time >= _toque_ate:
+		_solta_pendente = false
+		if _dedo_puxar == -99:
+			_embalo = maxf(_embalo, TOQUE_SOLTA_EMBALO)
 	var mandando := _velocidade_mao < -0.3 or _embalo > 0.2
 	if modo.world.time < _toque_ate:
 		if eu.tension < TOQUE_TENSAO and not mandando:
@@ -1223,6 +1255,20 @@ var _pior_quadro := 0.0
 var _diag_salvo := false   ## lido das preferências antes da tela existir
 
 
+var _botao_modo_puxar: Button
+var _botao_toque_solta: Button
+
+
+func _texto_controles() -> void:
+	if _dica != null:
+		_dica.text = ("Deslize ↑ manda linha · segure PUXAR · toque: tenteio · 2 toques: vira · segure 1 s: puxão" if puxar_com_botao
+			else "Deslize ↑ manda linha · ↓ puxa · toque: tenteio · 2 toques: vira · segure 1 s: puxão")
+	if _botao_modo_puxar != null:
+		_botao_modo_puxar.text = "Puxar com: " + ("Botão PUXAR" if puxar_com_botao else "Deslizar para baixo")
+	if _botao_toque_solta != null:
+		_botao_toque_solta.text = "Toque solta linha: " + ("Ligado" if toque_solta_linha else "Desligado")
+
+
 func _texto_diag() -> void:
 	if _botao_diag != null:
 		_botao_diag.text = "Diagnóstico de desempenho: " + ("Ligado" if _diag != null and _diag.ligado else "Desligado")
@@ -1235,7 +1281,8 @@ func _amostra_diag(fps: float, quadro_ms: float, jogo_ms: float, fisica_ms: floa
 	for f in modo.world.flyers:
 		if (f as Flyer).cut:
 			av += 1
-	_diag.info = {"gráficos": NOMES_GRAFICOS.get(_graficos, _graficos), "mapa": _mapa, "hora": _hora,
+	_diag.info = {"gráficos": NOMES_GRAFICOS.get(_graficos, _graficos), "mapa": _mapa,
+		"hora": ("ciclo (%s)" % _ciclo.get("hora")) if _ciclo != null and is_instance_valid(_ciclo) else _hora,
 		"aparelho": "celular" if _celular else "computador", "limite de FPS": Engine.max_fps}
 	_diag.amostra({"fps": fps, "quadro": quadro_ms, "jogo": jogo_ms, "fisica": fisica_ms,
 		"resto": maxf(quadro_ms - jogo_ms - fisica_ms, 0.0), "pior": _pior_quadro * 1000.0,
@@ -1414,6 +1461,8 @@ func _process(delta: float) -> void:
 	var altura := maxf(1.0, get_viewport().get_visible_rect().size.y)
 	var alvo := (_dy_quadro / altura) * LINHA_POR_TELA / maxf(delta, 1e-3)
 	alvo = alvo if not _dedos.is_empty() else 0.0
+	if _dedo_puxar != -99 and alvo > -0.3:
+		alvo = maxf(alvo, PUXAR_BOTAO_VEL)   # D-235: segurando o PUXAR
 	# D-104: puxada lisa — o dedo chega aos pulos (toques do iPhone fora do
 	# ritmo dos quadros, e o dedo sobe entre uma braçada e outra); a mão
 	# segue puxando no embalo, sem trancos na pipa.
@@ -2505,6 +2554,31 @@ func _atualizar_amarrar(delta: float) -> void:
 var _botao_arrebentar: Button
 var _arrebentar_confirma := 0.0   ## D-221: s para o segundo toque confirmar
 
+## D-235: PUXAR por botão (como no Manda Busca): segurando o botão a mão puxa
+## sem parar; mandar linha continua deslizando para cima e o tenteio/desbico
+## continua no toque. "Puxar com: Botão/Deslizar" em Configurações.
+var puxar_com_botao := true
+var _botao_puxar: Panel
+var _dedo_puxar := -99            ## índice do dedo segurando o PUXAR (-99 = nenhum)
+const PUXAR_BOTAO_VEL := 4.0      ## m/s que a mão puxa segurando o botão (deslizando chega a 6)
+## D-235: o toque (tenteio/desbico) também solta um pouco de linha depois do
+## tranco, como na vida real ("toque solta linha" em Configurações)
+var toque_solta_linha := true
+const TOQUE_SOLTA_EMBALO := 2.4   ## m/s do embalo da carretilha depois do toque (some em EMBALO s)
+var _solta_pendente := false
+
+
+func _no_botao_puxar(posicao: Vector2) -> bool:
+	return _botao_puxar != null and _botao_puxar.is_visible_in_tree() \
+		and posicao.distance_to(_botao_puxar.get_global_rect().get_center()) <= _botao_puxar.size.x * 0.5 + 12.0
+
+
+func _pintar_puxar() -> void:
+	if _botao_puxar == null:
+		return
+	var st := _botao_puxar.get_theme_stylebox("panel") as StyleBoxFlat
+	if st != null:
+		st.bg_color = Color(0.95, 0.75, 0.15, 0.55) if _dedo_puxar != -99 else Color(0.25, 0.22, 0.05, 0.4)
 
 func _atualizar_arrebentar(delta: float) -> void:
 	if _botao_arrebentar == null:
@@ -2512,6 +2586,11 @@ func _atualizar_arrebentar(delta: float) -> void:
 	var eu := modo.you()
 	var pode := eu != null and not eu.cut and _lanc_fase == 0 and not modo.you_on_hand and _no_t < 0.0 and not _guardar_ativo()
 	_botao_arrebentar.visible = pode and (_botao_pular == null or not _botao_pular.visible)
+	if _botao_puxar != null:
+		_botao_puxar.visible = puxar_com_botao and pode
+		if not _botao_puxar.visible and _dedo_puxar != -99:
+			_dedo_puxar = -99
+			_pintar_puxar()
 	if _arrebentar_confirma > 0.0:
 		_arrebentar_confirma -= delta
 		if _arrebentar_confirma <= 0.0:
@@ -3337,7 +3416,12 @@ func _olhos_largada() -> Transform3D:
 				olho.x += 0.012 * sin(_lanc_t * PI * 1.8)
 				mira = pipa + Vector3(0.0, 0.25, -3.0)
 			3:
-				mira = pipa + Vector3(0.0, 1.2, -3.0)
+				var fr3 := _lanc_frente if _lanc_frente != Vector3.ZERO else _frente_plana()
+				mira = pipa + Vector3(0.0, 1.2, 0.0) + fr3 * 3.0
+		if _lanc_fase == 1 and not _buscando():
+			# D-235: olha a pipa na frente (de leve para baixo), não o chão
+			var fr1 := _lanc_frente if _lanc_frente != Vector3.ZERO else _frente_plana()
+			mira = pipa + Vector3(0.0, 0.0, 0.0) + fr1 * 1.0
 		return Transform3D(Basis.looking_at(mira - olho, Vector3.UP), olho)
 	var yaw := deg_to_rad(_olhar_yaw)
 	var pit := deg_to_rad(_olhar_pitch)
@@ -3382,6 +3466,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	if not _corpos.is_empty() and _corpos[0].has_method("esconder_bracos"):
 		_corpos[0].call("esconder_bracos", mostrar and _primeira_pessoa and _no_veiculo == null)
 	if not mostrar:
+		_mostrar_pipa_carregada(false)
 		return
 	var estado := {"modo": "voo"}
 	if no_carro:
@@ -3477,6 +3562,10 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		if _andador != null:
 			v = clampf(Vector2(_andador.vel.x, _andador.vel.z).length() / 6.0, 0.0, 1.0)
 		estado = {"modo": "solto", "vel": v, "no_ar": _andador != null and absf(_andador.vel.y) > 0.5}
+		if _carregando_pipa():
+			# D-235: andando com a pipa equipada na mão direita (a carretilha na
+			# esquerda), como no Manda Busca
+			estado = {"modo": "andar", "uma_mao": true, "fase": 0.0, "pipa": PIPA_CARREGADA + _bambu_balanco * 1.3}
 	elif modo.you_on_hand or eu == null:
 		estado = {"modo": "mao"}
 	else:
@@ -3497,7 +3586,43 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	if (_com_bambu or _bambu_desce > 0.0) and _bambu != null and _bambu.visible:
 		# D-227: as duas mãos na vara (a carretilha some)
 		estado = {"modo": "bambu", "base": BAMBU_NA_TELA + _bambu_balanco, "dir": _camera.global_transform.basis.inverse() * _dir_bambu}
+	_mostrar_pipa_carregada(String(estado.get("modo", "")) == "andar" and bool(estado.get("uma_mao", false)) and _lanc_fase == 0)
 	_maos.call("atualizar", _camera, estado, delta)
+
+
+## D-235: a pipa equipada na mão enquanto anda (1ª pessoa): um desenho da
+## pipa, do mesmo estilo, segura pelo meio pela mão direita.
+const PIPA_CARREGADA := Vector3(0.36, -0.2, -0.66)   ## no espaço da câmera (m)
+var _pipa_carregada: Node3D
+var _pipa_carregada_estilo := -1
+
+
+func _carregando_pipa() -> bool:
+	return modo != null and modo.you_on_hand and _lanc_fase == 0 and not _guardar_ativo() \
+		and not _com_bambu and _bambu_desce <= 0.0 and _sentado.is_empty() and _no_veiculo == null \
+		and (modo.linha_na_mao as Dictionary).is_empty() and not _no_lobby
+
+
+func _mostrar_pipa_carregada(sim: bool) -> void:
+	if not sim or _camera == null:
+		if _pipa_carregada != null:
+			_pipa_carregada.visible = false
+		return
+	if _pipa_carregada == null or _pipa_carregada_estilo != modo.you_style:
+		if _pipa_carregada != null:
+			_pipa_carregada.queue_free()
+		_pipa_carregada = KiteView.new()
+		_pipa_carregada.name = "PipaCarregada"
+		add_child(_pipa_carregada)
+		_pipa_carregada.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
+		_pipa_carregada_estilo = modo.you_style
+	_pipa_carregada.visible = true
+	var cam := _camera.global_transform
+	var yaw := atan2(-cam.basis.z.x, -cam.basis.z.z)
+	var t := Transform3D(Basis(Vector3.UP, yaw + PI), cam * (PIPA_CARREGADA + _bambu_balanco * 1.3))
+	# a frente (o desenho) para você, um pouco deitada para trás e de lado
+	t.basis = t.basis * Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.FORWARD, 0.18 + 0.05 * _bambu_balanco.x / 0.03)
+	_pipa_carregada.global_transform = t
 
 
 ## D-089: na 1ª pessoa, a sua linha sai da mão da frente (o começo dela, perto
@@ -3578,7 +3703,15 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 	if _joy != null and not apertou and indice == _joy.dedo:
 		_joy.soltar(indice)
 		return
+	if not apertou and indice == _dedo_puxar:
+		_dedo_puxar = -99   # D-235: soltou o PUXAR
+		_pintar_puxar()
+		return
 	if apertou:
+		if _no_botao_puxar(posicao):
+			_dedo_puxar = indice   # D-235: segurando o PUXAR
+			_pintar_puxar()
+			return
 		if _sobre_botao(posicao):
 			return
 		if _joy != null and (_pode_andar() or _andar_guardando() or _no_veiculo != null) and not _joy.ativo and _joy.na_zona(posicao):
@@ -3657,10 +3790,12 @@ func _arrasto(indice: int, posicao: Vector2, relativo: Vector2) -> void:
 		_olhar_pitch = clampf(_olhar_pitch - rel.y * 0.2, -72.0, 75.0)
 		(_dedos[indice] as Dictionary)["ult"] = posicao
 		return
-	_dy_quadro += relativo.y
+	# D-235: com o botão PUXAR, deslizar para baixo não puxa (só para cima
+	# manda linha)
+	_dy_quadro += minf(relativo.y, 0.0) if puxar_com_botao else relativo.y
 	var d: Dictionary = _dedos[indice]
 	d["ult"] = posicao
-	if relativo.y > 0.0 and posicao.y - (d["ini"] as Vector2).y > PUXOU_PX:
+	if relativo.y > 0.0 and posicao.y - (d["ini"] as Vector2).y > PUXOU_PX and not puxar_com_botao:
 		d["puxou"] = true   # este dedo é de puxar (enquanto estiver na tela)
 
 
@@ -3691,6 +3826,7 @@ func _tentear() -> void:
 		return
 	if modo.you() != null:
 		missoes.notar("tenteio")   # D-181
+		_solta_pendente = toque_solta_linha and not modo.you_on_hand
 		var eu_t: Flyer = modo.you()
 		if not eu_t.cut and eu_t.tenteio_age < 0.12:
 			_tenteio_extra_ms = Time.get_ticks_msec() + 40   # D-228: o 2º do duplo também soa
@@ -4160,6 +4296,32 @@ func _criar_interface() -> void:
 	_botao_arrebentar.visible = false
 	_botao_arrebentar.pressed.connect(_toque_arrebentar)
 	raiz.add_child(_botao_arrebentar)
+	# D-235: PUXAR (segurar), grande no canto de baixo à direita
+	_botao_puxar = Panel.new()
+	_botao_puxar.name = "Puxar"
+	_botao_puxar.mouse_filter = Control.MOUSE_FILTER_IGNORE   # o toque é lido em _toque (vários dedos)
+	_botao_puxar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_botao_puxar.offset_left = -300.0
+	_botao_puxar.offset_right = -150.0
+	_botao_puxar.offset_top = -200.0
+	_botao_puxar.offset_bottom = -50.0
+	var epx := StyleBoxFlat.new()
+	epx.bg_color = Color(0.25, 0.22, 0.05, 0.4)
+	epx.set_corner_radius_all(75)
+	epx.border_color = Color(1.0, 0.85, 0.25, 0.85)
+	epx.set_border_width_all(4)
+	_botao_puxar.add_theme_stylebox_override("panel", epx)
+	var lpx := Label.new()
+	lpx.text = "PUXAR"
+	lpx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lpx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lpx.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lpx.add_theme_font_size_override("font_size", 26)
+	lpx.add_theme_color_override("font_color", Color(1.0, 0.88, 0.3))
+	lpx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_botao_puxar.add_child(lpx)
+	_botao_puxar.visible = false
+	raiz.add_child(_botao_puxar)
 	# D-121: botão de pular (some com a pipa no alto)
 	_botao_pular = Button.new()
 	_botao_pular.name = "Pular"
@@ -4272,6 +4434,7 @@ func _criar_interface() -> void:
 	_banner.visible = false
 	_dica = _rotulo(raiz, 20, Color(0.9, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	_dica.text = "Deslize ↑ manda linha · ↓ puxa · toque: tenteio · 2 toques: vira · segure 1 s: puxão"
+	_texto_controles()   # D-235
 	_dica.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_dica.offset_left = -420.0
 	_dica.offset_right = 420.0
@@ -4362,6 +4525,22 @@ func _criar_interface() -> void:
 	raiz.add_child(_diag)
 	_diag.mostrar(_diag_salvo)
 	_diag.visible = _diag_salvo and not _no_lobby
+	# D-235: puxar com botão ou deslizando; toque solta linha
+	_botao_modo_puxar = _botao_capsula(caixa, "", Visual.AZUL)
+	_botao_modo_puxar.name = "ModoPuxar"
+	_botao_modo_puxar.add_to_group("botao_livre")
+	_botao_modo_puxar.pressed.connect(func() -> void:
+		puxar_com_botao = not puxar_com_botao
+		_texto_controles()
+		_salvar_preferencias())
+	_botao_toque_solta = _botao_capsula(caixa, "", Visual.AZUL)
+	_botao_toque_solta.name = "ToqueSolta"
+	_botao_toque_solta.add_to_group("botao_livre")
+	_botao_toque_solta.pressed.connect(func() -> void:
+		toque_solta_linha = not toque_solta_linha
+		_texto_controles()
+		_salvar_preferencias())
+	_texto_controles()
 	_botao_diag = _botao_capsula(caixa, "", Visual.AZUL)
 	_botao_diag.name = "Diagnostico"
 	_botao_diag.add_to_group("botao_livre")
@@ -4444,18 +4623,21 @@ func _animar_bonecos(delta: float) -> void:
 		if i == 0 and _lanc_fase >= 1 and _lanc_fase <= 3:
 			var pose := _pose_largada()
 			corpo.position = pose["corpo"]
-			corpo.call("atualizar", pose["mao"], pose.get("olha", (pose["corpo"] as Vector3) + Vector3(0.0, 8.0, -20.0)), 0.0, dt_b)
+			# D-235: o corpo olha para onde a pipa vai (antes sempre para o -Z
+			# do mapa: às vezes de costas para a própria pipa)
+			var fr_l := _lanc_frente if _lanc_frente != Vector3.ZERO else Vector3(0.0, 0.0, -1.0)
+			corpo.call("atualizar", pose["mao"], pose.get("olha", (pose["corpo"] as Vector3) + Vector3(0.0, 8.0, 0.0) + fr_l * 20.0), 0.0, dt_b)
 			if _pipa_mao != null and _pipa_mao.visible:
 				_pipa_mao.global_position = pose["pipa"]
 				_pipa_mao.global_rotation = Vector3(0.0, corpo.rotation.y, 0.0)
 				# D-091: a frente da pipa (papel e cabresto) fica virada para o
 				# pipeiro; amarrando, deitada para os olhos verem o cabresto;
 				# andando, meio inclinada; erguendo, vai ficando em pé
-				var deita := -0.55
+				var deita := -0.3   # D-235: mais em pé na frente (era -0,55, quase deitada)
 				if _lanc_fase == 2:
 					deita = lerpf(-0.55, -0.35, smoothstep(0.0, 1.0, _lanc_t / LARGADA_ANDAR))
 				elif _lanc_fase == 3:
-					deita = lerpf(-0.35, 0.1, _lanc_t / LARGADA_ERGUER)
+					deita = lerpf(-0.3, 0.1, _lanc_t / LARGADA_ERGUER)
 				_pipa_mao.rotate_object_local(Vector3.RIGHT, deita)
 				# amarrando: a pipa balança um pouco na mão
 				if _lanc_fase == 1:
@@ -5410,6 +5592,11 @@ func _colocar_no_alto_animado() -> void:
 	_dedos.clear()
 	_lanc_fase = 1
 	_lanc_t = 0.0
+	# D-235: a largada fica virada para onde a pipa vai subir (a favor do
+	# vento), escolhida uma vez. Antes a frente vinha da própria câmera, que
+	# seguia a pipa na mão: as duas se corrigiam e a câmera ia girando até
+	# ficar de costas ("o personagem olha para trás").
+	_lanc_frente = _frente_do_vento()
 	_pipa_mao = KiteView.new()
 	_pipa_mao.name = "PipaNaMao"
 	add_child(_pipa_mao)
@@ -5529,6 +5716,17 @@ func _largada_passo(delta: float) -> void:
 				_avisar("Não subiu… tenta de novo.")
 
 
+var _lanc_frente := Vector3.ZERO
+
+
+## D-235: a direção horizontal para onde o vento leva a pipa (a frente da largada).
+func _frente_do_vento() -> Vector3:
+	var base: Vector3 = modo.players[0]["base"]
+	var w: Vector3 = modo.world.wind.sample(base + Vector3(0.0, 10.0, 0.0), modo.world.time)
+	var h := Vector3(w.x, 0.0, w.z)
+	return h.normalized() if h.length() > 0.05 else _frente_plana()
+
+
 ## Onde o boneco e a pipa na mão ficam durante a largada (fases 1 a 3).
 func _pose_largada() -> Dictionary:
 	var base: Vector3 = modo.players[0]["base"]
@@ -5559,18 +5757,20 @@ func _pose_largada() -> Dictionary:
 	# para o alto: o braço desce um pouco (pega impulso) e sobe rápido,
 	# soltando a pipa para cima e para a frente
 	var pos := base
-	var alto := 1.15
-	var frente := -0.45
+	# D-235: a pipa fica em pé na frente, na altura do peito, segura pela
+	# linha (como no Manda Busca), e não lá embaixo perto do chão
+	var alto := 1.45
+	var frente := -0.6
 	if _lanc_fase == 3:
 		var u := clampf(_lanc_t / LARGADA_ERGUER, 0.0, 1.0)
 		if u < 0.35:
-			alto = lerpf(1.15, 0.95, smoothstep(0.0, 1.0, u / 0.35))   # impulso
+			alto = lerpf(1.45, 1.2, smoothstep(0.0, 1.0, u / 0.35))   # impulso
 		else:
 			var v := smoothstep(0.0, 1.0, (u - 0.35) / 0.65)
-			alto = lerpf(0.95, 2.4, v)                                 # joga
-			frente = lerpf(-0.45, -0.9, v)
+			alto = lerpf(1.2, 2.6, v)                                 # joga para o alto
+			frente = lerpf(-0.6, -1.0, v)
 	# D-206: com uma mão só (a direita); a esquerda já está com a carretilha
-	var fr := _frente_plana()
+	var fr := _lanc_frente if _lanc_frente != Vector3.ZERO else _frente_plana()
 	var direita := Vector3(-fr.z, 0.0, fr.x)
 	var pipa := pos + Vector3(0.0, alto, 0.0) + fr * -frente + direita * 0.1
 	return {"corpo": pos, "pipa": pipa, "mao": pipa + Vector3(0.0, -0.25, 0.15)}
@@ -5759,7 +5959,7 @@ func _atualizar_lobby() -> void:
 		_botao_cordao.set("valor", String(Pessoa.CORDOES[_meu_cordao][0]))
 		_botao_pele.set("valor", String(Pessoa.TONS[_minha_pele][0]))
 	_botao_mapa.set("valor", String(Bairro.NOMES_MAPAS[_mapa]))
-	_botao_hora.set("valor", String(Ambiente.HORAS[_hora]["nome"]))
+	_botao_hora.set("valor", "Dia e noite" if _hora == "ciclo" else String(Ambiente.HORAS[_hora]["nome"]))
 	_botao_graficos.set("valor", String(NOMES_GRAFICOS[_graficos]).get_slice(" ", 0))
 
 
@@ -5771,9 +5971,13 @@ func _trocar_mapa() -> void:
 	_atualizar_lobby()
 
 
+var _ciclo: Node   ## D-235
+
+
 func _trocar_hora() -> void:
-	var i := Ambiente.ORDEM_HORAS.find(_hora)
-	_hora = String(Ambiente.ORDEM_HORAS[(i + 1) % Ambiente.ORDEM_HORAS.size()])
+	var ordem: Array = ["ciclo"] + Ambiente.ORDEM_HORAS   # D-235: "Dia e noite" primeiro
+	var i := ordem.find(_hora)
+	_hora = String(ordem[(i + 1) % ordem.size()])
 	_montar_cenario()
 	_salvar_preferencias()
 	_atualizar_lobby()

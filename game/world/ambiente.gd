@@ -79,7 +79,9 @@ static func _ceu_foto(hora: String) -> Dictionary:
 
 
 ## Céu, sol, névoa e chão para a hora e o mapa ("bairro" ou "praia").
-static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marcos := false) -> void:
+## D-235: o céu e a luz de uma hora (o Environment pronto e o sol), sem
+## criar nada na cena: usado ao montar o cenário e pelo ciclo de dia e noite.
+static func luz_da_hora(hora: String) -> Dictionary:
 	var h: Dictionary = HORAS.get(hora, HORAS["por_do_sol"])
 	# Céu por shader (D-057): degradê, sol e nuvens que andam.
 	var ceu_material := ShaderMaterial.new()
@@ -153,6 +155,13 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	env.adjustment_saturation = 1.1
 	env.adjustment_brightness = 1.0
 
+	return {"env": env, "h": h, "foto": foto}
+
+
+static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marcos := false) -> void:
+	var luz := luz_da_hora(hora)
+	var env: Environment = luz["env"]
+	var h: Dictionary = luz["h"]
 	var mundo := WorldEnvironment.new()
 	mundo.name = "Ambiente"
 	mundo.environment = env

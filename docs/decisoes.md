@@ -69,6 +69,42 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-235 — PUXAR por botão, pipa na mão andando, largada para o vento, dia e noite (2026-12-11)
+
+- **PUXAR** (`livre.gd`): Panel redondo no canto de baixo à direita, só com a
+  pipa no alto; o toque é lido em `_toque` pelo índice do dedo (funciona com
+  outro dedo na tela). Segurando, a velocidade da mão vai a
+  PUXAR_BOTAO_VEL = 4 m/s (deslizando chega a 6) e passa pelo mesmo
+  `suavizar_puxada` e pelo mesmo `haul_speed` de antes: a física não muda.
+  Com o botão, deslizar para baixo não puxa (só para cima manda linha).
+  "Puxar com: Botão/Deslizar" em Configurações (salvo, padrão Botão).
+- **Toque solta linha**: depois do tranco do toque (`_toque_ate`), a
+  carretilha embala soltando a 2,4 m/s (some em EMBALO = 0,35 s), pelo
+  mesmo `_embalo` de mandar linha. Desliga em Configurações.
+- **Pipa na mão andando** (1ª pessoa): `_pipa_carregada` (KiteView do estilo
+  equipado) em PIPA_CARREGADA no espaço da câmera, balançando com o passo;
+  as mãos no modo "andar" de uma mão (a direita na pipa, a esquerda na
+  carretilha).
+- **Largada**: a frente vinha de `_frente_plana()` (a própria câmera), e a
+  câmera mirava a pipa posta por essa frente: as duas se corrigiam e a
+  câmera girava até ficar de costas. Agora `_lanc_frente` = a favor do vento,
+  escolhida no começo; o corpo olha para ela (antes olhava sempre para -Z);
+  a pipa fica em pé na frente na altura do peito (1,45 m, a 0,6 m) enquanto
+  amarra; depois é jogada para o alto. A subida (tentear e mandar linha a
+  6 m/s, `FreeMode._subir`) não mudou.
+- **Dia e noite** (`game/world/ciclo_dia.gd`): `Ambiente.luz_da_hora(hora)`
+  monta o Environment de uma hora sem criar nada na cena (o `criar` usa
+  ele). O ciclo (manhã 240 s, meio-dia 240, pôr do sol 180, noite 300: 16
+  min) mistura nos últimos 40 s de cada hora: exposição, luz ambiente,
+  névoa e o sol (cor, força e direção, quaternion); entre fotos do dia, a
+  foto da próxima entra por cima (`ceu_foto.gdshader`: `foto_b`, `mistura`);
+  para a noite a foto escurece até o azul (`escurecer`), troca pelo céu da
+  noite no meio da transição e as luzes acendem
+  (`Bairro.acender_noite(pai, ligado)`, que também apaga; as luzes da noite
+  são criadas uma vez, apagadas de dia). Hora padrão "ciclo"; quem tinha uma
+  hora salva passa uma vez para o ciclo. `--ciclo-veloz=N` acelera nas
+  capturas. Custo: uma leitura de textura a mais no céu só durante a mistura.
+
 ### D-234 — Céu azul quase como o antigo (2026-12-11)
 
 - O Lucas achou o céu de D-233 claro demais e pediu o azul "quase como o

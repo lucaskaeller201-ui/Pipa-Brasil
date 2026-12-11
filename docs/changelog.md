@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.89.0 — 2026-12-11
+
+- Botão PUXAR (segure para puxar), como no Manda Busca. Mandar linha continua deslizando para cima, e tentear/desbicar continua no toque. Em Configurações dá para voltar a "deslizar para baixo".
+- O toque (tenteio/desbico) também solta um pouco de linha depois do tranco, como na vida real. Dá para desligar em Configurações.
+- Andando pela laje, a pipa equipada fica na sua mão direita (a carretilha na esquerda).
+- Colocar no alto: o personagem fica virado para onde a pipa vai subir (a favor do vento). A pipa fica em pé na frente, na altura do peito, enquanto ele amarra; depois ele joga para o alto e vai tenteando e mandando linha. Antes a câmera ia girando até ficar de costas.
+- Dia e noite passando sozinhos (novo padrão em Hora: "Dia e noite"): manhã, meio-dia, pôr do sol e noite numa volta de 16 minutos, com trocas suaves de 40 s, e as luzes da rua acendendo à noite. As horas fixas continuam no seletor.
+
 ## 0.88.1 — 2026-12-11
 
 - Céu azul forte de volta, quase como o antigo, com nuvens brancas e de verdade (sem estourar e sem amarelar). Cor geral um pouco mais viva.

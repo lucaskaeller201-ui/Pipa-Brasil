@@ -87,6 +87,7 @@ func test_deslizar_para_baixo_puxa() -> void:
 	raiz.call("avancar", 3.0)
 	var eu := modo.you()
 	assert_not_null(eu, "colocou a pipa no alto")
+	raiz.set("puxar_com_botao", false)   # D-235: o jeito de deslizar continua (Configurações)
 	var toque := InputEventScreenTouch.new()
 	toque.index = 0
 	toque.position = Vector2(640, 300)
