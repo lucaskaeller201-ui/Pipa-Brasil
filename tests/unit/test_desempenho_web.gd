@@ -266,6 +266,9 @@ func test_morro_desce_a_rua_so_um_trecho() -> void:
 	var limite := Bairro.MORRO_PLATO.position.y - Bairro.MORRO_DESCIDA
 	print("      [morro] fim da rua z=%.0f → fica em z=%.1f (limite %.0f)" % [fim.y, c.y, limite])
 	assert_true(c.y >= limite - 0.01, "não desce até a praia")
-	var meio := Vector2(Bairro.ESTRADA_MORRO[0])
-	assert_eq(Bairro.ajustar_morro(meio), meio, "no começo da rua anda normal")
+	# D-232: dentro do platô anda normal; fora, fica na beira (sem teletransporte)
+	var meio := Vector2(10.0, 0.0)
+	assert_eq(Bairro.ajustar_morro(meio), meio, "no platô anda normal")
+	var beira := Bairro.ajustar_morro(Vector2(80.0, -120.0))
+	assert_true(beira.distance_to(Vector2(80.0, -76.0)) < 0.01, "fora do platô fica na beira mais perto (%s)" % beira)
 	Bairro.no_morro = antes

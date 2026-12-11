@@ -69,6 +69,31 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-232 — Avoada pela linha nas duas mãos, Bairro grande, Morro sem teletransporte, anti-trava (2026-12-11)
+
+- Segurando a linha de uma avoada (`linha_na_mao`, antes do nó) a linha não
+  está na carretilha: o estado das mãos ganha "sem_carretilha"; MaosView volta
+  a braçada mão sobre mão (D-092/D-104) para puxar e a esquerda alimentando
+  para mandar, e `segura_carretilha` = false, então a carretilha vai para o
+  chão (no ponto onde o nó a pega, `_lata_chao()`). No nó, a lata já está no
+  chão (`_lata_chao_fixo`): a mão vai até ela, dá o nó e ela volta para a mão.
+- Travamento ao pegar avoada (print do Lucas, 0.86.2): não reproduzido aqui
+  (vários casos de segurar a linha no chão e na laje, 600 quadros cada, pior
+  quadro < 1 s). O jeito conhecido de congelar a página é um laço com um
+  número enorme: o desenho das fitinhas/linhas anda de 10 em 10 cm por
+  trecho, então um ponto "explodido" (finito mas a milhões de metros) dá
+  milhões de voltas. Agora `FreeMode.estragada` também conta coordenada
+  acima de 20 km e comprimento de segmento absurdo (D-225 só via NaN/INF),
+  `_sem_nan` também tira linhas soltas estragadas, e `desenhar_fitinhas`
+  pula trecho maior que 200 m.
+- Bairro: o limite de andar ficou no default de D-179 (120 × 95 m, cortando
+  as ruas); D-202 aumentou os outros mapas e esqueceu este. Agora
+  Rect2(-105, -122, 215, 197), até as últimas casas.
+- Morro: `ajustar_morro` (que manda no limite do Morro) ainda usava o
+  retângulo de D-179 (±60 m: a parede invisível) e, fora dele, puxava você
+  para a rua que desce (D-173): pular a parede te teletransportava para a
+  rua e você ficava preso. Agora só prende no platô (MORRO_ANDAR = limites,
+  ±105 m), sem rua. A regra antiga ficou em `_ajustar_morro_antigo`.
 ### D-231 — Quatro Skills de gráficos para Godot (2026-12-11)
 
 - A pedido do Lucas: `godot-3d-rendering` e `godot-performance` (el4cteo/godot-skills,

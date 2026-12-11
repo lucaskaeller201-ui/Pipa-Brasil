@@ -448,6 +448,11 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 		m.piso = piso_morro
 		m.ajustar = ajustar_morro
 		m.fundo = MORRO_MAR - 10.0
+	else:
+		# D-232: o Bairro tinha ficado com o limite pequeno de D-179 (120 × 95 m,
+		# cortando as ruas): D-202 tinha aumentado os outros mapas e este ficou
+		# de fora. Agora vai até as últimas casas e ruas (215 × 197 m).
+		m.limites = Rect2(-105.0, -122.0, 215.0, 197.0)
 	for k in obstaculos.caixas.size():
 		if _caixas_das_lajes.has(k) or _caixas_sem_andar.has(k):
 			continue
@@ -1901,6 +1906,20 @@ static func _fim_da_rua(fundo: float) -> Vector2:
 
 
 static func ajustar_morro(c: Vector2) -> Vector2:
+	# D-232: o Morro tinha duas regras de limite brigando: o mapa ia até
+	# x = ±105 (D-202), mas aqui ainda valia o retângulo pequeno de D-179
+	# (±60 m: a parede invisível na ponta) e, fora dele, "na encosta" você era
+	# levado para a rua que desce (o pulo passava a parede e te teletransportava
+	# para a rua, onde ficava preso). Agora: só o platô, sem rua para descer.
+	var r := MORRO_ANDAR
+	return Vector2(clampf(c.x, r.position.x, r.end.x), clampf(c.y, r.position.y, r.end.y))
+
+
+const MORRO_ANDAR := Rect2(-105.0, -76.0, 210.0, 151.0)   ## D-232: onde se anda no Morro (= limites)
+
+
+## D-173/D-179: a regra antiga (rua que desce), guardada só para comparação.
+static func _ajustar_morro_antigo(c: Vector2) -> Vector2:
 	var r := Rect2(-60.0, MORRO_PLATO.position.y + 0.5, 120.0, 45.0 - MORRO_PLATO.position.y - 0.5)   # D-179: menor
 	if r.has_point(c):
 		return c

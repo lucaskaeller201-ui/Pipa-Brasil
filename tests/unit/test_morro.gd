@@ -82,7 +82,7 @@ func test_desce_o_morro_pelo_asfalto() -> void:
 	assert_true(fora <= Bairro.ESTRADA_LARGURA * 0.5 + 0.8, "sempre em cima do asfalto")
 	# sair da estrada para a encosta: não deixa
 	var c: Vector2 = Bairro.ajustar_morro(Vector2(-200.0, -150.0))
-	assert_true(float(Bairro.estrada_perto(c.x, c.y)[0]) <= Bairro.ESTRADA_LARGURA * 0.5 + 0.8, "na encosta não se anda")
+	assert_true(Bairro.MORRO_PLATO.has_point(c), "na encosta não se anda: fica no platô (D-232)")
 	raiz.free()
 
 

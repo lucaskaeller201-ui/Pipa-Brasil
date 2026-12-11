@@ -336,6 +336,11 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	# D-215: andando pela laje ou com a pipa na mão escolhendo, a carretilha
 	# também fica na mão esquerda (antes ia para o chão e te seguia)
 	segura_carretilha = modo in ["voo", "recolher", "solto", "mao"] or bool(estado.get("uma_mao", false))
+	# D-232: segurando a linha da avoada (antes do nó) a linha não está na
+	# carretilha: as duas mãos puxam a linha e a carretilha fica no chão
+	var sem_carr := bool(estado.get("sem_carretilha", false))
+	if sem_carr:
+		segura_carretilha = false
 	var girar := 0.0   ## voltas por segundo da carretilha (+ enrola, - solta)
 	var dedo_no_furo := false
 	_escala = 1.0
@@ -370,7 +375,62 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		var pd := {"pinch_tight": 1.0 - tens * 0.6, "grip": tens * 0.6}
 		var pe := {"hold": 1.0}
 		folga_linha = lerpf(0.03, 0.01, tens)
-		if haul > 0.2 or bool(estado.get("puxao", false)):
+		if sem_carr and (haul > 0.2 or bool(estado.get("puxao", false))):
+			# D-232: sem a carretilha (segurando a linha da avoada): a braçada
+			# de antes (D-092/D-104), uma mão sobre a outra
+			var ritmo := clampf(maxf(haul, 0.0) / 0.9, 1.6, 4.6)
+			if bool(estado.get("puxao", false)):
+				ritmo = 4.6
+				forca = 1.0
+			_fase_bracada += delta * ritmo
+			_rapido = true
+			_bracada = true
+			var amp := 0.6 + 0.4 * forca
+			var ponta := {"d": Vector3(0.025, 0.0, -0.56), "e": Vector3(-0.025, -0.005, -0.56)}
+			var corpo := {"d": Vector3(0.08, -0.19, -0.38), "e": Vector3(-0.08, -0.195, -0.38)}
+			var res := {}
+			for lado in ["d", "e"]:
+				var sb := fmod(_fase_bracada + (0.0 if lado == "d" else 0.5), 1.0)
+				var sinal := 1.0 if lado == "d" else -1.0
+				var f: Vector3 = ponta[lado]
+				var c: Vector3 = f.lerp(corpo[lado], amp)
+				var pos: Vector3
+				var pitch: float
+				var pose: Dictionary
+				if sb < 0.5:
+					var kb := sb / 0.5
+					pos = f.lerp(c, kb)
+					pitch = lerpf(28.0, -12.0, kb)
+					pose = {"grip": 1.0}
+				else:
+					var kb := smoothstep(0.0, 1.0, (sb - 0.5) / 0.5)
+					var arco := sin(kb * PI)
+					pos = c.lerp(f, kb) + Vector3(0.05 * sinal, 0.02, 0.03) * arco
+					pitch = lerpf(-12.0, 28.0, kb)
+					pose = {"pinch_large": 0.7, "default_pose": 0.3}
+				res[lado] = [pos, pitch, pose]
+			d = res["d"][0]
+			e = res["e"][0]
+			_mao_frente = "d" if d.z < e.z else "e"
+			rd = Vector3(res["d"][1], 9.0, -14.0)
+			re = Vector3(res["e"][1], -12.0, 18.0)
+			pd = res["d"][2]
+			pe = res["e"][2]
+			folga_linha = 0.012
+		elif sem_carr and haul < -0.2:
+			# D-232: mandando sem a carretilha: a direita deixa correr e a
+			# esquerda alimenta (como antes da carretilha)
+			_fase_alimenta += delta * (0.6 + 1.2 * forca)
+			var sa := fmod(_fase_alimenta, 1.0)
+			var vai := 0.5 - 0.5 * cos(sa * TAU)
+			d += Vector3(0.0, 0.015 * forca, -0.05 * forca)
+			e += Vector3(0.03 * vai, 0.05 * vai, -0.09 * vai) * (0.5 + 0.5 * forca)
+			rd += Vector3(10.0 * forca, 0.0, -4.0)
+			re += Vector3(15.0 * vai, 0.0, 0.0)
+			pd = {"pinch_large": 0.7 + 0.3 * forca, "pinch_tight": 0.3 - 0.3 * forca}
+			pe = {"pinch_large": vai, "hold": 1.0 - vai}
+			folga_linha = 0.03 + 0.03 * forca
+		elif haul > 0.2 or bool(estado.get("puxao", false)):
 			# PUXANDO (D-205): o dedo no furo da carretilha, girando rápido
 			# (antes, D-092, era braçada mão sobre mão)
 			girar = clampf(maxf(haul, 0.0) / (TAU * Carretilha3D.RAIO_LINHA), 1.6, 3.2)

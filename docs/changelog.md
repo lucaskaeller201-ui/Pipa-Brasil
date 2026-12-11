@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.87.0 — 2026-12-11
+
+- Segurando a linha de uma avoada (antes do nó): a linha fica nas duas mãos (puxa mão sobre mão, como antes da carretilha) e a carretilha fica no chão. No "Amarrar na minha linha" a mão pega a carretilha no chão, dá o nó, e aí sim dá para enrolar rápido.
+- Bairro: dá para andar até as últimas casas e ruas (215 × 197 m; estava preso num pedaço de 120 × 95 m que cortava as ruas).
+- Morro: sem a parede invisível na ponta (dá para andar até ±105 m) e sem o pulo que te levava para a rua escondida onde você ficava preso.
+- Proteção contra travamento: uma pipa ou linha com a conta "explodida" (um número enorme) sai do jogo, e o desenho pula um trecho absurdo em vez de congelar a tela.
+
 ## Ferramentas — 2026-12-11
 
 - Instaladas as Skills `godot-3d-rendering`, `godot-performance`, `godot-3d-materials` e `godot-shaders` (D-231). O jogo não mudou.

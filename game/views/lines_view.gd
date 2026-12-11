@@ -154,8 +154,8 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 		var a := p[i - 1]
 		var b := p[i]
 		var seg := a.distance_to(b)
-		if seg < 1e-5:
-			continue
+		if seg < 1e-5 or not is_finite(seg) or seg > 200.0:
+			continue   # D-232: um trecho absurdo (estado estragado) não trava o jogo
 		var dir := (b - a) / seg
 		var andou := 0.0
 		while andou + falta <= seg:

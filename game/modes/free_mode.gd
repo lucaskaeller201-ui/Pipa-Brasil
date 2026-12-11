@@ -448,6 +448,10 @@ static func estragada(f: Flyer) -> bool:
 	var k := f.kite
 	if not (k.position.is_finite() and k.velocity.is_finite() and k.rotation.is_finite() and k.angular_velocity.is_finite()):
 		return true
+	# D-232: "explodida" também conta: um número enorme (mas finito) fazia o
+	# desenho da linha/rabiola dar milhões de voltas e o jogo congelava
+	if absf(k.position.x) > LONGE_DEMAIS or absf(k.position.y) > LONGE_DEMAIS or absf(k.position.z) > LONGE_DEMAIS:
+		return true
 	for c in [f.line, f.tail, f.trailing_line]:
 		if c == null:
 			continue
@@ -455,10 +459,28 @@ static func estragada(f: Flyer) -> bool:
 		for i in ch.size():
 			if not (ch.pos[i].is_finite() and ch.prev[i].is_finite()):
 				return true
+			var q := ch.pos[i]
+			if absf(q.x) > LONGE_DEMAIS or absf(q.y) > LONGE_DEMAIS or absf(q.z) > LONGE_DEMAIS:
+				return true
+		for r in ch.rest:
+			if not is_finite(r) or r > LONGE_DEMAIS:
+				return true
 	return false
 
 
+const LONGE_DEMAIS := 20000.0   ## m: nenhum ponto de pipa ou linha vai tão longe
+
+
 func _sem_nan() -> void:
+	# D-232: linha solta estragada também sai (o desenho dela travava o jogo)
+	for c in world.loose_chains.duplicate():
+		var lc: ParticleChain = c
+		for i in lc.size():
+			var q := lc.pos[i]
+			if not q.is_finite() or absf(q.x) > LONGE_DEMAIS or absf(q.y) > LONGE_DEMAIS or absf(q.z) > LONGE_DEMAIS:
+				world.loose_chains.erase(lc)
+				nan_consertados += 1
+				break
 	for f in world.flyers.duplicate():
 		var fl: Flyer = f
 		if not estragada(fl):

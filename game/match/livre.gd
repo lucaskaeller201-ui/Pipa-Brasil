@@ -2476,7 +2476,9 @@ func _mexer_lata() -> void:
 		return
 	var t := _no_t
 	var p := _lata_chao()
-	if t < 0.8:
+	if _lata_chao_fixo != Vector3.INF:
+		p = _lata_chao_fixo   # D-232: ela já estava no chão (segurando a avoada)
+	if t < 0.8 and _lata_chao_fixo == Vector3.INF:
 		p = _lata_mao().lerp(p, smoothstep(0.0, 0.8, t))
 	elif t > NO_DURACAO - 0.4:
 		p = p.lerp(_lata_mao(), smoothstep(NO_DURACAO - 0.4, NO_DURACAO, t))
@@ -2488,6 +2490,9 @@ func _fim_do_no() -> void:
 	_no_t = -1.0
 	if _lata != null:
 		_lata.visible = false
+	# D-232: no fim do nó a carretilha já voltou para a mão
+	_lata_no_chao = 0.0
+	_lata_chao_fixo = Vector3.INF
 
 
 ## D-204: a carretilha 3D estampada (no lugar da lata de leite): a da linha
@@ -2562,6 +2567,8 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 	# no chão à esquerda, onde aparece enquanto você amarra (a pipa fica no meio)
 	var fr := _frente_plana()
 	var chao_e := _lata_chao() + fr * 0.6 - Vector3(-fr.z, 0.0, fr.x) * 0.95 + Vector3(0.0, 0.02, 0.0)
+	if not (modo.linha_na_mao as Dictionary).is_empty():
+		chao_e = _lata_chao()   # D-232: segurando a avoada, no lugar onde o nó pega a carretilha
 	# D-206: no chão ela fica onde foi posta (não segue você até o canto da
 	# laje quando vai enrolar a rabiola); pega de novo quando volta para a mão
 	if na_mao and _lata_no_chao <= 0.0:
@@ -3385,6 +3392,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		estado["desbico"] = eu.tenteio_age
 		estado["lado"] = _ultimo_lado
 		estado["puxao"] = eu.pilot.is_pulling(modo.world.time)
+		estado["sem_carretilha"] = segurando   # D-232: antes do nó, a linha nas duas mãos
 		if _no_na_carretilha():
 			# D-221: o nó já passou para a carretilha: na mão é a linha da avoada
 			_maos.set("cor_linha", _cor_de.get(eu, Estilos.LINHAS[modo.you_line]["cor"]))
