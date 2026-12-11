@@ -69,6 +69,21 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-231 — Quatro Skills de gráficos para Godot (2026-12-11)
+
+- A pedido do Lucas: `godot-3d-rendering` e `godot-performance` (el4cteo/godot-skills,
+  MIT, commit 04c87d2), `godot-3d-materials` (thedivergentai/gd-agentic-skills,
+  LGPL-3.0, commit db004d7) e `godot-shaders` (gamedev-skills/awesome-gamedev-agent-skills,
+  Apache-2.0, commit 38c4a02), em `.claude/skills/`, sem alterar o texto original.
+- Verificadas: sem scripts que rodem sozinhos, sem comandos externos nem hooks.
+  Os exemplos `.gd`/`.gdshader` da `godot-3d-materials` são só modelo;
+  `.claude/.gdignore` impede a Godot de importá-los ou exportá-los.
+- CLAUDE.md ganhou a seção "Skills de gráficos": uso em conjunto, prioridade para
+  desempenho, celular frio e iPhone (Web = Compatibility), melhoria gráfica só
+  com autorização.
+- Nenhum arquivo do jogo mudou. `3d-sky-background` intacta. Backup no ramo
+  `backup-antes-skills-godot`.
+
 ### D-230 — Skill de céu para o Claude Code (2026-12-11)
 
 - O Lucas pediu a Skill "Three.js Environment Design". O jogo é Godot 4.7

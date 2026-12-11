@@ -46,6 +46,19 @@ sempre em português, com instruções passo a passo para iniciante.
   ramo `referencias-novas`; revise antes de guardar (veja D-014).
 - Protótipos Python da física em `tools/prototipo/` (rodar com `python3`).
 
+## Skills de gráficos (`.claude/skills/`, D-230 e D-231)
+
+- `3d-sky-background` (céu, sol, neblina), `godot-3d-rendering` (luz, sombra,
+  ambiente, LOD), `godot-3d-materials` (PBR, texturas), `godot-shaders`
+  (.gdshader) e `godot-performance` (FPS, draw calls). Origem e licença no
+  `ORIGEM.md` de cada uma.
+- Usar em conjunto. Prioridades: desempenho constante, celular frio e
+  compatibilidade com iPhone. O iPhone joga a versão Web, que usa o renderizador
+  Compatibility: nada de SDFGI, SSR, SSAO, VoxelGI ou neblina volumétrica nela.
+  Toda melhoria visual passa pela `godot-performance` antes de ser entregue.
+- Melhoria gráfica só com autorização do Lucas. Nunca mexer em física,
+  mecânica, controles ou movimento das pipas por causa de gráficos.
+
 ## Estilo de código
 
 - GDScript com tabs e tipagem estática.

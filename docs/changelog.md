@@ -2,6 +2,7 @@
 
 ## Ferramentas — 2026-12-11
 
+- Instaladas as Skills `godot-3d-rendering`, `godot-performance`, `godot-3d-materials` e `godot-shaders` (D-231). O jogo não mudou.
 - Instalada a Skill `3d-sky-background` do Claude Code (céu, neblina, sol e pôr do sol) em `.claude/skills/`. O jogo não mudou (D-230).
 
 ## 0.86.2 — 2026-12-10
