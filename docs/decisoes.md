@@ -69,6 +69,17 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-236 — Rabiola de fitas de papel finas e separadas (2026-12-11)
+
+- O Lucas escolheu, entre fotos de rabiolas de verdade, as fitas de papel
+  coloridas: "fitas mais finas e separadas, juntas não fica real".
+- `lines_view.gd`: ESPACO_FITAS 0,1 → 0,24 m, MEIA_LARGURA_FITA 0,011 →
+  0,005 m (fita de 1 cm), cada fita abre mais para o lado (0,16 → 0,3 do
+  comprimento) e o reflexo da torção cai de 0,4 para 0,12 (papel, não
+  plástico). Para não sumir de longe, a fita nunca fica mais fina que ~1
+  ponto na tela. Menos fitas = menos triângulos (~40% das de antes).
+  Só desenho; a física da rabiola não muda.
+
 ### D-235 — PUXAR por botão, pipa na mão andando, largada para o vento, dia e noite (2026-12-11)
 
 - **PUXAR** (`livre.gd`): Panel redondo no canto de baixo à direita, só com a

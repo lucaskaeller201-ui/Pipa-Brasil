@@ -139,6 +139,10 @@ func _lado(p: Vector3, dir: Vector3, largura: float, minimo := 1.0) -> Vector3:
 ## metades (~15 cm) soltas, finas (1 cm), torcidas como na foto, brilhando nas
 ## torções e tremulando para trás no vento. Só desenho: os pontos são os da
 ## física. comp: tamanho de cada metade (enrolada na pipa, bem menor).
+const ESPACO_FITAS := 0.24       ## m entre uma fita e a próxima (D-236; era 0,1)
+const MEIA_LARGURA_FITA := 0.005  ## m: fita de 1 cm (D-236; era 2,2 cm)
+
+
 func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, comp := 0.21) -> void:
 	if pontos.size() < 2 or cores.is_empty():
 		return
@@ -146,7 +150,9 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 	# D-162: de longe a curva não precisa de pontos extras
 	var perto := pontos[0].distance_squared_to(camera_position) < 400.0
 	var p := suavizar(pontos, 3) if pontos.size() >= 3 and perto else pontos
-	var passo := 0.1     # D-214: uma fita a cada ~10 cm (fitas mais compridas e largas, como nos vídeos do Lucas)
+	# D-214: uma fita a cada ~10 cm; D-236: o Lucas quer fitas finas e
+	# separadas (juntas não pareciam reais): uma a cada 24 cm
+	var passo := ESPACO_FITAS
 	var falta := passo * 0.5
 	var k := 0
 	var nc := cores.size()
@@ -186,7 +192,9 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 			# D-160: uma tira só, amarrada pela pontinha no barbante; o vento
 			# leva a tira inteira para trás (ora para um lado, ora para o outro)
 			var metade := -1.0 if k % 2 == 0 else 1.0
-			_fita(c, dir, lado * metade, normal, 2.0 * comp * (0.85 + 0.3 * h), cf, tempo, k, n)
+			# D-236: fina de perto (1 cm), mas nunca menor que ~1 ponto na tela,
+			# senão de longe a fita vira poeira e a rabiola some
+			_fita(c, dir, lado * metade, normal, 2.0 * comp * (0.85 + 0.3 * h), cf, tempo, k, n, maxf(MEIA_LARGURA_FITA, px * 0.9))
 			k += 1
 		falta -= (seg - andou)
 
@@ -195,7 +203,7 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 ## abrindo um pouco para o lado, torce em volta de si mesma (larga quando
 ## está de frente, fininha quando de lado, um brilho nas torções) e tremula.
 ## `n` pedaços (D-162: menos pedaços quando a fita é pequena na tela).
-func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int, n := 6) -> void:
+func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, tempo: float, semente: int, n := 6, meia_largura := MEIA_LARGURA_FITA) -> void:
 	var ant_a := Vector3.ZERO
 	var ant_b := Vector3.ZERO
 	var ant_c := cor
@@ -203,7 +211,8 @@ func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: floa
 	var voltas := 1.2 + 0.6 * fposmod(semente * 0.37, 1.0)
 	var f1 := tempo * 15.0 + semente * 1.7
 	var f2 := tempo * 11.0 + semente * 0.9
-	var corpo := dir * (comp * 0.94) + saida * (comp * 0.16)
+	# D-236: cada fita abre mais para o lado (soltas, cada uma se vê)
+	var corpo := dir * (comp * 0.9) + saida * (comp * 0.3)
 	var branco := Color(1, 1, 1, cor.a)
 	for j in n + 1:
 		var s := float(j) / n
@@ -215,11 +224,11 @@ func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: floa
 		var ang := torce0 + s * TAU * voltas + tempo * 6.0 * s
 		var ca := cos(ang)
 		var sa := sin(ang)
-		var w := (saida * ca + normal * sa) * (0.011 * (1.0 - 0.2 * s))   # D-214: fita de ~2 cm (era 1 cm)
+		var w := (saida * ca + normal * sa) * (meia_largura * (1.0 - 0.2 * s))   # D-214: 2 cm; D-236: 1 cm, fina
 		var cor_j := cor.darkened(0.25 * (1.0 - absf(ca)))
 		if n > 2:
 			var s2 := sa * sa
-			cor_j = cor_j.lerp(branco, s2 * s2 * s2 * 0.4)   # reflexo do plástico na torção (D-214: plástico brilhante)
+			cor_j = cor_j.lerp(branco, s2 * s2 * s2 * 0.12)   # D-236: papel quase fosco (D-214: era plástico brilhante, 0,4)
 		var pa := pos - w
 		var pb := pos + w
 		if j > 0:

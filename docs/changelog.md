@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.89.1 — 2026-12-11
+
+- Rabiola de fitas de papel, finas (1 cm) e separadas (uma a cada 24 cm), cada uma solta para o lado e tremulando, quase sem brilho. Antes eram fitas de plástico largas e muito juntas.
+
 ## 0.89.0 — 2026-12-11
 
 - Botão PUXAR (segure para puxar), como no Manda Busca. Mandar linha continua deslizando para cima, e tentear/desbicar continua no toque. Em Configurações dá para voltar a "deslizar para baixo".
