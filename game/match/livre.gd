@@ -1048,8 +1048,10 @@ func _carregar_preferencias() -> void:
 		var pb: Variant = (dados as Dictionary).get("puxar_botao", null)
 		if pb is bool:
 			puxar_com_botao = pb
+		# D-237: o tenteio volta a ser como antes do D-235 (o toque não solta
+		# linha); só vale o "toque_solta" salvo depois desta versão
 		var ts: Variant = (dados as Dictionary).get("toque_solta", null)
-		if ts is bool:
+		if ts is bool and bool((dados as Dictionary).get("toque_solta_d237", false)):
 			toque_solta_linha = ts
 		if GRAFICOS.has(String((dados as Dictionary).get("graficos", ""))):
 			_graficos = String(dados["graficos"])
@@ -1072,7 +1074,7 @@ func _salvar_preferencias() -> void:
 			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO, "time": _meu_time,
 			"bone": _meu_bone, "cordao": _meu_cordao, "pele": _minha_pele,
 			"diagnostico": _diag != null and _diag.ligado,
-			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha,
+			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha, "toque_solta_d237": true,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
 
@@ -2562,8 +2564,9 @@ var _botao_puxar: Panel
 var _dedo_puxar := -99            ## índice do dedo segurando o PUXAR (-99 = nenhum)
 const PUXAR_BOTAO_VEL := 4.0      ## m/s que a mão puxa segurando o botão (deslizando chega a 6)
 ## D-235: o toque (tenteio/desbico) também solta um pouco de linha depois do
-## tranco, como na vida real ("toque solta linha" em Configurações)
-var toque_solta_linha := true
+## tranco ("toque solta linha" em Configurações). D-237: desligado por padrão,
+## o tenteio volta a ser exatamente como antes do D-235
+var toque_solta_linha := false
 const TOQUE_SOLTA_EMBALO := 2.4   ## m/s do embalo da carretilha depois do toque (some em EMBALO s)
 var _solta_pendente := false
 

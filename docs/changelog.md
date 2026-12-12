@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.89.2 — 2026-12-11
+
+- Tenteio de volta exatamente como era antes da 0.89.0: o toque não solta mais linha depois do tranco (D-237). A opção "Toque solta linha" continua em Configurações, desligada.
+
 ## 0.89.1 — 2026-12-11
 
 - Rabiola de fitas de papel, finas (1 cm) e separadas (uma a cada 24 cm), cada uma solta para o lado e tremulando, quase sem brilho. Antes eram fitas de plástico largas e muito juntas.

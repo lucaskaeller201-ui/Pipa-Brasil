@@ -69,6 +69,10 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-237 — Tenteio volta a ser como antes do D-235 (2026-12-11)
+
+O Lucas não gostou da mudança no tenteio da 0.89.0: ele pediu só para poder mandar linha tenteando, sem mudar o tenteio. O "toque solta linha" (embalo de 2,4 m/s depois de cada toque) passa a vir desligado e o valor salvo antes desta versão é ignorado (chave `toque_solta_d237`). A física do tenteio não foi alterada em nenhum momento; mandar linha deslizando para cima enquanto tenteia continua como no D-196.
+
 ### D-236 — Rabiola de fitas de papel finas e separadas (2026-12-11)
 
 - O Lucas escolheu, entre fotos de rabiolas de verdade, as fitas de papel
