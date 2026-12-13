@@ -54,10 +54,10 @@ func _draw() -> void:
 			var w := Visual.largura(linhas[i], tam, 780)
 			Visual.texto(self, c + Vector2(-w * 0.5, r * 0.22 + i * tam * 1.05), linhas[i], tam, Visual.BRANCO, 780)
 		return
-	draw_circle(c + Vector2(0, 2), r, Color(0, 0, 0, 0.25))
-	draw_circle(c, r, Visual.AZUL)
-	draw_arc(c, r - 1.0, 0.0, TAU, 48, Visual.AZUL_CLARO, 2.0, true)
-	Visual.icone(self, icone_nome, c, r * 0.5, Visual.BRANCO)
+	# D-244: círculo escuro translúcido, sem aro (como os botões dos jogos de
+	# pipa de celular); o ícone branco
+	draw_circle(c, r, Color(0.02, 0.05, 0.12, 0.6))
+	Visual.icone(self, icone_nome, c, r * 0.48, Visual.BRANCO)
 	if legenda != "":
 		# D-154: selo pequeno (o zoom escolhido: 2x, 4x)
 		var tam_s := int(r * 0.42)

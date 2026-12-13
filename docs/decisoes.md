@@ -69,6 +69,16 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-244 — Interface no estilo dos jogos de pipa de celular, Ultra na tela inteira e favela de longe (2026-12-13)
+
+Pedido do Lucas: mais pontos na imagem, de perto e de longe; interface parecida com a do Manda Busca (foto IMG_1586: cartões escuros com canto arredondado, nível num círculo amarelo, título em letra condensada grossa, barra de XP, vento, missão do dia, botões redondos translúcidos, nomes em duas linhas); e a próxima etapa do plano. Backup: ramo `backup-antes-interface` (0.94.0). Os vídeos de outras conversas não chegam a esta como arquivo: a referência foi a foto e as notas de `docs/referencias.md`.
+
+- **Resolução:** celular Ultra 0,85 → 1,0 (o 3D na tela de 2×, 2,25× mais pontos que a 0.93) e Alto 0,8 → 0,9. A resolução dinâmica e os degraus de calor continuam baixando se esquentar.
+- **Interface (nada de controle mudou):** fontes Anton (rótulos) e Roboto variável a 75% de largura (textos), ambas OFL, copiadas das fontes do Google instaladas na máquina (`game/assets/fontes/`, licenças e CREDITOS.md). `Visual.cartao`, `rotulo`, `texto_c`. HUD: cartão do jogador (nível, título, XP do nível e barra) no lugar da pílula de cortes; cortes e sequência num cartão ao lado (tocar abre o placar); vento num cartão embaixo, com m/s com vírgula, a altura da pipa e a seta num círculo; "Missão do dia" (a primeira missão aberta e o progresso) no alto à direita; o botão verde do nível ficou invisível em cima desse cartão (abre as missões; o texto continua "Nv …" para os testes). Botões redondos sem aro; PUXAR, PULAR, ARREBENTAR, PEGAR, BAMBU e CARINHO em círculo escuro translúcido com letra Anton. Nomes dos rivais: título (os títulos dos níveis, fixo pelo nome) em amarelo e nome em azul-claro com contorno, sem pílula; a bolinha da cor do pipeiro continua. Joystick cinza translúcido. Mini mapa desceu (centro y 178 → 236). O medidor de FPS do pé da tela só com o Diagnóstico ligado.
+- **Etapa 3 do plano (morros e favela ao fundo):** a favela de longe do Morro (6.580 caixinhas instanciadas) ganhou as cores das casas novas (35% tijolo), janela com moldura clara no shader e 35% das casinhas com telhado de telha (outra malha instanciada, 8 triângulos, altura fixa: não estica com os andares); caixa d'água só nas de laje. A mata e as pedras dos morros já tinham vindo na D-243.
+
+Testes: `tests/unit/test_d244.gd`; `test_d243` e `test_desempenho_web` com a escala 1,0.
+
 ### D-243 — Nitidez, névoa, morros, materiais, etapa 3 e escada de mão (2026-12-13)
 
 Pedido do Lucas (documento "Refinamento de renderização, nitidez à distância e qualidade visual" + foto do Manda Busca com escada de mão). Backup: ramo `backup-antes-etapa3-visual` (0.93.0). Capturas com a mesma câmera, hora e perfil (celular, Ultra) antes e depois, e um voo em movimento.

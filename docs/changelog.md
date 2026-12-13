@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.95.0 — 2026-12-13
+
+- Interface nova no estilo dos jogos de pipa de celular: cartão do jogador com o nível num círculo amarelo, o título e a barra de XP; cortes e sequência ao lado; vento num cartão com a direção; "Missão do dia" no alto à direita (tocar abre as missões); botões redondos escuros e translúcidos (PUXAR em amarelo); nomes dos rivais em duas linhas, título em amarelo e nome em azul, sem fundo; joystick cinza translúcido. Letras novas: Anton e Roboto condensada (licença livre OFL) (D-244).
+- O medidor de FPS no pé da tela só aparece com o Diagnóstico ligado nas Configurações (D-244).
+- Mais resolução no celular: no Ultra o 3D usa a tela inteira (era 0,85) e no Alto 0,9 (era 0,8) (D-244).
+- Etapa 3 do plano: a favela de longe do Morro no estilo das casas novas: cores das casas, janelas com moldura e 35% das casinhas com telhado de telha (D-244).
+
 ## 0.94.0 — 2026-12-13
 
 - Imagem mais nítida no celular: o 3D era desenhado com 44% dos pontos da tela do iPhone em cada direção (por isso ficava pixelado e desfocado até de perto). Agora o Ultra desenha em 0,85 da tela com antisserrilhado (MSAA 2×), o Alto em 0,8 e o Leve em 0,7. O filtro das texturas vistas de lado (chão, telhados, ruas) ficou em 8×. Se o celular esquentar, a resolução continua baixando sozinha (D-243).

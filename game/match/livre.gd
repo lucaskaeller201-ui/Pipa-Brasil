@@ -3895,7 +3895,7 @@ func _atualizar_textos(eu: Flyer) -> void:
 	_info.visible = not _no_lobby
 	_sobreposicao.visible = not _no_lobby
 	_cantos.visible = not _no_lobby
-	_versao.visible = not _no_lobby
+	_versao.visible = not _no_lobby and _diag != null and _diag.ligado   # D-244: o medidor só com o Diagnóstico ligado
 	if _diag != null:
 		_diag.visible = _diag.ligado and not _no_lobby
 	var agora := Time.get_ticks_msec() / 1000.0
@@ -3955,7 +3955,7 @@ func _desenhar_sobreposicao_tudo() -> void:
 ## D-121: mini mapa (tipo GTA): gira com a câmera (para cima = para onde você
 ## olha), ruas, casas, a sua casa com o ícone e você no meio. Some com a pipa
 ## no alto.
-const MAPA_CENTRO := Vector2(96.0, 178.0)
+const MAPA_CENTRO := Vector2(96.0, 236.0)   ## D-244: abaixo do cartão do vento (era y 178)
 const MAPA_RAIO := 74.0
 const MAPA_METROS := 45.0
 
@@ -4152,12 +4152,17 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 		var s := _camera.unproject_position(p)
 		var dentro := na_frente and Rect2(Vector2(30, 30), tela - Vector2(60, 60)).has_point(s)
 		if dentro:
-			# D-094: nome numa pílula pequena com a cor do pipeiro (não cobre o céu)
-			var w := Visual.largura(nome, 14, 700)
-			var r := Rect2(s + Vector2(-w * 0.5 - 16.0, -44.0), Vector2(w + 30.0, 24.0))
-			Visual.pilula(c, r, Color(0.04, 0.08, 0.18, 0.62), Color(cor.r, cor.g, cor.b, 0.7))
-			c.draw_circle(r.position + Vector2(12.0, 12.0), 4.5, cor)
-			Visual.texto(c, r.position + Vector2(21.0, 17.5), nome, 14, Visual.BRANCO, 700)
+			# D-244: título em amarelo e nome em azul-claro, em duas linhas e
+			# sem fundo (como nos jogos de pipa de celular); a bolinha com a
+			# cor do pipeiro continua ao lado do nome
+			if fl.tag > 0:
+				var tit := _titulo_do_bot(nome)
+				var wt2 := Visual.largura_c(tit, 16, 600)
+				Visual.texto_c(c, s + Vector2(-wt2 * 0.5, -58.0), tit, 16, Visual.AMARELO_HUD, 600, 4)
+			var w := Visual.largura_c(nome, 19, 700)
+			Visual.texto_c(c, s + Vector2(-w * 0.5 + 7.0, -38.0), nome, 19, Visual.AZUL_NOME if fl.tag > 0 else Visual.AMARELO_HUD, 700, 4)
+			c.draw_circle(s + Vector2(-w * 0.5 - 6.0, -44.0), 5.0, Color(0, 0, 0, 0.6))
+			c.draw_circle(s + Vector2(-w * 0.5 - 6.0, -44.0), 4.0, cor)
 		else:
 			# Seta na borda da tela apontando para onde está a pipa.
 			var meio := tela * 0.5
@@ -4169,7 +4174,32 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 			var ponta := meio + dir * escala
 			var lado := dir.orthogonal() * 12.0
 			c.draw_colored_polygon(PackedVector2Array([ponta + dir * 18.0, ponta + lado, ponta - lado]), cor)
-			Visual.texto(c, ponta - dir * 30.0 + Vector2(-30.0, 6.0), nome, 14, cor, 700, 5)
+			Visual.texto_c(c, ponta - dir * 30.0 + Vector2(-30.0, 6.0), nome, 17, cor, 700, 4)
+
+
+## D-244: botão redondo do HUD: círculo escuro translúcido e letra Anton.
+func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
+	var e := StyleBoxFlat.new()
+	e.bg_color = Color(0.03, 0.04, 0.08, 0.42)
+	e.set_corner_radius_all(60)
+	e.border_color = Color(1, 1, 1, 0.14)
+	e.set_border_width_all(2)
+	e.anti_aliasing = true
+	var e2 := e.duplicate() as StyleBoxFlat
+	e2.bg_color = Color(0.2, 0.22, 0.3, 0.6)
+	for st in ["normal", "hover", "focus"]:
+		b.add_theme_stylebox_override(st, e)
+	b.add_theme_stylebox_override("pressed", e2)
+	b.add_theme_stylebox_override("hover_pressed", e2)
+	b.add_theme_font_override("font", Visual.fonte_rotulo())
+	b.add_theme_font_size_override("font_size", tam)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, cor)
+
+
+## D-244: título de cada rival (fixo pelo nome): os títulos dos níveis do jogo.
+func _titulo_do_bot(nome: String) -> String:
+	return Economia.titulo(2 + int(absi(hash(nome))) % 7)
 
 
 ## Seta curta saindo da sua pipa na direção do bico: ajuda a desbicar.
@@ -4261,18 +4291,22 @@ func _criar_interface() -> void:
 	_botao_puxar.offset_top = -200.0
 	_botao_puxar.offset_bottom = -50.0
 	var epx := StyleBoxFlat.new()
-	epx.bg_color = Color(0.25, 0.22, 0.05, 0.4)
+	# D-244: círculo escuro translúcido com o texto amarelo (como o SUBIR dos
+	# jogos de pipa de celular)
+	epx.bg_color = Color(0.03, 0.04, 0.08, 0.42)
 	epx.set_corner_radius_all(75)
-	epx.border_color = Color(1.0, 0.85, 0.25, 0.85)
-	epx.set_border_width_all(4)
+	epx.border_color = Color(1.0, 0.85, 0.3, 0.3)
+	epx.set_border_width_all(3)
+	epx.anti_aliasing = true
 	_botao_puxar.add_theme_stylebox_override("panel", epx)
 	var lpx := Label.new()
 	lpx.text = "PUXAR"
 	lpx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lpx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lpx.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lpx.add_theme_font_size_override("font_size", 26)
-	lpx.add_theme_color_override("font_color", Color(1.0, 0.88, 0.3))
+	lpx.add_theme_font_override("font", Visual.fonte_rotulo())
+	lpx.add_theme_font_size_override("font_size", 32)
+	lpx.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36))
 	lpx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_botao_puxar.add_child(lpx)
 	_botao_puxar.visible = false
@@ -4338,6 +4372,12 @@ func _criar_interface() -> void:
 	_botao_carinho.text = "FAZER\nCARINHO"
 	_botao_carinho.pressed.connect(_fazer_carinho)
 	raiz.add_child(_botao_carinho)
+	# D-244: botões de ação no mesmo estilo (círculo escuro translúcido, letra
+	# condensada grossa)
+	_estilo_botao_hud(_botao_arrebentar, Color(1.0, 0.6, 0.55), 17)
+	_estilo_botao_hud(_botao_pular, Color(0.92, 0.94, 0.98), 22)
+	for bt in [_botao_roubar, _botao_bambu, _botao_carinho]:
+		_estilo_botao_hud(bt, Color(1.0, 0.86, 0.36), 18)
 
 	_sobreposicao = Control.new()
 	_sobreposicao.name = "Sobreposicao"
@@ -4784,35 +4824,76 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	var m := 20.0
 	var eu := modo.you()
 	var agora := Time.get_ticks_msec() / 1000.0
-	# placar compacto: cortes salvos | sequência (tocar abre o completo)
+	# D-244: cartão do jogador (nível num círculo amarelo, título, XP e a
+	# barra), como nos jogos de pipa de celular; ao lado, cortes e sequência
+	var nv := Economia.nivel_de(economia.xp)
+	var xp_n := Economia.xp_no_nivel(economia.xp)
+	var xp_t := Economia.xp_do_nivel(nv)
+	var titulo := Economia.titulo(nv).to_upper()
+	var xp_txt := "%d / %d XP" % [xp_n, xp_t]
+	var w_cartao := maxf(Visual.largura_rotulo(titulo, 25) + Visual.largura_c(xp_txt, 17, 500) + 40.0, 250.0)
+	var rj := Rect2(Vector2(m, 14.0), Vector2(70.0 + w_cartao, 62.0))
+	Visual.cartao(c, rj)
+	var cc := rj.position + Vector2(33.0, 31.0)
+	c.draw_circle(cc, 23.0, Visual.AMARELO_HUD)
+	c.draw_arc(cc, 23.0, 0.0, TAU, 40, Color(1.0, 0.93, 0.6), 2.0, true)
+	var nv_txt := str(nv)
+	Visual.rotulo(c, cc + Vector2(-Visual.largura_rotulo(nv_txt, 24) * 0.5, 11.0), nv_txt, 24, Color(0.12, 0.09, 0.03))
+	Visual.rotulo(c, rj.position + Vector2(66.0, 36.0), titulo, 25, Visual.BRANCO)
+	Visual.texto_c(c, Vector2(rj.end.x - 14.0 - Visual.largura_c(xp_txt, 17, 500), rj.position.y + 33.0), xp_txt, 17, Color(1, 1, 1, 0.85), 500)
+	var rb_xp := Rect2(rj.position + Vector2(66.0, 44.0), Vector2(rj.size.x - 80.0, 7.0))
+	Visual.cartao(c, rb_xp, Color(1, 1, 1, 0.16), 4)
+	Visual.cartao(c, Rect2(rb_xp.position, Vector2(rb_xp.size.x * clampf(float(xp_n) / maxf(float(xp_t), 1.0), 0.0, 1.0), rb_xp.size.y)), Visual.AMARELO_HUD, 4)
+	# cortes | sequência (tocar abre o placar completo)
 	var cortes := str(int(_estatisticas["cortes"]))
 	var seq := str(int(modo.players[0]["streak"]))
-	var xs := m + 70.0 + maxf(Visual.largura(cortes, 26, 780), 52.0) + 16.0
-	var r := Rect2(Vector2(m, 16.0), Vector2(xs - m + 62.0 + maxf(Visual.largura(seq, 26, 780), Visual.largura("sequência", 14)) + 22.0, 58.0))
-	_botao_placar.size.x = r.size.x
-	Visual.pilula(c, r)
-	Visual.icone(c, "trofeu", r.position + Vector2(34.0, 30.0), 19.0)
-	Visual.texto(c, r.position + Vector2(62.0, 31.0), cortes, 26, Visual.BRANCO, 780)
-	Visual.texto(c, r.position + Vector2(62.0, 49.0), "cortes", 14, Color(0.85, 0.9, 1.0))
-	c.draw_line(Vector2(xs, r.position.y + 12.0), Vector2(xs, r.end.y - 12.0), Color(1, 1, 1, 0.35), 2.0)
-	Visual.icone(c, "coroa", Vector2(xs + 34.0, r.position.y + 29.0), 18.0)
-	Visual.texto(c, Vector2(xs + 62.0, r.position.y + 31.0), seq, 26, Visual.BRANCO, 780)
-	Visual.texto(c, Vector2(xs + 62.0, r.position.y + 49.0), "sequência", 14, Color(0.85, 0.9, 1.0))
-	# vento: pílula embaixo dos botões, com a direção vista da câmera
+	var xs0 := rj.end.x + 10.0
+	var wc := 44.0 + Visual.largura_rotulo(cortes, 26) + 30.0 + 40.0 + Visual.largura_rotulo(seq, 26) + 18.0
+	var r := Rect2(Vector2(xs0, 14.0), Vector2(wc, 46.0))
+	Visual.cartao(c, r)
+	Visual.icone(c, "trofeu", r.position + Vector2(24.0, 23.0), 13.0, Visual.AMARELO_HUD)
+	Visual.rotulo(c, r.position + Vector2(44.0, 35.0), cortes, 26, Color(0.45, 0.95, 0.5))
+	var xs := r.position.x + 44.0 + Visual.largura_rotulo(cortes, 26) + 16.0
+	c.draw_line(Vector2(xs, r.position.y + 10.0), Vector2(xs, r.end.y - 10.0), Color(1, 1, 1, 0.25), 2.0)
+	Visual.icone(c, "coroa", Vector2(xs + 24.0, r.position.y + 22.0), 13.0, Visual.AMARELO_HUD)
+	Visual.rotulo(c, Vector2(xs + 42.0, r.position.y + 35.0), seq, 26, Visual.BRANCO)
+	_botao_placar.position = r.position
+	_botao_placar.size = r.size
+	# vento: cartão embaixo do jogador, com a direção vista da câmera num círculo
 	var ref := eu.kite.position if eu != null else _camera.global_position + Vector3(0.0, 15.0, 0.0)
 	var vento := modo.world.wind.sample(ref, modo.world.time)
 	var na_tela := _camera.global_transform.basis.inverse() * vento
 	var dir := Vector2(na_tela.x, -na_tela.y - na_tela.z * 0.3)
 	dir = dir.normalized() if dir.length() > 0.01 else Vector2.DOWN
-	var rv := Rect2(Vector2(tela.x - m - 168.0, 90.0), Vector2(168.0, 52.0))
-	Visual.pilula(c, rv)
-	Visual.icone(c, "vento", rv.position + Vector2(30.0, 26.0), 15.0, Color(0.5, 0.85, 1.0))
-	var pc := rv.position + Vector2(68.0, 26.0)
-	c.draw_line(pc - dir * 10.0, pc + dir * 8.0, Visual.BRANCO, 3.0, true)
-	c.draw_colored_polygon(PackedVector2Array([pc + dir * 14.0, pc + dir * 5.0 + dir.orthogonal() * 6.0, pc + dir * 5.0 - dir.orthogonal() * 6.0]), Visual.BRANCO)
-	var vtxt := str(roundi(vento.length()))
-	Visual.texto(c, rv.position + Vector2(90.0, 35.0), vtxt, 26, Visual.BRANCO, 780)
-	Visual.texto(c, rv.position + Vector2(92.0 + Visual.largura(vtxt, 26, 780), 35.0), "m/s", 15, Color(0.85, 0.9, 1.0))
+	var vtxt := ("%.1f m/s" % vento.length()).replace(".", ",")
+	var alt_v := ref.y - (modo.players[0]["base"] as Vector3).y
+	var onde := "a %d m" % roundi(maxf(alt_v, 0.0))
+	var rv := Rect2(Vector2(m, 84.0), Vector2(rj.size.x, 50.0))
+	Visual.cartao(c, rv)
+	Visual.icone(c, "vento", rv.position + Vector2(26.0, 25.0), 14.0, Visual.BRANCO)
+	Visual.rotulo(c, rv.position + Vector2(52.0, 33.0), "VENTO", 17, Color(1, 1, 1, 0.92))
+	var xv := rv.position.x + 52.0 + Visual.largura_rotulo("VENTO", 17) + 10.0
+	Visual.rotulo(c, Vector2(xv, rv.position.y + 34.0), vtxt, 22, Visual.AMARELO_HUD)
+	Visual.texto_c(c, Vector2(rv.end.x - 66.0 - Visual.largura_c(onde, 17, 500), rv.position.y + 32.0), onde, 17, Color(1, 1, 1, 0.85), 500)
+	var pc := Vector2(rv.end.x - 30.0, rv.position.y + 25.0)
+	c.draw_circle(pc, 17.0, Color(1, 1, 1, 0.14))
+	c.draw_line(pc - dir * 9.0, pc + dir * 6.0, Visual.AMARELO_HUD, 3.0, true)
+	c.draw_colored_polygon(PackedVector2Array([pc + dir * 12.0, pc + dir * 4.0 + dir.orthogonal() * 6.0, pc + dir * 4.0 - dir.orthogonal() * 6.0]), Visual.AMARELO_HUD)
+	# missão do dia: cartão no alto à direita, embaixo dos botões (tocar abre a lista)
+	var abertas := missoes.abertas()
+	if not abertas.is_empty() and not _no_lobby:
+		var mi: Array = abertas[0]
+		var mtxt := String(mi[1])
+		var prog := missoes.texto_progresso(mi)
+		var wm := maxf(Visual.largura_c(mtxt, 25, 500) + 16.0 + Visual.largura_c(prog, 25, 700), Visual.largura_rotulo("MISSÃO DO DIA", 17)) + 36.0
+		var rm := Rect2(Vector2(tela.x - m - wm, 90.0), Vector2(wm, 72.0))
+		Visual.cartao(c, rm)
+		Visual.rotulo(c, rm.position + Vector2(18.0, 28.0), "MISSÃO DO DIA", 17, Visual.AMARELO_HUD)
+		Visual.texto_c(c, rm.position + Vector2(18.0, 59.0), mtxt, 25, Visual.BRANCO, 500)
+		Visual.texto_c(c, Vector2(rm.end.x - 18.0 - Visual.largura_c(prog, 25, 700), rm.position.y + 59.0), prog, 25, Visual.BRANCO, 700)
+		if _dinheiro != null:
+			_dinheiro.position = rm.position
+			_dinheiro.size = rm.size
 	# linha e altura (ou pipa na mão / cortada), embaixo no meio
 	var partes: Array = []   # [texto, cor, tamanho, ícone]
 	var p0: Dictionary = modo.players[0]
@@ -4821,25 +4902,29 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	elif eu.cut:
 		partes = [["Sua linha foi cortada…", Color(1.0, 0.6, 0.5), 19, ""]]
 	else:
-		partes = [["", Visual.BRANCO, 0, "carretel"], ["Linha: ", Visual.BRANCO, 19, ""], ["%d m" % roundi(eu.line_length()), Visual.AMARELO, 21, ""],
-			["   |   ", Color(1, 1, 1, 0.4), 19, ""], ["", Visual.BRANCO, 0, "altura"], ["Altura: ", Visual.BRANCO, 19, ""],
-			["%d m" % roundi(eu.kite.position.y - (p0["base"] as Vector3).y), Visual.AMARELO, 21, ""]]
+		partes = [["", Visual.BRANCO, 0, "carretel"], ["LINHA  ", Color(1, 1, 1, 0.85), 18, ""], ["%d m" % roundi(eu.line_length()), Visual.AMARELO, 24, ""],
+			["     ", Color(1, 1, 1, 0.4), 18, ""], ["", Visual.BRANCO, 0, "altura"], ["ALTURA  ", Color(1, 1, 1, 0.85), 18, ""],
+			["%d m" % roundi(eu.kite.position.y - (p0["base"] as Vector3).y), Visual.AMARELO, 24, ""]]
 		if eu.holding > 0:
 			partes.append(["   ENROSCOU: puxe tudo!", Visual.AMARELO, 17, ""])
+	# D-244: cartão escuro com os números em Anton amarelo
 	var larg := 36.0
 	for pt in partes:
-		larg += 30.0 if String(pt[3]) != "" else Visual.largura(String(pt[0]), int(pt[2]), 700)
-	var rb := Rect2(Vector2((tela.x - larg) * 0.5, tela.y - 70.0), Vector2(larg, 50.0))
+		larg += 30.0 if String(pt[3]) != "" else (Visual.largura_rotulo(String(pt[0]), int(pt[2])) if pt[1] == Visual.AMARELO else Visual.largura_c(String(pt[0]), int(pt[2]), 600))
+	var rb := Rect2(Vector2((tela.x - larg) * 0.5, tela.y - 66.0), Vector2(larg, 48.0))
 	if not _no_lobby:
-		Visual.pilula(c, rb)
+		Visual.cartao(c, rb)
 		var x := rb.position.x + 18.0
 		for pt in partes:
 			if String(pt[3]) != "":
-				Visual.icone(c, String(pt[3]), Vector2(x + 13.0, rb.position.y + 25.0), 12.0, Visual.BRANCO)
+				Visual.icone(c, String(pt[3]), Vector2(x + 13.0, rb.position.y + 24.0), 12.0, Visual.BRANCO)
 				x += 30.0
+			elif pt[1] == Visual.AMARELO:
+				Visual.rotulo(c, Vector2(x, rb.position.y + 34.0), String(pt[0]), int(pt[2]), Visual.AMARELO_HUD)
+				x += Visual.largura_rotulo(String(pt[0]), int(pt[2]))
 			else:
-				Visual.texto(c, Vector2(x, rb.position.y + 33.0), String(pt[0]), int(pt[2]), pt[1], 700)
-				x += Visual.largura(String(pt[0]), int(pt[2]), 700)
+				Visual.texto_c(c, Vector2(x, rb.position.y + 32.0), String(pt[0]), int(pt[2]), pt[1], 600)
+				x += Visual.largura_c(String(pt[0]), int(pt[2]), 600)
 	# dica dos gestos (só no começo)
 	if _dica.visible and _dica.text != "":
 		var wd := Visual.largura(_dica.text, 16) + 40.0
@@ -4948,11 +5033,10 @@ func _criar_controle_bots(pai: Control) -> void:
 	var pilula := PanelContainer.new()
 	pilula.name = "Bots"
 	var est := StyleBoxFlat.new()
-	est.bg_color = Color(0.06, 0.09, 0.16, 0.72)
-	est.set_corner_radius_all(22)
-	est.border_color = Color(0.35, 0.85, 1.0, 0.35)
-	est.set_border_width_all(1)
-	est.set_content_margin_all(4)
+	est.bg_color = Color(0.02, 0.05, 0.12, 0.6)   # D-244: como os outros cartões do HUD
+	est.set_corner_radius_all(24)
+	est.anti_aliasing = true
+	est.set_content_margin_all(5)
 	pilula.add_theme_stylebox_override("panel", est)
 	pilula.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pilula.add_to_group("botao_livre")
@@ -4985,8 +5069,9 @@ func _criar_controle_bots(pai: Control) -> void:
 	_bots_rotulo.custom_minimum_size = Vector2(64.0, 0.0)
 	_bots_rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bots_rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_bots_rotulo.add_theme_font_size_override("font_size", 14)
-	_bots_rotulo.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
+	_bots_rotulo.add_theme_font_override("font", Visual.fonte_rotulo())
+	_bots_rotulo.add_theme_font_size_override("font_size", 17)
+	_bots_rotulo.add_theme_color_override("font_color", Color(1, 1, 1, 0.92))
 	linha.add_child(_bots_rotulo)
 	_bot_mais = faz.call("+")
 	_bot_mais.name = "MaisBot"
@@ -6202,11 +6287,15 @@ func _criar_loja_e_missoes(raiz: Control) -> void:
 	# D-195: no lugar do dinheiro, o seu nível e título (toque: missões e ranking)
 	_dinheiro = _botao_simples("Nv 1 · Moleque da laje", Color(0.3, 0.85, 0.45))
 	_dinheiro.name = "Dinheiro"
-	_dinheiro.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_dinheiro.offset_left = -340.0
-	_dinheiro.offset_right = -16.0
-	_dinheiro.offset_top = 150.0
-	_dinheiro.offset_bottom = 190.0
+	# D-244: o nível agora é desenhado no cartão do jogador; este botão fica
+	# invisível em cima do cartão "Missão do dia" (tocar abre as missões)
+	_dinheiro.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_dinheiro.position = Vector2(-1000.0, -1000.0)
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		_dinheiro.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	_dinheiro.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+	_dinheiro.add_theme_color_override("font_hover_color", Color(0, 0, 0, 0))
+	_dinheiro.add_theme_color_override("font_pressed_color", Color(0, 0, 0, 0))
 	_dinheiro.add_to_group("botao_livre")
 	_dinheiro.pressed.connect(func() -> void:
 		_painel_missoes.visible = not _painel_missoes.visible
@@ -6218,7 +6307,7 @@ func _criar_loja_e_missoes(raiz: Control) -> void:
 	_painel_missoes.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_painel_missoes.offset_left = -470.0
 	_painel_missoes.offset_right = -16.0
-	_painel_missoes.offset_top = 198.0
+	_painel_missoes.offset_top = 172.0   # D-244: embaixo do cartão "Missão do dia"
 	_painel_missoes.visible = false
 	_lista_missoes = VBoxContainer.new()
 	_lista_missoes.add_theme_constant_override("separation", 8)

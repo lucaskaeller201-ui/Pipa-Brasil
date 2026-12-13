@@ -45,6 +45,74 @@ static func fonte_titulo() -> Font:
 	return _fonte_titulo
 
 
+# ---------------- D-244: HUD no estilo dos jogos de pipa de celular ----------------
+## Cartões escuros translúcidos com canto arredondado, rótulos em letra
+## condensada grossa (Anton) e textos em Roboto condensada (largura 75%).
+
+const CARTAO := Color(0.03, 0.06, 0.13, 0.74)
+const AZUL_NOME := Color(0.56, 0.84, 1.0)        ## nome dos pipeiros
+const AMARELO_HUD := Color(1.0, 0.82, 0.2)
+static var _fonte_rotulo: Font
+static var _fonte_cond := {}
+
+
+static func fonte_rotulo() -> Font:
+	if _fonte_rotulo == null:
+		_fonte_rotulo = load("res://game/assets/fontes/Anton-Regular.ttf") as Font
+		if _fonte_rotulo == null:
+			_fonte_rotulo = fonte(780)
+	return _fonte_rotulo
+
+
+static func fonte_condensada(peso := 500) -> Font:
+	if not _fonte_cond.has(peso):
+		var base := load("res://game/assets/fontes/Roboto-Variavel.ttf") as FontFile
+		if base == null:
+			return fonte(peso)
+		var v := FontVariation.new()
+		v.base_font = base
+		var ts := TextServerManager.get_primary_interface()
+		v.variation_opentype = {ts.name_to_tag("wght"): peso, ts.name_to_tag("wdth"): 75}
+		_fonte_cond[peso] = v
+	return _fonte_cond[peso]
+
+
+## Cartão do HUD: retângulo escuro translúcido de canto arredondado.
+static func cartao(c: CanvasItem, r: Rect2, cor := CARTAO, raio := 14) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = cor
+	sb.set_corner_radius_all(raio)
+	sb.anti_aliasing = true
+	sb.shadow_color = Color(0, 0, 0, 0.18)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2(0, 2)
+	c.draw_style_box(sb, r)
+
+
+## Rótulo em Anton (maiúsculas), com contorno escuro opcional.
+static func rotulo(c: CanvasItem, pos: Vector2, s: String, tamanho: int, cor := BRANCO, contorno := 0) -> void:
+	var f := fonte_rotulo()
+	if contorno > 0:
+		c.draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, contorno, Color(0, 0, 0, 0.7))
+	c.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, cor)
+
+
+static func largura_rotulo(s: String, tamanho: int) -> float:
+	return fonte_rotulo().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+
+
+## Texto em Roboto condensada.
+static func texto_c(c: CanvasItem, pos: Vector2, s: String, tamanho: int, cor := BRANCO, peso := 500, contorno := 0) -> void:
+	var f := fonte_condensada(peso)
+	if contorno > 0:
+		c.draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, contorno, Color(0, 0, 0, 0.75))
+	c.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, cor)
+
+
+static func largura_c(s: String, tamanho: int, peso := 500) -> float:
+	return fonte_condensada(peso).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+
+
 ## Pílula (cápsula) de fundo azul profundo com borda fina.
 static func pilula(c: CanvasItem, r: Rect2, cor := AZUL, borda := AZUL_CLARO) -> void:
 	var sb := StyleBoxFlat.new()

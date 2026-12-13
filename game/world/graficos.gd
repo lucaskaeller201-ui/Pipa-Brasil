@@ -14,6 +14,8 @@ extends RefCounted
 ##   "pixelado e desfocado até de perto". Ultra 0,66 → 0,85 com MSAA 2×, Alto
 ##   0,8, Leve 0,65 → 0,7. A resolução dinâmica (D-139) e os degraus de calor
 ##   (D-233) continuam baixando sozinhos se o aparelho esquentar.
+## - D-244: o Lucas quer mais pontos ainda: Ultra 1,0 (o 3D na tela inteira,
+##   2× no iPhone, 2,25× mais pontos que a 0.93) e Alto 0,9.
 
 
 static func aplicar(vp: Viewport, nivel: String, celular: bool) -> void:
@@ -22,14 +24,14 @@ static func aplicar(vp: Viewport, nivel: String, celular: bool) -> void:
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-				vp.scaling_3d_scale = 0.85
+				vp.scaling_3d_scale = 1.0   # D-244: a tela inteira (era 0,85)
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_8X
 				RenderingServer.directional_shadow_atlas_set_size(1024, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 			"alto":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-				vp.scaling_3d_scale = 0.8
+				vp.scaling_3d_scale = 0.9   # D-244: era 0,8
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X
 				RenderingServer.directional_shadow_atlas_set_size(2048, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)

@@ -2328,17 +2328,27 @@ static func _favela_morro(pai: Node3D) -> void:
 		var t2 := Vector3(rng.randf_range(12.0, 16.0), rng.randi_range(6, 14) * 2.9, rng.randf_range(10.0, 14.0))
 		mm.set_instance_transform(casas.size() + k, Transform3D(Basis.IDENTITY.scaled(t2), Vector3(po.x, po.y + t2.y * 0.5 - 1.0, po.z)))
 		mm.set_instance_color(casas.size() + k, [Color(0.92, 0.9, 0.86), Color(0.85, 0.82, 0.76), Color(0.75, 0.8, 0.85), Color(0.95, 0.88, 0.75)][rng.randi() % 4])
+	# D-244 (etapa 3 do plano): casinhas no estilo das casas novas: parede
+	# pintada nas cores da CasaEstilo (ou tijolo), e 35% com telhado de telha
+	# de verdade (outra malha, com altura fixa: o telhado não estica com os
+	# andares). As de laje ficam com a caixa d'água.
+	var telhados: Array = []   # [transform, cor]
 	for k in casas.size():
 		var p: Vector3 = casas[k]
 		var andares := 1 + int(rng.randf() < 0.6) + int(rng.randf() < 0.35) + int(rng.randf() < 0.15)
 		var t := Vector3(rng.randf_range(3.5, 7.0), andares * 2.9 + 1.5, rng.randf_range(3.5, 7.0))
-		var b := Basis(Vector3.UP, rng.randf_range(-0.2, 0.2)).scaled(t)
+		var giro := rng.randf_range(-0.2, 0.2)
+		var b := Basis(Vector3.UP, giro).scaled(t)
 		# o pé fica enterrado na encosta (casa no morro tem o andar de baixo meio no chão)
 		mm.set_instance_transform(k, Transform3D(b, Vector3(p.x, p.y + t.y * 0.5 - 2.4, p.z)))
-		var c: Color = tijolos[rng.randi() % tijolos.size()] if rng.randf() < 0.5 else CORES_PAREDE[rng.randi() % CORES_PAREDE.size()]
-		mm.set_instance_color(k, c.darkened(rng.randf() * 0.2))
-		if rng.randf() < 0.45:
-			caixas_dagua.append(Vector3(p.x + rng.randf_range(-1.0, 1.0), p.y + t.y - 2.4, p.z + rng.randf_range(-1.0, 1.0)))
+		var c: Color = tijolos[rng.randi() % tijolos.size()] if rng.randf() < 0.35 else CasaEstilo.PAREDES[rng.randi() % CasaEstilo.PAREDES.size()]
+		mm.set_instance_color(k, c.darkened(rng.randf() * 0.15))
+		var topo := p.y + t.y - 2.4
+		if rng.randf() < 0.35:
+			var bt := Basis(Vector3.UP, giro).scaled(Vector3(t.x + 0.7, minf(t.z, t.x) * 0.24 + 0.4, t.z + 0.7))
+			telhados.append([Transform3D(bt, Vector3(p.x, topo - 0.15, p.z)), CasaEstilo.TELHA.lerp(CasaEstilo.TELHA_ESCURA, rng.randf() * 0.6)])
+		elif rng.randf() < 0.6:
+			caixas_dagua.append(Vector3(p.x + rng.randf_range(-1.0, 1.0), topo, p.z + rng.randf_range(-1.0, 1.0)))
 	var no := MultiMeshInstance3D.new()
 	no.name = "Casinhas"
 	no.multimesh = mm
@@ -2347,6 +2357,7 @@ static func _favela_morro(pai: Node3D) -> void:
 	no.material_override = mat
 	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(no)
+	_telhados_longe(pai, telhados)
 	var mc := MultiMesh.new()
 	mc.transform_format = MultiMesh.TRANSFORM_3D
 	var cil := CylinderMesh.new()
@@ -2368,6 +2379,48 @@ static func _favela_morro(pai: Node3D) -> void:
 	nc.material_override = azul
 	nc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(nc)
+
+
+## D-244: telhados de duas águas das casinhas de longe (uma malha só,
+## instanciada): 10 triângulos cada, telha laranja com a cumeeira escura.
+static func _telhados_longe(pai: Node3D, telhados: Array) -> void:
+	if telhados.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# unidade: base de 1 × 1 em y = 0, cumeeira ao longo de x em y = 1
+	var a := Vector3(-0.5, 0.0, -0.5)
+	var b := Vector3(0.5, 0.0, -0.5)
+	var c := Vector3(0.5, 0.0, 0.5)
+	var d := Vector3(-0.5, 0.0, 0.5)
+	var e := Vector3(-0.5, 1.0, 0.0)
+	var f := Vector3(0.5, 1.0, 0.0)
+	var tris := [[a, e, f], [a, f, b], [d, c, f], [d, f, e], [a, d, e], [b, f, c], [a, b, c], [a, c, d]]
+	for tri in tris:
+		var n: Vector3 = ((tri[1] as Vector3) - (tri[0] as Vector3)).cross((tri[2] as Vector3) - (tri[0] as Vector3)).normalized()
+		for v: Vector3 in tri:
+			st.set_normal(-n)
+			# a cumeeira mais escura (a cor da instância multiplica)
+			st.set_color(Color(1, 1, 1) if v.y < 0.5 else Color(0.78, 0.74, 0.72))
+			st.add_vertex(v)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = st.commit()
+	mm.instance_count = telhados.size()
+	for k in telhados.size():
+		mm.set_instance_transform(k, telhados[k][0])
+		mm.set_instance_color(k, telhados[k][1])
+	var no := MultiMeshInstance3D.new()
+	no.name = "TelhadosLonge"
+	no.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.8
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	no.material_override = mat
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(no)
 
 
 ## Pipas da galera nas lajes do morro (enfeite de longe: balançam no vento,

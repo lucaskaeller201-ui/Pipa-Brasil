@@ -68,12 +68,7 @@ func _draw() -> void:
 	if _alfa <= 0.0:
 		return
 	var f := valor().length()
-	var anel := Color(1, 1, 1, 0.22 * _alfa)
-	var fundo := Color(0.05, 0.1, 0.2, 0.28 * _alfa)
-	draw_circle(centro, RAIO, fundo)
-	draw_arc(centro, RAIO, 0.0, TAU, 48, anel, 2.5, true)
-	# marca da corrida (borda de fora acende quando passa de 55%)
-	if f > 0.55:
-		draw_arc(centro, RAIO - 4.0, 0.0, TAU, 48, Color(0.35, 0.85, 1.0, (f - 0.55) / 0.45 * 0.8 * _alfa), 4.0, true)
-	draw_circle(ponta, 30.0, Color(1, 1, 1, 0.55 * _alfa))
-	draw_arc(ponta, 30.0, 0.0, TAU, 32, Color(1, 1, 1, 0.8 * _alfa), 2.0, true)
+	# D-244: base cinza translúcida e a bolinha clara, sem aro colorido (como
+	# os jogos de pipa de celular); correndo, a base fica um pouco mais clara
+	draw_circle(centro, RAIO, Color(0.85, 0.88, 0.95, (0.16 + 0.08 * clampf((f - 0.55) / 0.45, 0.0, 1.0)) * _alfa))
+	draw_circle(ponta, 32.0, Color(0.92, 0.93, 0.96, 0.62 * _alfa))
