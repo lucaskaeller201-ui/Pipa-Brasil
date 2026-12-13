@@ -69,6 +69,12 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-238 — Canelas com anatomia e pôr do sol vermelho e roxo (2026-12-13)
+
+Canelas: os pipeiros Rocketbox (01 é o único que já vinha de short) têm na malha a perna da calça, com raio de 7 a 8 cm do joelho ao pé; o short do D-224 é pintado por cima e a canela virava um cilindro cor de pele. A correção é na origem, na malha (sem escala nos ossos): ao montar o personagem (`Pessoa._canelas_afinadas`, uma vez por modelo), os vértices presos ao osso da canela são levados para um perfil de perna de verdade (`Pessoa.CANELA`: 5,6 cm no joelho, 6,2 na panturrilha, 3,6 no tornozelo), em volta de um eixo ajustado nos próprios vértices; a emenda com a coxa é suave e o comprimento, os ossos e o chinelo não mudam. A barra da calça que caía sobre o pé (presa ao osso do pé) é reconhecida pela textura e recolhida para dentro do pé. O shader da roupa deixa a pele da canela lisa (sem as dobras e o relevo da calça).
+
+Pôr do sol: o Lucas mandou o fim de tarde do Manda Busca como referência. O céu da foto, rosado e claro, foi trocado por um céu pintado (`tools/ceus/pintar_por_do_sol.py`, a partir das nuvens da foto antiga guardada em `tools/ceus/por_do_sol_foto_base.webp`): vermelho-laranja no horizonte do lado do sol, rosa, roxo e anil no alto, sem a tinta do D-226 por cima. Luz: sol (1,0; 0,5; 0,26) a 1,15, sombra arroxeada, névoa vermelha mais densa (0,0042), exposição 0,74 e sem o reforço de saturação. Custo igual (mesma textura, mesmo shader). Teste: `tests/unit/test_d238.gd`.
+
 ### D-237 — Tenteio volta a ser como antes do D-235 (2026-12-11)
 
 O Lucas não gostou da mudança no tenteio da 0.89.0: ele pediu só para poder mandar linha tenteando, sem mudar o tenteio. O "toque solta linha" (embalo de 2,4 m/s depois de cada toque) passa a vir desligado e o valor salvo antes desta versão é ignorado (chave `toque_solta_d237`). A física do tenteio não foi alterada em nenhum momento; mandar linha deslizando para cima enquanto tenteia continua como no D-196.

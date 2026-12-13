@@ -71,6 +71,12 @@ func construir_modelo(nome: String, bone: bool, cor := Color(0.2, 0.2, 0.25)) ->
 		_ossos[chave] = _achar_osso(String(nomes[chave]))
 	for b in _esq.get_bone_count():
 		_repouso[b] = _esq.get_bone_pose_rotation(b)
+	# D-238: canelas com anatomia (a malha era a perna da calça, um cilindro)
+	if MODELOS.has(nome):
+		for no in _modelo.find_children("*", "MeshInstance3D", true, false):
+			var mi := no as MeshInstance3D
+			if mi.skin != null and mi.mesh is ArrayMesh:
+				mi.mesh = _canelas_afinadas(nome + "/" + String(mi.name), mi.mesh as ArrayMesh, mi.skin, _esq)
 	# D-112: boné medido na cabeça de cada personagem (vem no GLB); sem ele no
 	# arquivo, nenhum boné (o feito por código não encaixava)
 	var bones := _modelo.find_children("bone_cap*", "MeshInstance3D", true, false)
@@ -83,6 +89,196 @@ func construir_modelo(nome: String, bone: bool, cor := Color(0.2, 0.2, 0.25)) ->
 			mat.roughness = 0.85
 			mi.material_override = mat
 	_preparar_dedos()
+
+
+## D-238: perfil da canela (raio em cm, do joelho ao tornozelo; t = 0 no
+## joelho, 1 no tornozelo). A malha dos Rocketbox é a perna da calça: quase o
+## mesmo raio (7 a 8 cm) do joelho ao pé. Com o short pintado por cima, ficava
+## um cilindro cor de pele. Aqui cada seção é encolhida até o raio de uma
+## perna de verdade: panturrilha cheia no terço de cima e afinando até o
+## tornozelo, sem mexer no comprimento, nos ossos ou nos pés.
+const CANELA := [[0.0, 5.6], [0.12, 5.9], [0.3, 6.2], [0.5, 5.3], [0.7, 4.3], [0.88, 3.6], [1.0, 3.7]]
+static var _malhas_canela := {}
+
+
+static func raio_canela(t: float) -> float:
+	for i in CANELA.size() - 1:
+		var a: Array = CANELA[i]
+		var b: Array = CANELA[i + 1]
+		if t <= float(b[0]):
+			var k := clampf((t - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+			return lerpf(float(a[1]), float(b[1]), k)
+	return float(CANELA[-1][1])
+
+
+## Devolve uma cópia da malha com as canelas afinadas (uma vez por personagem).
+static func _canelas_afinadas(chave: String, malha: ArrayMesh, skin: Skin, esq: Skeleton3D) -> ArrayMesh:
+	if _malhas_canela.has(chave):
+		return _malhas_canela[chave]
+	var nova := ArrayMesh.new()
+	var lados := []
+	for nome_osso in ["r calf", "l calf"]:
+		var calf := -1
+		var pe := -1
+		for b in esq.get_bone_count():
+			var n := esq.get_bone_name(b).to_lower()
+			if n.ends_with(nome_osso):
+				calf = b
+			elif n.ends_with(nome_osso.replace("calf", "foot")):
+				pe = b
+		var bc := -1
+		var bf := -1
+		for i in skin.get_bind_count():
+			var bn := skin.get_bind_name(i)
+			var idx := skin.get_bind_bone(i) if bn == "" else esq.find_bone(bn)
+			if idx == calf:
+				bc = i
+			elif idx == pe:
+				bf = i
+		if bc < 0 or pe < 0:
+			continue
+		var bp := skin.get_bind_pose(bc)
+		# comprimento da canela no espaço do osso (até o tornozelo)
+		var tornozelo := bp * (skin.get_bind_pose(bf).affine_inverse().origin if bf >= 0 else Vector3.ZERO)
+		lados.append({"bc": bc, "bf": bf, "bp": bp, "inv": bp.affine_inverse(), "len": maxf(absf(tornozelo.x), 1.0)})
+	for s in malha.get_surface_count():
+		var arr := malha.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ossos = arr[Mesh.ARRAY_BONES]
+		var pesos = arr[Mesh.ARRAY_WEIGHTS]
+		if ossos != null and pesos != null and v.size() > 0:
+			var nb: int = (ossos as Variant).size() / v.size()
+			var uv = arr[Mesh.ARRAY_TEX_UV]
+			for lado in lados:
+				_afinar_lado(v, ossos, pesos, nb, lado, uv)
+			arr[Mesh.ARRAY_VERTEX] = v
+		var formas := malha.surface_get_blend_shape_arrays(s)
+		nova.add_surface_from_arrays(malha.surface_get_primitive_type(s), arr, formas, {}, malha.surface_get_format(s))
+		nova.surface_set_material(s, malha.surface_get_material(s))
+		nova.surface_set_name(s, malha.surface_get_name(s))
+	_malhas_canela[chave] = nova
+	return nova
+
+
+static func _afinar_lado(v: PackedVector3Array, ossos: Variant, pesos: Variant, nb: int, lado: Dictionary, uv: Variant) -> void:
+	var bc: int = lado["bc"]
+	var bf: int = lado["bf"]
+	var bp: Transform3D = lado["bp"]
+	var inv: Transform3D = lado["inv"]
+	var comp: float = lado["len"]
+	# 1) o eixo da perna (reta pelo centro das seções, ajustada nos vértices
+	# da canela) e o raio medido em 6 fatias (mediana: a malha é leve, poucos
+	# anéis por fatia)
+	const FATIAS := 6
+	var sel := PackedInt32Array()
+	var pe_w := PackedFloat32Array()
+	var loc := PackedVector3Array()
+	var st := 0.0
+	var stt := 0.0
+	var sy := 0.0
+	var sz := 0.0
+	var sty := 0.0
+	var stz := 0.0
+	var nfit := 0.0
+	for j in v.size():
+		var w := 0.0
+		for q in nb:
+			var o := int(ossos[j * nb + q])
+			if o == bc or o == bf:
+				w += float(pesos[j * nb + q])
+		if w < 0.05:
+			continue
+		var p := bp * v[j]
+		var t := p.x / comp
+		if t < -0.05 or t > 1.3:
+			continue
+		sel.append(j)
+		pe_w.append(w)
+		loc.append(p)
+		if w > 0.5 and t >= 0.0 and t <= 1.0:
+			st += t
+			stt += t * t
+			sy += p.y
+			sz += p.z
+			sty += t * p.y
+			stz += t * p.z
+			nfit += 1.0
+	if nfit < 12.0:
+		return
+	var den := maxf(nfit * stt - st * st, 1e-6)
+	var by := (nfit * sty - st * sy) / den
+	var bz := (nfit * stz - st * sz) / den
+	var ay := (sy - by * st) / nfit
+	var az := (sz - bz * st) / nfit
+	# a barra da calça cai por cima do pé (pesa no osso do pé): é reconhecida
+	# pela textura (o mesmo pedaço do mapa que o resto da canela), o chinelo não
+	var uvs := []
+	if uv != null:
+		for i in sel.size():
+			var t := loc[i].x / comp
+			if t > 0.3 and t < 0.8 and pe_w[i] > 0.5:
+				uvs.append((uv[sel[i]] as Vector2).y)
+	uvs.sort()
+	var uv_a := -INF
+	var uv_b := INF
+	if uvs.size() >= 6:
+		uv_a = float(uvs[int(uvs.size() * 0.05)]) - 0.04
+		uv_b = float(uvs[int(uvs.size() * 0.95)]) + 0.15
+	var raios := []
+	for i in FATIAS:
+		raios.append([])
+	for i in sel.size():
+		var p := loc[i]
+		var t := p.x / comp
+		if pe_w[i] > 0.5 and t >= 0.0 and t <= 1.0:
+			(raios[mini(int(t * FATIAS), FATIAS - 1)] as Array).append(Vector2(p.y - ay - by * t, p.z - az - bz * t).length())
+	var medido := PackedFloat32Array()
+	for i in FATIAS:
+		var r: Array = raios[i]
+		if r.size() < 3:
+			medido.append(-1.0)
+			continue
+		r.sort()
+		medido.append(float(r[r.size() / 2]))
+	# fatias sem vértices: copiam a vizinha
+	for passo in 2:
+		for i in FATIAS:
+			if medido[i] < 0.0:
+				var viz := i - 1 if (passo == 0 and i > 0) else i + 1
+				if viz >= 0 and viz < FATIAS and medido[viz] > 0.0:
+					medido[i] = medido[viz]
+	# 2) encolhe cada vértice em direção ao eixo
+	for i in sel.size():
+		var p := loc[i]
+		var t := p.x / comp
+		var ft := clampf(t * FATIAS - 0.5, 0.0, FATIAS - 1.0)
+		var a := int(floor(ft))
+		var b := mini(a + 1, FATIAS - 1)
+		var rm := lerpf(medido[a], medido[b], ft - a)
+		if rm <= 0.0:
+			continue
+		var c := Vector2(ay + by * t, az + bz * t)
+		var d := Vector2(p.y, p.z) - c
+		var calca := uv == null or ((uv[sel[i]] as Vector2).y >= uv_a and (uv[sel[i]] as Vector2).y <= uv_b)
+		if t > 1.0:
+			# abaixo do tornozelo: só a barra da calça, recolhida para dentro do pé
+			if not calca:
+				continue
+			var alvo := raio_canela(1.0) * 0.9
+			d = d.normalized() * minf(d.length(), alvo) if d.length() > 0.001 else d
+			p.y = c.x + d.x
+			p.z = c.y + d.y
+			v[sel[i]] = inv * p
+			continue
+		var esc := clampf(raio_canela(clampf(t, 0.0, 1.0)) / rm, 0.4, 1.0)
+		# perto do joelho encolhe menos (emenda com a coxa)
+		var junta := smoothstep(-0.05, 0.08, t)
+		esc = lerpf(1.0, esc, junta * clampf(pe_w[i] if calca else 0.0, 0.0, 1.0))
+		d *= esc
+		p.y = c.x + d.x
+		p.z = c.y + d.y
+		v[sel[i]] = inv * p
 
 
 ## D-224: veste a camisa do time i (com short preto e chinelo) trocando o

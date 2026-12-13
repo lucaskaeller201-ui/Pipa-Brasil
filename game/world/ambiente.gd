@@ -38,7 +38,7 @@ static var _ceus_info := {}
 ## D-233: "tarde de laje": céu natural, luz quente, sombras azuladas, sem
 ## filtro de saturação na tela inteira
 const ENERGIA_CEU := 1.0
-const EXPOSICAO := {"manha": 0.85, "meio_dia": 0.8, "por_do_sol": 0.9, "noite": 1.15}
+const EXPOSICAO := {"manha": 0.85, "meio_dia": 0.8, "por_do_sol": 0.74, "noite": 1.15}
 
 
 ## Material do céu de foto da hora, com o sol e a exposição medidos pelo
@@ -71,10 +71,8 @@ static func _ceu_foto(hora: String) -> Dictionary:
 	var hz: Array = info["horizonte"]
 	var nevoa := Color(float(hz[0]), float(hz[1]), float(hz[2])) * 0.7
 	m.set_shader_parameter("cor_baixo", nevoa)
-	if hora == "por_do_sol":
-		# D-226: mais rosa/laranja (era 0,45); D-233: dourado mais forte e
-		# rosa mais quente (com o céu 8 bits a faixa ficava pálida)
-		m.set_shader_parameter("crepusculo", Vector4(1.0, 0.58, 0.62, 0.82))
+	# D-238: o pôr do sol já vem pintado (tools/ceus/pintar_por_do_sol.py):
+	# vermelho-laranja no horizonte, rosa, roxo e anil no alto; sem tinta por cima
 	return {"material": m, "elevacao": clampf(float(info["sol_elevacao"]), 4.0, 75.0), "nevoa": nevoa}
 
 
@@ -108,6 +106,14 @@ static func luz_da_hora(hora: String) -> Dictionary:
 		h["ambiente"] = float(h["ambiente"]) * 0.5
 		h["nevoa_d"] = minf(float(h["nevoa_d"]), 0.0016)
 		h["sol_forca"] = minf(float(h["sol_forca"]), 1.15)
+		if hora == "por_do_sol":
+			# D-238: fim de tarde como o do Manda Busca: sol vermelho-alaranjado
+			# baixo, sombras arroxeadas e o fundo sumindo numa névoa vermelha
+			h["nevoa"] = Color(0.55, 0.22, 0.26)
+			h["nevoa_d"] = 0.0042
+			h["sol_cor"] = Color(1.0, 0.5, 0.26)
+			h["sol_forca"] = 1.15
+			h["ambiente"] = float(h["ambiente"]) * 0.8
 	ceu.radiance_size = Sky.RADIANCE_SIZE_128
 
 	var env := Environment.new()
@@ -130,7 +136,7 @@ static func luz_da_hora(hora: String) -> Dictionary:
 		# D-226: a luz de fim de tarde é quente também nas sombras (a foto do
 		# céu é azulada longe do sol e deixava a laje fria)
 		env.ambient_light_sky_contribution = 0.35
-		env.ambient_light_color = Color(1.0, 0.62, 0.45)
+		env.ambient_light_color = Color(0.62, 0.36, 0.55)   # D-238: sombra arroxeada
 	if hora == "noite":
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		# D-233: o céu da noite se mexe (estrelas, nuvens): com reflexo do céu o
@@ -152,7 +158,7 @@ static func luz_da_hora(hora: String) -> Dictionary:
 	# vinha do céu estourado e do tonemap. Com AgX, só um toque de contraste e
 	# a cor das coisas como ela é.
 	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.1
+	env.adjustment_saturation = 1.0 if hora == "por_do_sol" else 1.1   # D-238: o pôr do sol já é colorido
 	env.adjustment_brightness = 1.0
 
 	return {"env": env, "h": h, "foto": foto}

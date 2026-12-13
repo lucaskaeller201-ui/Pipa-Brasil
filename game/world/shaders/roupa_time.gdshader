@@ -83,9 +83,11 @@ void fragment() {
 	bool centro = uv.x > 0.302 && uv.x < 0.692 && uv.y < 0.872;
 	bool lado = uv.x < 0.3 || uv.x > 0.694;
 	float rug = 0.85;
+	bool canela = false;   // D-238: pele lisa, sem as dobras da calça original
 	if (altura < pe_ate) {
 		if (lado && uv.y < 0.46) {
 			cor = alvo;                       // canela
+			canela = true;
 		} else {
 			// chinelo: sola preta, pé de pele e a tira preta
 			bool na_sola = altura < sola_ate;
@@ -111,12 +113,14 @@ void fragment() {
 			cor = vec3(0.03) * dobra + vec3(0.01);   // short preto
 			rug = 0.7;
 		} else {
-			cor = alvo * mix(0.9, 1.05, clamp(dobra - 0.5, 0.0, 1.0));   // canela
+			cor = alvo * mix(0.97, 1.01, clamp(dobra - 0.5, 0.0, 1.0));   // canela (D-238: quase sem as dobras)
+			canela = true;
+			rug = 0.7;
 		}
 	}
 	ALBEDO = cor;
 	ROUGHNESS = rug;
-	if (tem_relevo > 0.5) {
+	if (tem_relevo > 0.5 && !canela) {
 		NORMAL_MAP = texture(relevo, uv).rgb;
 	}
 }

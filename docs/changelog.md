@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.90.0 — 2026-12-13
+
+- Canelas dos pipeiros com anatomia: panturrilha cheia no terço de cima, afinando até o tornozelo; a barra da calça antiga que caía no chinelo sumiu e a pele da canela ficou lisa (sem as dobras da calça) (D-238).
+- Pôr do sol novo no estilo do Manda Busca: horizonte vermelho-laranja, rosa, roxo e anil no alto; sol vermelho-alaranjado baixo, sombras arroxeadas, névoa vermelha no fundo e a cena mais escura (D-238).
+
 ## 0.89.2 — 2026-12-11
 
 - Tenteio de volta exatamente como era antes da 0.89.0: o toque não solta mais linha depois do tranco (D-237). A opção "Toque solta linha" continua em Configurações, desligada.
