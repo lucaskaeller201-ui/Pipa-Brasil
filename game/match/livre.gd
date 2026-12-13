@@ -1481,7 +1481,8 @@ func _process(delta: float) -> void:
 	_atualizar_carretilha_3d(delta)   # D-204
 	tq = _medir_tempo("câmera", tq)
 	_linhas.set("camera_position", _camera.global_position)
-	_linhas.set("min_width_per_meter", 2.0 * 2.0 * tan(deg_to_rad(_camera.fov * 0.5)) / altura)
+	# D-240: linha de 1,2 pixel (era 2): fina como a do Manda Busca
+	_linhas.set("min_width_per_meter", LINHA_PIXELS * 2.0 * tan(deg_to_rad(_camera.fov * 0.5)) / altura)
 	_linhas.call("limpar")
 	if _no_bolinha != null:
 		_no_bolinha.visible = false
@@ -2560,6 +2561,7 @@ var _arrebentar_confirma := 0.0   ## D-221: s para o segundo toque confirmar
 ## sem parar; mandar linha continua deslizando para cima e o tenteio/desbico
 ## continua no toque. "Puxar com: Botão/Deslizar" em Configurações.
 var puxar_com_botao := true
+const LINHA_PIXELS := 1.2   ## D-240: largura mínima da linha na tela (era 2 pixels)
 var _botao_puxar: Panel
 var _dedo_puxar := -99            ## índice do dedo segurando o PUXAR (-99 = nenhum)
 const PUXAR_BOTAO_VEL := 4.0      ## m/s que a mão puxa segurando o botão (deslizando chega a 6)

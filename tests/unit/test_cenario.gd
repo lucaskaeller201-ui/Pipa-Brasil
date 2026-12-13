@@ -93,10 +93,11 @@ func test_modelos_3d() -> void:
 	assert_true(blocos > 4, "separadas em blocos do chão (o longe não é desenhado)")
 	assert_not_null(bairro.get_node_or_null("Vidros"))
 	assert_true(cadeiras >= 8, "cadeiras nas lajes")
-	assert_true(casinhas > 1500, "serra cheia de casinhas 3D")
-	# D-075: a serra é um terreno de verdade, com caixas d'água e mata
+	# D-240: a serra do Cristo ficou limpa (só mata, pedra e o Cristo, sem casinhas)
+	assert_eq(casinhas, 0, "serra sem casinhas")
+	# D-075: a serra é um terreno de verdade, com mata
 	assert_not_null(bairro.get_node_or_null("Serra"))
-	assert_not_null(bairro.get_node_or_null("CaixasDagua"))
+	assert_null(bairro.get_node_or_null("CaixasDagua"))
 	assert_not_null(bairro.get_node_or_null("MataDaSerra"))
 	raiz.free()
 

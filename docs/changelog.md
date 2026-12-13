@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.91.1 — 2026-12-13
+
+- Correção da 0.91.0: os morros da Praia voltaram às cores, às pedras e às formas de antes (paredão de granito com mata no pé), agora com a luz certa (a normal virada para fora) e a superfície lisa (D-240).
+- Nuvens sem recorte: saem da foto com a borda fofa e a sombra cinza-azulada de verdade, sobre o céu azul (D-240).
+- Serra do Cristo sem as casinhas: só mata, pedra e o Cristo (fundo mais limpo) (D-240).
+- Linhas mais finas na tela: 1,2 pixel (eram 2) (D-240).
+
 ## 0.91.0 — 2026-12-13
 
 - Céu de dia novo (manhã e meio-dia) no estilo do Manda Busca: azul fundo no alto, azul-claro limpo no horizonte e poucas nuvens brancas de borda fofa (antes: foto com muita nuvem e céu esbranquiçado) (D-239).

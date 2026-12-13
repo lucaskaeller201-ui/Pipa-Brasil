@@ -2371,7 +2371,9 @@ static func _morro(pai: Node3D) -> void:
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(m)
-	_favela(pai, ruido)
+	# D-240: a serra do Cristo sem as casinhas (o Lucas quer o fundo mais limpo:
+	# só a mata, as pedras e o Cristo)
+	_favela(pai, ruido, false)
 	_cristo(pai, ruido)
 
 
@@ -2443,9 +2445,12 @@ static func _malha_cilindro(cima: float, baixo: float, altura: float) -> Cylinde
 	return c
 
 
-static func _favela(pai: Node3D, ruido: FastNoiseLite) -> void:
+static func _favela(pai: Node3D, ruido: FastNoiseLite, com_casas := true) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
+	if not com_casas:
+		_mata_da_serra(pai, ruido, rng, FastNoiseLite.new(), false)
+		return
 	var mancha := FastNoiseLite.new()   # onde é favela e onde é mata
 	mancha.seed = 5
 	mancha.frequency = 0.012
@@ -2521,6 +2526,12 @@ static func _favela(pai: Node3D, ruido: FastNoiseLite) -> void:
 	nc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(nc)
 	# árvores espalhadas no meio das casas e na mata
+	_mata_da_serra(pai, ruido, rng, mancha, true)
+
+
+## Árvores da serra: no meio das casas e na mata; sem casas (D-240), a mata
+## cobre a serra toda.
+static func _mata_da_serra(pai: Node3D, ruido: FastNoiseLite, rng: RandomNumberGenerator, mancha: FastNoiseLite, com_casas: bool) -> void:
 	_materiais_arvore()
 	var ma := MultiMesh.new()
 	ma.transform_format = MultiMesh.TRANSFORM_3D
@@ -2540,7 +2551,7 @@ static func _favela(pai: Node3D, ruido: FastNoiseLite) -> void:
 		var h := _altura_serra(ruido, x, z)
 		if h < 1.0:
 			continue
-		var na_mata := mancha.get_noise_2d(x, z) < -0.05 or h > 70.0
+		var na_mata := not com_casas or mancha.get_noise_2d(x, z) < -0.05 or h > 70.0
 		if not na_mata and rng.randf() > 0.15:
 			continue
 		arvores.append(Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(3.0, 6.0)), Vector3(x, h + 1.5, z)))
@@ -2635,9 +2646,8 @@ static func _morros_verdes(pai: Node3D) -> void:
 	mat.shader = load("res://game/world/shaders/pedra_mato.gdshader")
 	_mat_morros = mat
 	# [x, z, raio da base, altura, forma (0 = pão de açúcar, 1 = morro de mata), semente]
-	# D-239: mais morro de mata e menos paredão liso (eram formas 0; 0,5; 0,2; 1)
-	for d in [[-330.0, -420.0, 82.0, 145.0, 0.45, 1], [-250.0, -470.0, 65.0, 90.0, 0.75, 2],
-			[320.0, -450.0, 115.0, 125.0, 0.55, 3], [40.0, -900.0, 260.0, 80.0, 1.0, 4]]:
+	for d in [[-330.0, -420.0, 82.0, 155.0, 0.0, 1], [-250.0, -470.0, 65.0, 90.0, 0.5, 2],
+			[320.0, -450.0, 115.0, 135.0, 0.2, 3], [40.0, -900.0, 260.0, 80.0, 1.0, 4]]:
 		var m := MeshInstance3D.new()
 		m.mesh = malha_morro(float(d[2]), float(d[3]), float(d[4]), int(d[5]))
 		m.material_override = mat

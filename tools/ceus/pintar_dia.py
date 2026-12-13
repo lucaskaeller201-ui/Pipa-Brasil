@@ -6,7 +6,9 @@ import numpy as np, cv2, sys, os, json
 from PIL import Image
 hora, saida = sys.argv[1], sys.argv[2]
 aqui = os.path.dirname(os.path.abspath(__file__))
-src = np.asarray(Image.open(os.path.join(aqui, hora + '_foto_base.webp')).convert('RGB')).astype(np.float32) / 255
+# D-240: as nuvens da manhã servem para as duas horas (a foto do meio-dia
+# tinha o brilho do sol borrando as nuvens em volta; o sol fica quase no mesmo lugar)
+src = np.asarray(Image.open(os.path.join(aqui, 'manha_foto_base.webp')).convert('RGB')).astype(np.float32) / 255
 info = json.load(open(os.path.join(aqui, '..', '..', 'assets', 'ceus', 'ceus.json')))[hora]
 H, W, _ = src.shape
 v = (np.arange(H) + 0.5) / H
@@ -29,21 +31,20 @@ base = grad(CORES[hora], hn)
 # nuvens: o branco da foto (pouca cor e claro) vira máscara; menos nuvem que na foto
 mn = src.min(axis=2); mx = src.max(axis=2)
 lum = src @ np.array([0.3, 0.5, 0.2], np.float32)
-# nuvem = mais claro e mais branco que o céu em volta (assim o brilho largo do
-# sol na foto não vira uma nuvem gigante)
-fundo_l = cv2.GaussianBlur(lum, (0, 0), 60)
+# D-240: as nuvens saem da foto sem recorte: em cada ponto, quanto da cor é
+# nuvem (branco) e quanto é céu (azul) = 1 - saturação / saturação do céu limpo
+# em volta. Assim a borda fica fofa e as nuvens finas continuam finas.
 sat = (mx - mn) / np.maximum(mx, 1e-3)
-fundo_s = cv2.GaussianBlur(sat, (0, 0), 60)
-claro = np.clip((lum / np.maximum(fundo_l, 0.05) - 1.0) / 0.25, 0, 1)
-branco = np.clip((fundo_s - sat) / 0.2 + 0.3, 0, 1)
-mascara = cv2.morphologyEx(claro * branco, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))   # fecha os buracos no meio das nuvens grandes
-mascara = cv2.GaussianBlur(mascara, (0, 0), 2.2)   # borda fofa
-mascara = np.clip((mascara - 0.1) / 0.7, 0, 1)
-mascara = mascara * mascara * (3 - 2 * mascara)
-mascara *= 0.55 + 0.45 * np.clip(hn / 0.12, 0, 1)       # bem pouca nuvem colada no horizonte
-sombra = np.clip((lum - mn.mean()) * 0.6 + 0.92, 0.78, 1.0)   # a parte de baixo da nuvem um pouco cinza-azulada
-nuvem = np.stack([sombra * 0.98, sombra * 0.99, sombra * 1.0], -1)
-nuvem = nuvem * (0.9 + 0.1 * base / base.max())
+ceu_sat = cv2.dilate(sat, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (41, 41)))
+ceu_sat = np.maximum(cv2.GaussianBlur(ceu_sat, (0, 0), 20), 0.08)
+mascara = np.clip(1.0 - sat / ceu_sat, 0, 1)
+mascara = np.clip((mascara - 0.08) / 0.92, 0, 1) ** 1.15
+mascara *= 0.6 + 0.4 * np.clip(hn / 0.12, 0, 1)       # menos nuvem colada no horizonte
+# a cor da nuvem é a luz da própria foto (sombra cinza-azulada embaixo,
+# branco no alto), um pouco mais clara
+claridade = np.clip(lum / np.maximum(np.percentile(lum, 99.5), 1e-3), 0, 1)
+nuvem = np.stack([claridade * 0.99, claridade * 1.0, claridade * 1.02], -1) * 1.05
+nuvem = nuvem * 0.85 + base * 0.15                # o azul do céu reflete na nuvem
 c = base * (1 - mascara[..., None]) + nuvem * mascara[..., None]
 # brilho em volta do sol (sem estourar)
 dy = (hn - el_sol) * np.pi / 2

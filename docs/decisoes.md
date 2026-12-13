@@ -69,6 +69,14 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-240 — Correção da regressão visual da 0.91.0, serra limpa e linha fina (2026-12-13)
+
+O Lucas comparou o antes e depois da 0.91.0 e achou que a paisagem piorou: morros verdes demais, escuros e sem pedra; nuvens com cara de recorte. Comparação do código (bad44d6 → d8ba91d): (1) o shader `pedra_mato` ganhou copas por célula, mata até no paredão (limiar 0,1–0,3 em vez de 0,38–0,56) e verde mais forte; as formas dos morros foram trocadas por "morro de mata"; o shader `morro` (serra) também ganhou copas; (2) as nuvens eram uma máscara (claro × branco) com fechamento e borrão: borda dura e o miolo branco chapado. Nada mudou em LOD, distância de desenho, texturas, modelos ou perfis gráficos; a geometria dos morros aumentou (16×36 → 26×60).
+
+Recuperado: os dois shaders e as formas da versão anterior. Mantido: a normal certa e a superfície lisa dos morros (D-239), o céu azul, a passada sem patinar e a areia. Nuvens: cada pixel da foto é separado em "quanto é nuvem" (1 − saturação/saturação do céu limpo em volta) e "quanto é céu", e o céu é trocado pelo azul novo; a nuvem guarda a luz e a sombra da foto, com borda fofa. As duas horas usam as nuvens da foto da manhã (a do meio-dia tinha o brilho do sol borrando as nuvens). Serra do Cristo: sem casinhas e caixas d'água; a mata cobre a serra toda (mesmo número de árvores). Linha: largura mínima na tela de 1,2 pixel (era 2).
+
+A barriga da linha longa foi medida (`test_barriga`): 4 a 5% do comprimento. Linha mais leve (0,15 g/m) e com menos arrasto quase não mudou (4,4 → 4,0%); mais passadas do cálculo na sua linha (10 → 30) deu 3,1%. A barriga vem do cálculo da corda (a tensão não chega inteira ao longo de tantos pedaços), não do peso. Corrigir isso é mudança de física e fica para uma etapa própria, com teste e trajetórias de referência novas; nada da física mudou nesta versão.
+
 ### D-239 — Céu azul de dia, morros de mata, passada sem patinar e areia dourada (2026-12-13)
 
 O Lucas pediu a reformulação visual tendo o Manda Busca como referência (vídeos enviados). Auditoria nas capturas: (1) o céu de dia era foto, com muita nuvem e branco perto do horizonte; o do Manda Busca é um degradê azul fundo com poucas nuvens; (2) os morros da Praia tinham as normais para dentro (SurfaceTool gera a normal pela ordem dos triângulos; o alto do morro "olhava para baixo": escuro, e o shader o pintava de paredão), além de facetas (vértices não compartilhados); (3) na passada, o pé apoiado seguia um cosseno: no meio do apoio voltava 1,5 vez mais rápido que o corpo e nas pontas parava, e o pé patinava; (4) a areia estava bege-acinzentada e lisa.
