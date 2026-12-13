@@ -40,7 +40,9 @@ func test_bairro_tem_casas_de_verdade() -> void:
 	Bairro.qualidade = "ultra"
 	var raiz := Node3D.new()
 	tree.root.add_child(raiz)
-	Bairro.criar(raiz, 8, 7)
+	# D-242: no Bairro as casas agora são todas no estilo novo; as de modelo 3D
+	# continuam nos outros mapas (aqui, o Campo)
+	Bairro.criar(raiz, 8, 7, "campo")
 	var reais := 0
 	for no in raiz.find_children("*", "Node3D", true, false):
 		var n := (no as Node).scene_file_path
@@ -50,6 +52,6 @@ func test_bairro_tem_casas_de_verdade() -> void:
 			for l in Bairro.LAJES:
 				var lv: Vector3 = l
 				assert_true(Vector2(p.x - lv.x, p.z - lv.z).length() > 6.0, "casa fora da laje")
-	print("      [casas de verdade] %d no bairro" % reais)
+	print("      [casas de verdade] %d no campo" % reais)
 	assert_true(reais >= 8, "pelo menos 8 casas de verdade (%d)" % reais)
 	raiz.free()

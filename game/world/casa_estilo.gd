@@ -20,14 +20,21 @@ const CALCADA := Color(0.82, 0.8, 0.76)
 const CIMENTO := Color(0.66, 0.65, 0.62)
 const VENEZIANAS := [Color(0.2, 0.45, 0.62), Color(0.25, 0.5, 0.3), Color(0.55, 0.22, 0.18), Color(0.92, 0.92, 0.9)]
 
-var st := SurfaceTool.new()
-## caixas de colisão [centro, tamanho] e telhados [topo, vão, altura, comprimento]
+## SurfaceTool, ou (D-242, o bairro inteiro) um MalhaLeve em blocos do chão:
+## os dois têm set_color / set_normal / add_vertex
+var st
+## caixas de colisão [centro, tamanho, atrito, (mureta com vão: [centro, tamanho])]
+## e telhados [topo, vão, altura, comprimento]
 var caixas: Array = []
 var telhados: Array = []
 
 
-func _init() -> void:
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _init(acumulador = null) -> void:
+	if acumulador != null:
+		st = acumulador
+	else:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 
 func malha() -> ArrayMesh:
@@ -69,14 +76,23 @@ func caixa(c: Vector3, t: Vector3, cor: Color, fundo := false) -> void:
 
 ## Uma casa. base = centro do chão; t = largura (x), altura da parede, fundo
 ## (z); frente = +1 (a porta olha para +z) ou -1.
-func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator) -> void:
-	var cor: Color = PAREDES[rng.randi() % PAREDES.size()]
+## op (D-242, todas opcionais): "andares" (int), "cor" (parede), "telhado"
+## (bool; sem ela, sorteia), "sem_janela_x" (a escada encosta na parede +x),
+## "vao_escada" (passagem na mureta +x, no canto +z), "piscina" (a laje deixa
+## o canto +x −z livre) e "varal" (a caixa d'água fica na metade −z).
+func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator, op := {}) -> void:
+	var cor: Color = op["cor"] if op.has("cor") else PAREDES[rng.randi() % PAREDES.size()]
 	var barra := cor.darkened(0.28) if rng.randf() < 0.6 else Color(0.82, 0.8, 0.76)
 	var h := t.y
+	var andares: int = int(op.get("andares", maxi(1, roundi(h / 3.0))))
+	var pe := h / andares   # pé-direito de cada andar
 	# corpo, com o barrado (faixa de 70 cm embaixo, um dedo para fora)
 	caixa(base + Vector3(0.0, h * 0.5, 0.0), t, cor)
 	caixa(base + Vector3(0.0, 0.35, 0.0), Vector3(t.x + 0.04, 0.7, t.z + 0.04), barra)
-	caixas.append([base + Vector3(0.0, h * 0.5, 0.0), t + Vector3(0.3, 0.0, 0.3)])
+	caixas.append([base + Vector3(0.0, h * 0.5, 0.0), t + Vector3(0.3, 0.0, 0.3), 0.55])
+	# cinta entre os andares (a laje de cada andar aparece na parede)
+	for a in range(1, andares):
+		caixa(base + Vector3(0.0, a * pe, 0.0), Vector3(t.x + 0.08, 0.16, t.z + 0.08), cor.darkened(0.12))
 	# calçada na frente
 	var zf := base.z + frente * (t.z * 0.5 + 0.9)
 	caixa(Vector3(base.x, base.y + 0.05, zf), Vector3(t.x + 0.6, 0.1, 1.8), CALCADA)
@@ -85,20 +101,30 @@ func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator) 
 	var porta_x := base.x + rng.randf_range(-0.25, 0.25) * t.x
 	_porta(Vector3(porta_x, base.y, face_z), frente)
 	var veneziana: Color = VENEZIANAS[rng.randi() % VENEZIANAS.size()]
+	var xs: Array = []
 	for lado: float in [-1.0, 1.0]:
 		var jx := porta_x + lado * rng.randf_range(1.6, 2.2)
 		if absf(jx - base.x) > t.x * 0.5 - 0.9:
 			continue
+		xs.append(jx)
 		_janela(Vector3(jx, base.y + 1.0, face_z), frente, veneziana)
+	# andares de cima: as janelas em cima das de baixo (casa estreita: uma no meio)
+	var xs_cima: Array = xs if not xs.is_empty() else [porta_x]
+	for a in range(1, andares):
+		for jx: float in xs_cima:
+			_janela(Vector3(jx, base.y + a * pe + 0.95, face_z), frente, veneziana)
 	# janela do lado
 	for sx: float in [-1.0, 1.0]:
-		if rng.randf() < 0.6:
-			_janela_lado(Vector3(base.x + sx * t.x * 0.5, base.y + 1.0, base.z + rng.randf_range(-0.2, 0.2) * t.z), sx, veneziana)
+		var zj := base.z + rng.randf_range(-0.2, 0.2) * t.z
+		if rng.randf() < 0.6 and not (sx > 0.0 and bool(op.get("sem_janela_x", false))):
+			for a in andares:
+				_janela_lado(Vector3(base.x + sx * t.x * 0.5, base.y + a * pe + (1.0 if a == 0 else 0.95), zj), sx, veneziana)
 	var topo := base + Vector3(0.0, h, 0.0)
-	if rng.randf() < 0.65:
+	var com_telhado: bool = op["telhado"] if op.has("telhado") else rng.randf() < 0.65
+	if com_telhado:
 		_telhado(topo, t, rng)
 	else:
-		_laje(topo, t, cor, rng)
+		_laje(topo, t, cor, rng, op)
 
 
 func _porta(c: Vector3, frente: float) -> void:
@@ -193,19 +219,40 @@ func _telhado(topo: Vector3, t: Vector3, rng: RandomNumberGenerator) -> void:
 	telhados.append([topo, t.z + beiral * 2.0, altura, t.x + beiral * 2.0])
 
 
-## Laje com platibanda (mureta), pingadeira e caixa d'água azul.
-func _laje(topo: Vector3, t: Vector3, cor: Color, rng: RandomNumberGenerator) -> void:
-	caixa(topo + Vector3(0.0, 0.08, 0.0), Vector3(t.x + 0.2, 0.16, t.z + 0.2), CIMENTO.lightened(0.1))   # pingadeira
+## Laje com platibanda (mureta), pingadeira e caixa d'água azul. O piso da
+## laje fica 5 cm acima do topo da parede (quem anda nela pisa no topo).
+func _laje(topo: Vector3, t: Vector3, cor: Color, rng: RandomNumberGenerator, op := {}) -> void:
+	caixa(topo + Vector3(0.0, -0.03, 0.0), Vector3(t.x + 0.2, 0.16, t.z + 0.2), CIMENTO.lightened(0.1))   # pingadeira
 	var mc := cor.darkened(0.05)
+	var vao: bool = op.get("vao_escada", false)
 	for lado: float in [-1.0, 1.0]:
-		caixa(topo + Vector3(0.0, 0.5, lado * (t.z * 0.5 - 0.06)), Vector3(t.x, 0.7, 0.14), mc)
-		caixa(topo + Vector3(lado * (t.x * 0.5 - 0.06), 0.5, 0.0), Vector3(0.14, 0.7, t.z - 0.28), mc)
-		caixas.append([topo + Vector3(0.0, 0.5, lado * (t.z * 0.5 - 0.06)), Vector3(t.x + 0.2, 0.7, 0.4)])
-		caixas.append([topo + Vector3(lado * (t.x * 0.5 - 0.06), 0.5, 0.0), Vector3(0.4, 0.7, t.z)])
-	caixa(topo + Vector3(0.0, 0.87, 0.0), Vector3(t.x + 0.08, 0.06, 0.2), mc.lightened(0.15))
+		caixa(topo + Vector3(0.0, 0.45, lado * (t.z * 0.5 - 0.06)), Vector3(t.x, 0.8, 0.14), mc)
+		caixas.append([topo + Vector3(0.0, 0.45, lado * (t.z * 0.5 - 0.06)), Vector3(t.x + 0.2, 0.8, 0.4), 0.5])
+		var cx := topo + Vector3(lado * (t.x * 0.5 - 0.06), 0.45, 0.0)
+		if lado > 0.0 and vao:
+			# D-242: a passagem da escada no canto +z (1,2 m), como nas casas
+			# antigas (D-121); a linha da pipa continua batendo na mureta inteira
+			var z0 := -t.z * 0.5 + 0.14
+			var z1 := t.z * 0.5 - 1.2
+			var cz := Vector3(cx.x, cx.y, topo.z + (z0 + z1) * 0.5)
+			caixa(cz, Vector3(0.14, 0.8, z1 - z0), mc)
+			caixas.append([cx, Vector3(0.4, 0.8, t.z), 0.5, [cz, Vector3(0.4, 0.8, z1 - z0 + 0.1)]])
+		else:
+			caixa(cx, Vector3(0.14, 0.8, t.z - 0.28), mc)
+			caixas.append([cx, Vector3(0.4, 0.8, t.z), 0.5])
+	# chapim (o acabamento em cima da mureta da frente e de trás)
+	for lado: float in [-1.0, 1.0]:
+		caixa(topo + Vector3(0.0, 0.87, lado * (t.z * 0.5 - 0.06)), Vector3(t.x + 0.04, 0.06, 0.2), mc.lightened(0.15))
 	if rng.randf() < 0.75:
-		var c := topo + Vector3(rng.randf_range(-0.3, 0.3) * t.x, 0.16, rng.randf_range(-0.25, 0.25) * t.z)
+		var fx := rng.randf_range(-0.3, 0.3)
+		var fz := rng.randf_range(-0.25, 0.25)
+		if op.get("piscina", false):
+			fx = -absf(fx) - 0.05
+		if op.get("varal", false):
+			fz = -absf(fz) - 0.05
+		var c := topo + Vector3(fx * t.x, 0.05, fz * t.z)
 		_caixa_dagua(c)
+		caixas.append([c + Vector3(0.0, 0.5, 0.0), Vector3(1.5, 1.0, 1.5), 0.5])
 
 
 func _caixa_dagua(base: Vector3) -> void:

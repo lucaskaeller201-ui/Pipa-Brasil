@@ -8,6 +8,7 @@ extends RefCounted
 const Texturas := preload("res://game/world/texturas.gd")
 const Modelos := preload("res://game/world/modelos.gd")
 const MalhaLeve := preload("res://game/world/malha_leve.gd")
+const CasaEstilo := preload("res://game/world/casa_estilo.gd")
 const ALTURA_LAJE := 6.0
 ## Lajes de onde se solta pipa (a primeira é a sua). O vento sopra para -Z.
 const LAJES_PLANO := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(-16.0, 0.0, -2.0),
@@ -145,6 +146,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_mats.clear()
 	# D-157: acumuladores leves (o SurfaceTool fazia a memória subir ~190 MB
 	# durante a montagem e o iPhone recarregava a página)
+	# D-242: no Bairro todas as casas no estilo novo, num acumulador em blocos
+	_estilo = CasaEstilo.new(MalhaLeve.new(BLOCO)) if mapa == "bairro" else null
 	_det = MalhaLeve.new(BLOCO)   # D-158: em blocos do chão (o longe e o fora da tela não são desenhados)
 	_vid = MalhaLeve.new(BLOCO)
 	_met = MalhaLeve.new(BLOCO)
@@ -226,6 +229,12 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		# prédios da praia continuam como estavam
 		var sorteio := rng.randf()
 		var y_casa := _chao_do_lote(x, z, largura, fundo)   # D-152: no morro cada casa na altura da encosta
+		if _estilo != null:
+			# D-242: etapa 2, o Bairro inteiro no estilo aprovado (no lugar das
+			# casas de caixa e das casas de modelo 3D)
+			_casa_nova(raiz, Vector3(x, y_casa, z), Vector3(largura, altura, fundo), andares, rng)
+			feitas += 1
+			continue
 		if andares >= 2 and not (praia and z > 36.0) and sorteio < FRACAO_CASAS_REAIS and _casa_real(raiz, Vector3(x, y_casa, z), andares, rng):
 			feitas += 1
 			continue
@@ -281,6 +290,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_mais_arvores(raiz, praia, lajes)
 	if not no_morro:
 		_escadas_das_casas(lajes)   # D-152: no morro as casas ficam na encosta (sem escada por fora)
+	_fechar_estilo(raiz)
 	_fechar_detalhes(raiz)
 	_simplificar_primitivas(raiz)   # D-227: cilindros e esferas com menos triângulos
 	_juntar_malhas(raiz)   # D-152: menos desenhos por quadro (FPS no celular)
@@ -288,12 +298,10 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 
 
 ## D-241: uma fileira de casas no estilo novo (CasaEstilo) na frente das
-## lajes, de frente para elas, para o Lucas aprovar o estilo antes de trocar
-## o bairro todo. Uma malha só para a fileira inteira.
+## lajes, de frente para elas (a rua de teste que o Lucas aprovou). D-242:
+## agora no mesmo acumulador do resto do Bairro.
 const RUA_ESTILO_Z := -46.0
-static func _rua_estilizada(pai: Node3D) -> void:
-	var CasaEstilo = load("res://game/world/casa_estilo.gd")
-	var b = CasaEstilo.new()
+static func _rua_estilizada(_pai: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 241
 	var x := -40.0
@@ -301,18 +309,88 @@ static func _rua_estilizada(pai: Node3D) -> void:
 		var t := Vector3(rng.randf_range(6.0, 7.6), rng.randf_range(2.9, 3.2), rng.randf_range(7.0, 8.0))
 		var base := Vector3(x + t.x * 0.5, 0.0, RUA_ESTILO_Z)
 		base.y = chao_y(base.x, base.z)
-		_embasamento(base, t)
-		b.casa(base, t, 1.0, rng)
+		_casa_estilizada(base, t, 1.0, rng, {})
 		x += t.x + rng.randf_range(1.2, 2.2)
-	for c in b.caixas:
-		obstaculos.add_caixa(c[0], c[1], 0.55)
-	for tl in b.telhados:
+
+
+## D-242: acumulador das casas no estilo novo (só no Bairro; null nos outros mapas)
+static var _estilo: CasaEstilo = null
+
+
+## Uma casa no estilo novo, com a colisão dela (corpo, muretas, caixa d'água
+## e telhado) igual à das casas antigas.
+static func _casa_estilizada(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator, op: Dictionary) -> void:
+	var n0 := _estilo.caixas.size()
+	var t0 := _estilo.telhados.size()
+	_embasamento(base, t)
+	_estilo.casa(base, t, frente, rng, op)
+	for i in range(n0, _estilo.caixas.size()):
+		var c: Array = _estilo.caixas[i]
+		if c.size() > 3:
+			_caixas_sem_andar[obstaculos.caixas.size()] = true
+			_muretas_com_vao.append(c[3])
+		obstaculos.add_caixa(c[0], c[1], float(c[2]) if c.size() > 2 else 0.55)
+	for i in range(t0, _estilo.telhados.size()):
+		var tl: Array = _estilo.telhados[i]
 		obstaculos.add_telhado(tl[0], float(tl[1]), float(tl[2]), float(tl[3]), true, 0.5)
-	var mi := MeshInstance3D.new()
-	mi.name = "RuaEstilo"
-	mi.mesh = b.malha()
-	mi.material_override = CasaEstilo.material()
-	pai.add_child(mi)
+
+
+## D-242: uma casa sorteada do Bairro no estilo novo. Fica com o que as casas
+## antigas tinham para o jogo: escada por fora (D-121) nas mesmas casas,
+## canteiros na frente (D-128), piscina (D-150) e varal na laje.
+static func _casa_nova(pai: Node3D, base: Vector3, t: Vector3, andares: int, rng: RandomNumberGenerator) -> void:
+	# a frente olha para a rua mais perto (na frente das lajes: para as lajes)
+	var frente := -1.0 if base.z > 34.0 else 1.0
+	var cor: Color = CasaEstilo.PAREDES[rng.randi() % CasaEstilo.PAREDES.size()]
+	var com_telhado := rng.randf() < (0.6 if andares == 1 else 0.4)
+	var op := {"andares": andares, "cor": cor, "telhado": com_telhado}
+	# D-121: escada por fora em 2 de cada 3 casas (a mesma conta de antes). Com
+	# telhado a escada chega pelo beiral de +z; se essa é a frente (a porta), a
+	# casa fica de laje e a escada vai pela parede +x.
+	if not no_morro and t.y <= 9.6 and int(absf(base.x * 3.1 + base.z * 1.7)) % 3 != 0:
+		if com_telhado and frente > 0.0:
+			com_telhado = false   # fica de laje: a escada chega pela parede +x
+			op["telhado"] = false
+		var eixo := 2 if not com_telhado else 0
+		var cand := _escada_geometria(base, t, eixo)
+		cand["cor"] = cor
+		_candidatas_escada.append(cand)
+		if eixo == 2:
+			op["sem_janela_x"] = true
+			op["vao_escada"] = true
+	var topo := base + Vector3(0.0, t.y, 0.0)
+	var piscina := not com_telhado and t.x >= 6.0 and t.z >= 6.0 and fposmod(base.x * 0.53 + base.z * 0.29, 1.0) < 0.22
+	var varal := not com_telhado and rng.randf() < 0.25
+	op["piscina"] = piscina
+	op["varal"] = varal
+	_casa_estilizada(base, t, frente, rng, op)
+	# D-128: canteiros dos dois lados da porta (as borboletas vão neles)
+	var zc := base.z + frente * (t.z * 0.5 + 0.5)
+	var meio := (t.x - 1.6) * 0.5
+	if meio > 0.8:
+		for sx: float in [-1.0, 1.0]:
+			canteiros.append([Vector3(base.x + sx * (0.8 + meio * 0.5), base.y, zc), Vector2(meio - 0.2, 0.55)])
+	if piscina:
+		_piscina(pai, topo + Vector3(t.x * 0.5 - 1.9, 0.05, -t.z * 0.5 + 1.5), Vector2(2.8, 1.8))
+	if varal:
+		_varal(pai, topo + Vector3(0.0, 0.05, t.z * 0.2), t.x * 0.7, rng)
+
+
+## D-242: as casas no estilo novo viram uma malha por bloco do chão (o que está
+## fora da tela não é desenhado), com sombra. Um material só.
+static func _fechar_estilo(raiz: Node3D) -> void:
+	if _estilo == null:
+		return
+	var mat := CasaEstilo.material()
+	var k := 0
+	for malha in (_estilo.st as RefCounted).call("commit_blocos"):
+		var mi := MeshInstance3D.new()
+		mi.name = "CasasEstilo%d" % k if k > 0 else "CasasEstilo"
+		mi.mesh = malha
+		mi.material_override = mat
+		raiz.add_child(mi)
+		k += 1
+	_estilo = null
 
 
 ## D-181: (x, z) dentro do campo (com folga)?

@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.93.0 — 2026-12-13
+
+- Etapa 2 da reformulação: todas as casas do Bairro no estilo novo que o Lucas aprovou (no lugar das casas de caixa e das casas de modelo 3D). Casas de 1 a 3 andares, com janelas em todos os andares e a cinta entre eles; telhado de telha colonial ou laje com mureta e caixa d'água; porta virada para a rua. Na frente das lajes continuam só casas baixas (D-242).
+- Continua o que as casas antigas tinham: escada por fora com a passagem na mureta, canteiros na frente, piscina e varal em algumas lajes, e a linha e a pipa batendo nelas igual (D-242).
+- Correção da etapa 1: a faixa de acabamento da mureta ficava atravessada no meio da laje; agora fica em cima da mureta (D-242).
+
 ## 0.92.0 — 2026-12-13
 
 - Etapa 1 da reformulação: rua de teste com casas no estilo novo (estilizado, sem foto), na frente das lajes do Bairro, de frente para você: parede lisa com barrado, telhado de telha colonial com beiral e cumeeira, ou laje com platibanda e caixa d'água; porta e janelas com moldura, peitoril e veneziana; calçada. A fileira inteira é um desenho só (D-241).

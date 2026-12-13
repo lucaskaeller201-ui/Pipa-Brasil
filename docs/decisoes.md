@@ -69,6 +69,14 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-242 — Etapa 2: o Bairro inteiro no estilo novo (2026-12-13)
+
+O Lucas aprovou a rua de teste (D-241) e pediu a etapa 2. No mapa Bairro, todas as casas sorteadas passam a ser `CasaEstilo` (as de caixa com textura e as de modelo 3D saem só deste mapa; Praia, Morro e Campo ficam como estavam). Os lotes, os andares (1 a 3; na frente das lajes só 1, D-079) e o embasamento seguem as mesmas regras. `casa_estilo.gd` ganhou: vários andares (janelas em cada andar em cima das de baixo, cinta entre eles), a cor e o telhado escolhidos de fora, e um acumulador externo: todas as casas do Bairro vão num `MalhaLeve` em blocos do chão (D-158), uma malha por bloco com sombra e um material só (~60 mil triângulos em ~50 blocos; o que está fora da tela não é desenhado).
+
+O que era do jogo continua: colisão do corpo, das muretas, da caixa d'água (agora com caixa de colisão, como a antiga) e do telhado de duas águas; escada por fora (D-121) pela mesma conta (2 de cada 3 casas); como o telhado novo tem a cumeeira sempre ao longo de x, a escada de casa com telhado chega pelo beiral de trás, e se a frente da casa fica desse lado a casa vira de laje com a escada na parede +x (com a passagem de 1,2 m na mureta, `_muretas_com_vao`, e sem a janela daquele lado); canteiros na frente (D-128, borboletas), piscina (D-150, mesma conta) e varal na laje. A porta olha para a rua mais perto (para +z, menos atrás da rua de cima). O piso da laje fica 5 cm acima do topo da parede, onde se pisa.
+
+Correção da D-241: o chapim da mureta era uma faixa atravessada no meio da laje; agora fica em cima das muretas da frente e de trás. Testes: `tests/unit/test_d242.gd`; `test_vegetacao` agora confere as casas de modelo 3D no Campo.
+
 ### D-241 — Etapa 1: casa no estilo novo, rua de teste no Bairro (2026-12-13)
 
 Primeira etapa do plano da auditoria (doc "PIPA BRASIL × Manda Busca — auditoria visual e plano"): um estilo só, estilizado e sem fotos. `game/world/casa_estilo.gd` monta a casa por código com a cor nos pontos da malha (um material, sem textura): corpo com barrado de 70 cm, telhado de duas águas de telha colonial (7 fileiras onduladas, beiral de 45 cm, cumeeira, oitões) ou laje com platibanda, pingadeira e caixa d'água; porta com batente e degrau; janelas com moldura, caixilho, peitoril e venezianas. A fileira (Bairro, z = −46, x de −40 a 38, de frente para as lajes) vira uma malha só: 1 desenho, ~700 triângulos por casa. Colisão igual às outras casas (caixa do corpo, mureta e telhado de duas águas). É montada antes das casas sorteadas, que não entram nos lotes dela. Só no Bairro, para o Lucas aprovar o estilo antes de trocar o resto (etapa 2).
