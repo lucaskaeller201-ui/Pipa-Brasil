@@ -1,0 +1,230 @@
+extends RefCounted
+## D-241: casa no estilo novo (estilizado, como os jogos de celular do tipo do
+## Manda Busca, sem copiar nada deles): parede pintada lisa com barrado,
+## telhado de telha colonial ondulada com beiral e cumeeira, ou laje com
+## platibanda e caixa d'água; porta e janelas com moldura, peitoril e
+## veneziana; calçada na frente. Sem foto: a cor vai nos pontos da malha e
+## todas as casas de uma rua viram UMA malha (um desenho só para o celular).
+
+const PAREDES := [
+	Color(1.0, 0.93, 0.76), Color(0.96, 0.62, 0.47), Color(0.66, 0.88, 0.85),
+	Color(1.0, 0.86, 0.5), Color(0.78, 0.9, 0.66), Color(0.74, 0.84, 0.98),
+	Color(1.0, 0.76, 0.72), Color(0.97, 0.97, 0.93),
+]
+const TELHA := Color(0.95, 0.52, 0.3)
+const TELHA_ESCURA := Color(0.78, 0.38, 0.22)
+const MADEIRA := Color(0.45, 0.28, 0.17)
+const MOLDURA := Color(0.96, 0.95, 0.92)
+const VIDRO := Color(0.16, 0.22, 0.28)
+const CALCADA := Color(0.82, 0.8, 0.76)
+const CIMENTO := Color(0.66, 0.65, 0.62)
+const VENEZIANAS := [Color(0.2, 0.45, 0.62), Color(0.25, 0.5, 0.3), Color(0.55, 0.22, 0.18), Color(0.92, 0.92, 0.9)]
+
+var st := SurfaceTool.new()
+## caixas de colisão [centro, tamanho] e telhados [topo, vão, altura, comprimento]
+var caixas: Array = []
+var telhados: Array = []
+
+
+func _init() -> void:
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+
+func malha() -> ArrayMesh:
+	return st.commit()
+
+
+static func material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.88
+	m.metallic_specular = 0.25
+	return m
+
+
+## Quadrilátero (a, b, c, d no sentido horário visto de fora) com uma cor.
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, cor: Color) -> void:
+	var n := (b - a).cross(c - a).normalized() * -1.0
+	st.set_color(cor)
+	st.set_normal(n)
+	for p in [a, c, b, a, d, c]:   # o Godot desenha a face da frente em sentido anti-horário aqui
+		st.add_vertex(p)
+
+
+## Caixa com as 6 faces (embaixo só se `fundo`). Topo um pouco mais claro e
+## lados um pouco mais escuros: a forma lê bem mesmo na sombra.
+func caixa(c: Vector3, t: Vector3, cor: Color, fundo := false) -> void:
+	var h := t * 0.5
+	var p := [c + Vector3(-h.x, -h.y, -h.z), c + Vector3(h.x, -h.y, -h.z), c + Vector3(h.x, -h.y, h.z), c + Vector3(-h.x, -h.y, h.z),
+		c + Vector3(-h.x, h.y, -h.z), c + Vector3(h.x, h.y, -h.z), c + Vector3(h.x, h.y, h.z), c + Vector3(-h.x, h.y, h.z)]
+	_quad(p[4], p[5], p[6], p[7], cor.lightened(0.04))   # cima
+	_quad(p[3], p[2], p[6], p[7], cor)                    # +z
+	_quad(p[1], p[0], p[4], p[5], cor)                    # -z
+	_quad(p[2], p[1], p[5], p[6], cor.darkened(0.03))     # +x
+	_quad(p[0], p[3], p[7], p[4], cor.darkened(0.03))     # -x
+	if fundo:
+		_quad(p[0], p[1], p[2], p[3], cor.darkened(0.2))
+
+
+## Uma casa. base = centro do chão; t = largura (x), altura da parede, fundo
+## (z); frente = +1 (a porta olha para +z) ou -1.
+func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator) -> void:
+	var cor: Color = PAREDES[rng.randi() % PAREDES.size()]
+	var barra := cor.darkened(0.28) if rng.randf() < 0.6 else Color(0.82, 0.8, 0.76)
+	var h := t.y
+	# corpo, com o barrado (faixa de 70 cm embaixo, um dedo para fora)
+	caixa(base + Vector3(0.0, h * 0.5, 0.0), t, cor)
+	caixa(base + Vector3(0.0, 0.35, 0.0), Vector3(t.x + 0.04, 0.7, t.z + 0.04), barra)
+	caixas.append([base + Vector3(0.0, h * 0.5, 0.0), t + Vector3(0.3, 0.0, 0.3)])
+	# calçada na frente
+	var zf := base.z + frente * (t.z * 0.5 + 0.9)
+	caixa(Vector3(base.x, base.y + 0.05, zf), Vector3(t.x + 0.6, 0.1, 1.8), CALCADA)
+	# porta e janelas na fachada
+	var face_z := base.z + frente * t.z * 0.5
+	var porta_x := base.x + rng.randf_range(-0.25, 0.25) * t.x
+	_porta(Vector3(porta_x, base.y, face_z), frente)
+	var veneziana: Color = VENEZIANAS[rng.randi() % VENEZIANAS.size()]
+	for lado: float in [-1.0, 1.0]:
+		var jx := porta_x + lado * rng.randf_range(1.6, 2.2)
+		if absf(jx - base.x) > t.x * 0.5 - 0.9:
+			continue
+		_janela(Vector3(jx, base.y + 1.0, face_z), frente, veneziana)
+	# janela do lado
+	for sx: float in [-1.0, 1.0]:
+		if rng.randf() < 0.6:
+			_janela_lado(Vector3(base.x + sx * t.x * 0.5, base.y + 1.0, base.z + rng.randf_range(-0.2, 0.2) * t.z), sx, veneziana)
+	var topo := base + Vector3(0.0, h, 0.0)
+	if rng.randf() < 0.65:
+		_telhado(topo, t, rng)
+	else:
+		_laje(topo, t, cor, rng)
+
+
+func _porta(c: Vector3, frente: float) -> void:
+	var z := c.z + frente * 0.02
+	caixa(Vector3(c.x, c.y + 1.06, z), Vector3(1.12, 2.16, 0.08), MOLDURA)                     # batente
+	caixa(Vector3(c.x, c.y + 1.03, z + frente * 0.03), Vector3(0.92, 2.04, 0.06), MADEIRA)     # folha
+	caixa(Vector3(c.x + 0.32, c.y + 1.0, z + frente * 0.07), Vector3(0.06, 0.06, 0.04), Color(0.85, 0.75, 0.4))   # maçaneta
+	caixa(Vector3(c.x, c.y + 0.06, c.z + frente * 0.35), Vector3(1.3, 0.12, 0.6), CIMENTO)      # degrau
+
+
+func _janela(c: Vector3, frente: float, veneziana: Color) -> void:
+	var z := c.z + frente * 0.02
+	caixa(Vector3(c.x, c.y + 0.6, z), Vector3(1.3, 1.3, 0.08), MOLDURA)
+	caixa(Vector3(c.x, c.y + 0.6, z + frente * 0.02), Vector3(1.08, 1.08, 0.06), VIDRO)
+	caixa(Vector3(c.x, c.y + 0.6, z + frente * 0.06), Vector3(0.05, 1.08, 0.03), MOLDURA)    # caixilho do meio
+	caixa(Vector3(c.x, c.y - 0.08, z + frente * 0.08), Vector3(1.45, 0.08, 0.2), MOLDURA)     # peitoril
+	for lado: float in [-1.0, 1.0]:   # venezianas abertas
+		caixa(Vector3(c.x + lado * 0.95, c.y + 0.6, z + frente * 0.03), Vector3(0.55, 1.25, 0.05), veneziana)
+
+
+func _janela_lado(c: Vector3, sx: float, veneziana: Color) -> void:
+	var x := c.x + sx * 0.02
+	caixa(Vector3(x, c.y + 0.6, c.z), Vector3(0.08, 1.1, 1.1), MOLDURA)
+	caixa(Vector3(x + sx * 0.02, c.y + 0.6, c.z), Vector3(0.06, 0.9, 0.9), VIDRO)
+	caixa(Vector3(x + sx * 0.08, c.y - 0.04, c.z), Vector3(0.2, 0.08, 1.25), MOLDURA)
+	for lado: float in [-1.0, 1.0]:
+		caixa(Vector3(x + sx * 0.03, c.y + 0.6, c.z + lado * 0.78), Vector3(0.05, 1.05, 0.45), veneziana)
+
+
+## Telhado de duas águas com telha colonial (ondulada), beiral de 45 cm,
+## cumeeira e oitões (as pontas triangulares) da cor da parede.
+func _telhado(topo: Vector3, t: Vector3, rng: RandomNumberGenerator) -> void:
+	var beiral := 0.45
+	var meio_z := t.z * 0.5 + beiral
+	var altura := t.z * rng.randf_range(0.2, 0.26)
+	var x0 := topo.x - t.x * 0.5 - beiral
+	var x1 := topo.x + t.x * 0.5 + beiral
+	var y0 := topo.y - beiral * altura / (t.z * 0.5)   # a beira desce junto com a água
+	var cumeeira := topo.y + altura
+	var colunas := int((x1 - x0) / 0.24)
+	var fileiras := 7
+	for lado: float in [-1.0, 1.0]:
+		var za := topo.z + lado * meio_z    # beira
+		var zb := topo.z                    # cumeeira
+		var normal := Vector3(0.0, meio_z, lado * (cumeeira - y0)).normalized()
+		for f in fileiras:
+			var s0 := float(f) / fileiras
+			var s1 := float(f + 1) / fileiras
+			var p0 := Vector3(0.0, lerpf(y0, cumeeira, s0), lerpf(za, zb, s0))
+			var p1 := Vector3(0.0, lerpf(y0, cumeeira, s1), lerpf(za, zb, s1))
+			# cada fileira começa um pouco levantada (a telha de cima por cima da de baixo)
+			var degrau := normal * 0.05
+			var cor_f := TELHA.lerp(TELHA_ESCURA, 0.15 * float(f % 2))
+			for k in colunas:
+				var xa := lerpf(x0, x1, float(k) / colunas)
+				var xb := lerpf(x0, x1, float(k + 1) / colunas)
+				var ondaa := absf(sin(float(k) * PI * 0.5)) * 0.05
+				var ondab := absf(sin(float(k + 1) * PI * 0.5)) * 0.05
+				var a := Vector3(xa, p0.y, p0.z) + normal * ondaa
+				var b := Vector3(xb, p0.y, p0.z) + normal * ondab
+				var c := Vector3(xb, p1.y, p1.z) + normal * ondab + degrau
+				var d := Vector3(xa, p1.y, p1.z) + normal * ondaa + degrau
+				var escuro := cor_f.darkened(0.12 * (1.0 - absf(sin((float(k) + 0.5) * PI * 0.5))))
+				if lado > 0.0:
+					_quad(a, b, c, d, escuro)
+				else:
+					_quad(b, a, d, c, escuro)
+		# a borda da telha na beira (uma faixa escura dá espessura)
+		var ba := Vector3(x0, y0, za)
+		var bb := Vector3(x1, y0, za)
+		if lado > 0.0:
+			_quad(ba - Vector3(0, 0.12, 0), bb - Vector3(0, 0.12, 0), bb, ba, TELHA_ESCURA)
+		else:
+			_quad(bb - Vector3(0, 0.12, 0), ba - Vector3(0, 0.12, 0), ba, bb, TELHA_ESCURA)
+		# forro do beiral (por baixo)
+		var fz := topo.z + lado * (t.z * 0.5 + beiral * 0.5)
+		caixa(Vector3(topo.x, topo.y - 0.04, fz), Vector3(t.x + beiral * 2.0, 0.06, beiral), MADEIRA.lightened(0.25))
+	# cumeeira
+	caixa(Vector3(topo.x, cumeeira + 0.06, topo.z), Vector3(x1 - x0 + 0.05, 0.14, 0.3), TELHA_ESCURA)
+	# oitões
+	var cor_oitao := Color(0.93, 0.9, 0.84)
+	for sx: float in [-1.0, 1.0]:
+		var x := topo.x + sx * t.x * 0.5
+		var a := Vector3(x, topo.y, topo.z - t.z * 0.5)
+		var b := Vector3(x, topo.y, topo.z + t.z * 0.5)
+		var c := Vector3(x, cumeeira - 0.05, topo.z)
+		var n := Vector3(sx, 0.0, 0.0)
+		st.set_color(cor_oitao)
+		st.set_normal(n)
+		for p in ([a, b, c] if sx > 0.0 else [a, c, b]):
+			st.add_vertex(p)
+	telhados.append([topo, t.z + beiral * 2.0, altura, t.x + beiral * 2.0])
+
+
+## Laje com platibanda (mureta), pingadeira e caixa d'água azul.
+func _laje(topo: Vector3, t: Vector3, cor: Color, rng: RandomNumberGenerator) -> void:
+	caixa(topo + Vector3(0.0, 0.08, 0.0), Vector3(t.x + 0.2, 0.16, t.z + 0.2), CIMENTO.lightened(0.1))   # pingadeira
+	var mc := cor.darkened(0.05)
+	for lado: float in [-1.0, 1.0]:
+		caixa(topo + Vector3(0.0, 0.5, lado * (t.z * 0.5 - 0.06)), Vector3(t.x, 0.7, 0.14), mc)
+		caixa(topo + Vector3(lado * (t.x * 0.5 - 0.06), 0.5, 0.0), Vector3(0.14, 0.7, t.z - 0.28), mc)
+		caixas.append([topo + Vector3(0.0, 0.5, lado * (t.z * 0.5 - 0.06)), Vector3(t.x + 0.2, 0.7, 0.4)])
+		caixas.append([topo + Vector3(lado * (t.x * 0.5 - 0.06), 0.5, 0.0), Vector3(0.4, 0.7, t.z)])
+	caixa(topo + Vector3(0.0, 0.87, 0.0), Vector3(t.x + 0.08, 0.06, 0.2), mc.lightened(0.15))
+	if rng.randf() < 0.75:
+		var c := topo + Vector3(rng.randf_range(-0.3, 0.3) * t.x, 0.16, rng.randf_range(-0.25, 0.25) * t.z)
+		_caixa_dagua(c)
+
+
+func _caixa_dagua(base: Vector3) -> void:
+	var azul := Color(0.16, 0.38, 0.72)
+	var lados := 12
+	var r0 := 0.62
+	var r1 := 0.72
+	var alt := 0.95
+	for k in lados:
+		var a0 := TAU * k / lados
+		var a1 := TAU * (k + 1) / lados
+		var p0 := base + Vector3(cos(a0) * r0, 0.0, sin(a0) * r0)
+		var p1 := base + Vector3(cos(a1) * r0, 0.0, sin(a1) * r0)
+		var q0 := base + Vector3(cos(a0) * r1, alt, sin(a0) * r1)
+		var q1 := base + Vector3(cos(a1) * r1, alt, sin(a1) * r1)
+		_quad(p1, p0, q0, q1, azul.darkened(0.08 * absf(sin(a0))))
+		# tampa
+		var tc := base + Vector3(0.0, alt + 0.08, 0.0)
+		st.set_color(azul.lightened(0.1))
+		st.set_normal(Vector3.UP)
+		for p in [q0, q1, tc]:
+			st.add_vertex(p)

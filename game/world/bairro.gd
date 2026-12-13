@@ -185,6 +185,10 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		_laje(raiz, LAJES[i], CORES_LAJE[i % CORES_LAJE.size()], rng, i == 0)
 		for k in range(antes, obstaculos.caixas.size()):
 			_caixas_das_lajes[k] = true
+	# D-241: rua de teste do estilo novo (só no Bairro), antes das outras casas:
+	# os lotes dela ficam ocupados e as casas sorteadas não entram ali
+	if mapa == "bairro":
+		_rua_estilizada(raiz)
 	# Casas em quadras, fora das ruas e do espaço das lajes.
 	var feitas := 0
 	var tentativas := 0
@@ -281,6 +285,34 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_simplificar_primitivas(raiz)   # D-227: cilindros e esferas com menos triângulos
 	_juntar_malhas(raiz)   # D-152: menos desenhos por quadro (FPS no celular)
 	solidos = _montar_solidos(praia)
+
+
+## D-241: uma fileira de casas no estilo novo (CasaEstilo) na frente das
+## lajes, de frente para elas, para o Lucas aprovar o estilo antes de trocar
+## o bairro todo. Uma malha só para a fileira inteira.
+const RUA_ESTILO_Z := -46.0
+static func _rua_estilizada(pai: Node3D) -> void:
+	var CasaEstilo = load("res://game/world/casa_estilo.gd")
+	var b = CasaEstilo.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 241
+	var x := -40.0
+	while x < 38.0:
+		var t := Vector3(rng.randf_range(6.0, 7.6), rng.randf_range(2.9, 3.2), rng.randf_range(7.0, 8.0))
+		var base := Vector3(x + t.x * 0.5, 0.0, RUA_ESTILO_Z)
+		base.y = chao_y(base.x, base.z)
+		_embasamento(base, t)
+		b.casa(base, t, 1.0, rng)
+		x += t.x + rng.randf_range(1.2, 2.2)
+	for c in b.caixas:
+		obstaculos.add_caixa(c[0], c[1], 0.55)
+	for tl in b.telhados:
+		obstaculos.add_telhado(tl[0], float(tl[1]), float(tl[2]), float(tl[3]), true, 0.5)
+	var mi := MeshInstance3D.new()
+	mi.name = "RuaEstilo"
+	mi.mesh = b.malha()
+	mi.material_override = CasaEstilo.material()
+	pai.add_child(mi)
 
 
 ## D-181: (x, z) dentro do campo (com folga)?
@@ -2551,6 +2583,13 @@ static func _mata_da_serra(pai: Node3D, ruido: FastNoiseLite, rng: RandomNumberG
 		var h := _altura_serra(ruido, x, z)
 		if h < 1.0:
 			continue
+		if not com_casas:
+			# D-241: sem as casinhas, árvore só onde a encosta segura terra: nas
+			# partes íngremes aparece a pedra do morro (o Lucas: "só mato não fica legal")
+			var gx := _altura_serra(ruido, x + 3.0, z) - h
+			var gz := _altura_serra(ruido, x, z + 3.0) - h
+			if Vector2(gx, gz).length() / 3.0 > 0.55 or rng.randf() < 0.35:
+				continue
 		var na_mata := not com_casas or mancha.get_noise_2d(x, z) < -0.05 or h > 70.0
 		if not na_mata and rng.randf() > 0.15:
 			continue

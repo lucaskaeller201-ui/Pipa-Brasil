@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.92.0 — 2026-12-13
+
+- Etapa 1 da reformulação: rua de teste com casas no estilo novo (estilizado, sem foto), na frente das lajes do Bairro, de frente para você: parede lisa com barrado, telhado de telha colonial com beiral e cumeeira, ou laje com platibanda e caixa d'água; porta e janelas com moldura, peitoril e veneziana; calçada. A fileira inteira é um desenho só (D-241).
+- Serra do Cristo: menos árvores e mais pedra nas partes íngremes (D-241).
+
 ## 0.91.1 — 2026-12-13
 
 - Correção da 0.91.0: os morros da Praia voltaram às cores, às pedras e às formas de antes (paredão de granito com mata no pé), agora com a luz certa (a normal virada para fora) e a superfície lisa (D-240).

@@ -69,6 +69,12 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-241 — Etapa 1: casa no estilo novo, rua de teste no Bairro (2026-12-13)
+
+Primeira etapa do plano da auditoria (doc "PIPA BRASIL × Manda Busca — auditoria visual e plano"): um estilo só, estilizado e sem fotos. `game/world/casa_estilo.gd` monta a casa por código com a cor nos pontos da malha (um material, sem textura): corpo com barrado de 70 cm, telhado de duas águas de telha colonial (7 fileiras onduladas, beiral de 45 cm, cumeeira, oitões) ou laje com platibanda, pingadeira e caixa d'água; porta com batente e degrau; janelas com moldura, caixilho, peitoril e venezianas. A fileira (Bairro, z = −46, x de −40 a 38, de frente para as lajes) vira uma malha só: 1 desenho, ~700 triângulos por casa. Colisão igual às outras casas (caixa do corpo, mureta e telhado de duas águas). É montada antes das casas sorteadas, que não entram nos lotes dela. Só no Bairro, para o Lucas aprovar o estilo antes de trocar o resto (etapa 2).
+
+Serra do Cristo (D-240 tirou as casinhas): sem elas a mata cobria tudo de verde-claro. Agora árvore só onde a encosta não é íngreme (inclinação até 0,55) e 35% menos; o shader da serra mostra pedra a partir de inclinação menor (0,22 em vez de 0,35). Teste: `tests/unit/test_d241.gd`.
+
 ### D-240 — Correção da regressão visual da 0.91.0, serra limpa e linha fina (2026-12-13)
 
 O Lucas comparou o antes e depois da 0.91.0 e achou que a paisagem piorou: morros verdes demais, escuros e sem pedra; nuvens com cara de recorte. Comparação do código (bad44d6 → d8ba91d): (1) o shader `pedra_mato` ganhou copas por célula, mata até no paredão (limiar 0,1–0,3 em vez de 0,38–0,56) e verde mais forte; as formas dos morros foram trocadas por "morro de mata"; o shader `morro` (serra) também ganhou copas; (2) as nuvens eram uma máscara (claro × branco) com fechamento e borrão: borda dura e o miolo branco chapado. Nada mudou em LOD, distância de desenho, texturas, modelos ou perfis gráficos; a geometria dos morros aumentou (16×36 → 26×60).

@@ -36,8 +36,8 @@ void fragment() {
 		float n = ruido(q) * 0.5 + ruido(q * 2.7) * 0.3 + ruido(q * 7.0) * 0.2;
 		c = mix(vec3(0.07, 0.2, 0.08), vec3(0.24, 0.4, 0.14), n);
 		c *= 0.85 + 0.25 * clamp(mundo.y / 120.0, 0.0, 1.0);
-		// pedra nas encostas íngremes (D-075), como os paredões dos morros do Rio
-		float pedra = smoothstep(0.35, 0.6, 1.0 - nmundo.y + (ruido(mundo.xy * 0.05) - 0.5) * 0.3);
+		// pedra nas encostas íngremes (D-075), como os paredões dos morros do Rio; D-241: mais pedra (limite 0,22 em vez de 0,35)
+		float pedra = smoothstep(0.22, 0.45, 1.0 - nmundo.y + (ruido(mundo.xy * 0.05) - 0.5) * 0.3);
 		c = mix(c, vec3(0.42, 0.4, 0.37) * (0.8 + 0.35 * n), pedra);
 	} else {
 		vec2 cel = vec2(mundo.x / 6.0, mundo.y / 4.5 + floor(mundo.z / 12.0) * 0.37);
