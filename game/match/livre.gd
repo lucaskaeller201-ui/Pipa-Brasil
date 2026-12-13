@@ -15,6 +15,7 @@ extends Node3D
 
 const BuildInfo := preload("res://game/main/build_info.gd")
 const Ambiente := preload("res://game/world/ambiente.gd")
+const Graficos := preload("res://game/world/graficos.gd")
 const Bairro := preload("res://game/world/bairro.gd")
 const Boneco := preload("res://game/world/boneco.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
@@ -863,7 +864,7 @@ func _audio(delta: float) -> void:
 ## fazem sombra; os médios somem bem longe. Menos desenhos por quadro: o
 ## celular esquenta menos e o jogo fica mais liso.
 func _otimizar_desenho(raiz: Node) -> void:
-	var k := 0.75 if _celular else 1.0
+	var k := 0.9 if _celular else 1.0   # D-243: 0,75 → 0,9 (as coisas sumiam perto demais no celular)
 	for n in raiz.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
 		if g is MultiMeshInstance3D or not g.is_visible_in_tree() or g.visibility_range_end > 0.0:
@@ -946,60 +947,9 @@ func _aplicar_graficos() -> void:
 	# física) e o FPS afundava para 19 (cada passo extra atrasa o próximo quadro)
 	if celular:
 		Engine.max_fps = 15 if (_no_lobby or get_tree().paused) else _fps_celular()   # D-139 / D-169; D-202: 15 no menu
-		match _nivel():
-			"ultra":
-				vp.msaa_3d = Viewport.MSAA_DISABLED   # D-166: no celular a borda fica lisa pela tela em 2× (o MSAA dobrava a memória de desenho)
-				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-				# D-165: a página limita a tela a 2× (era 3× no iPhone): o 3D com
-				# 0,9 de 2× tem a mesma nitidez que 0,65 de 3× (D-157)
-				# D-202: 0,9 → 0,8 e sombra 2048 → 1024: o celular esquentava
-				# (~20% menos pontos para a placa pintar; quase não se nota)
-				# D-215: 0,8 → 0,72, sombra dura e filtro 2× (o tempo do quadro no
-				# iPhone é quase todo desenho: 28 de 33 ms; menos pontos para
-				# pintar = menos calor)
-				# D-223: 0,72 → 0,66 (o celular voltou a esquentar; ~16% menos
-				# pontos para pintar)
-				vp.scaling_3d_scale = 0.66
-				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X
-				RenderingServer.directional_shadow_atlas_set_size(1024, true)
-				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
-			"alto":
-				vp.msaa_3d = Viewport.MSAA_DISABLED
-				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-				vp.scaling_3d_scale = 0.8   # D-165: (era 0,55 com a tela em 3×)
-				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X
-				RenderingServer.directional_shadow_atlas_set_size(2048, true)
-				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
-			_:
-				vp.msaa_3d = Viewport.MSAA_DISABLED
-				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-				vp.scaling_3d_scale = 0.65   # D-165: (era 0,45 com a tela em 3×)
-				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
-				RenderingServer.directional_shadow_atlas_set_size(1024, true)
-				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+		Graficos.aplicar(vp, _nivel(), true)   # D-243: valores e histórico em game/world/graficos.gd
 		return
-	match _nivel():
-		"ultra":
-			vp.msaa_3d = Viewport.MSAA_4X
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-			vp.scaling_3d_scale = 1.0
-			vp.anisotropic_filtering_level = Viewport.ANISOTROPY_16X
-			RenderingServer.directional_shadow_atlas_set_size(4096, true)
-			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
-		"alto":
-			vp.msaa_3d = Viewport.MSAA_2X
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-			vp.scaling_3d_scale = 1.0
-			vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X
-			RenderingServer.directional_shadow_atlas_set_size(2048, true)
-			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-		_:
-			vp.msaa_3d = Viewport.MSAA_DISABLED
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-			vp.scaling_3d_scale = 0.8
-			vp.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
-			RenderingServer.directional_shadow_atlas_set_size(1024, true)
-			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+	Graficos.aplicar(vp, _nivel(), false)
 
 
 func _trocar_graficos() -> void:

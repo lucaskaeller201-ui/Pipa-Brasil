@@ -11,14 +11,16 @@ const PAREDES := [
 	Color(1.0, 0.86, 0.5), Color(0.78, 0.9, 0.66), Color(0.74, 0.84, 0.98),
 	Color(1.0, 0.76, 0.72), Color(0.97, 0.97, 0.93),
 ]
-const TELHA := Color(0.95, 0.52, 0.3)
-const TELHA_ESCURA := Color(0.78, 0.38, 0.22)
-const MADEIRA := Color(0.45, 0.28, 0.17)
+## D-243: o alfa da cor diz o material (casa_estilo.gdshader): 1 parede,
+## 0,8 telha, 0,6 madeira, 0,5 plástico/metal, 0,4 vidro, 0,2 cimento
+const TELHA := Color(0.95, 0.52, 0.3, 0.8)
+const TELHA_ESCURA := Color(0.78, 0.38, 0.22, 0.8)
+const MADEIRA := Color(0.45, 0.28, 0.17, 0.6)
 const MOLDURA := Color(0.96, 0.95, 0.92)
-const VIDRO := Color(0.16, 0.22, 0.28)
-const CALCADA := Color(0.82, 0.8, 0.76)
-const CIMENTO := Color(0.66, 0.65, 0.62)
-const VENEZIANAS := [Color(0.2, 0.45, 0.62), Color(0.25, 0.5, 0.3), Color(0.55, 0.22, 0.18), Color(0.92, 0.92, 0.9)]
+const VIDRO := Color(0.16, 0.22, 0.28, 0.4)
+const CALCADA := Color(0.82, 0.8, 0.76, 0.2)
+const CIMENTO := Color(0.66, 0.65, 0.62, 0.2)
+const VENEZIANAS := [Color(0.2, 0.45, 0.62, 0.6), Color(0.25, 0.5, 0.3, 0.6), Color(0.55, 0.22, 0.18, 0.6), Color(0.92, 0.92, 0.9, 0.6)]
 
 ## SurfaceTool, ou (D-242, o bairro inteiro) um MalhaLeve em blocos do chão:
 ## os dois têm set_color / set_normal / add_vertex
@@ -41,13 +43,16 @@ func malha() -> ArrayMesh:
 	return st.commit()
 
 
-static func material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.88
-	m.metallic_specular = 0.25
-	return m
+## D-243: material com o detalhe de cada peça (reboco, telha, madeira, vidro,
+## cimento), pelo alfa da cor; um só para todas as casas
+static var _mat: ShaderMaterial = null
+static func material() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = load("res://game/world/shaders/casa_estilo.gdshader")
+		var T = load("res://game/world/texturas.gd")
+		T.aplicar(_mat, ["reboco", "telha", "concreto"])
+	return _mat
 
 
 ## Quadrilátero (a, b, c, d no sentido horário visto de fora) com uma cor.
@@ -131,7 +136,7 @@ func _porta(c: Vector3, frente: float) -> void:
 	var z := c.z + frente * 0.02
 	caixa(Vector3(c.x, c.y + 1.06, z), Vector3(1.12, 2.16, 0.08), MOLDURA)                     # batente
 	caixa(Vector3(c.x, c.y + 1.03, z + frente * 0.03), Vector3(0.92, 2.04, 0.06), MADEIRA)     # folha
-	caixa(Vector3(c.x + 0.32, c.y + 1.0, z + frente * 0.07), Vector3(0.06, 0.06, 0.04), Color(0.85, 0.75, 0.4))   # maçaneta
+	caixa(Vector3(c.x + 0.32, c.y + 1.0, z + frente * 0.07), Vector3(0.06, 0.06, 0.04), Color(0.85, 0.75, 0.4, 0.5))   # maçaneta
 	caixa(Vector3(c.x, c.y + 0.06, c.z + frente * 0.35), Vector3(1.3, 0.12, 0.6), CIMENTO)      # degrau
 
 
@@ -232,11 +237,18 @@ func _laje(topo: Vector3, t: Vector3, cor: Color, rng: RandomNumberGenerator, op
 		if lado > 0.0 and vao:
 			# D-242: a passagem da escada no canto +z (1,2 m), como nas casas
 			# antigas (D-121); a linha da pipa continua batendo na mureta inteira
+			# D-243: passagem de 85 cm (z de t.z/2 − 1,3 a t.z/2 − 0,45) e um
+			# pilarzinho fechando o canto (andando junto da mureta de trás o
+			# boneco para no canto e não desce a escada de mão sem querer)
 			var z0 := -t.z * 0.5 + 0.14
-			var z1 := t.z * 0.5 - 1.2
+			var z1 := t.z * 0.5 - 1.3
 			var cz := Vector3(cx.x, cx.y, topo.z + (z0 + z1) * 0.5)
 			caixa(cz, Vector3(0.14, 0.8, z1 - z0), mc)
-			caixas.append([cx, Vector3(0.4, 0.8, t.z), 0.5, [cz, Vector3(0.4, 0.8, z1 - z0 + 0.1)]])
+			var p0 := t.z * 0.5 - 0.45
+			var p1 := t.z * 0.5 - 0.13
+			var cp := Vector3(cx.x, cx.y, topo.z + (p0 + p1) * 0.5)
+			caixa(cp, Vector3(0.14, 0.8, p1 - p0), mc)
+			caixas.append([cx, Vector3(0.4, 0.8, t.z), 0.5, [[cz, Vector3(0.4, 0.8, z1 - z0 + 0.1)], [cp, Vector3(0.4, 0.8, p1 - p0 + 0.1)]]])
 		else:
 			caixa(cx, Vector3(0.14, 0.8, t.z - 0.28), mc)
 			caixas.append([cx, Vector3(0.4, 0.8, t.z), 0.5])
@@ -256,7 +268,7 @@ func _laje(topo: Vector3, t: Vector3, cor: Color, rng: RandomNumberGenerator, op
 
 
 func _caixa_dagua(base: Vector3) -> void:
-	var azul := Color(0.16, 0.38, 0.72)
+	var azul := Color(0.16, 0.38, 0.72, 0.5)
 	var lados := 12
 	var r0 := 0.62
 	var r1 := 0.72

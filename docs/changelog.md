@@ -1,5 +1,15 @@
 # Histórico de alterações
 
+## 0.94.0 — 2026-12-13
+
+- Imagem mais nítida no celular: o 3D era desenhado com 44% dos pontos da tela do iPhone em cada direção (por isso ficava pixelado e desfocado até de perto). Agora o Ultra desenha em 0,85 da tela com antisserrilhado (MSAA 2×), o Alto em 0,8 e o Leve em 0,7. O filtro das texturas vistas de lado (chão, telhados, ruas) ficou em 8×. Se o celular esquentar, a resolução continua baixando sozinha (D-243).
+- Morros com verde de mata de verdade: a névoa do dia era branco-esverdeada e forte e deixava a serra verde-clara desbotada. Agora é azul e mais rala: dá profundidade sem apagar. A mata da serra ganhou copas de árvore e o granito ficou mais escuro; as árvores de longe não ficam mais amarelo-esbranquiçadas (D-243).
+- As árvores do bairro somem mais longe no celular (200 m, eram 130 m) e as coisas pequenas também (D-243).
+- Casas com acabamento: reboco na parede, grão na telha, veio na madeira, vidro que brilha e cimento com junta na calçada (D-243).
+- Etapa 3: Praia, Morro e Campo também com as casas no estilo novo (D-243).
+- Escadas de mão (como a da foto) no lugar das escadas de concreto, nas lajes e nas casas: sobe e desce andando como antes, mais devagar e degrau por degrau. Um pilarzinho no canto da passagem segura quem corre junto da mureta (D-243).
+- O pôr do sol, a noite, o tone mapping e a exposição continuam como estavam.
+
 ## 0.93.0 — 2026-12-13
 
 - Etapa 2 da reformulação: todas as casas do Bairro no estilo novo que o Lucas aprovou (no lugar das casas de caixa e das casas de modelo 3D). Casas de 1 a 3 andares, com janelas em todos os andares e a cinta entre eles; telhado de telha colonial ou laje com mureta e caixa d'água; porta virada para a rua. Na frente das lajes continuam só casas baixas (D-242).

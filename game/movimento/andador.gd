@@ -18,6 +18,7 @@ const ACELERA := 9.0          ## m/s²
 const FREIA := 14.0           ## m/s² (soltou: para logo, sem deslizar)
 const PASSO_MAX := 0.08       ## m por sub-passo (não atravessa parede)
 const PULO := 6.9             ## m/s para cima: sobe ~1,3 m (D-133: sobe na mureta e passa por cima)
+const ESCADA_MAO_VERTICAL := 1.5   ## D-243: m/s para cima ou para baixo na escada de mão (62°)
 
 var mundo: MundoSolido
 var pos := Vector3.ZERO
@@ -76,6 +77,16 @@ func _passo_um(direcao: Vector2, dt: float) -> void:
 		atual = Vector2.ZERO
 	if atual.length() > 0.2:
 		rumo = lerp_angle(rumo, atan2(-atual.x, -atual.y), 1.0 - exp(-10.0 * dt))
+	# D-243: na escada de mão (chão muito inclinado) sobe e desce devagar,
+	# degrau por degrau; correndo ela subia ~10 m/s. Na rua, na laje e no
+	# telhado (inclinação até 1,2) nada muda.
+	if no_chao and atual.length() > 0.05:
+		var dv2 := atual.normalized()
+		var y_f := mundo.chao(pos.x + dv2.x * 0.25, pos.z + dv2.y * 0.25, pos.y + 0.8)
+		var y_t := mundo.chao(pos.x - dv2.x * 0.25, pos.z - dv2.y * 0.25, pos.y + 0.8)
+		var incl := absf(y_f - y_t) / 0.5
+		if incl > 1.2 and atual.length() * incl > ESCADA_MAO_VERTICAL:
+			atual = atual.normalized() * (ESCADA_MAO_VERTICAL / incl)
 	# horizontal em sub-passos curtos, empurrando para fora das paredes
 	var mover := atual * dt
 	var n := maxi(1, ceili(mover.length() / PASSO_MAX))

@@ -770,7 +770,10 @@ func _pernas() -> void:
 		if chao_em.is_valid():
 			chao = float(chao_em.call(alvo.x, alvo.z, global_position.y + 0.3))
 			if na_escada:
-				chao = ceilf(chao / 0.185 - 0.1) * 0.185   # em cima do degrau, não na rampa
+				# em cima do degrau, não na rampa (D-243: na escada de mão,
+				# íngreme, os degraus são de 28 cm)
+				var deg := 0.28 if inclinacao > 1.2 else 0.185
+				chao = ceilf(chao / deg - 0.1) * deg
 		alvo.y = chao + 0.09 + alto
 		var polo := base + Vector3.UP * 0.5 + dir * 1.0
 		var lado: String = par[0]

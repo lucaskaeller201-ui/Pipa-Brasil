@@ -34,11 +34,29 @@ void fragment() {
 		// mata atlântica: copas em tons misturados, mais clara no alto
 		vec2 q = mundo.xz * 0.12 + vec2(mundo.y * 0.05);
 		float n = ruido(q) * 0.5 + ruido(q * 2.7) * 0.3 + ruido(q * 7.0) * 0.2;
-		c = mix(vec3(0.07, 0.2, 0.08), vec3(0.24, 0.4, 0.14), n);
+		// D-243: verde de mata de verdade (menos saturado: antes o verde puro
+		// ficava fluorescente sem a névoa) e copas de árvore em células de ~7 m,
+		// o miolo mais claro e o vão entre elas escuro: de longe a mata tem
+		// textura, não é uma massa lisa
+		// (células em 3D: na encosta íngreme não viram listras)
+		vec3 cc = mundo / 7.0;
+		vec3 c3 = floor(cc);
+		vec2 ci = c3.xz + vec2(c3.y * 17.0, c3.y * 5.0);
+		vec3 cf = fract(cc) - 0.5;
+		vec3 jit = vec3(hash(ci), hash(ci + 3.1), hash(ci + 7.7)) - 0.5;
+		float copa = 1.0 - smoothstep(0.2, 0.62, length(cf - jit * 0.4));
+		vec3 escuro = vec3(0.04, 0.075, 0.035);
+		vec3 medio = vec3(0.095, 0.16, 0.065);
+		vec3 claro = vec3(0.19, 0.26, 0.1);
+		c = mix(escuro, medio, n);
+		c = mix(c, mix(medio, claro, hash(ci * 1.7)), copa * 0.75);
+		float tom = hash(ci * 0.31);
+		if (tom > 0.92) c *= vec3(1.2, 1.12, 0.7);        // copa amarelada (ipê, embaúba)
+		else if (tom < 0.07) c *= vec3(0.8, 0.95, 1.05);  // copa azulada
 		c *= 0.85 + 0.25 * clamp(mundo.y / 120.0, 0.0, 1.0);
 		// pedra nas encostas íngremes (D-075), como os paredões dos morros do Rio; D-241: mais pedra (limite 0,22 em vez de 0,35)
 		float pedra = smoothstep(0.22, 0.45, 1.0 - nmundo.y + (ruido(mundo.xy * 0.05) - 0.5) * 0.3);
-		c = mix(c, vec3(0.42, 0.4, 0.37) * (0.8 + 0.35 * n), pedra);
+		c = mix(c, vec3(0.3, 0.29, 0.27) * (0.8 + 0.35 * n), pedra);   // D-243: granito mais escuro (era 0,42: de longe virava mancha branca)
 	} else {
 		vec2 cel = vec2(mundo.x / 6.0, mundo.y / 4.5 + floor(mundo.z / 12.0) * 0.37);
 		vec2 i = floor(cel);

@@ -38,6 +38,7 @@ static var _ceus_info := {}
 ## D-233: "tarde de laje": céu natural, luz quente, sombras azuladas, sem
 ## filtro de saturação na tela inteira
 const ENERGIA_CEU := 1.0
+const NEVOA_DIA := 0.00045   ## D-243: névoa de dia (era 0,001 a 0,0012)
 const EXPOSICAO := {"manha": 0.85, "meio_dia": 0.8, "por_do_sol": 0.74, "noite": 1.15}
 
 
@@ -105,6 +106,13 @@ static func luz_da_hora(hora: String) -> Dictionary:
 		# e névoa mais leve, senão a cena fica lavada (vimos nas capturas)
 		h["ambiente"] = float(h["ambiente"]) * 0.5
 		h["nevoa_d"] = minf(float(h["nevoa_d"]), 0.0016)
+		if hora == "manha" or hora == "meio_dia":
+			# D-243: de dia a névoa pegava a cor do horizonte da foto, um branco
+			# esverdeado (0,62; 0,70; 0,66), e a 500 m cobria ~40% da serra: era
+			# isso que deixava os morros verde-claro desbotado. Agora é o azul do
+			# ar ao longe e mais rala (a 500 m ~20%): dá profundidade sem apagar
+			h["nevoa"] = Color(0.54, 0.62, 0.8) if hora == "meio_dia" else Color(0.58, 0.63, 0.78)
+			h["nevoa_d"] = NEVOA_DIA
 		h["sol_forca"] = minf(float(h["sol_forca"]), 1.15)
 		if hora == "por_do_sol":
 			# D-238: fim de tarde como o do Manda Busca: sol vermelho-alaranjado

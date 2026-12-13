@@ -67,15 +67,14 @@ func test_mureta_segura_e_nao_atravessa_correndo() -> void:
 
 
 func test_desce_e_sobe_a_escada() -> void:
+	# D-243: escada de mão encostada na parede +x, na passagem da mureta
 	var a := _na_laje()
 	var e: Dictionary = Bairro.ESCADA
-	var xm: float = (float(e["x0"]) + float(e["x1"])) * 0.5
+	var zc: float = (float(e["z0"]) + float(e["z1"])) * 0.5
 	# vai até a passagem da mureta (canto de trás, à direita)
 	var dentro := 0
 	for i in 600:
-		var alvo := Vector2(3.4, 3.4)
-		if a.pos.x > 3.2:
-			alvo = Vector2(xm, 3.4)
+		var alvo := Vector2(3.2, zc)
 		var d := alvo - Vector2(a.pos.x, a.pos.z)
 		if d.length() < 0.1:
 			break
@@ -83,24 +82,31 @@ func test_desce_e_sobe_a_escada() -> void:
 		if a.mundo.dentro_de_algo(a.pos, Andador.RAIO, Andador.ALTURA):
 			dentro += 1
 	print("      [escada] na passagem: %s" % a.pos)
-	assert_true(a.pos.x > 4.4, "passou pela abertura da mureta (%s)" % a.pos)
-	# desce o lance (-z) até o chão
-	var menor_y := a.pos.y
-	for i in roundi(6.0 / DT):
-		a.passo(Vector2(0.0, -1.0) + Vector2((xm - a.pos.x) * 0.5, 0.0), DT)
-		menor_y = minf(menor_y, a.pos.y)
+	# desce a escada de mão (+x) até o chão
+	var t_desce := 0.0
+	for i in roundi(8.0 / DT):
+		a.passo(Vector2(1.0, (zc - a.pos.z) * 0.5), DT)
+		if a.pos.y > 0.05:
+			t_desce += DT
 		if a.mundo.dentro_de_algo(a.pos, Andador.RAIO, Andador.ALTURA):
 			dentro += 1
-	print("      [escada] embaixo: %s" % a.pos)
+	print("      [escada] embaixo: %s (%.1f s descendo)" % [a.pos, t_desce])
 	assert_near(a.pos.y, 0.0, 0.05, "chegou na rua")
 	assert_true(a.no_chao, "pisando no chão")
-	# e sobe de volta
-	for i in roundi(6.0 / DT):
-		a.passo(Vector2(0.0, 1.0) + Vector2((xm - a.pos.x) * 0.5, 0.0), DT)
+	assert_true(t_desce > 3.0, "desce devagar na escada de mão (%.1f s)" % t_desce)
+	# volta para o pé da escada e sobe
+	for i in roundi(4.0 / DT):
+		var d2 := Vector2(float(e["x_pe"]) + 0.6, zc) - Vector2(a.pos.x, a.pos.z)
+		if d2.length() < 0.1:
+			break
+		a.passo(d2.normalized(), DT)
+	for i in roundi(8.0 / DT):
+		a.passo(Vector2(-1.0, (zc - a.pos.z) * 0.5), DT)
 		if a.mundo.dentro_de_algo(a.pos, Andador.RAIO, Andador.ALTURA):
 			dentro += 1
 	print("      [escada] subiu: %s" % a.pos)
 	assert_near(a.pos.y, Bairro.ALTURA_LAJE, 0.05, "voltou para o alto")
+	assert_true(a.pos.x < 4.0, "entrou na laje")
 	assert_eq(dentro, 0, "nunca dentro de parede")
 
 
@@ -164,15 +170,17 @@ func test_mureta_baixa_da_frente_nao_vira_degrau() -> void:
 ## entrar em nada); sem pular, a mureta segura.
 func test_pula_a_mureta_e_desce_da_laje() -> void:
 	var a := _na_laje()
-	# corre até a mureta da esquerda (-x) e fica parado nela
-	assert_eq(_andar(a, Vector2(-1.0, 0.0), 2.0), 0)
+	# corre até a mureta de trás (+z) e fica parado nela (D-243: do lado −x
+	# agora fica a escada de mão da laje vizinha, que vai mais longe que a de
+	# concreto: ali o pulo caía na escada)
+	assert_eq(_andar(a, Vector2(0.0, 1.0), 2.0), 0)
 	assert_near(a.pos.y, Bairro.ALTURA_LAJE, 0.01, "a mureta segurou")
 	assert_true(a.pular(), "pula do chão")
 	assert_false(a.pular(), "não pula no ar")
-	var dentro := _andar(a, Vector2(-1.0, 0.0), 3.0)
+	var dentro := _andar(a, Vector2(0.0, 1.0), 3.0)
 	print("      [pulo] depois de pular a mureta: %s" % a.pos)
 	assert_eq(dentro, 0, "nunca dentro de um sólido")
-	assert_true(a.pos.x < -4.3, "passou da mureta")
+	assert_true(a.pos.z > 4.3, "passou da mureta")
 	assert_true(a.pos.y < 1.0 and a.no_chao, "desceu até a rua")
 
 

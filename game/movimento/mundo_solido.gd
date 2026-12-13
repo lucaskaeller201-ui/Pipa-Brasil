@@ -34,8 +34,10 @@ func add_caixa(centro: Vector3, tamanho: Vector3) -> void:
 
 ## Rampa sobre o retângulo mn..mx (xz); o alto vai de y0 (no começo do eixo)
 ## a y1 (no fim). Por baixo é cheia (é a escada com o vão fechado).
-func add_rampa(mn: Vector3, mx: Vector3, eixo: int, y0: float, y1: float) -> void:
-	_add({"tipo": RAMPA, "mn": Vector3(mn.x, minf(mn.y, 0.0), mn.z), "mx": Vector3(mx.x, maxf(y0, y1), mx.z), "eixo": eixo, "y0": y0, "y1": y1})
+## D-243: `teto` corta o alto (a escada de mão começa dentro da laje, plana,
+## e só depois desce íngreme: o corpo, com 30 cm de raio, chega no piso).
+func add_rampa(mn: Vector3, mx: Vector3, eixo: int, y0: float, y1: float, teto := INF) -> void:
+	_add({"tipo": RAMPA, "mn": Vector3(mn.x, minf(mn.y, 0.0), mn.z), "mx": Vector3(mx.x, minf(maxf(y0, y1), teto), mx.z), "eixo": eixo, "y0": y0, "y1": y1, "teto": teto})
 
 
 func add_cilindro(base: Vector3, raio: float, altura: float) -> void:
@@ -83,7 +85,7 @@ func topo(s: Dictionary, x: float, z: float) -> float:
 	match int(s["tipo"]):
 		RAMPA:
 			var t := (x - mn.x) / maxf(mx.x - mn.x, 1e-4) if int(s["eixo"]) == 0 else (z - mn.z) / maxf(mx.z - mn.z, 1e-4)
-			return lerpf(float(s["y0"]), float(s["y1"]), clampf(t, 0.0, 1.0))
+			return minf(lerpf(float(s["y0"]), float(s["y1"]), clampf(t, 0.0, 1.0)), float(s.get("teto", INF)))
 		TELHADO:
 			# a água cai do meio (cumeeira) para as bordas, de través ao eixo
 			var u := absf(z - (mn.z + mx.z) * 0.5) / maxf((mx.z - mn.z) * 0.5, 1e-4) if int(s["eixo"]) == 0 \

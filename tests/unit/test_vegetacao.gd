@@ -36,22 +36,23 @@ func test_mata_tem_mais_arvores_no_ultra_que_no_leve() -> void:
 
 ## D-114: casas brasileiras de verdade no bairro (iagoDev e Favela Modular),
 ## sem pegar rua nem laje de pipeiro, com caixa de colisão.
-func test_bairro_tem_casas_de_verdade() -> void:
+func test_casas_no_estilo_novo_em_todos_os_mapas() -> void:
+	# D-242/D-243: as casas de modelo 3D (D-114) saíram dos mapas; todas as
+	# casas são no estilo novo (CasaEstilo), em blocos do chão
 	Bairro.qualidade = "ultra"
-	var raiz := Node3D.new()
-	tree.root.add_child(raiz)
-	# D-242: no Bairro as casas agora são todas no estilo novo; as de modelo 3D
-	# continuam nos outros mapas (aqui, o Campo)
-	Bairro.criar(raiz, 8, 7, "campo")
-	var reais := 0
-	for no in raiz.find_children("*", "Node3D", true, false):
-		var n := (no as Node).scene_file_path
-		if n.begins_with("res://assets/sketchfab/casa") or n.begins_with("res://assets/sketchfab/favela"):
-			reais += 1
-			var p := (no as Node3D).global_position
-			for l in Bairro.LAJES:
-				var lv: Vector3 = l
-				assert_true(Vector2(p.x - lv.x, p.z - lv.z).length() > 6.0, "casa fora da laje")
-	print("      [casas de verdade] %d no campo" % reais)
-	assert_true(reais >= 8, "pelo menos 8 casas de verdade (%d)" % reais)
-	raiz.free()
+	for mapa in ["bairro", "praia", "morro", "campo"]:
+		var raiz := Node3D.new()
+		tree.root.add_child(raiz)
+		Bairro.criar(raiz, 8, 7, mapa)
+		var reais := 0
+		var blocos := 0
+		for no in raiz.find_children("*", "Node3D", true, false):
+			var n := (no as Node).scene_file_path
+			if n.begins_with("res://assets/sketchfab/casa") or n.begins_with("res://assets/sketchfab/favela"):
+				reais += 1
+			if String(no.name).begins_with("CasasEstilo"):
+				blocos += 1
+		print("      [%s] %d blocos de casas no estilo novo" % [mapa, blocos])
+		assert_eq(reais, 0, "%s sem casa de modelo 3D" % mapa)
+		assert_true(blocos >= 4, "%s com casas no estilo novo" % mapa)
+		raiz.free()

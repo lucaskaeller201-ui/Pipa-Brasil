@@ -38,5 +38,5 @@ func test_rua_de_teste_no_bairro() -> void:
 	var raiz2 := Node3D.new()
 	tree.root.add_child(raiz2)
 	Bairro.criar(raiz2, 2, 7, "praia")
-	assert_null(raiz2.find_child("CasasEstilo", true, false), "só no Bairro por enquanto")
+	assert_not_null(raiz2.find_child("CasasEstilo", true, false), "D-243: etapa 3, a Praia também no estilo novo")
 	raiz2.free()
