@@ -2360,6 +2360,7 @@ static func _morro(pai: Node3D) -> void:
 			var d: Vector3 = pts[iz + 1][ix + 1]
 			for v in [a, c, b, b, c, d]:
 				st.add_vertex(v)
+	st.index()   # D-239: normais suaves
 	st.generate_normals()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://game/world/shaders/morro.gdshader")
@@ -2634,8 +2635,9 @@ static func _morros_verdes(pai: Node3D) -> void:
 	mat.shader = load("res://game/world/shaders/pedra_mato.gdshader")
 	_mat_morros = mat
 	# [x, z, raio da base, altura, forma (0 = pão de açúcar, 1 = morro de mata), semente]
-	for d in [[-330.0, -420.0, 82.0, 155.0, 0.0, 1], [-250.0, -470.0, 65.0, 90.0, 0.5, 2],
-			[320.0, -450.0, 115.0, 135.0, 0.2, 3], [40.0, -900.0, 260.0, 80.0, 1.0, 4]]:
+	# D-239: mais morro de mata e menos paredão liso (eram formas 0; 0,5; 0,2; 1)
+	for d in [[-330.0, -420.0, 82.0, 145.0, 0.45, 1], [-250.0, -470.0, 65.0, 90.0, 0.75, 2],
+			[320.0, -450.0, 115.0, 125.0, 0.55, 3], [40.0, -900.0, 260.0, 80.0, 1.0, 4]]:
 		var m := MeshInstance3D.new()
 		m.mesh = malha_morro(float(d[2]), float(d[3]), float(d[4]), int(d[5]))
 		m.material_override = mat
@@ -2650,8 +2652,11 @@ static func _morros_verdes(pai: Node3D) -> void:
 static func malha_morro(raio: float, altura: float, forma: float, semente: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var aneis := 16
-	var lados := 36
+	var aneis := 26   # D-239: mais anéis e lados, com relevo (era 16 x 36, liso e facetado)
+	var lados := 60
+	var relevo := FastNoiseLite.new()
+	relevo.seed = semente * 7 + 1
+	relevo.frequency = 0.035
 	var rng := RandomNumberGenerator.new()
 	rng.seed = semente
 	var fases := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
@@ -2668,7 +2673,11 @@ static func malha_morro(raio: float, altura: float, forma: float, semente: int) 
 			var ang := TAU * float(s) / lados
 			var irreg := 1.0 + 0.09 * sin(ang * 3.0 + fases[0]) + 0.05 * sin(ang * 7.0 + fases[1] + h * 3.0) + 0.03 * sin(ang * 13.0 + fases[2])
 			var r := raio * rr * irreg
-			linha.append(Vector3(cos(ang) * r * alonga, h * altura * (1.0 + 0.04 * sin(ang * 2.0 + fases[2])), sin(ang) * r))
+			var p := Vector3(cos(ang) * r * alonga, h * altura * (1.0 + 0.04 * sin(ang * 2.0 + fases[2])), sin(ang) * r)
+			# D-239: lombadas e grotas (o morro não é um domo liso); some no topo e no pé
+			var lomb := relevo.get_noise_3d(p.x, p.y, p.z) * sin(h * PI) * raio * 0.07
+			p += Vector3(cos(ang), 0.0, sin(ang)) * lomb
+			linha.append(p)
 		pts.append(linha)
 	for a in aneis:
 		for s in lados:
@@ -2679,7 +2688,10 @@ static func malha_morro(raio: float, altura: float, forma: float, semente: int) 
 			var p11: Vector3 = pts[a + 1][s2]
 			for v in [p00, p10, p11, p00, p11, p01]:
 				st.add_vertex(v)
-	st.generate_normals()
+	st.index()   # D-239: vértices compartilhados = normais suaves (sem faceta)
+	# D-239: a ordem dos triângulos dava normais para dentro (o alto do morro
+	# ficava "de cabeça para baixo": escuro e com cor de paredão)
+	st.generate_normals(true)
 	return st.commit()
 
 

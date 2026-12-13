@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.91.0 — 2026-12-13
+
+- Céu de dia novo (manhã e meio-dia) no estilo do Manda Busca: azul fundo no alto, azul-claro limpo no horizonte e poucas nuvens brancas de borda fofa (antes: foto com muita nuvem e céu esbranquiçado) (D-239).
+- Morros da Praia: estavam com as normais viradas para dentro (o alto ficava escuro e com cor de paredão). Agora são morros de mata iluminados, com lombadas, superfície lisa (sem facetas) e copas de árvore desenhadas; menos paredão de pedra. A serra do Bairro/Campo também ganhou as copas (D-239).
+- Passada sem patinar: o pé apoiado no chão agora volta na mesma velocidade em que o corpo anda (deslize medido: de 0,50 para 0,02 m/s andando e de 1,62 para 0,01 m/s correndo) (D-239).
+- Areia bege-dourada com as marcas finas do vento (D-239).
+
 ## 0.90.0 — 2026-12-13
 
 - Canelas dos pipeiros com anatomia: panturrilha cheia no terço de cima, afinando até o tornozelo; a barra da calça antiga que caía no chinelo sumiu e a pele da canela ficou lisa (sem as dobras da calça) (D-238).

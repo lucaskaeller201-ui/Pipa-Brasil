@@ -738,7 +738,9 @@ func _pernas() -> void:
 		return
 	var dir := (_vel_andar / v) if v > 0.05 else -global_basis.z
 	var direita := global_basis.x
-	var meia := lerpf(0.32, 0.5, correndo)
+	# D-239: metade exata do que o corpo anda num apoio (andar() usa a mesma
+	# conta): o pé no chão volta na mesma velocidade em que o corpo vai, sem patinar
+	var meia := lerpf(0.65, 0.95, correndo) * 0.5
 	var levanta := lerpf(0.1, 0.22, correndo)
 	# D-121: subindo ou descendo escada — joelho mais alto e o pé pisa no degrau
 	var inclinacao := 0.0
@@ -753,9 +755,16 @@ func _pernas() -> void:
 	for par in [["d", 0.0, 1.0], ["e", PI, -1.0]]:
 		var f: float = _fase + float(par[1])
 		var base := global_position + direita * (0.11 * float(par[2]))
-		# vai à frente quando sobe, volta apoiado no chão
-		var avanco := -cos(f) * meia * _anda
-		var alto := maxf(0.0, sin(f)) * levanta * _anda
+		# vai à frente no ar (curva suave) e volta apoiado no chão em linha
+		# reta, na velocidade do corpo (D-239: com o cosseno o pé deslizava)
+		var fm := fposmod(f, TAU)
+		var avanco := 0.0
+		if fm < PI:
+			avanco = -cos(fm) * meia
+		else:
+			avanco = meia * (1.0 - 2.0 * (fm - PI) / PI)
+		avanco *= _anda
+		var alto := maxf(0.0, sin(fm)) * levanta * _anda
 		var alvo := base + dir * avanco
 		var chao := global_position.y
 		if chao_em.is_valid():

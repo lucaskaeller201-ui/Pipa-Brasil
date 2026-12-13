@@ -23,6 +23,25 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// D-239: copas de árvore (célula = uma copa: clara no meio, vão escuro na borda)
+vec3 copas(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	float id = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 h = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5453);
+			float d = length(g + 0.15 + h * 0.7 - f);
+			if (d < d1) { d2 = d1; d1 = d; id = h.x; }
+			else if (d < d2) { d2 = d; }
+		}
+	}
+	return vec3(d1, d2 - d1, id);
+}
+
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	nmundo = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -33,9 +52,13 @@ void fragment() {
 	if (so_mata) {
 		// mata atlântica: copas em tons misturados, mais clara no alto
 		vec2 q = mundo.xz * 0.12 + vec2(mundo.y * 0.05);
-		float n = ruido(q) * 0.5 + ruido(q * 2.7) * 0.3 + ruido(q * 7.0) * 0.2;
-		c = mix(vec3(0.07, 0.2, 0.08), vec3(0.24, 0.4, 0.14), n);
-		c *= 0.85 + 0.25 * clamp(mundo.y / 120.0, 0.0, 1.0);
+		float n = ruido(q * 0.3) * 0.6 + ruido(q) * 0.4;
+		// D-239: copas de ~8 m (como a mata dos morros do Manda Busca)
+		vec3 cp = copas(vec2(mundo.x, mundo.z * 0.7 + mundo.y * 0.7) / 16.0);
+		float copa = 1.0 - smoothstep(0.15, 0.95, cp.x) * 0.8 + 0.15 * smoothstep(0.0, 0.3, cp.y);
+		c = mix(vec3(0.08, 0.25, 0.08), vec3(0.27, 0.47, 0.14), cp.z * 0.6 + n * 0.4);
+		c *= 0.72 + 0.38 * copa;
+		c *= 0.9 + 0.2 * clamp(mundo.y / 120.0, 0.0, 1.0);
 		// pedra nas encostas íngremes (D-075), como os paredões dos morros do Rio
 		float pedra = smoothstep(0.35, 0.6, 1.0 - nmundo.y + (ruido(mundo.xy * 0.05) - 0.5) * 0.3);
 		c = mix(c, vec3(0.42, 0.4, 0.37) * (0.8 + 0.35 * n), pedra);

@@ -108,8 +108,8 @@ void fragment() {
 			// areia clara, mais escura e molhada perto do mar
 			float molhada = smoothstep(-80.0, -95.0, p.y);
 			// D-233: bege natural (era dourada: D-223; antes quase branca)
-			vec3 seca = mix(vec3(0.55, 0.47, 0.35), vec3(0.62, 0.54, 0.41), n);
-			cor = mix(seca, vec3(0.34, 0.28, 0.21), molhada);
+			vec3 seca = mix(vec3(0.62, 0.5, 0.34), vec3(0.72, 0.6, 0.41), n);   // D-239: bege-dourado
+			cor = mix(seca, vec3(0.36, 0.28, 0.19), molhada);
 			rug = mix(0.95, 0.35, molhada);
 		}
 	} else if (r.x > 1.5) {
@@ -138,9 +138,16 @@ void fragment() {
 				vec3 det = foto(t_areia, p, 2.5) / m_areia;
 				// D-233: bege natural com variação larga e discreta (manchas de
 				// areia mais fofa/mais batida), molhada mais escura perto do mar
-				vec3 seca = mix(vec3(0.55, 0.47, 0.35), vec3(0.62, 0.54, 0.41), (macro - 0.85) / 0.3);
-				cor = mix(seca, vec3(0.32, 0.26, 0.19), molhada) * mix(vec3(1.0), det, 0.7);
+				// D-239: bege-dourado (como a areia do Manda Busca) e as marcas
+				// do vento: ondinhas finas e tortas, só na areia seca
+				vec3 seca = mix(vec3(0.62, 0.5, 0.34), vec3(0.72, 0.6, 0.41), (macro - 0.85) / 0.3);
+				float torce = ruido(p * 0.08) * 6.0 + ruido(p * 0.31) * 1.2;
+				float onda = sin(p.x * 2.1 + p.y * 0.7 + torce);
+				float marcas = (1.0 - molhada) * smoothstep(0.35, 0.75, ruido(p * 0.035 + vec2(3.0, 9.0)));
+				seca *= 1.0 + 0.06 * onda * marcas;
+				cor = mix(seca, vec3(0.36, 0.28, 0.19), molhada) * mix(vec3(1.0), det, 0.55);
 				nm = _n(n_areia, p / 2.5);
+				nm.x += 0.12 * cos(p.x * 2.1 + p.y * 0.7 + torce) * marcas;
 			}
 		} else if (r.x > 1.5) {
 			float lajota = step(0.96, fract(p.x * 0.5)) + step(0.96, fract(p.y * 0.5));
