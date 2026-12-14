@@ -116,7 +116,12 @@ func test_economia_por_calor_tira_sombra_antes_da_resolucao() -> void:
 	sol.set_meta("com_sombra", true)
 	var dist0 := sol.directional_shadow_max_distance
 	sol.set_meta("sombra_base", dist0)
-	var alvo := float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
+	# D-251: a economia mira 30 quadros (com o limite em 60 e o jogo a 35, nada piora)
+	for k in 40:
+		raiz.call("_resolucao_dinamica", 35.0)
+	assert_eq(int(raiz.get("_degrau_calor")), 0, "a 35 quadros a imagem não piora")
+	assert_near(vp.scaling_3d_scale, escala0, 0.001, "nem a resolução")
+	var alvo := minf(float(Engine.max_fps) if Engine.max_fps > 0 else 60.0, 30.0)
 	for k in 20:   # 10 s lento
 		raiz.call("_resolucao_dinamica", alvo * 0.6)
 	assert_eq(int(raiz.get("_degrau_calor")), 1, "1º degrau: sombra mais curta")

@@ -7,6 +7,8 @@ const DT := 1.0 / 60.0
 
 func _mandar(fator: float) -> Array:
 	var modo := FreeMode.new(1, 3, false)
+	# D-251: a linha a mais por gesto sai com a pipa puxando (o vento do jogo)
+	modo.vento_do_jogo()
 	modo.put_you_on_hand()
 	modo.launch_you(0, 2)
 	var eu := modo.you()

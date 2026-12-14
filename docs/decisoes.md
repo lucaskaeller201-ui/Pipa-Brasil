@@ -69,6 +69,28 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-253 — Lobby moderno e nosso (2026-12-14)
+
+Pedido do Lucas: o lobby da D-250 ficou parecido demais com o do Manda Busca; "inove, mais moderno e mais bonito, como os jogos modernos de hoje". O que os lobbies atuais de celular têm em comum (Brawl Stars, Fortnite, Free Fire, Stumble Guys): o cenário e o personagem livres no meio, perfil com anel de nível no canto, trilho de botões redondos de lado, o modo num cartão ilustrado em cima de um JOGAR grande no canto de baixo, painéis de vidro escuro. `game/ui/lobby.gd` refeito assim: anel de XP em volta do nível; trilho JOGAR/PIPEIRO/MISSÕES/TÍTULOS com ícones; vento ao vivo com a seta balançando; o cartão do mapa é uma ilustração desenhada na hora (céu da hora escolhida; o Cristo e as lajes, o mar e o coqueiro, a comunidade ou o campo; pipas com rabiola), tocar troca o mapa; pílulas de HORA, CÂMERA, GRÁFICOS e SOM; JOGAR em degradê amarelo-laranja com halo pulsando. Tudo preso aos cantos (cabe em telas mais largas). Mesmas funções e nomes de nós de antes.
+
+### D-252 — Lajes transparentes, luz das casas e nitidez (2026-12-14)
+
+- **Lajes transparentes**: a face de cima de toda caixa do estilo novo (`CasaEstilo.caixa`) estava na ordem de vértices em que o Godot não desenha: de cima não aparecia a laje, o piso das muretas nem a calçada; via-se o chão por dentro da casa. Corrigido; e as normais apontavam para dentro (a parede de frente para o sol ficava escura e a de costas acesa): agora para fora. O mesmo nas caixas e tubos dos detalhes das fachadas (`_st_caixa`, `_st_tubo`), que estavam "do avesso". `tests/unit/test_lajes_d251.gd` confere todas as lajes do Bairro e da Praia e conta peças do avesso.
+- **Imagem pixelada**: com o limite em 60 e o iPhone a ~35 quadros (a conta é da física e do navegador, não da placa de vídeo), a economia tirava a sombra e baixava o 3D para 0,75 da tela sem ganhar quadro. Agora a economia só começa se o jogo não segurar 30 quadros. Ultra com MSAA 4× (era 2×; barato na placa do iPhone) e Alto com 2×.
+
+### D-251 — Relô justo, corte no ponto certo e sem coice (2026-12-14)
+
+Pedido do Lucas: "está impossível cortar os bots"; "a linha dele dá um coice"; "não é cortada onde deveria"; barulho de rajada no corte; pipa perdida ao encostar no chão; nomes cobrindo as pipas; barriga mandando linha.
+
+- **Bots com mão pelo título**: todos eram profissionais (D-202) e ainda podiam usar a linha Escudo (1,6×). Agora a mão no relô vem do título (fixo pelo nome): do Pipeiro de rua ao Mestre do céu, reação de 0,35–0,75 s a 0,08–0,25 s, erros de 36% a 6%, 55% a 100% da linha. Linhas dos bots: as comuns (1,0–1,1); só Rei da laje e Mestre do céu usam as 24 (1,3); a Escudo ninguém. Mesmos comandos do jogador. `test_d251.gd`, com o vento do jogo: quem manda linha tenteando ganha 8 de 8 do Pipeiro de rua e 3 de 8 do Mestre do céu.
+- **Corte no ponto do cruzamento**: a linha rompia no meio do pedaço (até ~0,6 m longe do cruzamento) e o pedaço que sobrava ficava em cima da sua linha, arrastando a avoada. Agora rompe no ponto exato (0,05 m) e os dois pedaços passam livres pelas outras linhas por 1,5 s.
+- **Sem coice**: a linha esticada guardava ~2% de estiramento e voltava num tranco (a ponta da avoada chegava a 42 m/s). Agora os pedaços ficam com o comprimento que têm e a ponta cortada perde a velocidade: 4–6 m/s, cai e vai com o vento. Recuo das pontas no aparo 3 → 0,5 m/s.
+- **Som do corte** (o "sopro" de papel no vento) retirado.
+- **Pipa no chão**: a sua não some mais sozinha (antes, 6 s baixa); puxe para ela subir ou enrole. Os bots tiram do chão com puxadas curtas e fortes e só desistem depois de 16 s.
+- **Nomes**: saíram das pipas (e o "avoada!" e as setas da borda); título e nome ficam em cima dos bonecos, até 90 m.
+- **Barriga mandando linha**: a linha a mais por gesto (D-155) só sai com a pipa puxando de verdade (de 1 a 4 N): pior barriga 6% → 2,9%, linha 36 → 30 m em 5 s. Os bots não mudam.
+- **Carretilha e pipa na mão**: ficam. É o jeito real de soltar pipa no Brasil, não uma cópia do Manda Busca.
+
 ### D-250 — Lobby novo (2026-12-14)
 
 Pedido do Lucas: "reformulação geral, como nos jogos modernos e parecido com o do Manda Busca, mas não copie; faça uma inovação" (fotos do lobby e das configurações do Manda Busca). `game/ui/lobby.gd` no lugar da página inicial antiga (logo, JOGAR verde e cápsulas): barra de cima azul-marinho com o nome PIPA BRASIL (com uma pipinha verde-amarela), as abas JOGAR, PIPEIRO, MISSÕES e TÍTULOS (a escolhida em amarelo, com a sublinha), o vento AO VIVO, o seu nível com a barra de XP e as configurações. JOGAR: o cartão do modo com o mapa em letra gigante e uma frase de cada mapa, as linhas MAPA, HORA, CÂMERA, GRÁFICOS e SOM (tocar troca), o botão JOGAR amarelo grande, o seu cartão (nível, título, XP), a missão do dia com a barra e o recorde. PIPEIRO: cartões de camisa, boné, cordão e pele com uma fita da cor de cada um, e os seus números (cortes, aparadas, melhor sequência, pipas perdidas). MISSÕES: as três abertas com barra e XP. TÍTULOS: a escada do Moleque da laje à Lenda do céu, com o seu degrau marcado. O cenário 3D continua atrás. Os botões chamam as mesmas funções de antes (`_jogar`, `_trocar_mapa`, `_trocar_visual`...): a partida não muda. O que é nosso e não do Manda Busca: vento ao vivo, o mapa gigante no cartão, a escada de títulos e as fitas coloridas. Teste: `test_d249.gd::test_lobby_novo_com_abas`.

@@ -135,7 +135,10 @@ func test_linha_da_pipa_rompe_e_a_pipa_sai_avoada() -> void:
 	assert_eq(eventos[0]["type"], "ruptura")
 	assert_not_null(f.trailing_line, "a pipa avoada leva um pedaço de linha")
 	assert_true(f.line.inv_mass[0] == 0.0, "o pedaço da mão continua na mão")
-	assert_near(f.line.rest_total() + f.trailing_line.rest_total(), 30.0, 0.05, "nenhum comprimento de linha some")
+	# D-251: nenhum comprimento de linha some; os pedaços ficam com o
+	# comprimento esticado que tinham (sem o tranco de voltar), até ~3% a mais
+	var total := f.line.rest_total() + f.trailing_line.rest_total()
+	assert_true(total >= 30.0 - 0.05 and total <= 30.0 * 1.03, "nenhum comprimento de linha some (%.2f m)" % total)
 	var y0 := f.kite.position.y
 	var z0 := f.kite.position.z
 	_rodar(w, 8.0)

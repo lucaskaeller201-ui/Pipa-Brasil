@@ -16,20 +16,24 @@ extends RefCounted
 ##   (D-233) continuam baixando sozinhos se o aparelho esquentar.
 ## - D-244: o Lucas quer mais pontos ainda: Ultra 1,0 (o 3D na tela inteira,
 ##   2× no iPhone, 2,25× mais pontos que a 0.93) e Alto 0,9.
+## - D-251: Ultra com MSAA 4× e Alto com 2×; a imagem só fica mais leve se o
+##   jogo não segurar 30 quadros (livre.gd, _resolucao_dinamica).
 
 
 static func aplicar(vp: Viewport, nivel: String, celular: bool) -> void:
 	if celular:
 		match nivel:
 			"ultra":
-				vp.msaa_3d = Viewport.MSAA_2X
+				# D-251: MSAA 4× (era 2×): bordas e linhas lisas; na placa de vídeo
+				# do iPhone (desenha em blocos na memória rápida) custa pouco
+				vp.msaa_3d = Viewport.MSAA_4X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 				vp.scaling_3d_scale = 1.0   # D-244: a tela inteira (era 0,85)
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_8X
 				RenderingServer.directional_shadow_atlas_set_size(1024, true)
 				RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 			"alto":
-				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.msaa_3d = Viewport.MSAA_2X   # D-251: sem serrilhado também no Alto
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 				vp.scaling_3d_scale = 0.9   # D-244: era 0,8
 				vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X

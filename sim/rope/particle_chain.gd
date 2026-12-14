@@ -174,12 +174,17 @@ func weakest_segment() -> int:
 ## (um ponto novo em cada pedaço), para nenhum comprimento de linha sumir.
 ## Esta cadeia fica com o lado da partícula 0 (a mão, na linha de um pipeiro)
 ## e a cadeia devolvida fica com o resto, com a ponta solta no começo.
-func split(segment: int) -> ParticleChain:
+## D-251: `s` (0 a 1) é onde, dentro do segmento, a linha rompe (o ponto do
+## cruzamento); antes era sempre o meio do segmento (até meio pedaço de linha
+## longe de onde as linhas se cruzavam).
+func split(segment: int, s := 0.5) -> ParticleChain:
 	var n := pos.size()
 	var seg_c := clampi(segment, 0, n - 2)
-	var meio := pos[seg_c].lerp(pos[seg_c + 1], 0.5)
-	var vel_meio := vel[seg_c].lerp(vel[seg_c + 1], 0.5)
-	var metade := rest[seg_c] * 0.5
+	var sc := clampf(s, 0.05, 0.95)
+	var meio := pos[seg_c].lerp(pos[seg_c + 1], sc)
+	var vel_meio := vel[seg_c].lerp(vel[seg_c + 1], sc)
+	var metade := rest[seg_c] * sc
+	var metade_fora := rest[seg_c] * (1.0 - sc)
 
 	var resto := ParticleChain.new(kind, meio, pos[n - 1], 1, mass_per_particle, compliance_per_meter, thickness, drag_coefficient)
 	resto.strength = strength
@@ -190,7 +195,7 @@ func split(segment: int) -> ParticleChain:
 	resto.prev = PackedVector3Array([meio]) + prev.slice(seg_c + 1)
 	resto.vel = PackedVector3Array([vel_meio]) + vel.slice(seg_c + 1)
 	resto.inv_mass = PackedFloat64Array([1.0 / mass_per_particle]) + inv_mass.slice(seg_c + 1)
-	resto.rest = PackedFloat64Array([metade]) + rest.slice(seg_c + 1)
+	resto.rest = PackedFloat64Array([metade_fora]) + rest.slice(seg_c + 1)
 	resto._forces.resize(resto.pos.size())
 
 	pos = pos.slice(0, seg_c + 1)
@@ -207,6 +212,34 @@ func split(segment: int) -> ParticleChain:
 	# Depois da ruptura o desgaste deixa de importar: os dois pedaços recomeçam.
 	wear_bins.clear()
 	return resto
+
+
+## D-251: depois do corte a linha não dá coice. A linha esticada guarda o
+## estiramento do náilon (~2% com a tensão do vento do jogo); solta de uma
+## vez, ele voltava num tranco. Aqui cada pedaço passa a ter o comprimento
+## que tem agora (sem estiramento guardado) e a ponta cortada perde a
+## velocidade que tinha (a 3 m dela, até 70%): cai e vai com o vento devagar.
+## `ponta_fim`: a ponta cortada é a última partícula (senão, a primeira).
+func relaxar(ponta_fim: bool) -> void:
+	var n := pos.size()
+	if n < 2:
+		return
+	for i in rest.size():
+		var d := pos[i].distance_to(pos[i + 1])
+		if d > rest[i]:
+			rest[i] = d
+	var andado := 0.0
+	for k in n:
+		var i := n - 1 - k if ponta_fim else k
+		if andado > 3.0:
+			break
+		if inv_mass[i] > 0.0:
+			var f := lerpf(0.3, 1.0, andado / 3.0)
+			vel[i] *= f
+		var j := i - 1 if ponta_fim else i + 1
+		if j < 0 or j >= n:
+			break
+		andado += pos[i].distance_to(pos[j])
 
 
 ## Encurta todos os segmentos por um fator (pré-tensão no lançamento).

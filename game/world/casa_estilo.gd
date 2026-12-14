@@ -55,9 +55,11 @@ static func material() -> ShaderMaterial:
 	return _mat
 
 
-## Quadrilátero (a, b, c, d no sentido horário visto de fora) com uma cor.
+## Quadrilátero (a, b, c, d no sentido anti-horário visto de fora) com uma cor.
+## D-251: a normal agora aponta para fora (apontava para dentro: a parede de
+## frente para o sol ficava escura e a de costas, acesa).
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, cor: Color) -> void:
-	var n := (b - a).cross(c - a).normalized() * -1.0
+	var n := (b - a).cross(c - a).normalized()
 	st.set_color(cor)
 	st.set_normal(n)
 	for p in [a, c, b, a, d, c]:   # o Godot desenha a face da frente em sentido anti-horário aqui
@@ -70,7 +72,7 @@ func caixa(c: Vector3, t: Vector3, cor: Color, fundo := false) -> void:
 	var h := t * 0.5
 	var p := [c + Vector3(-h.x, -h.y, -h.z), c + Vector3(h.x, -h.y, -h.z), c + Vector3(h.x, -h.y, h.z), c + Vector3(-h.x, -h.y, h.z),
 		c + Vector3(-h.x, h.y, -h.z), c + Vector3(h.x, h.y, -h.z), c + Vector3(h.x, h.y, h.z), c + Vector3(-h.x, h.y, h.z)]
-	_quad(p[4], p[5], p[6], p[7], cor.lightened(0.04))   # cima
+	_quad(p[4], p[7], p[6], p[5], cor.lightened(0.04))   # cima (D-251: estava ao contrário e não aparecia de cima: a laje "transparente")
 	_quad(p[3], p[2], p[6], p[7], cor)                    # +z
 	_quad(p[1], p[0], p[4], p[5], cor)                    # -z
 	_quad(p[2], p[1], p[5], p[6], cor.darkened(0.03))     # +x

@@ -24,6 +24,8 @@ const MIN_LINE := 5.0            ## m
 const MAX_LINE := 300.0          ## m
 const GIVE_MIN_TENSION := 0.1    ## N: abaixo disso a linha não corre entre os dedos (D-104)
 const GIVE_FULL_SPAN := 0.5       ## N: acima de 0,6 N corre no ritmo do dedo
+const GIVE_EXTRA_MIN := 1.0      ## D-251: N a partir do qual sai a linha a mais por gesto
+const GIVE_EXTRA_SPAN := 3.0     ## D-251: N até ela sair toda
 const HAUL_MAX_SPEED := 6.0      ## m/s: o mais rápido que a mão puxa ou dá linha
 const DESBICO_TIME := 0.08        ## s: duração do toque de desbicar (folga curta)
 
@@ -112,8 +114,13 @@ func update(h: float, t: float, input: PilotInput, dir_to_kite: Vector3, tension
 			# D-104: dar linha = abrir os dedos; a linha só corre se a pipa puxar.
 			# Sem pressão ela não sai sozinha (antes saía no ritmo do dedo e
 			# sobrava linha frouxa: a barriga).
-			v *= clampf((tension - GIVE_MIN_TENSION) / GIVE_FULL_SPAN, 0.0, 1.0)
-			v *= input.linha_por_gesto   # D-155: um pouco mais de linha por gesto (o giro não muda)
+			var base := v * clampf((tension - GIVE_MIN_TENSION) / GIVE_FULL_SPAN, 0.0, 1.0)
+			# D-155: um pouco mais de linha por gesto (o giro não muda).
+			# D-251: essa linha a mais só sai com a pipa puxando de verdade
+			# (acima de ~1 N, toda a partir de 4 N): com a pipa girando e
+			# puxando pouco ela sobrava frouxa e fazia a barriga mandando linha
+			var extra := v * maxf(input.linha_por_gesto - 1.0, 0.0) * clampf((tension - GIVE_EXTRA_MIN) / GIVE_EXTRA_SPAN, 0.0, 1.0)
+			v = base * minf(input.linha_por_gesto, 1.0) + extra
 		delta = -v * h
 	elif input.free_spool:
 		spool_speed = maxf(0.0, spool_speed + (tension - SPOOL_FRICTION) / SPOOL_INERTIA * h)

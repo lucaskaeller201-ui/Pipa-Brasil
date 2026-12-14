@@ -11,7 +11,7 @@ func test_celular_mais_nitido() -> void:
 	var antes := [vp.scaling_3d_scale, vp.msaa_3d]
 	Graficos.aplicar(vp, "ultra", true)
 	assert_near(vp.scaling_3d_scale, 1.0, 1e-4, "Ultra do celular: 3D na tela inteira (D-244; era 0,66 e 0,85)")
-	assert_eq(vp.msaa_3d, Viewport.MSAA_2X, "antisserrilhado que existe no Compatibility")
+	assert_eq(vp.msaa_3d, Viewport.MSAA_4X, "antisserrilhado que existe no Compatibility (D-251: 4×)")
 	Graficos.aplicar(vp, "leve", true)
 	assert_near(vp.scaling_3d_scale, 0.7, 1e-4, "Leve: 0,7 (era 0,65)")
 	assert_eq(int(ProjectSettings.get_setting("rendering/textures/default_filters/anisotropic_filtering_level")), 3, "anisotrópico 8× (o da Web vem daqui)")

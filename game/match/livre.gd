@@ -579,6 +579,11 @@ func _resolucao_dinamica(fps_teste := -1.0) -> void:
 	var alvo := float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
 	if OS.has_feature("web"):
 		alvo = minf(alvo, 60.0)   # D-248: o navegador do celular não passa de 60
+	# D-251: a imagem só piora se o jogo não segura nem 30 quadros. Antes,
+	# com o limite em 60 e o iPhone fazendo ~35 (a conta da física e do
+	# navegador, não a placa de vídeo), a sombra saía e o 3D caía para 0,75
+	# da tela: a imagem pixelada do print, sem ganhar quadro nenhum.
+	alvo = minf(alvo, ALVO_QUALIDADE)
 	# D-233: quando o aparelho fica lento por muito tempo (calor: o iPhone
 	# reduz a velocidade), primeiro a sombra do sol fica mais curta e depois
 	# sai; só então a resolução 3D cai. A sombra longe quase não se vê; a
@@ -604,6 +609,8 @@ func _resolucao_dinamica(fps_teste := -1.0) -> void:
 	elif fps > alvo * 0.92 and vp.scaling_3d_scale < _escala_base:
 		vp.scaling_3d_scale = minf(_escala_base, vp.scaling_3d_scale + 0.05)
 
+
+const ALVO_QUALIDADE := 30.0   ## D-251: FPS abaixo do qual (×0,8) a economia começa
 
 ## D-233: degraus de economia por calor (0 = normal, 1 = sombra curta, 2 = sem sombra)
 var _degrau_calor := 0
@@ -854,14 +861,12 @@ func _audio(delta: float) -> void:
 	else:
 		for k in ["ronco", "ar", "zunido", "puxando", "lata"]:
 			_sons.call("laco", k, "pipa_ronco_loop", 0.0, 1.0, 8.0, delta)
-	# corte de linha (de qualquer pipa por perto, mais alto se for a sua)
+	# D-251: o som do corte (o papel tremulando no vento, um "sopro de
+	# rajada") saiu a pedido do Lucas: cortar não faz mais barulho de vento
 	for fl in modo.world.flyers:
 		var f: Flyer = fl
 		if f.cut and not _som_cortadas.has(f):
 			_som_cortadas[f] = true
-			var dc := f.kite.position.distance_to(cam)
-			if dc < 160.0:
-				_sons.call("tocar", "linha_corte", clampf(1.0 - dc / 160.0, 0.1, 0.45) * (1.3 if f.tag == 0 else 1.0))
 	if _som_cortadas.size() > 64:
 		for k in _som_cortadas.keys():
 			if not modo.world.flyers.has(k):
@@ -4160,50 +4165,35 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 			c.draw_line(sz + Vector2.from_angle(ang) * raio * 0.5, sz + Vector2.from_angle(ang) * raio, Color(1, 1, 1, alfa), 2.0)
 	# D-172: sem a faísca nos pontos em que as linhas se tocam (pedido do Lucas)
 
+	# D-251: os nomes ficam em cima dos pipeiros, não nas pipas (no céu
+	# eram tantos nomes e setas que quase não dava para ver as pipas). Sem
+	# o "avoada!" e sem as setas na borda da tela.
 	var eu := modo.you()
-	for f in modo.world.flyers:
-		var fl: Flyer = f
-		var nome := ""
-		var cor := Color(0.9, 0.9, 0.9)
-		if fl.tag >= 0:
-			cor = CORES[fl.tag % CORES.size()]
-			nome = String(modo.players[fl.tag]["name"]) if fl.tag > 0 else ""
-		elif fl.cut and not fl.captured and not fl.lost:
-			nome = "avoada!"
-		if fl == eu:
-			if not fl.cut:
-				_seta_do_bico(fl)
+	if eu != null and not eu.cut:
+		_seta_do_bico(eu)
+	var cam_pos := _camera.global_position
+	for i in range(1, mini(_corpos.size(), modo.players.size())):
+		var corpo: Node3D = _corpos[i]
+		if corpo == null or not corpo.visible:
 			continue
-		if nome == "":
+		var cabeca := corpo.global_position + Vector3(0.0, 2.05, 0.0)
+		var dist := cabeca.distance_to(cam_pos)
+		if dist > 90.0 or _camera.is_position_behind(cabeca):
 			continue
-		var p := fl.kite.position
-		var na_frente := not _camera.is_position_behind(p)
-		var s := _camera.unproject_position(p)
-		var dentro := na_frente and Rect2(Vector2(30, 30), tela - Vector2(60, 60)).has_point(s)
-		if dentro:
-			# D-244: título em amarelo e nome em azul-claro, em duas linhas e
-			# sem fundo (como nos jogos de pipa de celular); a bolinha com a
-			# cor do pipeiro continua ao lado do nome
-			if fl.tag > 0:
-				var tit := _titulo_do_bot(nome)
-				var wt2 := Visual.largura_c(tit, 16, 600)
-				Visual.texto_c(c, s + Vector2(-wt2 * 0.5, -58.0), tit, 16, Visual.AMARELO_HUD, 600, 4)
-			var w := Visual.largura_c(nome, 19, 700)
-			Visual.texto_c(c, s + Vector2(-w * 0.5 + 7.0, -38.0), nome, 19, Visual.AZUL_NOME if fl.tag > 0 else Visual.AMARELO_HUD, 700, 4)
-			c.draw_circle(s + Vector2(-w * 0.5 - 6.0, -44.0), 5.0, Color(0, 0, 0, 0.6))
-			c.draw_circle(s + Vector2(-w * 0.5 - 6.0, -44.0), 4.0, cor)
-		else:
-			# Seta na borda da tela apontando para onde está a pipa.
-			var meio := tela * 0.5
-			var dir := (s - meio) if na_frente else (meio - s)
-			if dir.length() < 1.0:
-				dir = Vector2.UP
-			dir = dir.normalized()
-			var escala := minf((meio.x - 50.0) / maxf(absf(dir.x), 1e-3), (meio.y - 50.0) / maxf(absf(dir.y), 1e-3))
-			var ponta := meio + dir * escala
-			var lado := dir.orthogonal() * 12.0
-			c.draw_colored_polygon(PackedVector2Array([ponta + dir * 18.0, ponta + lado, ponta - lado]), cor)
-			Visual.texto_c(c, ponta - dir * 30.0 + Vector2(-30.0, 6.0), nome, 17, cor, 700, 4)
+		var s := _camera.unproject_position(cabeca)
+		if not Rect2(Vector2(20, 20), tela - Vector2(40, 40)).has_point(s):
+			continue
+		var nome := String(modo.players[i]["name"])
+		var cor: Color = CORES[i % CORES.size()]
+		var alfa := clampf((90.0 - dist) / 25.0, 0.0, 1.0)
+		var tam := int(clampf(lerpf(18.0, 13.0, dist / 90.0), 13.0, 18.0))
+		var tit := _titulo_do_bot(nome)
+		var wt2 := Visual.largura_c(tit, tam - 3, 600)
+		Visual.texto_c(c, s + Vector2(-wt2 * 0.5, -float(tam) - 6.0), tit, tam - 3, Color(Visual.AMARELO_HUD, alfa), 600, 4)
+		var w := Visual.largura_c(nome, tam, 700)
+		Visual.texto_c(c, s + Vector2(-w * 0.5 + 6.0, 0.0), nome, tam, Color(Visual.AZUL_NOME, alfa), 700, 4)
+		c.draw_circle(s + Vector2(-w * 0.5 - 5.0, -float(tam) * 0.32), 4.5, Color(0, 0, 0, 0.6 * alfa))
+		c.draw_circle(s + Vector2(-w * 0.5 - 5.0, -float(tam) * 0.32), 3.5, Color(cor, alfa))
 
 
 ## D-244: botão redondo do HUD: círculo escuro translúcido e letra Anton.
@@ -4228,7 +4218,7 @@ func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
 
 ## D-244: título de cada rival (fixo pelo nome): os títulos dos níveis do jogo.
 func _titulo_do_bot(nome: String) -> String:
-	return Economia.titulo(2 + int(absi(hash(nome))) % 7)
+	return Economia.titulo(FreeMode.nivel_do_bot(nome))   # D-251: o mesmo número que dá a mão do bot no relô
 
 
 ## Seta curta saindo da sua pipa na direção do bico: ajuda a desbicar.

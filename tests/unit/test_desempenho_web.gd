@@ -222,7 +222,7 @@ func test_ultra_eficiente_e_classico() -> void:
 	assert_eq(Engine.max_physics_steps_per_frame, 2, "D-173: sem passo extra (afundava o FPS)")
 	assert_eq(Engine.physics_ticks_per_second, 60, "física com a mesma frequência")
 	assert_near(raiz.get_viewport().scaling_3d_scale, 1.0, 1e-4, "resolução do Ultra no celular (D-223: 0,66; D-243: 0,85; D-244: 1,0)")
-	assert_eq(raiz.get_viewport().msaa_3d, Viewport.MSAA_2X, "D-243: antisserrilhado que funciona na Web (o FXAA não existe no Compatibility)")
+	assert_eq(raiz.get_viewport().msaa_3d, Viewport.MSAA_4X, "D-243: antisserrilhado que funciona na Web (o FXAA não existe no Compatibility); D-251: 4×")
 	raiz.set("_graficos", "classico")
 	raiz.call("_aplicar_graficos")
 	assert_eq(Engine.max_fps, 60, "Clássico: o limite escolhido (60)")

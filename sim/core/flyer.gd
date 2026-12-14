@@ -403,10 +403,13 @@ func _push_kite(local_point: Vector3, n: Vector3, depth: float) -> void:
 
 ## Corta a linha no segmento `segment`. O pedaço da mão continua com o pipeiro
 ## (ponta solta); o pedaço da pipa vira `trailing_line` e a pipa fica avoada.
-func cut_line(segment: int) -> void:
+func cut_line(segment: int, s := 0.5) -> void:
 	if cut or line == null:
 		return
-	trailing_line = line.split(segment)
+	trailing_line = line.split(segment, s)
+	# D-251: sem coice: os dois pedaços sem o estiramento guardado
+	line.relaxar(true)
+	trailing_line.relaxar(false)
 	cut = true
 	tension = 0.0
 	if pilot != null:

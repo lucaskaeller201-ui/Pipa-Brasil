@@ -70,8 +70,9 @@ const FATIAR_AVOADA_RAPIDO := 1.5   ## m/s: puxando acima disso em cima da linha
 const FATIAR_AVOADA_GRACA := 1.5    ## s depois do corte (antes disso a linha ainda está caindo de quem cortou)
 const FATIAR_AVOADA_METROS := 0.2   ## m de linha puxada em contato para fatiar (encostou puxando, fatia)
 const FATIAR_SOLTA_METROS := 0.35   ## m de movimento da sua linha em contato com um pedaço solto
-const RECUO_PONTA := 3.0            ## m/s: as pontas cortadas recuam (a linha estava esticada)
+const RECUO_PONTA := 0.5            ## m/s: as pontas cortadas se afastam (D-251: era 3, dava coice)
 const SEM_GRUDAR := 0.6             ## s: os pedaços recém-cortados não grudam na linha de quem cortou
+const SEM_GRUDAR_CORTE := 1.5       ## D-251: s em que os pedaços do relô passam livres pelas outras linhas
 
 ## Enroscos ativos. Cada um: {"avoada": Flyer, "chain": ParticleChain (da
 ## avoada), "idx": int (partícula enroscada), "catcher": Flyer, "cchain":
@@ -185,8 +186,9 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		var a0: ParticleChain = _chains[p[0]]
 		var b0: ParticleChain = _chains[p[2]]
 		var ok := 1
-		# D-162: pedaço recém-cortado não gruda na linha de pipeiro (cai livre)
-		if not _sem_grudar.is_empty() and (_owners[p[0]] == null or _owners[p[2]] == null) \
+		# D-162: pedaço recém-cortado não gruda na linha de pipeiro (cai livre);
+		# D-251: vale também para os dois lados da linha cortada no relô
+		if not _sem_grudar.is_empty() \
 				and (float(_sem_grudar.get(a0.get_instance_id(), -1.0)) > _clock or float(_sem_grudar.get(b0.get_instance_id(), -1.0)) > _clock):
 			ok = 0
 		par_ok[k] = ok
@@ -563,6 +565,8 @@ func _fatiar_soltas(loose: Array, h: float) -> void:
 ## estava esticada), e por um instante não grudam em linha de pipeiro: dá
 ## para ver a linha se separando e caindo.
 func _separar(a: ParticleChain, b: ParticleChain) -> void:
+	a.relaxar(true)   # D-251: sem coice
+	b.relaxar(false)
 	var na := a.pos.size()
 	if na >= 2:
 		var da := (a.pos[na - 2] - a.pos[na - 1])
@@ -590,6 +594,14 @@ func _separar(a: ParticleChain, b: ParticleChain) -> void:
 		for k in _sem_grudar.keys():
 			if float(_sem_grudar[k]) < _clock:
 				_sem_grudar.erase(k)
+
+
+## D-251: por `tempo` s os dois pedaços de uma linha cortada não encostam em
+## outra linha (passam livres pelo cruzamento e caem).
+func _livres_por(a: ParticleChain, b: ParticleChain, tempo: float) -> void:
+	for c in [a, b]:
+		if c != null:
+			_sem_grudar[(c as ParticleChain).get_instance_id()] = _clock + tempo
 
 
 ## D-164: esquece tudo o que guardava desta pipa (ela saiu do mundo). Sem
@@ -904,20 +916,31 @@ func check_breaks(flyers: Array, loose: Array) -> void:
 		var cadeia: ParticleChain = null
 		var seg := 0
 		var autor: Flyer = null
+		var ponto := Vector2(-1.0, 0.5)
 		if float(e.get("wa", 0.0)) >= ca.strength and float(e.get("wa", 0.0)) >= float(e.get("wb", 0.0)):
 			perde = e["a"]
 			cadeia = ca
 			seg = int(e["ia"])
 			autor = piloto(e, "b")
+			if e.has("ma"):
+				ponto = ca.locate_material(float(e["ma"]))
 		elif float(e.get("wb", 0.0)) >= cb.strength:
 			perde = e["b"]
 			cadeia = cb
 			seg = int(e["ib"])
 			autor = piloto(e, "a")
+			if e.has("mb"):
+				ponto = cb.locate_material(float(e["mb"]))
 		if perde == null:
 			continue
+		# D-251: rompe no ponto exato em que as linhas se cruzam (antes, no
+		# meio do pedaço de linha, até meio pedaço longe do cruzamento)
+		var s_corte := 0.5
+		if ponto.x >= 0.0 and absi(int(ponto.x) - seg) <= 1:
+			seg = int(ponto.x)
+			s_corte = ponto.y
 		seg = clampi(seg, 0, cadeia.size() - 2)
-		var onde := cadeia.pos[seg].lerp(cadeia.pos[seg + 1], 0.5)
+		var onde := cadeia.pos[seg].lerp(cadeia.pos[seg + 1], s_corte)
 		engagements.erase(e)
 		if perde.cut:
 			# D-152: cortaram a linha da pipa que estava no aparo: ela sai do
@@ -926,7 +949,10 @@ func check_breaks(flyers: Array, loose: Array) -> void:
 			_decepar(perde, cadeia, seg, autor, loose, false)
 			events.append({"type": "tirou_do_aparo", "flyer": perde.id, "catcher": de_quem.id if de_quem != null else -1, "by": autor.id})
 			continue
-		perde.cut_line(seg)
+		perde.cut_line(seg, s_corte)
+		# D-251: os dois pedaços passam livres pela linha de quem cortou
+		# (antes um pedaço ficava em cima dela e a avoada saía arrastando)
+		_livres_por(perde.line, perde.trailing_line, SEM_GRUDAR_CORTE)
 		events.append({"type": "ruptura", "flyer": perde.id, "segment": seg, "position": onde, "by": autor.id})
 	for f in flyers:
 		var fl: Flyer = f
@@ -942,6 +968,7 @@ func check_breaks(flyers: Array, loose: Array) -> void:
 				elif e["b"] == fl:
 					quem = e["a"]
 			fl.cut_line(seg)
+			_livres_por(fl.line, fl.trailing_line, SEM_GRUDAR_CORTE)
 			events.append({"type": "ruptura", "flyer": fl.id, "segment": seg, "position": onde,
 				"by": quem.id if quem != null else -1})
 	# Rabiolas e pedaços soltos também podem romper (menos importante por ora).

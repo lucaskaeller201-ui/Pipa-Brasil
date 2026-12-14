@@ -1,5 +1,18 @@
 # Histórico de alterações
 
+## 0.99.0 — 2026-12-14
+
+- Dá para cortar os bots: a mão de cada um no relô vem do título (Pipeiro de rua é fraco, Mestre do céu é forte) e nenhum usa mais a linha Escudo (D-251).
+- O corte acontece no ponto exato em que as linhas se cruzam; o pedaço não fica mais em cima da sua linha arrastando a avoada (D-251).
+- Sem coice: a linha cortada cai devagar e vai com o vento (D-251).
+- Sem o barulho de rajada no corte (D-251).
+- A sua pipa não some ao encostar no chão: puxe para ela subir. Os bots aprendem a tirar do chão (D-251).
+- Nomes só em cima dos bonecos, não nas pipas (D-251).
+- Menos barriga mandando linha (D-251).
+- Lajes transparentes corrigidas em todas as casas; paredes iluminadas do lado certo do sol (D-252).
+- Imagem mais lisa: sem baixar a resolução nem tirar a sombra quando o jogo passa de 30 quadros; antisserrilhado 4× no Ultra (D-252).
+- Lobby novo, moderno: perfil com anel de XP, trilho de botões, cartão ilustrado do mapa e JOGAR grande (D-253).
+
 ## 0.98.0 — 2026-12-14
 
 - Árvores com copa cheia de verdade, em 3D: não mudam mais de forma quando a câmera gira e não ficam ralas (D-249).

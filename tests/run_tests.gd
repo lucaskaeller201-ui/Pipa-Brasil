@@ -32,6 +32,17 @@ func _rodar_tudo() -> void:
 	for pasta in PASTAS_DE_TESTE:
 		_coletar(pasta, arquivos)
 	arquivos.sort()
+	# Para rodar só alguns arquivos (no computador): TESTES="d185,d251" godot ...
+	var filtro := OS.get_environment("TESTES")
+	if filtro != "":
+		var partes := filtro.split(",", false)
+		var escolhidos: Array[String] = []
+		for caminho in arquivos:
+			for parte in partes:
+				if caminho.get_file().contains(parte.strip_edges()):
+					escolhidos.append(caminho)
+					break
+		arquivos = escolhidos
 
 	if arquivos.is_empty():
 		push_error("Nenhum arquivo de teste encontrado.")

@@ -53,7 +53,7 @@ const PIPAS := ["Rabiola média", "Rabiola curta", "Rabiola longa"]
 const PIPAS_INFO := ["a de sempre", "mais ágil: gira e tenteia mais rápido", "mais firme: gira mais devagar"]
 const LINHAS := ["Leve", "Comum", "Forte"]
 const LINHAS_INFO := ["sobe fácil, mas rompe antes", "equilibrada", "pesada (faz barriga), mas aguenta mais no relô"]
-const CAIDA_RELANCA := 6.0       ## s com a pipa no chão até subir outra       ## m: avoada que vai mais longe que isso some
+const CAIDA_RELANCA := 16.0      ## s com a pipa do bot no chão (tentando tirar) até subir outra (D-251: era 6, e a sua também sumia)       ## m: avoada que vai mais longe que isso some
 
 ## Um participante: {"name", "base", "flyer", "bot", "cuts", "catches", "losses",
 ## "respawn" (s até a pipa nova; < 0 = voando)}
@@ -143,6 +143,9 @@ func _novo_jogador(i: int, seed_ := 1) -> void:
 		"style": 0 if i == 0 else (i * 7 + seed_) % 48,
 		"linha": _linha_de_bot(i, seed_),   # D-177: bots com linha boa, como a do jogador
 	}
+	if i > 0:
+		p["hab"] = habilidade_do_nivel(nivel_do_bot(String(p["name"])))   # D-251
+		p["linha"] = _linha_de_bot(i, seed_, float(p["hab"]))
 	if i > 0 or _you_bot:
 		# D-177: bots bons (o Lucas achou fácil demais): ninguém mais no fácil
 		var niveis := [BotDifficulty.Level.PROFISSIONAL, BotDifficulty.Level.PROFISSIONAL, BotDifficulty.Level.PROFISSIONAL]   # D-202: todos profissionais
@@ -334,7 +337,12 @@ func update(dt: float) -> void:
 		var p: Dictionary = players[i]
 		# Pipa caída no chão (sem cortar) por muito tempo: o pipeiro sobe outra.
 		var fl: Flyer = p["flyer"]
-		if fl != null and not fl.cut and _caida(fl, p["base"]):
+		# D-251: encostar no chão não perde a pipa: a sua nunca some sozinha
+		# (puxe para ela subir ou enrole a linha); a do bot só depois de
+		# CAIDA_RELANCA s tentando tirar do chão (_desenroscar)
+		var conta_caida := fl != null and not fl.cut and _caida(fl, p["base"]) \
+				and (i > 0 or _you_bot) and (fl.kite_on_ground or fl.kite_snagged > 0.0)
+		if conta_caida:
 			p["chao"] = float(p.get("chao", 0.0)) + dt
 			if float(p["chao"]) > CAIDA_RELANCA:
 				p["chao"] = 0.0
@@ -529,7 +537,7 @@ func _sem_nan() -> void:
 
 
 const PRESA_DESISTE := 14.0   ## D-149: s tentando soltar a pipa presa até desistir
-const BAIXA_DESISTE := 12.0   ## D-211: s com a pipa baixa e parada até o bot subir outra
+const BAIXA_DESISTE := 18.0   ## D-211: s com a pipa baixa e parada até o bot subir outra (D-251: era 12; antes tenta tirar do chão)
 
 
 ## D-149: pipa do bot presa em casa/telhado/árvore (encostada e quase parada,
@@ -562,12 +570,19 @@ func _desenroscar(p: Dictionary, f: Flyer, dt: float) -> void:
 		p["presa"] = maxf(float(p.get("presa", 0.0)) - dt * 2.0, 0.0)
 		return
 	var tp := float(p["presa"])
+	f.input.reel_in = false
+	f.input.pull = 0.0
+	if no_chao and f.kite_snagged <= 0.0:
+		# D-251: tirar do chão como o pipeiro tira: puxadas curtas e fortes
+		# (o vento pega a pipa e ela sobe), com uma pausa entre elas
+		if tp < 0.6:
+			return
+		f.input.haul_speed = 5.5 if fmod(tp, 1.5) < 0.9 else 0.0
+		return
 	if tp < 2.0:
 		return
 	# ciclo de 2,4 s: 0,8 s dando linha (a pipa folga e escorrega), 1,6 s puxando
 	var fase := fmod(tp, 2.4)
-	f.input.reel_in = false
-	f.input.pull = 0.0
 	f.input.haul_speed = -2.5 if fase < 0.8 else 4.0
 
 
@@ -884,13 +899,26 @@ const RELO_SOLTA_V := 4.0
 const RELO_TENTEIO := 0.28     ## s entre os toques enquanto descarrega
 
 
+## D-251: título de cada rival (fixo pelo nome), do Pipeiro de rua (2) ao
+## Mestre do céu (8), e a mão dele no relô (0 a 1) que vem do título: quem
+## tem título mais alto briga melhor. Os mesmos comandos do jogador; só muda
+## o tempo de reação, os erros e o quanto ele usa da mão.
+static func nivel_do_bot(nome: String) -> int:
+	return 2 + int(absi(hash(nome))) % 7
+
+
+static func habilidade_do_nivel(nivel: int) -> float:
+	return clampf(float(nivel - 2) / 6.0, 0.0, 1.0)
+
+
 func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
+	var hab := float(p.get("hab", 1.0))
 	var t := float(p.get("relo_t", -1.0))
 	if t < 0.0:
 		# acabou de encostar: tempo de reação de cada um
-		var reage := _rng.randf_range(0.08, 0.25)
+		var reage := _rng.randf_range(lerpf(0.35, 0.08, hab), lerpf(0.75, 0.25, hab))
 		if perfil == "tecnico" or perfil == "cacador":
-			reage = _rng.randf_range(0.06, 0.15)
+			reage *= 0.7
 		p["relo_reage"] = reage
 		p["relo_fase"] = 1   # D-185: o ciclo começa puxando (abraçando)
 		p["relo_fim"] = 0.0
@@ -906,17 +934,17 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 		var fase := 1 - int(p["relo_fase"])
 		p["relo_fase"] = fase
 		if fase == 0:
-			p["relo_fim"] = t + RELO_PUXA * (1.5 if perfil == "tecnico" else 1.0)
+			p["relo_fim"] = t + RELO_PUXA * (1.5 if perfil == "tecnico" else 1.0) * lerpf(1.7, 1.0, hab)
 		else:
-			p["relo_fim"] = t + _rng.randf_range(RELO_SOLTA.x, RELO_SOLTA.y)
+			p["relo_fim"] = t + _rng.randf_range(RELO_SOLTA.x, RELO_SOLTA.y) * lerpf(0.7, 1.0, hab)
 		# erro de vez em quando: troca a fase (puxa quando devia soltar)
-		if _rng.randf() < (0.03 if perfil == "tecnico" else 0.06):
+		if _rng.randf() < (0.03 if perfil == "tecnico" else 0.06) * lerpf(6.0, 1.0, hab):
 			p["relo_fase"] = 1 - fase
-	# o difícil um pouco menos de mão que o profissional
-	var mao := 1.0
+	# o difícil um pouco menos de mão que o profissional; D-251: e o título
+	var mao := lerpf(0.55, 1.0, hab)
 	var bot_p: BotPilot = p.get("bot")
 	if bot_p != null and bot_p.difficulty.level == BotDifficulty.Level.DIFICIL:
-		mao = 0.85
+		mao *= 0.85
 	if int(p["relo_fase"]) == 0:
 		e.haul_speed = RELO_PUXA_V * mao
 		if f.line != null and f.line_length() < 12.0:
@@ -924,7 +952,7 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 	else:
 		e.haul_speed = -RELO_SOLTA_V * mao
 		# tenteia enquanto a linha corre
-		if world.time - float(p.get("relo_toque", -10.0)) > RELO_TENTEIO * (0.8 if perfil == "doido" else 1.0):
+		if world.time - float(p.get("relo_toque", -10.0)) > RELO_TENTEIO * (0.8 if perfil == "doido" else 1.0) * lerpf(2.2, 1.0, hab):
 			p["relo_toque"] = world.time
 			var lado := -float(p.get("ultimo_lado", 1.0))
 			p["ultimo_lado"] = lado
@@ -937,10 +965,14 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 
 ## D-177: linha de bot — uma das linhas de resistência normal ou forte, a
 ## mesma regra (apply_line) da sua. Cada bot com a sua, pela semente.
-static func _linha_de_bot(i: int, seed_: int) -> int:
+## D-251: as linhas comuns (resistência 1,0 a 1,1); só os títulos mais altos
+## (Rei da laje e Mestre do céu) usam as linhas 24; a Escudo (1,6) ninguém.
+static func _linha_de_bot(i: int, seed_: int, hab := 0.0) -> int:
 	var boas: Array = []
+	var maxima := 1.3 if hab >= 0.8 else 1.1
 	for k in Estilos.LINHAS.size():
-		if float((Estilos.LINHAS[k] as Dictionary).get("resistencia", 1.0)) >= 1.0:
+		var r := float((Estilos.LINHAS[k] as Dictionary).get("resistencia", 1.0))
+		if r >= 1.0 and r <= maxima + 1e-3:
 			boas.append(k)
 	if boas.is_empty():
 		return -1

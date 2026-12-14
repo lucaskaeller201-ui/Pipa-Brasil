@@ -2893,7 +2893,9 @@ static func _st_caixa(st, c: Vector3, t: Vector3, cor: Color) -> void:
 	st.set_color(cor)
 	for f in faces:
 		st.set_normal(f[0])
-		for i in [1, 2, 3, 1, 3, 4]:
+		# D-251: na ordem em que o Godot desenha a face de fora (antes a caixa
+		# ficava "do avesso": de fora só se via a face de dentro)
+		for i in [1, 3, 2, 1, 4, 3]:
 			st.add_vertex(c + (f[i] as Vector3))
 
 
@@ -2907,7 +2909,9 @@ static func _st_tubo(st, a: Vector3, b: Vector3, raio: float, cor: Color, lados 
 	var v := eixo.cross(u).normalized()
 	st.set_color(cor)
 	var tri := func(p0: Vector3, p1: Vector3, p2: Vector3, n0: Vector3, n1: Vector3, n2: Vector3, nf: Vector3) -> void:
-		if (p1 - p0).cross(p2 - p0).dot(nf) < 0.0:
+		# D-251: a face da frente do Godot é a do sentido horário (antes ficava
+		# a de dentro: o tubo aceso do lado contrário ao sol)
+		if (p1 - p0).cross(p2 - p0).dot(nf) > 0.0:
 			var tp := p1
 			p1 = p2
 			p2 = tp
