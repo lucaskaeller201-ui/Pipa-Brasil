@@ -32,6 +32,9 @@ static func criar_por_do_sol(pai: Node3D, com_marcos := true) -> void:
 static var sombra_faixas := 4
 static var sombra_ligada := true   ## D-233
 static var celular_leve := false   ## D-166: no celular, sem brilho (glow) e céu atualizado aos poucos
+## D-249: até onde nascem as graminhas 3D (0 = sem). O jogo escolhe pela qualidade.
+static var grama_raio := 16.0
+const GramaViva := preload("res://game/world/grama_viva.gd")
 
 
 static var _ceus_info := {}
@@ -228,6 +231,17 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 		chao.mesh = _chao_do_morro()
 		material.set_shader_parameter("comunidade", 1.0)
 	pai.add_child(chao)
+	# D-249: graminhas 3D perto da câmera (não no morro: o chão lá é ladeira
+	# de cimento; nem com o raio 0 do Leve)
+	if grama_raio > 0.0 and mapa != "morro":
+		var gv := GramaViva.new()
+		gv.preparar(material, grama_raio)
+		if mapa == "campo":
+			var B = load("res://game/world/bairro.gd")
+			var meia: Vector2 = B.CAMPO_TAM * 0.5 + Vector2(4.0 + B.ARQUIBANCADA.x + 3.0, 6.0)
+			var cc: Vector3 = B.CAMPO_CENTRO
+			gv.sem_grama(Vector2(cc.x - meia.x, cc.z - meia.y), Vector2(cc.x + meia.x, cc.z + meia.y))
+		pai.add_child(gv)
 	if mapa == "praia":
 		# o mar, do fim da areia até o horizonte
 		var agua := MeshInstance3D.new()

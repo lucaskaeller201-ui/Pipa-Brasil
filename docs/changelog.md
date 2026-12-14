@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.98.0 — 2026-12-14
+
+- Árvores com copa cheia de verdade, em 3D: não mudam mais de forma quando a câmera gira e não ficam ralas (D-249).
+- Graminhas 3D balançando com o vento perto de você, e o chão quase todo gramado com trilhas de terra (D-249).
+- Lobby novo: barra de cima com abas (Jogar, Pipeiro, Missões, Títulos), vento ao vivo, cartão do modo com o mapa em letra grande, JOGAR amarelo, missões e a escada de títulos (D-250).
+
 ## 0.97.0 — 2026-12-14
 
 - Escada de mão quase em pé (78°), encostada na parede como no Manda Busca (D-246).

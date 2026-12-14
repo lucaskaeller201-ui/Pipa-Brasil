@@ -44,6 +44,7 @@ const BotaoRedondo := preload("res://game/ui/botao_redondo.gd")
 const BotaoCapsula := preload("res://game/ui/botao_capsula.gd")
 const Logo := preload("res://game/ui/logo.gd")
 const Diagnostico := preload("res://game/ui/diagnostico.gd")   ## D-233
+const LobbyNovo := preload("res://game/ui/lobby.gd")   ## D-250
 
 ## Ajustes finos (também na tela, no botão "Ajustes"):
 ## velocidade do giro mandando linha (graus/s) e força da puxada (m/s de linha
@@ -937,6 +938,9 @@ func _aplicar_graficos() -> void:
 	# Leve, 1 faixa): cada faixa desenha a cena inteira de novo
 	Ambiente.sombra_faixas = 4 if not celular else 1   # D-164: no celular, uma faixa (ver Ambiente)
 	Ambiente.celular_leve = celular   # D-166
+	# D-249: graminhas 3D: no Leve não; no celular até 12 m (Alto 9 m); no computador 18 m
+	var nv := _nivel()
+	Ambiente.grama_raio = 0.0 if nv == "leve" else ((12.0 if nv != "alto" else 9.0) if celular else 18.0)
 	# D-233: no Leve do celular (aparelho fraco) o sol não faz sombra: a
 	# passada de sombra desenha a cena de novo. As paredes já têm a sombra de
 	# contato pintada no pé (parede.gdshader), o que mantém a profundidade.
@@ -5863,104 +5867,11 @@ func _colocar_no_alto() -> void:
 # ---------------- página inicial (D-063) ----------------
 
 func _criar_lobby(raiz: Control) -> void:
-	# D-095: página inicial no estilo das imagens do Lucas — cenário 3D na tela
-	# toda, logo, JOGAR verde grande, seletores em cápsula, recorde com troféu
-	# e botões redondos no canto.
-	_lobby = Control.new()
-	_lobby.name = "PaginaInicial"
-	_lobby.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_lobby.mouse_filter = Control.MOUSE_FILTER_STOP
-	_lobby.add_to_group("botao_livre")
+	# D-250: lobby novo (game/ui/lobby.gd): barra de cima com abas, cartão do
+	# modo com o mapa em letra gigante, JOGAR amarelo, o seu cartão de pipeiro,
+	# missões e a escada de títulos. Os botões chamam as funções de sempre.
+	_lobby = LobbyNovo.new(self)
 	raiz.add_child(_lobby)
-	# sombra suave à esquerda, só para o texto ler bem (sem faixa escura)
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.0, 0.03, 0.1, 0.42))
-	grad.set_color(1, Color(0.0, 0.03, 0.1, 0.0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.fill_from = Vector2(0.0, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	var sombra := TextureRect.new()
-	sombra.texture = tex
-	sombra.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	sombra.offset_right = 760.0
-	sombra.stretch_mode = TextureRect.STRETCH_SCALE
-	sombra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lobby.add_child(sombra)
-	var logo: Control = Logo.new()
-	logo.position = Vector2(34.0, 14.0)
-	_lobby.add_child(logo)
-	_titulo_pipa = logo
-	var jogar: Button = BotaoCapsula.new("jogar")
-	jogar.name = "Jogar"
-	jogar.position = Vector2(56.0, 300.0)
-	jogar.size = jogar.custom_minimum_size
-	jogar.pressed.connect(_jogar)
-	_lobby.add_child(jogar)
-	var linha := HBoxContainer.new()
-	linha.position = Vector2(46.0, 398.0)
-	linha.add_theme_constant_override("separation", 10)
-	_lobby.add_child(linha)
-	_botao_mapa = BotaoCapsula.new("seletor", "mapa", "Mapa")
-	_botao_mapa.pressed.connect(_trocar_mapa)
-	linha.add_child(_botao_mapa)
-	_botao_hora = BotaoCapsula.new("seletor", "sol", "Hora")
-	_botao_hora.pressed.connect(_trocar_hora)
-	linha.add_child(_botao_hora)
-	_botao_graficos = BotaoCapsula.new("seletor", "graficos", "Gráficos")
-	_botao_graficos.pressed.connect(_trocar_graficos)
-	linha.add_child(_botao_graficos)
-	_botao_som = BotaoCapsula.new("seletor", "som", "Som")
-	_botao_som.pressed.connect(_trocar_som)
-	linha.add_child(_botao_som)
-	# D-226: segunda linha: o visual do seu pipeiro
-	var linha2 := HBoxContainer.new()
-	linha2.position = Vector2(46.0, 476.0)
-	linha2.add_theme_constant_override("separation", 10)
-	_lobby.add_child(linha2)
-	_botao_time = BotaoCapsula.new("seletor", "camisa", "Camisa")
-	_botao_time.name = "Camisa"
-	_botao_time.custom_minimum_size.x = 214.0   # nomes como "Internacional"
-	_botao_time.pressed.connect(_trocar_time)
-	linha2.add_child(_botao_time)
-	_botao_bone = BotaoCapsula.new("seletor", "bone", "Boné")
-	_botao_bone.name = "Bone"
-	_botao_bone.pressed.connect(_trocar_visual.bind("bone"))
-	linha2.add_child(_botao_bone)
-	_botao_cordao = BotaoCapsula.new("seletor", "cordao", "Cordão")
-	_botao_cordao.name = "Cordao"
-	_botao_cordao.custom_minimum_size.x = 196.0
-	_botao_cordao.pressed.connect(_trocar_visual.bind("cordao"))
-	linha2.add_child(_botao_cordao)
-	_botao_pele = BotaoCapsula.new("seletor", "pele", "Pele")
-	_botao_pele.name = "Pele"
-	_botao_pele.custom_minimum_size.x = 210.0
-	_botao_pele.pressed.connect(_trocar_visual.bind("pele"))
-	linha2.add_child(_botao_pele)
-	var recorde: Button = BotaoCapsula.new("recorde", "trofeu", "Meu recorde", "%d cortes" % int(_estatisticas["cortes"]))
-	recorde.name = "Recorde"
-	recorde.position = Vector2(56.0, 556.0)
-	recorde.size = recorde.custom_minimum_size
-	recorde.pressed.connect(func() -> void:
-		_avisar("%d cortes · %d aparadas · melhor sequência %d" % [_estatisticas["cortes"], _estatisticas["aparadas"], _estatisticas["melhor_sequencia"]]))
-	_lobby.add_child(recorde)
-	# botões redondos no canto: ajustes, câmera (1ª/3ª pessoa) e laboratório
-	var canto := HBoxContainer.new()
-	canto.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	canto.offset_left = -260.0
-	canto.offset_right = -20.0
-	canto.offset_top = 14.0
-	canto.alignment = BoxContainer.ALIGNMENT_END
-	canto.add_theme_constant_override("separation", 14)
-	_lobby.add_child(canto)
-	var aj: Button = BotaoRedondo.new("engrenagem")
-	aj.pressed.connect(func() -> void: _painel_ajustes.visible = not _painel_ajustes.visible)
-	canto.add_child(aj)
-	var cam: Button = BotaoRedondo.new("camera")
-	cam.pressed.connect(func() -> void:
-		_primeira_pessoa = not _primeira_pessoa
-		_avisar("Câmera: " + ("pelos olhos (mãos)" if _primeira_pessoa else "atrás do boneco")))
-	canto.add_child(cam)
 	_atualizar_lobby()
 	_lobby.visible = _no_lobby
 
@@ -6027,17 +5938,8 @@ func _trocar_som() -> void:
 
 
 func _atualizar_lobby() -> void:
-	if _botao_som != null:
-		_botao_som.set("valor", NOMES_SOM[_nivel_som])
-	if _botao_time != null:
-		_botao_time.set("valor", Camisas.nome(_meu_time))
-	if _botao_bone != null:
-		_botao_bone.set("valor", String(Pessoa.BONES[_meu_bone][0]))
-		_botao_cordao.set("valor", String(Pessoa.CORDOES[_meu_cordao][0]))
-		_botao_pele.set("valor", String(Pessoa.TONS[_minha_pele][0]))
-	_botao_mapa.set("valor", String(Bairro.NOMES_MAPAS[_mapa]))
-	_botao_hora.set("valor", "Dia e noite" if _hora == "ciclo" else String(Ambiente.HORAS[_hora]["nome"]))
-	_botao_graficos.set("valor", String(NOMES_GRAFICOS[_graficos]).get_slice(" ", 0))
+	if _lobby != null and _lobby.has_method("atualizar"):
+		_lobby.call("atualizar")
 
 
 func _trocar_mapa() -> void:

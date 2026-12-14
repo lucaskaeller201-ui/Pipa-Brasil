@@ -14,3 +14,6 @@ export_credentials.cfg
 __pycache__/
 tools/_sessao_tmp.gd
 tools/_vitrine_chao.gd
+tools/_vitrine_arvore.gd
+tools/_vitrine_grama.gd
+tools/_vitrine_lobby.gd

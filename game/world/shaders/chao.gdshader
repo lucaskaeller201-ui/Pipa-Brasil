@@ -21,8 +21,9 @@ uniform float areia_z = -37.0;    // começa a areia
 // Paleta (cores lisas)
 const vec3 TERRA_A = vec3(0.40, 0.31, 0.22);
 const vec3 TERRA_B = vec3(0.46, 0.36, 0.26);
-const vec3 MATO_A = vec3(0.23, 0.31, 0.13);
-const vec3 MATO_B = vec3(0.28, 0.36, 0.15);
+const vec3 MATO_A = vec3(0.2, 0.28, 0.1);
+const vec3 MATO_B = vec3(0.27, 0.35, 0.12);
+const vec3 GRAMA_SECA = vec3(0.45, 0.44, 0.2);
 const vec3 PEDRINHA = vec3(0.50, 0.44, 0.36);
 const vec3 ASFALTO = vec3(0.205, 0.205, 0.215);
 const vec3 REMENDO = vec3(0.16, 0.16, 0.17);
@@ -109,13 +110,24 @@ void fragment() {
 	float macro = ruido(p * 0.025);            // manchas largas (40 m): de longe não vira chuvisco
 	float meso = ruido(p * 0.11 + vec2(5.0, 1.0));
 
-	// terra batida com manchas de mato de borda limpa e pedrinhas
-	float mato = smoothstep(0.55, 0.62, ruido(p * 0.045 + vec2(7.0, 3.0)));
+	// D-249: quase tudo gramado (como os terrenos do Manda Busca), com
+	// manchas e trilhas de terra batida; a mesma conta decide onde nascem as
+	// graminhas 3D (grama_viva.gdshader: gramado())
+	float mato = 1.0 - smoothstep(0.6, 0.66, ruido(p * 0.045 + vec2(7.0, 3.0)));
 	vec3 terra = mix(TERRA_A, TERRA_B, macro);
 	terra = mix(terra, terra * 0.88, smoothstep(0.5, 0.62, meso) * 0.8);
 	terra = mix(terra, PEDRINHA, pedrinhas(p, 1.6, 0.18, px) * (1.0 - mato) * 0.6);
+	// grama: verde-oliva com manchas amareladas (capim seco) e tufos mais
+	// escuros, e um granulado fino perto (some de longe)
+	float seco = smoothstep(0.45, 0.8, ruido(p * 0.07 + vec2(1.0, 8.0)));
 	vec3 grama = mix(MATO_A, MATO_B, meso);
-	vec3 cor = mix(terra, grama, mato * 0.9);
+	grama = mix(grama, GRAMA_SECA, seco * 0.6);
+	// tufos e falhas (de 0,5 a 2 m) e o granulado fino de perto
+	float tufos = ruido(p * 0.9) * 0.6 + ruido(p * 2.3) * 0.4;
+	grama *= 1.0 + (tufos - 0.5) * 0.35 * visivel(1.6, px);
+	float fino = ruido(p * 6.1) * 0.6 + ruido(p * 13.3) * 0.4;
+	grama *= 1.0 + (fino - 0.5) * 0.25 * visivel(0.35, px);
+	vec3 cor = mix(terra, grama, mato);
 	float rug = 0.95;
 
 	// D-133: no cruzamento o asfalto ganha da calçada
@@ -183,7 +195,7 @@ void fragment() {
 		vec3 cimento = CIMENTO * (0.95 + 0.1 * macro) * (0.97 + 0.06 * hash(floor(p / 2.5)));
 		cimento = mix(cimento, cimento * 0.78, grade(p, 2.5, 0.02, px));
 		cor = mix(cimento, terra, barro * 0.85);
-		cor = mix(cor, grama, mato * 0.15);
+		cor = mix(cor, grama, (1.0 - smoothstep(0.35, 0.42, ruido(p * 0.045 + vec2(7.0, 3.0)))) * 0.3);
 	}
 	ALBEDO = cor;
 	ROUGHNESS = rug;

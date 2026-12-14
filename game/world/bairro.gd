@@ -9,6 +9,7 @@ const Texturas := preload("res://game/world/texturas.gd")
 const Modelos := preload("res://game/world/modelos.gd")
 const MalhaLeve := preload("res://game/world/malha_leve.gd")
 const CasaEstilo := preload("res://game/world/casa_estilo.gd")
+const ArvoreCheia := preload("res://game/world/arvore_cheia.gd")   ## D-249
 const ALTURA_LAJE := 6.0
 ## Lajes de onde se solta pipa (a primeira é a sua). O vento sopra para -Z.
 const LAJES_PLANO := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(-16.0, 0.0, -2.0),
@@ -1567,32 +1568,18 @@ static func _arvore_real(pai: Node3D, base: Vector3, rng: RandomNumberGenerator)
 		var alto_tronco := maxf(centro.y - base.y, 2.0)
 		var tronco := _cilindro(pai, base, 0.22, 0.12, alto_tronco, Color(0.33, 0.24, 0.17), 9)
 		tronco.material_override = _mat_tronco
-	# D-136: miolo de folhagem de verdade (3D) dentro da copa: de cima, de perto
-	# ou de lado a árvore tem volume e não parece um papel
-	var mat_f: ShaderMaterial = _mat_folha[rng.randi() % _mat_folha.size()]
+	# D-249: copa cheia e fixa (miolo fechado + tufos de folhas parados em
+	# volta): antes era um cartão com 8 fotos que girava para a câmera (mudava
+	# de forma a cada ângulo e ficava rala)
+	ArvoreCheia.tufos = 56 if celular else 80
+	# o sorteio do bairro continua o mesmo (as mesmas contas de antes); a
+	# copa sorteia pelo lugar da árvore
+	rng.randi()
 	for k in (1 if celular else 3):
-		var ang := TAU * k / 3.0 + rng.randf()
-		var miolo := MeshInstance3D.new()
-		var bm := SphereMesh.new()
-		bm.radius = lado * 0.2
-		bm.height = lado * 0.3
-		bm.radial_segments = 10
-		bm.rings = 5
-		miolo.mesh = bm
-		miolo.material_override = mat_f
-		miolo.position = centro + Vector3(sin(ang) * lado * 0.12, -lado * 0.08 + k * lado * 0.05, cos(ang) * lado * 0.12)
-		miolo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pai.add_child(miolo)
-	var copa := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	copa.mesh = quad
-	copa.material_override = p["mat"]
-	copa.transform = Transform3D(giro.scaled(Vector3.ONE * lado), centro)
-	# a copa (cartão) cobre um quadrado de "lado": não some quando a câmera
-	# olha de baixo
-	copa.extra_cull_margin = lado
-	pai.add_child(copa)
+		rng.randf()
+	var rng_c := RandomNumberGenerator.new()
+	rng_c.seed = hash(Vector2i(roundi(centro.x * 10.0), roundi(centro.z * 10.0)))
+	ArvoreCheia.copa(pai, centro, lado * 0.3, rng_c)
 	# física: tronco liso, a copa agarra (como antes)
 	obstaculos.add_haste(base, base + Vector3(0.0, float(c[1]) * f, 0.0), 0.25, 0.5)
 	obstaculos.add_bola(centro, lado * 0.32, 0.12)
