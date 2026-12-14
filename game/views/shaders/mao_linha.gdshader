@@ -9,9 +9,9 @@ uniform float escala_vm = 1.0;
 void vertex() {
 	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX.xy *= escala_vm;
-	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	TANGENT = normalize((MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz);
-	BINORMAL = normalize((MODELVIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz);
+	// D-256: sem NORMAL/TANGENT (é sem luz): pedir a tangente de uma malha que
+	// não tem fazia o Godot avisar a cada quadro (no navegador, um aviso no
+	// console por quadro custa tempo)
 }
 
 void fragment() {

@@ -295,9 +295,37 @@ func _carro_kenney() -> bool:
 	for no in m.find_children("*wheel*", "Node3D", true, false):
 		var w := no as Node3D
 		_rodas.append([w, w.name.to_lower().contains("front"), w.basis])
+	var mat := _mat_kenney(String(disp[idx % disp.size()]), cor)
 	for no in m.find_children("*", "MeshInstance3D", true, false):
 		(no as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		(no as MeshInstance3D).material_override = mat
 	return true
+
+
+## D-256: o quadro da paleta da Kenney que é a lataria de cada modelo (o
+## táxi e a polícia ficam com as cores deles)
+const LATARIA_KENNEY := {"sedan-sports": Vector2(6, 1), "race": Vector2(6, 1), "hatchback-sports": Vector2(3, 1),
+	"sedan": Vector2(6, 1), "taxi": Vector2(-1, -1), "suv": Vector2(3, 1), "police": Vector2(-1, -1), "van": Vector2(7, 1)}
+static var _mats_kenney := {}
+
+
+## D-256: pintura de carro de verdade (lisa, reflete o céu), vidro escuro que
+## reflete, pneu fosco e roda metálica, na cor do carro. Um material por
+## modelo e cor (os carros iguais dividem o mesmo).
+static func _mat_kenney(modelo: String, c: Color) -> ShaderMaterial:
+	var chave := "%s/%s" % [modelo, c.to_html(false)]
+	if _mats_kenney.has(chave):
+		return _mats_kenney[chave]
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://game/vida/shaders/veiculo.gdshader")
+	sm.set_shader_parameter("usa_paleta", true)
+	sm.set_shader_parameter("paleta", load("res://assets/veiculos/Textures/colormap.png"))
+	# tinta branca de verdade não passa de ~0,85
+	var pc := Color(minf(c.r, 0.85), minf(c.g, 0.85), minf(c.b, 0.85))
+	sm.set_shader_parameter("pintura", pc)
+	sm.set_shader_parameter("celula_pintura", LATARIA_KENNEY.get(modelo, Vector2(-1, -1)))
+	_mats_kenney[chave] = sm
+	return sm
 
 
 ## D-133: por dentro do carro (primeira pessoa): painel, volante que gira e as
@@ -481,6 +509,128 @@ func _st_fim(pai: Node3D, rug := 0.4, metal := 0.35) -> MeshInstance3D:
 	return mi
 
 
+## D-256: moto e bicicleta com o material dos veículos (o alfa da cor diz o
+## material: pintura, cromado, alumínio, borracha, plástico, luz, vidro); um
+## material só para todas, um desenho por peça.
+const M_PINTURA := 1.0
+const M_CROMO := 0.75
+const M_ALUMINIO := 0.6
+const M_BORRACHA := 0.5
+const M_PLASTICO := 0.3
+const M_LUZ := 0.15
+const M_VIDRO := 0.05
+static var _mat_v: ShaderMaterial = null
+
+
+static func material_veiculo() -> ShaderMaterial:
+	if _mat_v == null:
+		_mat_v = ShaderMaterial.new()
+		_mat_v.shader = load("res://game/vida/shaders/veiculo.gdshader")
+	return _mat_v
+
+
+func _st_fim_v(pai: Node3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _st.commit()
+	mi.material_override = material_veiculo()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	pai.add_child(mi)
+	return mi
+
+
+static func _m(c: Color, mat: float) -> Color:
+	return Color(c.r, c.g, c.b, mat)
+
+
+## D-256: triângulo com uma normal em cada ponta (superfície lisa)
+func _tri3n(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, cor: Color) -> void:
+	var nf := (b - a).cross(c - a)
+	if nf.length_squared() < 1e-14:
+		return
+	if nf.dot(na + nb + nc) < 0.0:
+		var t := b
+		b = c
+		c = t
+		var tn := nb
+		nb = nc
+		nc = tn
+	# o Godot desenha a face da frente no sentido horário: a, c, b
+	_st.set_color(cor)
+	_st.set_normal(na)
+	_st.add_vertex(a)
+	_st.set_normal(nc)
+	_st.add_vertex(c)
+	_st.set_normal(nb)
+	_st.add_vertex(b)
+
+
+## D-256: tubo liso (normais por ponto); `tampas` fecha as pontas
+func _s_tubo_liso(a: Vector3, b: Vector3, r: float, cor: Color, lados := 10, tampas := true, r_b := -1.0) -> void:
+	var eixo := b - a
+	if eixo.length_squared() < 1e-10:
+		return
+	eixo = eixo.normalized()
+	var rb := r if r_b < 0.0 else r_b
+	var ref := Vector3.UP if absf(eixo.y) < 0.9 else Vector3.RIGHT
+	var u := eixo.cross(ref).normalized()
+	var w := eixo.cross(u).normalized()
+	for k in lados:
+		var a0 := TAU * k / lados
+		var a1 := TAU * (k + 1) / lados
+		var d0 := u * cos(a0) + w * sin(a0)
+		var d1 := u * cos(a1) + w * sin(a1)
+		_tri3n(a + d0 * r, b + d0 * rb, b + d1 * rb, d0, d0, d1, cor)
+		_tri3n(a + d0 * r, b + d1 * rb, a + d1 * r, d0, d1, d1, cor)
+		if tampas:
+			_tri3n(b, b + d1 * rb, b + d0 * rb, eixo, eixo, eixo, cor)
+			_tri3n(a, a + d0 * r, a + d1 * r, -eixo, -eixo, -eixo, cor)
+
+
+## D-256: elipsoide liso (a normal de cada ponto é a da superfície)
+func _s_elip_liso(c: Vector3, raios: Vector3, cor: Color, giro := Basis.IDENTITY, anel := 14, fatias := 9) -> void:
+	var inv := Vector3(1.0 / (raios.x * raios.x), 1.0 / (raios.y * raios.y), 1.0 / (raios.z * raios.z))
+	var q := func(t: float, a: float) -> Vector3:
+		return Vector3(sin(t) * cos(a) * raios.x, cos(t) * raios.y, sin(t) * sin(a) * raios.z)
+	for j in fatias:
+		var t0 := PI * j / fatias
+		var t1 := PI * (j + 1) / fatias
+		for k in anel:
+			var a0 := TAU * k / anel
+			var a1 := TAU * (k + 1) / anel
+			var p00: Vector3 = q.call(t0, a0)
+			var p10: Vector3 = q.call(t1, a0)
+			var p11: Vector3 = q.call(t1, a1)
+			var p01: Vector3 = q.call(t0, a1)
+			var n00 := giro * (p00 * inv)
+			var n10 := giro * (p10 * inv)
+			var n11 := giro * (p11 * inv)
+			var n01 := giro * (p01 * inv)
+			_tri3n(c + giro * p00, c + giro * p10, c + giro * p11, n00.normalized(), n10.normalized(), n11.normalized(), cor)
+			_tri3n(c + giro * p00, c + giro * p11, c + giro * p01, n00.normalized(), n11.normalized(), n01.normalized(), cor)
+
+
+## D-256: arco de chapa (para-lama) em volta do eixo x, de ang0 a ang1
+## (0 = em cima, positivo para trás), raio r e largura l
+func _s_paralama(c: Vector3, r: float, l: float, ang0: float, ang1: float, cor: Color, n := 12) -> void:
+	for k in n:
+		var a0 := lerpf(ang0, ang1, float(k) / n)
+		var a1 := lerpf(ang0, ang1, float(k + 1) / n)
+		var d0 := Vector3(0.0, cos(a0), sin(a0))
+		var d1 := Vector3(0.0, cos(a1), sin(a1))
+		var ab := Vector3(l * 0.5, 0.0, 0.0)
+		# casca de cima (lisa, normal para fora) e as bordas viradas
+		_tri3n(c + d0 * r - ab, c + d1 * r - ab, c + d1 * r + ab, d0, d1, d1, cor)
+		_tri3n(c + d0 * r - ab, c + d1 * r + ab, c + d0 * r + ab, d0, d1, d0, cor)
+		var ri := r - 0.006   # o lado de dentro (visto de baixo)
+		_tri3n(c + d0 * ri - ab, c + d1 * ri - ab, c + d1 * ri + ab, -d0, -d1, -d1, cor.darkened(0.3))
+		_tri3n(c + d0 * ri - ab, c + d1 * ri + ab, c + d0 * ri + ab, -d0, -d1, -d0, cor.darkened(0.3))
+		for sx in [-1.0, 1.0]:
+			var lado := Vector3(sx, 0.0, 0.0)
+			var e := Vector3(sx * l * 0.5, 0.0, 0.0)
+			_tri3n(c + d0 * r + e, c + d1 * r + e, c + d1 * (r - 0.035) + e, lado, lado, lado, cor)
+			_tri3n(c + d0 * r + e, c + d1 * (r - 0.035) + e, c + d0 * (r - 0.035) + e, lado, lado, lado, cor)
+
+
 ## triângulo com a normal virada para `fora` (direção para fora da peça)
 func _tri3(a: Vector3, b: Vector3, c: Vector3, cor: Color, fora := Vector3.ZERO) -> void:
 	var n := (b - a).cross(c - a)
@@ -591,89 +741,280 @@ func _roda2(pai: Node3D, c: Vector3, raio: float, largura: float, frente_: bool,
 	_rodas.append([giro, frente_, Basis.IDENTITY])
 
 
-func _moto() -> void:
-	var tinta := cor
-	var preto := Color(0.07, 0.07, 0.08)
-	var cromo := Color(0.82, 0.83, 0.86)
-	var cinza := Color(0.25, 0.26, 0.28)
-	var dourado := Color(0.85, 0.65, 0.2)
-	var c := _corpo
-	_roda2(c, Vector3(0.0, 0.31, -0.7), 0.31, 0.12, true, 5, Color(0.12, 0.12, 0.13))
-	_roda2(c, Vector3(0.0, 0.31, 0.7), 0.31, 0.16, false, 5, Color(0.12, 0.12, 0.13))
+## D-256: roda lisa: pneu de verdade (seção oval, lisa e com sombra), aro,
+## raios ou estrela, cubo e disco de freio. Um desenho por roda.
+func _roda3(pai: Node3D, c: Vector3, raio: float, largura: float, frente_: bool, raios: int, cor_aro: Color, aro_mat := M_ALUMINIO, disco := false, alto := 0.22) -> void:
+	var piv := Node3D.new()
+	piv.position = c
+	pai.add_child(piv)
+	var giro := Node3D.new()
+	piv.add_child(giro)
+	var guardado := _st
 	_st_ini()
-	# garfo invertido dourado, mesa e guidão com manoplas e retrovisores
-	for x in [-0.08, 0.08]:
-		_s_tubo(Vector3(x, 0.31, -0.7), Vector3(x, 0.98, -0.5), 0.028, dourado)
-	_s_caixa(Vector3(0.0, 0.98, -0.5), Vector3(0.22, 0.04, 0.08), cinza)
-	_s_tubo(Vector3(-0.33, 1.02, -0.46), Vector3(0.33, 1.02, -0.46), 0.014, cromo)
-	for x in [-0.33, 0.33]:
-		_s_tubo(Vector3(x * 0.82, 1.02, -0.46), Vector3(x * 1.05, 1.02, -0.46), 0.022, preto)
-		_s_tubo(Vector3(x * 0.75, 1.02, -0.46), Vector3(x * 0.85, 1.2, -0.5), 0.008, preto)
-		_s_elip(Vector3(x * 0.88, 1.22, -0.5), Vector3(0.05, 0.03, 0.02), preto, Basis.IDENTITY, 8, 4)
-	# quadro, motor e escapamento
-	_s_tubo(Vector3(0.0, 0.95, -0.42), Vector3(0.0, 0.6, 0.15), 0.035, cinza)
-	_s_tubo(Vector3(0.0, 0.95, -0.42), Vector3(0.0, 0.42, -0.15), 0.035, cinza)
-	_s_caixa(Vector3(0.0, 0.45, -0.05), Vector3(0.26, 0.28, 0.42), cinza)
-	for k in 4:
-		_s_caixa(Vector3(0.0, 0.62 + k * 0.025, -0.12), Vector3(0.3, 0.012, 0.22), Color(0.4, 0.41, 0.43))   # aletas
-	_s_tubo(Vector3(0.0, 0.31, 0.7), Vector3(0.0, 0.45, 0.1), 0.03, cinza)   # balança
-	_s_tubo(Vector3(0.12, 0.35, -0.1), Vector3(0.15, 0.4, 0.45), 0.032, cromo)
-	_s_tubo(Vector3(0.15, 0.4, 0.45), Vector3(0.17, 0.52, 0.85), 0.055, cromo)
-	_s_tubo(Vector3(0.17, 0.52, 0.85), Vector3(0.175, 0.53, 0.88), 0.04, preto)
-	# tanque, carenagem, banco e rabeta esportiva
-	_s_elip(Vector3(0.0, 0.84, -0.2), Vector3(0.17, 0.12, 0.27), tinta, Basis(Vector3.RIGHT, -0.12))
-	_s_elip(Vector3(0.0, 0.88, -0.56), Vector3(0.16, 0.18, 0.13), tinta, Basis(Vector3.RIGHT, 0.5))
-	_s_elip(Vector3(0.0, 1.03, -0.6), Vector3(0.11, 0.08, 0.03), Color(0.25, 0.35, 0.45), Basis(Vector3.RIGHT, 0.7))   # bolha
-	_s_elip(Vector3(0.0, 0.82, 0.22), Vector3(0.14, 0.05, 0.3), preto)
-	_s_elip(Vector3(0.0, 0.84, 0.58), Vector3(0.1, 0.07, 0.24), tinta, Basis(Vector3.RIGHT, -0.25))
-	_s_elip(Vector3(0.0, 0.76, 0.85), Vector3(0.05, 0.03, 0.03), Color(0.9, 0.08, 0.08))   # lanterna
-	_s_elip(Vector3(0.0, 0.92, -0.69), Vector3(0.07, 0.05, 0.03), Color(1.0, 0.98, 0.85))  # farol
-	# para-lamas
-	_s_elip(Vector3(0.0, 0.6, -0.7), Vector3(0.07, 0.03, 0.2), tinta)
-	_st_fim(c, 0.35, 0.45)
+	var borr := _m(Color(0.045, 0.045, 0.05), M_BORRACHA)
+	var hs := raio * alto * 0.5          # meia altura do pneu
+	var rx := largura * 0.5
+	var R := raio - hs
+	var na := 36
+	var nb := 10
+	for k in na:
+		var a0 := TAU * k / na
+		var a1 := TAU * (k + 1) / na
+		for j in nb:
+			var b0 := TAU * j / nb
+			var b1 := TAU * (j + 1) / nb
+			var pts := []
+			var nos := []
+			for ab in [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]:
+				var a: float = ab[0]
+				var b: float = ab[1]
+				var rr := R + hs * sin(b)
+				pts.append(Vector3(rx * cos(b), rr * cos(a), rr * sin(a)))
+				var nx := cos(b) / rx
+				var nr := sin(b) / hs
+				nos.append(Vector3(nx, nr * cos(a), nr * sin(a)).normalized())
+			_tri3n(pts[0], pts[1], pts[2], nos[0], nos[1], nos[2], borr)
+			_tri3n(pts[0], pts[2], pts[3], nos[0], nos[2], nos[3], borr)
+	# aro (anel liso) e a faixa do aro
+	var ar := R - hs * 0.75
+	var aro := _m(cor_aro, aro_mat)
+	for k in na:
+		var a0 := TAU * k / na
+		var a1 := TAU * (k + 1) / na
+		var d0 := Vector3(0.0, cos(a0), sin(a0))
+		var d1 := Vector3(0.0, cos(a1), sin(a1))
+		for sx in [-1.0, 1.0]:
+			var e := Vector3(sx * rx * 0.75, 0.0, 0.0)
+			var lado := Vector3(sx, 0.0, 0.0)
+			_tri3n(d0 * ar + e, d1 * ar + e, d1 * (ar + hs * 0.9) + e, lado, lado, lado, aro)
+			_tri3n(d0 * ar + e, d1 * (ar + hs * 0.9) + e, d0 * (ar + hs * 0.9) + e, lado, lado, lado, aro)
+		var ex := Vector3(rx * 0.75, 0.0, 0.0)
+		_tri3n(d0 * ar - ex, d1 * ar - ex, d1 * ar + ex, -d0, -d1, -d1, aro)
+		_tri3n(d0 * ar - ex, d1 * ar + ex, d0 * ar + ex, -d0, -d1, -d0, aro)
+	# raios (finos e cruzados) ou estrela; cubo
+	var cubo_r := raio * (0.09 if raios > 8 else 0.13)
+	if raios > 8:
+		var cr := _m(Color(0.78, 0.79, 0.82), M_CROMO)
+		for k in raios:
+			var a := TAU * k / raios
+			var lado := (1.0 if k % 2 == 0 else -1.0) * rx * 0.55
+			var cruza := 0.35 * (1.0 if (k / 2) % 2 == 0 else -1.0)
+			var ini := Vector3(lado, cos(a + cruza) * cubo_r, sin(a + cruza) * cubo_r)
+			_s_tubo_liso(ini, Vector3(0.0, cos(a), sin(a)) * ar, raio * 0.006 + 0.0015, cr, 3, false)
+	else:
+		for k in raios:
+			var a := TAU * k / raios
+			var a2 := a + 0.25
+			_s_tubo_liso(Vector3(0.0, cos(a), sin(a)) * cubo_r, Vector3(0.0, cos(a2), sin(a2)) * ar, largura * 0.12, aro, 6, false)
+	_s_tubo_liso(Vector3(-rx * 0.9, 0.0, 0.0), Vector3(rx * 0.9, 0.0, 0.0), cubo_r, _m(Color(0.72, 0.73, 0.75), M_ALUMINIO), 12)
+	if disco:
+		_s_tubo_liso(Vector3(-rx * 0.95, 0.0, 0.0), Vector3(-rx * 0.95 - 0.006, 0.0, 0.0), raio * 0.5, _m(Color(0.62, 0.63, 0.66), M_CROMO), 20)
+	_st_fim_v(giro)
+	_st = guardado
+	_rodas.append([giro, frente_, Basis.IDENTITY])
 
 
-func _bicicleta() -> void:
-	var quadro := cor
-	var preto := Color(0.07, 0.07, 0.08)
-	var cromo := Color(0.8, 0.81, 0.84)
+## D-256: moto "de rua" como as que mais rodam no Brasil (estilo CG): farol
+## redondo, guidão alto, tanque com faixa, banco comprido, bagageiro, motor
+## com aletas, escapamento cromado, amortecedores com mola e rodas raiadas.
+## Tudo liso (normais por ponto) e com o material de cada peça.
+func _moto() -> void:
+	var tinta := _m(cor, M_PINTURA)
+	var preto := _m(Color(0.05, 0.05, 0.055), M_PLASTICO)
+	var preto_brilho := _m(Color(0.04, 0.04, 0.045), M_PINTURA)
+	var cromo := _m(Color(0.8, 0.81, 0.84), M_CROMO)
+	var alu := _m(Color(0.66, 0.67, 0.69), M_ALUMINIO)
+	var borracha := _m(Color(0.06, 0.06, 0.065), M_BORRACHA)
+	var banco := _m(Color(0.07, 0.07, 0.075), M_BORRACHA)
+	var faixa := _m(Color(0.92, 0.92, 0.9), M_PINTURA)
 	var c := _corpo
-	_roda2(c, Vector3(0.0, 0.34, -0.52), 0.34, 0.04, true, 18, Color(0.15, 0.15, 0.17))
-	_roda2(c, Vector3(0.0, 0.34, 0.52), 0.34, 0.04, false, 18, Color(0.15, 0.15, 0.17))
+	var F := Vector3(0.0, 0.31, -0.68)
+	var R := Vector3(0.0, 0.31, 0.66)
+	_roda3(c, F, 0.31, 0.09, true, 36, Color(0.75, 0.76, 0.78), M_CROMO, true, 0.24)
+	_roda3(c, R, 0.31, 0.11, false, 36, Color(0.75, 0.76, 0.78), M_CROMO, false, 0.26)
+	_st_ini()
+	# garfo: bengala de alumínio embaixo, tubo cromado e a capa preta em cima
+	var topo_garfo := Vector3(0.0, 0.98, -0.49)
+	for x in [-0.075, 0.075]:
+		var a := F + Vector3(x, 0.0, 0.0)
+		var b := topo_garfo + Vector3(x, 0.0, 0.0)
+		_s_tubo_liso(a, a.lerp(b, 0.42), 0.026, alu, 10)
+		_s_tubo_liso(a.lerp(b, 0.42), a.lerp(b, 0.78), 0.018, cromo, 10)
+		_s_tubo_liso(a.lerp(b, 0.78), b, 0.022, preto, 10)
+	_s_elip_liso(topo_garfo + Vector3(0.0, 0.0, 0.0), Vector3(0.11, 0.022, 0.05), preto, Basis.IDENTITY, 12, 5)   # mesa
+	_s_elip_liso(topo_garfo + Vector3(0.0, -0.13, 0.03), Vector3(0.1, 0.02, 0.045), preto, Basis.IDENTITY, 12, 5)
+	# para-lama da frente (na cor) com a haste
+	_s_paralama(F, 0.37, 0.1, -0.95, 0.55, tinta, 12)
+	# farol redondo, piscas e painel
+	var fc := Vector3(0.0, 0.93, -0.6)
+	_s_tubo_liso(fc + Vector3(0.0, 0.0, 0.07), fc + Vector3(0.0, 0.0, -0.035), 0.09, preto_brilho, 16)
+	_s_tubo_liso(fc + Vector3(0.0, 0.0, -0.035), fc + Vector3(0.0, 0.0, -0.045), 0.094, cromo, 16)
+	_s_elip_liso(fc + Vector3(0.0, 0.0, -0.045), Vector3(0.082, 0.082, 0.025), _m(Color(1.0, 0.97, 0.86), M_LUZ), Basis.IDENTITY, 16, 6)
+	for x in [-1.0, 1.0]:
+		var base_p := fc + Vector3(x * 0.07, 0.0, 0.03)
+		_s_tubo_liso(base_p, base_p + Vector3(x * 0.08, 0.0, 0.0), 0.008, preto, 6)
+		_s_elip_liso(base_p + Vector3(x * 0.1, 0.0, -0.01), Vector3(0.028, 0.022, 0.035), _m(Color(1.0, 0.55, 0.1), M_LUZ), Basis.IDENTITY, 10, 5)
+	_s_tubo_liso(Vector3(0.0, 1.04, -0.5), Vector3(0.0, 1.08, -0.47), 0.045, preto, 14)
+	_s_tubo_liso(Vector3(0.0, 1.08, -0.47), Vector3(0.0, 1.083, -0.468), 0.038, _m(Color(0.85, 0.88, 0.95), M_LUZ), 14)
+	# guidão alto, manoplas, manetes e retrovisores
+	var g := [Vector3(-0.37, 1.04, -0.4), Vector3(-0.15, 1.03, -0.48), Vector3(0.15, 1.03, -0.48), Vector3(0.37, 1.04, -0.4)]
+	for k in 3:
+		_s_tubo_liso(g[k], g[k + 1], 0.012, cromo, 8, false)
+	_s_tubo_liso(Vector3(0.0, 0.99, -0.49), Vector3(0.0, 1.03, -0.48), 0.02, preto, 8)
+	for x in [-1.0, 1.0]:
+		_s_tubo_liso(Vector3(x * 0.27, 1.037, -0.425), Vector3(x * 0.375, 1.041, -0.398), 0.019, borracha, 10)
+		_s_tubo_liso(Vector3(x * 0.2, 1.045, -0.44), Vector3(x * 0.33, 1.035, -0.49), 0.006, alu, 5)
+		var haste := Vector3(x * 0.2, 1.05, -0.45)
+		var esp := Vector3(x * 0.29, 1.26, -0.47)
+		_s_tubo_liso(haste, esp, 0.006, preto, 5)
+		_s_elip_liso(esp, Vector3(0.055, 0.038, 0.012), preto, Basis(Vector3.UP, x * 0.25), 10, 5)
+		_s_elip_liso(esp + Vector3(0.0, 0.0, 0.012), Vector3(0.048, 0.032, 0.003), _m(Color(0.5, 0.6, 0.7), M_VIDRO), Basis(Vector3.UP, x * 0.25), 10, 4)
+	# quadro (berço simples) e subquadro
+	_s_tubo_liso(Vector3(0.0, 0.86, -0.45), Vector3(0.0, 0.76, -0.05), 0.03, preto_brilho, 10)
+	_s_tubo_liso(Vector3(0.0, 0.76, -0.05), Vector3(0.0, 0.44, 0.07), 0.028, preto_brilho, 10)
+	_s_tubo_liso(Vector3(0.0, 0.82, -0.45), Vector3(0.0, 0.42, -0.24), 0.026, preto_brilho, 10)
+	for x in [-0.09, 0.09]:
+		_s_tubo_liso(Vector3(0.0, 0.76, -0.05), Vector3(x, 0.84, 0.55), 0.015, preto_brilho, 8)
+		_s_tubo_liso(Vector3(0.0, 0.46, 0.08), Vector3(x, 0.8, 0.42), 0.014, preto_brilho, 8)
+	# motor: cárter de alumínio, tampa redonda do lado, cilindro com aletas
+	_s_elip_liso(Vector3(0.0, 0.42, -0.03), Vector3(0.11, 0.12, 0.17), alu, Basis.IDENTITY, 14, 8)
+	_s_tubo_liso(Vector3(0.1, 0.4, -0.0), Vector3(0.14, 0.4, -0.0), 0.095, alu, 18)
+	_s_tubo_liso(Vector3(0.14, 0.4, -0.0), Vector3(0.145, 0.4, -0.0), 0.05, cromo, 12)
+	_s_tubo_liso(Vector3(-0.1, 0.43, -0.08), Vector3(-0.135, 0.43, -0.08), 0.075, alu, 16)
+	var cil_a := Vector3(0.0, 0.48, -0.13)
+	var cil_b := Vector3(0.0, 0.7, -0.22)
+	_s_tubo_liso(cil_a, cil_b, 0.055, alu, 12)
+	for k in 7:
+		var t := 0.12 + 0.11 * k
+		var p := cil_a.lerp(cil_b, t)
+		var dir := (cil_b - cil_a).normalized()
+		_s_tubo_liso(p, p + dir * 0.012, 0.088 - 0.004 * k, alu, 14)
+	_s_tubo_liso(cil_b, cil_b + (cil_b - cil_a).normalized() * 0.05, 0.075, preto, 12)   # cabeçote
+	_s_tubo_liso(Vector3(0.0, 0.66, -0.12), Vector3(0.0, 0.64, 0.02), 0.025, alu, 8)       # carburador
+	_s_elip_liso(Vector3(0.0, 0.66, 0.08), Vector3(0.085, 0.07, 0.08), preto, Basis.IDENTITY, 12, 6)   # filtro de ar
+	# escapamento cromado com o protetor preto e a ponteira
+	var esc := [Vector3(0.0, 0.62, -0.27), Vector3(0.05, 0.4, -0.31), Vector3(0.12, 0.25, -0.12), Vector3(0.15, 0.3, 0.26)]
+	for k in 3:
+		_s_tubo_liso(esc[k], esc[k + 1], 0.022, cromo, 10, false)
+	_s_tubo_liso(Vector3(0.15, 0.3, 0.24), Vector3(0.17, 0.44, 0.78), 0.058, cromo, 16, true, 0.05)
+	_s_elip_liso(Vector3(0.21, 0.37, 0.46), Vector3(0.012, 0.045, 0.16), preto, Basis(Vector3.RIGHT, -0.26), 10, 5)
+	_s_tubo_liso(Vector3(0.17, 0.44, 0.78), Vector3(0.172, 0.452, 0.82), 0.03, preto, 10)
+	# balança, amortecedores com mola e a capa da corrente
+	for x in [-0.065, 0.065]:
+		_s_tubo_liso(Vector3(x, 0.42, 0.08), R + Vector3(x, 0.0, 0.0), 0.02, preto_brilho, 8)
+		var ma := Vector3(x * 1.4, 0.36, 0.56)
+		var mb := Vector3(x * 1.5, 0.8, 0.43)
+		_s_tubo_liso(ma, mb, 0.012, cromo, 8)
+		_s_tubo_liso(ma.lerp(mb, 0.15), ma.lerp(mb, 0.8), 0.027, _m(Color(0.7, 0.08, 0.06), M_PINTURA), 10)
+	_s_elip_liso(Vector3(-0.085, 0.37, 0.38), Vector3(0.012, 0.035, 0.27), preto, Basis(Vector3.RIGHT, 0.08), 10, 5)
+	# tanque na cor com a faixa e a tampa
+	var giro_t := Basis(Vector3.RIGHT, 0.14)
+	_s_elip_liso(Vector3(0.0, 0.85, -0.24), Vector3(0.15, 0.115, 0.26), tinta, giro_t, 18, 10)
+	for x in [-1.0, 1.0]:
+		_s_elip_liso(Vector3(x * 0.128, 0.86, -0.26), Vector3(0.026, 0.03, 0.17), faixa, giro_t, 12, 6)
+	_s_tubo_liso(Vector3(0.0, 0.955, -0.3), Vector3(0.0, 0.968, -0.3), 0.035, cromo, 12)
+	# tampas laterais, banco comprido e rabeta
+	for x in [-1.0, 1.0]:
+		_s_elip_liso(Vector3(x * 0.1, 0.71, 0.16), Vector3(0.03, 0.085, 0.13), tinta, Basis.IDENTITY, 12, 6)
+	_s_elip_liso(Vector3(0.0, 0.83, 0.22), Vector3(0.135, 0.055, 0.33), banco, Basis(Vector3.RIGHT, -0.04), 16, 8)
+	_s_elip_liso(Vector3(0.0, 0.8, 0.6), Vector3(0.1, 0.055, 0.2), tinta, Basis(Vector3.RIGHT, -0.12), 14, 7)
+	# para-lama de trás, lanterna, placa e bagageiro
+	_s_paralama(R, 0.37, 0.13, -0.15, 1.5, preto_brilho, 12)
+	_s_elip_liso(Vector3(0.0, 0.8, 0.79), Vector3(0.065, 0.032, 0.03), _m(Color(0.95, 0.08, 0.06), M_LUZ), Basis.IDENTITY, 12, 5)
+	for x in [-1.0, 1.0]:
+		_s_elip_liso(Vector3(x * 0.1, 0.76, 0.8), Vector3(0.022, 0.018, 0.025), _m(Color(1.0, 0.55, 0.1), M_LUZ), Basis.IDENTITY, 8, 4)
+	_s_caixa_v(Vector3(0.0, 0.66, 0.88), Vector3(0.2, 0.13, 0.008), _m(Color(0.93, 0.93, 0.92), M_PLASTICO))
+	_s_caixa_v(Vector3(0.0, 0.715, 0.884), Vector3(0.2, 0.025, 0.006), _m(Color(0.1, 0.25, 0.65), M_PLASTICO))   # faixa azul da placa
+	for x in [-0.1, 0.1]:
+		_s_tubo_liso(Vector3(x, 0.89, 0.42), Vector3(x, 0.89, 0.84), 0.01, preto_brilho, 6)
+	_s_tubo_liso(Vector3(-0.1, 0.89, 0.84), Vector3(0.1, 0.89, 0.84), 0.01, preto_brilho, 6)
+	_s_tubo_liso(Vector3(-0.1, 0.89, 0.66), Vector3(0.1, 0.89, 0.66), 0.008, preto_brilho, 6)
+	# pedaleiras (piloto e garupa) e o descanso
+	for x in [-1.0, 1.0]:
+		_s_tubo_liso(Vector3(x * 0.07, 0.31, 0.02), Vector3(x * 0.2, 0.31, 0.02), 0.016, borracha, 8)
+		_s_tubo_liso(Vector3(x * 0.08, 0.42, 0.36), Vector3(x * 0.18, 0.42, 0.36), 0.012, borracha, 8)
+	_st_fim_v(c)
+
+
+## D-256: caixa com o material dos veículos (faces com a normal de cada lado)
+func _s_caixa_v(c: Vector3, t: Vector3, cor: Color) -> void:
+	var h := t * 0.5
+	var v := [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z),
+		Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]
+	for f in [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]]:
+		var n: Vector3 = ((v[f[0]] + v[f[1]] + v[f[2]] + v[f[3]]) * 0.25).normalized()
+		var nn := Vector3(signf(n.x) if absf(n.x) > 0.5 else 0.0, signf(n.y) if absf(n.y) > 0.5 else 0.0, signf(n.z) if absf(n.z) > 0.5 else 0.0)
+		if nn == Vector3.ZERO:
+			nn = n
+		_tri3n(c + v[f[0]], c + v[f[1]], c + v[f[2]], nn, nn, nn, cor)
+		_tri3n(c + v[f[0]], c + v[f[2]], c + v[f[3]], nn, nn, nn, cor)
+
+
+## D-256: bicicleta de rua (mountain bike): quadro liso na cor com as
+## soldas, suspensão na frente, pneus de cravo, freios, coroa, catraca,
+## câmbio, selim e guidão reto com manoplas.
+func _bicicleta() -> void:
+	var quadro := _m(cor, M_PINTURA)
+	var preto := _m(Color(0.05, 0.05, 0.055), M_PLASTICO)
+	var cromo := _m(Color(0.8, 0.81, 0.84), M_CROMO)
+	var alu := _m(Color(0.62, 0.63, 0.66), M_ALUMINIO)
+	var borracha := _m(Color(0.06, 0.06, 0.065), M_BORRACHA)
+	var c := _corpo
+	_roda3(c, Vector3(0.0, 0.34, -0.52), 0.34, 0.055, true, 28, Color(0.12, 0.12, 0.13), M_PLASTICO, false, 0.15)
+	_roda3(c, Vector3(0.0, 0.34, 0.52), 0.34, 0.055, false, 28, Color(0.12, 0.12, 0.13), M_PLASTICO, false, 0.15)
 	_st_ini()
 	var mov := Vector3(0.0, 0.32, 0.02)
 	var canote := Vector3(0.0, 0.86, 0.2)
 	var caixa_dir := Vector3(0.0, 0.88, -0.38)
-	_s_tubo(mov, canote, 0.02, quadro)             # tubo do selim
-	_s_tubo(mov, caixa_dir + Vector3(0.0, -0.06, 0.0), 0.024, quadro)   # diagonal (grosso)
-	_s_tubo(canote + Vector3(0.0, -0.03, 0.0), caixa_dir, 0.02, quadro)   # superior
+	_s_tubo_liso(mov, canote, 0.019, quadro, 10)                                  # tubo do selim
+	_s_tubo_liso(mov, caixa_dir + Vector3(0.0, -0.08, 0.0), 0.026, quadro, 10)   # diagonal (grosso)
+	_s_tubo_liso(canote + Vector3(0.0, -0.04, 0.0), caixa_dir + Vector3(0.0, -0.01, 0.0), 0.021, quadro, 10)   # superior
 	for x in [-0.045, 0.045]:
-		_s_tubo(mov + Vector3(x, 0.0, 0.0), Vector3(x, 0.34, 0.52), 0.011, quadro)    # baixo de trás
-		_s_tubo(canote + Vector3(x, -0.02, 0.0), Vector3(x, 0.34, 0.52), 0.01, quadro)
-		_s_tubo(Vector3(x, 0.34, -0.52), caixa_dir + Vector3(x * 0.3, -0.1, 0.0), 0.012, quadro)   # garfo
-	_s_tubo(caixa_dir + Vector3(0.0, -0.12, 0.0), caixa_dir + Vector3(0.0, 0.1, 0.02), 0.022, quadro)   # caixa de direção
-	_s_tubo(caixa_dir + Vector3(0.0, 0.1, 0.02), Vector3(0.0, 1.03, -0.42), 0.016, cromo)               # avanço
-	_s_tubo(Vector3(-0.3, 1.03, -0.42), Vector3(0.3, 1.03, -0.42), 0.012, preto)                        # guidão reto
-	for x in [-0.3, 0.3]:
-		_s_tubo(Vector3(x * 0.8, 1.03, -0.42), Vector3(x, 1.03, -0.42), 0.017, preto)                   # manoplas
-	_s_tubo(canote, canote + Vector3(0.0, 0.08, 0.02), 0.013, cromo)
-	_s_elip(canote + Vector3(0.0, 0.1, 0.04), Vector3(0.065, 0.025, 0.13), preto)                        # selim
-	_s_tubo(mov + Vector3(-0.05, 0.0, 0.0), mov + Vector3(0.05, 0.0, 0.0), 0.03, cromo)                  # movimento central
-	# coroa e corrente
-	var n := 16
-	for k in n:
-		var a0 := TAU * k / n
-		var a1 := TAU * (k + 1) / n
-		_s_tubo(mov + Vector3(0.06, cos(a0) * 0.1, sin(a0) * 0.1), mov + Vector3(0.06, cos(a1) * 0.1, sin(a1) * 0.1), 0.006, cromo, 4)
-	_s_tubo(mov + Vector3(0.06, 0.1, 0.0), Vector3(0.06, 0.38, 0.52), 0.004, Color(0.3, 0.3, 0.32), 4)
-	_s_tubo(mov + Vector3(0.06, -0.1, 0.0), Vector3(0.06, 0.3, 0.52), 0.004, Color(0.3, 0.3, 0.32), 4)
-	_st_fim(c, 0.3, 0.5)
+		_s_tubo_liso(mov + Vector3(x, 0.0, 0.0), Vector3(x, 0.34, 0.52), 0.011, quadro, 8)    # baixo de trás
+		_s_tubo_liso(canote + Vector3(x * 0.4, -0.03, 0.0), Vector3(x, 0.34, 0.52), 0.01, quadro, 8)
+	_s_elip_liso(mov, Vector3(0.05, 0.035, 0.035), quadro, Basis.IDENTITY, 10, 5)     # solda do movimento
+	_s_elip_liso(canote + Vector3(0.0, -0.03, 0.0), Vector3(0.026, 0.03, 0.026), quadro, Basis.IDENTITY, 10, 5)
+	# caixa de direção e garfo com suspensão (pernas pretas, tubos de alumínio)
+	_s_tubo_liso(caixa_dir + Vector3(0.0, -0.13, 0.0), caixa_dir + Vector3(0.0, 0.08, 0.02), 0.024, quadro, 12)
+	_s_elip_liso(caixa_dir + Vector3(0.0, -0.13, 0.0), Vector3(0.075, 0.02, 0.03), preto, Basis.IDENTITY, 10, 4)   # coroa do garfo
+	for x in [-0.045, 0.045]:
+		var ponta := Vector3(x, 0.34, -0.52)
+		var alto := caixa_dir + Vector3(x * 1.4, -0.13, 0.0)
+		_s_tubo_liso(ponta, ponta.lerp(alto, 0.55), 0.017, preto, 8)
+		_s_tubo_liso(ponta.lerp(alto, 0.55), alto, 0.013, alu, 8)
+	_s_tubo_liso(caixa_dir + Vector3(0.0, 0.08, 0.02), Vector3(0.0, 1.03, -0.42), 0.017, preto, 8)                   # avanço
+	_s_tubo_liso(Vector3(-0.31, 1.03, -0.42), Vector3(0.31, 1.03, -0.42), 0.012, preto, 8)                           # guidão reto
+	for x in [-1.0, 1.0]:
+		_s_tubo_liso(Vector3(x * 0.22, 1.03, -0.42), Vector3(x * 0.32, 1.03, -0.42), 0.017, borracha, 10)          # manoplas
+		_s_tubo_liso(Vector3(x * 0.16, 1.035, -0.43), Vector3(x * 0.27, 1.025, -0.5), 0.005, alu, 5)               # manetes
+	# freios (V-brake) nas duas rodas
+	for zc in [-0.52, 0.52]:
+		for x in [-0.05, 0.05]:
+			_s_tubo_liso(Vector3(x, 0.58, zc + 0.03), Vector3(x * 1.6, 0.68, zc + 0.04), 0.007, alu, 5)
+	# canote, selim e o refletor de trás
+	_s_tubo_liso(canote, canote + Vector3(0.0, 0.09, 0.02), 0.013, alu, 8)
+	_s_elip_liso(canote + Vector3(0.0, 0.11, 0.03), Vector3(0.07, 0.028, 0.14), _m(Color(0.05, 0.05, 0.055), M_BORRACHA), Basis(Vector3.RIGHT, 0.05), 12, 6)
+	_s_elip_liso(Vector3(0.0, 0.62, 0.32), Vector3(0.02, 0.03, 0.01), _m(Color(0.9, 0.08, 0.05), M_LUZ), Basis.IDENTITY, 8, 4)
+	# movimento central, coroa (dentes), catraca e corrente; câmbio de trás
+	_s_tubo_liso(mov + Vector3(-0.055, 0.0, 0.0), mov + Vector3(0.055, 0.0, 0.0), 0.025, alu, 10)
+	_s_tubo_liso(mov + Vector3(0.06, 0.0, 0.0), mov + Vector3(0.066, 0.0, 0.0), 0.1, alu, 24)
+	_s_tubo_liso(mov + Vector3(0.066, 0.0, 0.0), mov + Vector3(0.068, 0.0, 0.0), 0.06, preto, 16)
+	for k in 5:
+		_s_tubo_liso(Vector3(0.05 + k * 0.004, 0.34, 0.52), Vector3(0.053 + k * 0.004, 0.34, 0.52), 0.06 - k * 0.008, cromo, 14)
+	var corrente := _m(Color(0.3, 0.3, 0.32), M_ALUMINIO)
+	_s_tubo_liso(mov + Vector3(0.063, 0.1, 0.0), Vector3(0.063, 0.39, 0.52), 0.004, corrente, 4, false)
+	_s_tubo_liso(mov + Vector3(0.063, -0.1, 0.0), Vector3(0.063, 0.25, 0.48), 0.004, corrente, 4, false)
+	_s_tubo_liso(Vector3(0.063, 0.25, 0.48), Vector3(0.063, 0.3, 0.52), 0.004, corrente, 4, false)
+	_s_elip_liso(Vector3(0.07, 0.25, 0.5), Vector3(0.012, 0.04, 0.02), preto, Basis.IDENTITY, 8, 4)
+	_st_fim_v(c)
 	_pedal = Node3D.new()
 	_pedal.position = mov
 	c.add_child(_pedal)
 	_st_ini()
-	_s_tubo(Vector3(-0.13, 0.0, 0.0), Vector3(-0.13, 0.0, 0.17), 0.011, cromo)
-	_s_tubo(Vector3(0.13, 0.0, 0.0), Vector3(0.13, 0.0, -0.17), 0.011, cromo)
-	_s_caixa(Vector3(-0.17, 0.0, 0.17), Vector3(0.09, 0.02, 0.05), preto)
-	_s_caixa(Vector3(0.17, 0.0, -0.17), Vector3(0.09, 0.02, 0.05), preto)
-	_st_fim(_pedal, 0.5, 0.3)
+	_s_tubo_liso(Vector3(-0.075, 0.0, 0.0), Vector3(-0.075, 0.0, 0.17), 0.011, alu, 8)
+	_s_tubo_liso(Vector3(0.075, 0.0, 0.0), Vector3(0.075, 0.0, -0.17), 0.011, alu, 8)
+	_s_tubo_liso(Vector3(-0.075, 0.0, 0.17), Vector3(-0.13, 0.0, 0.17), 0.007, alu, 6)
+	_s_tubo_liso(Vector3(0.075, 0.0, -0.17), Vector3(0.13, 0.0, -0.17), 0.007, alu, 6)
+	_s_caixa_v(Vector3(-0.17, 0.0, 0.17), Vector3(0.09, 0.02, 0.06), preto)
+	_s_caixa_v(Vector3(0.17, 0.0, -0.17), Vector3(0.09, 0.02, 0.06), preto)
+	_st_fim_v(_pedal)

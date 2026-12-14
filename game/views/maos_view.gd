@@ -250,9 +250,39 @@ func _relogio(raiz: Node3D, centro: Vector3, giro: Basis) -> void:
 	coroa.position = Vector3(0.0215, 0.0, 0.0)
 	coroa.rotation.z = PI * 0.5
 	caixa.add_child(coroa)
+	# D-256: as 33 peças viram UMA malha com uma superfície por material (6):
+	# o relógio custava 33 desenhos por quadro (nunca sai da conta: margem de 4 m)
+	var juntas := {}   # material -> SurfaceTool
 	for n in r.find_children("*", "MeshInstance3D", true, false):
-		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		(n as MeshInstance3D).extra_cull_margin = 4.0
+		var mi := n as MeshInstance3D
+		var t := mi.transform
+		var p: Node = mi.get_parent()
+		while p != r and p is Node3D:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var mat: Material = mi.material_override
+		if not juntas.has(mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			juntas[mat] = st
+		for k in mi.mesh.get_surface_count():
+			(juntas[mat] as SurfaceTool).append_from(mi.mesh, k, t)
+	for n in r.get_children():
+		r.remove_child(n)
+		n.queue_free()
+	var malha := ArrayMesh.new()
+	var mats: Array = []
+	for mat in juntas:
+		(juntas[mat] as SurfaceTool).commit(malha)
+		mats.append(mat)
+	var unico := MeshInstance3D.new()
+	unico.name = "RelogioJunto"
+	unico.mesh = malha
+	for k in mats.size():
+		unico.set_surface_override_material(k, mats[k])
+	unico.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	unico.extra_cull_margin = 4.0
+	r.add_child(unico)
 
 
 ## Rotação de cada osso numa pose (o primeiro quadro da animação da pose).

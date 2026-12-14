@@ -69,6 +69,17 @@ void fragment() {
 		rough = 0.08;
 		spec = 0.9;
 		metal = 0.35;
+	} else if (id < 0.15) {
+		// D-256: cerâmica de piso de laje: placas de 45 cm com rejunte, cada
+		// placa um tiquinho de outro tom, verniz leve
+		vec2 q = uv / 0.45;
+		vec2 placa = fract(q);
+		float rej = step(placa.x, 0.035) + step(placa.y, 0.035);
+		det = 0.93 + 0.12 * hash(floor(q));
+		if (texturas > 0.5) det *= mix(1.0, lum(texture(t_concreto, uv / 3.0).rgb) / lum_media(m_concreto), 0.25);
+		det *= 1.0 - 0.3 * min(rej, 1.0) * step(0.9, an.y);
+		rough = 0.5;
+		spec = 0.45;
 	} else {
 		// cimento e calçada (placas com junta)
 		if (texturas > 0.5) det = mix(1.0, lum(texture(t_concreto, uv / 2.0).rgb) / lum_media(m_concreto), 0.6);
@@ -77,7 +88,9 @@ void fragment() {
 		det *= 1.0 - 0.18 * min(junta, 1.0) * step(0.9, an.y);
 		rough = 0.95;
 	}
-	ALBEDO = base * clamp(det, 0.65, 1.3);
+	// D-256: nada mais claro que uma tinta branca de verdade (~0,8): o branco
+	// "puro" (e o detalhe da foto clareando ainda mais) estourava no sol
+	ALBEDO = min(base * clamp(det, 0.65, 1.3), vec3(0.75));
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	METALLIC = metal;

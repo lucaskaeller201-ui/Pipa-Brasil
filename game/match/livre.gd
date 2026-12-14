@@ -131,6 +131,8 @@ var _ultimo_duplo := false      # o último toque fechou um toque duplo
 var _duplo_t := -99.0           # instante do último toque duplo (s)
 var _puxao_ate := -1.0          # até quando o puxão também recolhe linha pela mão
 var _puxoes := 0
+var _camera_fixa := Transform3D()   ## D-256: captura com a câmera parada (--camera-fixa)
+var _camera_fixa_ligada := false
 var _olhar_yaw := 0.0     ## D-077: graus, para onde a câmera olha com a pipa na mão
 var _olhar_pitch := 18.0  ## graus acima do horizonte                # D-070: quantos puxões (segurar a tela) o jogador deu
 var _dir_volta := 0.0           # sentido em que os toques duplos estão virando
@@ -262,6 +264,12 @@ func _ready() -> void:
 			var oo := arg.trim_prefix("--olhar=").split(",")
 			_olhar_yaw = float(oo[0])   # D-149: captura olhando para um lado (casas)
 			_olhar_pitch = float(oo[1])
+		elif arg.begins_with("--camera-fixa="):
+			# D-256: captura com a câmera parada num ponto (x,y,z,giro,inclinação)
+			var cf := arg.trim_prefix("--camera-fixa=").split(",")
+			if cf.size() >= 5:
+				_camera_fixa = Transform3D(Basis.from_euler(Vector3(deg_to_rad(float(cf[4])), deg_to_rad(float(cf[3])), 0.0)), Vector3(float(cf[0]), float(cf[1]), float(cf[2])))
+				_camera_fixa_ligada = true
 		elif arg == "--pes":
 			_olhar_pitch = -55.0   # D-121: captura olhando os pés
 		elif arg.begins_with("--estilo-aparada="):
@@ -1459,6 +1467,8 @@ func _process(delta: float) -> void:
 	_guardar_passo(delta)
 	tq = _medir_tempo("vistas", tq)
 	_posicionar_camera(false)
+	if _camera_fixa_ligada:
+		_camera.global_transform = _camera_fixa
 	_atualizar_maos(modo.you(), delta)
 	_atualizar_carretilha_3d(delta)   # D-204
 	tq = _medir_tempo("câmera", tq)

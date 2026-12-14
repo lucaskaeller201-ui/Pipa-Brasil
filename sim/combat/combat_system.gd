@@ -58,6 +58,9 @@ const PERDIDA_CHAO := 5.0     ## s com a pipa no chão até virar perdida (a lin
 const CUT_RATE := 5.5          ## m/s de linha puxada acima dos quais o contato decepa
 const DECEPAR_GRACE := 4.0     ## s depois do corte em que a avoada não decepa (dá tempo de aparar)
 const LARGADA_PRESSAO := 8.0  ## N: pressão (puxada) acima do voo parado que arma a largada
+const INICIATIVA_V := 3.0     ## D-256: m/s de linha correndo ao encostar para ter a iniciativa
+const INICIATIVA_S := 1.2     ## D-256: s de relô em que vale a iniciativa
+const INICIATIVA_K := 1.45    ## D-256: quanto a mais serra quem entrou correndo
 const LINK_SLACK := 0.3        ## m de folga no ponto embolado (pêndulo)
 ## D-162: serrada. O ponto de encontro escorregando pela linha do rival, na
 ## direção da mão dele, serra a linha dele (quem empurra o cruzamento para o
@@ -1055,7 +1058,8 @@ func _maybe_engage(ia: int, i: int, ib: int, j: int) -> void:
 			return
 	var st := LineContact.closest_params(a.pos[i], a.pos[i + 1], b.pos[j], b.pos[j + 1])
 	engagements.append({"a": fa, "b": fb, "pa": pa, "pb": pb, "ca": a, "cb": b,
-		"ma": a.material_coordinate(i, st.x), "mb": b.material_coordinate(j, st.y)})
+		"ma": a.material_coordinate(i, st.x), "mb": b.material_coordinate(j, st.y),
+		"ini_a": _entrou_correndo(pa), "ini_b": _entrou_correndo(pb)})
 	events.append({"type": "lacou", "flyer": fa.id, "other": fb.id})
 
 
@@ -1128,6 +1132,15 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 			# D-162: serrada de cada lado (ponto correndo para a mão do outro)
 			corre_a += SERRA_PESO * float(e.get("serra_a", 0.0))
 			corre_b += SERRA_PESO * float(e.get("serra_b", 0.0))
+			# D-256: iniciativa. Quem já entrou no cruzamento com a linha
+			# correndo (puxando ou mandando rápido) leva vantagem no começo do
+			# relô, enquanto o outro ainda está reagindo. Antes o "aquecimento"
+			# (D-192) apagava esse começo e o bot, reagindo em 0,1 s, empatava.
+			if float(e["idade"]) < INICIATIVA_S:
+				if bool(e.get("ini_a", false)):
+					corre_a *= INICIATIVA_K
+				if bool(e.get("ini_b", false)):
+					corre_b *= INICIATIVA_K
 			var base := 0.15 * (corre_a + corre_b) + 0.05
 			# Integridade de cada linha neste laço (não espalha pelo comprimento).
 			# D-181: a linha que corre gasta a outra conforme o "corte" dela
@@ -1157,6 +1170,11 @@ func _medir_serrada(e: Dictionary, a: ParticleChain, ia: int, b: ParticleChain, 
 			e["serra_a"] = lerpf(float(e.get("serra_a", 0.0)), maxf(0.0, para_mao_b - para_mao_a), k)
 			e["serra_b"] = lerpf(float(e.get("serra_b", 0.0)), maxf(0.0, para_mao_a - para_mao_b), k)
 	e["cp"] = cp
+
+
+## D-256: a linha já estava correndo rápido quando as linhas se encostaram?
+static func _entrou_correndo(f: Flyer) -> bool:
+	return f != null and not f.cut and absf(f.input.haul_speed) > 0.1 and f.line_rate >= INICIATIVA_V
 
 
 ## Largada (D-034): puxou (linha com pressão) e soltou de uma vez no relô —

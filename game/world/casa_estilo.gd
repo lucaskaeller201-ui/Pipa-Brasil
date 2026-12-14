@@ -18,9 +18,28 @@ const TELHA_ESCURA := Color(0.78, 0.38, 0.22, 0.8)
 const MADEIRA := Color(0.45, 0.28, 0.17, 0.6)
 const MOLDURA := Color(0.96, 0.95, 0.92)
 const VIDRO := Color(0.16, 0.22, 0.28, 0.4)
-const CALCADA := Color(0.82, 0.8, 0.76, 0.2)
+const CALCADA := Color(0.74, 0.72, 0.68, 0.2)   # D-256: era 0,82 (estourava no sol)
 const CIMENTO := Color(0.66, 0.65, 0.62, 0.2)
 const VENEZIANAS := [Color(0.2, 0.45, 0.62, 0.6), Color(0.25, 0.5, 0.3, 0.6), Color(0.55, 0.22, 0.18, 0.6), Color(0.92, 0.92, 0.9, 0.6)]
+
+## D-256: pisos de laje como os de verdade (o topo da casa era da cor da
+## parede: na casa branca, um branco estourado no sol). O alfa 0,2 é cimento
+## (com juntas) e 0,1 é cerâmica (rejunte e placas de tons diferentes).
+const PISOS_LAJE := [
+	Color(0.55, 0.54, 0.51, 0.2),   # cimento queimado cinza
+	Color(0.58, 0.27, 0.2, 0.2),    # cimentado vermelho (vermelhão)
+	Color(0.7, 0.6, 0.47, 0.1),     # cerâmica bege
+	Color(0.62, 0.34, 0.23, 0.1),   # cerâmica terracota
+	Color(0.62, 0.61, 0.58, 0.1),   # cerâmica cinza
+	Color(0.5, 0.49, 0.46, 0.2),    # cimento mais escuro (laje velha)
+]
+
+
+## O piso de cada laje vem do lugar (sem sortear: o resto do bairro sai igual).
+static func piso_da_laje(base: Vector3) -> Color:
+	var k := int(absf(floorf(base.x * 0.731 + base.z * 1.317))) % PISOS_LAJE.size()
+	return PISOS_LAJE[k]
+
 
 ## SurfaceTool, ou (D-242, o bairro inteiro) um MalhaLeve em blocos do chão:
 ## os dois têm set_color / set_normal / add_vertex
@@ -68,11 +87,13 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, cor: Color) -> void:
 
 ## Caixa com as 6 faces (embaixo só se `fundo`). Topo um pouco mais claro e
 ## lados um pouco mais escuros: a forma lê bem mesmo na sombra.
-func caixa(c: Vector3, t: Vector3, cor: Color, fundo := false) -> void:
+func caixa(c: Vector3, t: Vector3, cor: Color, fundo := false, cor_topo := Color(0, 0, 0, -1)) -> void:
 	var h := t * 0.5
 	var p := [c + Vector3(-h.x, -h.y, -h.z), c + Vector3(h.x, -h.y, -h.z), c + Vector3(h.x, -h.y, h.z), c + Vector3(-h.x, -h.y, h.z),
 		c + Vector3(-h.x, h.y, -h.z), c + Vector3(h.x, h.y, -h.z), c + Vector3(h.x, h.y, h.z), c + Vector3(-h.x, h.y, h.z)]
-	_quad(p[4], p[7], p[6], p[5], cor.lightened(0.04))   # cima (D-251: estava ao contrário e não aparecia de cima: a laje "transparente")
+	# cima (D-251: estava ao contrário e não aparecia de cima: a laje "transparente");
+	# D-256: o piso da laje tem a cor e o material dele (antes era a tinta da parede)
+	_quad(p[4], p[7], p[6], p[5], cor_topo if cor_topo.a >= 0.0 else cor.lightened(0.04))
 	_quad(p[3], p[2], p[6], p[7], cor)                    # +z
 	_quad(p[1], p[0], p[4], p[5], cor)                    # -z
 	_quad(p[2], p[1], p[5], p[6], cor.darkened(0.03))     # +x
@@ -248,7 +269,9 @@ func _telhado(topo: Vector3, t: Vector3, rng: RandomNumberGenerator) -> void:
 ## Laje com platibanda (mureta), pingadeira e caixa d'água azul. O piso da
 ## laje fica 5 cm acima do topo da parede (quem anda nela pisa no topo).
 func _laje(topo: Vector3, t: Vector3, cor: Color, rng: RandomNumberGenerator, op := {}) -> void:
-	caixa(topo + Vector3(0.0, -0.03, 0.0), Vector3(t.x + 0.2, 0.16, t.z + 0.2), CIMENTO.lightened(0.1))   # pingadeira
+	# pingadeira (a placa em cima da parede: o topo dela é o piso da laje; D-256:
+	# com o piso de verdade, antes cimento claro que estourava no sol)
+	caixa(topo + Vector3(0.0, -0.03, 0.0), Vector3(t.x + 0.2, 0.16, t.z + 0.2), CIMENTO.darkened(0.05), false, piso_da_laje(topo))
 	var mc := cor.darkened(0.05)
 	var vao: bool = op.get("vao_escada", false)
 	for lado: float in [-1.0, 1.0]:

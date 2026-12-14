@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.99.3 — 2026-12-14
+
+- Entrar no relô puxando rápido agora corta: quem já entra com a linha correndo leva a iniciativa no começo do relô (vale para você e para os bots). Antes o bot reagia em 0,1 s e você perdia sempre (D-256).
+- Lajes com piso de verdade: cimento queimado, vermelhão e cerâmica (bege, terracota, cinza) com rejunte, no lugar do branco que estourava no sol (D-256).
+- Carros com pintura brilhante na cor sorteada, vidros escuros com reflexo, para-choques pretos, pneus foscos e rodas metálicas (D-256).
+- Moto nova, no estilo das CG: farol redondo, piscas, retrovisores, tanque com faixa, banco comprido, bagageiro, placa, motor com aletas, escapamento cromado, amortecedores com mola e rodas raiadas (D-256).
+- Bicicleta mais bonita: quadro liso, suspensão, pneus de cravo, freios, coroa, catraca e câmbio (D-256).
+- Mais leve: o relógio do pulso custava 33 desenhos por quadro, agora 6; sem um aviso que o jogo escrevia no console a cada quadro (D-256).
+
 ## 0.99.2 — 2026-12-14
 
 - A mão segura a pipa pela vareta do meio, embaixo (como no Manda Busca), e não no cabresto; a pipa carregada fica um pouco mais alta (D-255).
