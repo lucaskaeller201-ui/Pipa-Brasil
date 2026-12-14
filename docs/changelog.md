@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.99.1 — 2026-12-14
+
+- Mais postes e fios (nas quatro ruas do Bairro e do Campo), com três fios por lance em que a linha enrosca; postes com cruzeta, luminária e lâmpada acesa, mais leves que os de antes (D-254).
+- Portas com almofadas, maçaneta de alavanca e fechadura; janelas com vidro em quatro e venezianas com palhetas (D-254).
+
 ## 0.99.0 — 2026-12-14
 
 - Dá para cortar os bots: a mão de cada um no relô vem do título (Pipeiro de rua é fraco, Mestre do céu é forte) e nenhum usa mais a linha Escudo (D-251).

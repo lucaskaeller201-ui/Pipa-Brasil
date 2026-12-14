@@ -69,6 +69,15 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-254 — Postes, fios, portas e janelas (2026-12-14)
+
+Pedido do Lucas: "mais postes e fios nos mapas, linhas enroscando nos fios; melhore portas, janelas, maçanetas, vidros e postes de iluminação".
+
+- **Postes**: cruzeta atravessada na rua (estava no sentido dos fios) com isoladores, braço com luminária e lâmpada amarela acesa, caixinha de transformador em alguns. A luminária de modelo 3D (~20 mil triângulos cada, 11 no Bairro) saiu: o poste novo é leve.
+- **Fios**: os dois fios ficavam um em cima do outro (deslocados no sentido da rua); agora vão nas pontas da cruzeta, mais um de telefone mais baixo. Todos entram nos obstáculos (a linha enrosca, D-080).
+- **Mais postes**: do outro lado da rua da frente e nas outras três ruas do Bairro e do Campo (pulam casas e cruzamentos).
+- **Portas**: verga, duas almofadas em relevo, maçaneta de alavanca com espelho de metal e fechadura. **Janelas**: verga, vidro em quatro (caixilho em cruz) e venezianas com palhetas.
+
 ### D-253 — Lobby moderno e nosso (2026-12-14)
 
 Pedido do Lucas: o lobby da D-250 ficou parecido demais com o do Manda Busca; "inove, mais moderno e mais bonito, como os jogos modernos de hoje". O que os lobbies atuais de celular têm em comum (Brawl Stars, Fortnite, Free Fire, Stumble Guys): o cenário e o personagem livres no meio, perfil com anel de nível no canto, trilho de botões redondos de lado, o modo num cartão ilustrado em cima de um JOGAR grande no canto de baixo, painéis de vidro escuro. `game/ui/lobby.gd` refeito assim: anel de XP em volta do nível; trilho JOGAR/PIPEIRO/MISSÕES/TÍTULOS com ícones; vento ao vivo com a seta balançando; o cartão do mapa é uma ilustração desenhada na hora (céu da hora escolhida; o Cristo e as lajes, o mar e o coqueiro, a comunidade ou o campo; pipas com rabiola), tocar troca o mapa; pílulas de HORA, CÂMERA, GRÁFICOS e SOM; JOGAR em degradê amarelo-laranja com halo pulsando. Tudo preso aos cantos (cabe em telas mais largas). Mesmas funções e nomes de nós de antes.

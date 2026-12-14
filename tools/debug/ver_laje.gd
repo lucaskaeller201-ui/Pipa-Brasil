@@ -52,8 +52,8 @@ func _montar() -> void:
 	raiz.add_child(luz)
 	var cam := Camera3D.new()
 	raiz.add_child(cam)
-	cam.position = Vector3(2, 8, 12)
-	cam.look_at(Vector3(-10, 2, -6))
+	cam.position = Vector3(1.5, 2.6, 7.5)
+	cam.look_at(Vector3(0.5, 1.6, 3.5))
 	cam.current = true
 	process_frame.connect(_foto)
 

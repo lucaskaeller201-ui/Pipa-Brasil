@@ -134,22 +134,41 @@ func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator, 
 		_laje(topo, t, cor, rng, op)
 
 
+## D-254: porta com almofadas (os dois quadros em relevo), maçaneta de
+## alavanca com espelho de metal, verga em cima e soleira.
 func _porta(c: Vector3, frente: float) -> void:
 	var z := c.z + frente * 0.02
+	caixa(Vector3(c.x, c.y + 2.2, z + frente * 0.03), Vector3(1.32, 0.12, 0.12), MOLDURA)            # verga
 	caixa(Vector3(c.x, c.y + 1.06, z), Vector3(1.12, 2.16, 0.08), MOLDURA)                     # batente
 	caixa(Vector3(c.x, c.y + 1.03, z + frente * 0.03), Vector3(0.92, 2.04, 0.06), MADEIRA)     # folha
-	caixa(Vector3(c.x + 0.32, c.y + 1.0, z + frente * 0.07), Vector3(0.06, 0.06, 0.04), Color(0.85, 0.75, 0.4, 0.5))   # maçaneta
+	var almofada := MADEIRA.lightened(0.08)
+	almofada.a = MADEIRA.a
+	caixa(Vector3(c.x, c.y + 1.5, z + frente * 0.065), Vector3(0.66, 0.72, 0.02), almofada)    # almofada de cima
+	caixa(Vector3(c.x, c.y + 0.55, z + frente * 0.065), Vector3(0.66, 0.62, 0.02), almofada)   # almofada de baixo
+	var metal := Color(0.8, 0.72, 0.45, 0.5)
+	caixa(Vector3(c.x + 0.33, c.y + 1.0, z + frente * 0.07), Vector3(0.05, 0.2, 0.012), metal)      # espelho
+	caixa(Vector3(c.x + 0.28, c.y + 1.04, z + frente * 0.1), Vector3(0.13, 0.025, 0.025), metal)    # alavanca
+	caixa(Vector3(c.x + 0.33, c.y + 0.94, z + frente * 0.075), Vector3(0.018, 0.03, 0.01), Color(0.1, 0.1, 0.1, 0.5))   # fechadura
 	caixa(Vector3(c.x, c.y + 0.06, c.z + frente * 0.35), Vector3(1.3, 0.12, 0.6), CIMENTO)      # degrau
 
 
+## D-254: janela de correr com o vidro em quatro (caixilho em cruz), verga,
+## peitoril e as venezianas abertas com as palhetas desenhadas.
 func _janela(c: Vector3, frente: float, veneziana: Color) -> void:
 	var z := c.z + frente * 0.02
+	caixa(Vector3(c.x, c.y + 1.32, z + frente * 0.03), Vector3(1.5, 0.1, 0.12), MOLDURA)     # verga
 	caixa(Vector3(c.x, c.y + 0.6, z), Vector3(1.3, 1.3, 0.08), MOLDURA)
 	caixa(Vector3(c.x, c.y + 0.6, z + frente * 0.02), Vector3(1.08, 1.08, 0.06), VIDRO)
 	caixa(Vector3(c.x, c.y + 0.6, z + frente * 0.06), Vector3(0.05, 1.08, 0.03), MOLDURA)    # caixilho do meio
+	caixa(Vector3(c.x, c.y + 0.6, z + frente * 0.06), Vector3(1.08, 0.04, 0.03), MOLDURA)    # travessa
 	caixa(Vector3(c.x, c.y - 0.08, z + frente * 0.08), Vector3(1.45, 0.08, 0.2), MOLDURA)     # peitoril
+	var palheta := veneziana.darkened(0.18)
+	palheta.a = veneziana.a
 	for lado: float in [-1.0, 1.0]:   # venezianas abertas
-		caixa(Vector3(c.x + lado * 0.95, c.y + 0.6, z + frente * 0.03), Vector3(0.55, 1.25, 0.05), veneziana)
+		var vx := c.x + lado * 0.95
+		caixa(Vector3(vx, c.y + 0.6, z + frente * 0.03), Vector3(0.55, 1.25, 0.05), veneziana)
+		for k in 5:
+			caixa(Vector3(vx, c.y + 0.1 + k * 0.24, z + frente * 0.058), Vector3(0.45, 0.03, 0.012), palheta)
 
 
 func _janela_lado(c: Vector3, sx: float, veneziana: Color) -> void:

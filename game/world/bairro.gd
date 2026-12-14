@@ -280,6 +280,13 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		if topo_anterior != Vector3.INF:
 			_fio(raiz, topo_anterior, topo)
 		topo_anterior = topo
+	# D-254: mais postes e fios: do outro lado da rua da frente e nas outras
+	# ruas do bairro (a linha enrosca nos fios, D-080)
+	if not praia and not no_morro:
+		_postes_da_rua(raiz, Vector3(-100.0, 0.0, 35.2), Vector3(120.0, 0.0, 35.2), 22.0, Vector3(0, 0, -1))
+		_postes_da_rua(raiz, Vector3(-110.0, 0.0, -52.8), Vector3(120.0, 0.0, -52.8), 22.0, Vector3(0, 0, -1))
+		_postes_da_rua(raiz, Vector3(-50.8, 0.0, -110.0), Vector3(-50.8, 0.0, 110.0), 22.0, Vector3(-1, 0, 0))
+		_postes_da_rua(raiz, Vector3(71.2, 0.0, -110.0), Vector3(71.2, 0.0, 110.0), 22.0, Vector3(-1, 0, 0))
 	if praia:
 		_orla(raiz, rng)
 		_morros_verdes(raiz)
@@ -1802,40 +1809,61 @@ static func _mat_liso(cor: Color, aspereza := 0.9) -> StandardMaterial3D:
 	return m
 
 
-static func _poste(pai: Node3D, base: Vector3, simples := false) -> Vector3:
-	var pc := _cilindro(pai, base, 0.16, 0.11, 9.0, Color(0.62, 0.62, 0.6), 8)
+## D-254: poste de concreto com a cruzeta atravessada na rua (antes ficava
+## no sentido dos fios), braço com luminária virada para a rua e a lâmpada
+## acesa (amarela, brilha de noite). `para_rua`: de onde o braço aponta.
+static func _poste(pai: Node3D, base: Vector3, simples := false, para_rua := Vector3(0, 0, 1)) -> Vector3:
+	var pc := _cilindro(pai, base, 0.17, 0.11, 9.0, Color(0.62, 0.62, 0.6), 8)
 	pc.material_override = Texturas.material("concreto", Color(0.6, 0.6, 0.58), 1.5)   # D-080
 	obstaculos.add_haste(base, base + Vector3(0.0, 9.0, 0.0), 0.2, 0.4)
-	_caixa(pai, base + Vector3(0.0, 8.6, 0.0), Vector3(1.6, 0.1, 0.1), Color(0.55, 0.55, 0.52), 0.8)
-	if simples:
-		# D-152: os postes do asfalto do morro (são ~50): luminária simples (a
-		# de verdade tem 20 mil triângulos e pesava no celular)
-		_caixa(pai, base + Vector3(0.0, 8.2, 0.9), Vector3(0.25, 0.12, 0.6), Color(0.3, 0.3, 0.3), 0.6)
-		return base + Vector3(0.0, 8.55, 0.0)
-	# D-068: luminária de verdade virada para a rua, caixa de luz e lixo
-	if Modelos.por(pai, "street_lamp_02", base + Vector3(0.0, 7.6, 0.12), 0.0, 1.3) != null:
-		if int(base.x) % 40 == 0:
-			Modelos.por(pai, "utility_box_01", base + Vector3(0.0, 1.2, -0.2), PI, 1.0)
-		else:
-			Modelos.por(pai, "trashbag", base + Vector3(0.6, 0.0, 0.3), base.x, 1.0)
-		return base + Vector3(0.0, 8.55, 0.0)
-	# luminária
-	_caixa(pai, base + Vector3(0.0, 8.2, 0.9), Vector3(0.25, 0.12, 0.6), Color(0.3, 0.3, 0.3), 0.6)
-	return base + Vector3(0.0, 8.55, 0.0)
+	var pr := Vector3(para_rua.x, 0.0, para_rua.z).normalized()
+	# cruzeta atravessada na rua, com os isoladores
+	var cruz := Vector3(absf(pr.x) * 1.9 + 0.1, 0.12, absf(pr.z) * 1.9 + 0.1)
+	_caixa(pai, base + Vector3(0.0, 8.6, 0.0), cruz, Color(0.5, 0.5, 0.48), 0.8)
+	for lado in [-0.85, 0.0, 0.85]:
+		_cilindro(pai, base + Vector3(0.0, 8.66, 0.0) + pr * lado, 0.05, 0.04, 0.16, Color(0.86, 0.86, 0.82), 6)
+	# caixinha do transformador em alguns
+	if int(absf(base.x + base.z)) % 3 == 0:
+		_caixa(pai, base + Vector3(0.0, 6.6, 0.0) - pr * 0.42, Vector3(0.62, 0.9, 0.62), Color(0.42, 0.46, 0.44), 0.5)
+	# braço e luminária
+	_caixa(pai, base + Vector3(0.0, 7.75, 0.0) + pr * 0.75, Vector3(absf(pr.x) * 1.5 + 0.08, 0.08, absf(pr.z) * 1.5 + 0.08), Color(0.35, 0.36, 0.38), 0.6)
+	var cabeca := base + Vector3(0.0, 7.68, 0.0) + pr * 1.55
+	_caixa(pai, cabeca, Vector3(absf(pr.x) * 0.62 + 0.26, 0.13, absf(pr.z) * 0.62 + 0.26), Color(0.28, 0.29, 0.31), 0.5)
+	var luz := _caixa(pai, cabeca + Vector3(0.0, -0.08, 0.0), Vector3(absf(pr.x) * 0.42 + 0.16, 0.03, absf(pr.z) * 0.42 + 0.16), Color(1.0, 0.86, 0.55), 0.3)
+	luz.material_override = _mat_lampada()
+	if not simples and int(base.x) % 40 == 0:
+		Modelos.por(pai, "utility_box_01", base + Vector3(0.0, 1.2, 0.0) - pr * 0.2, atan2(pr.x, pr.z) + PI, 1.0)
+	return base + Vector3(0.0, 8.7, 0.0)
 
 
-## Fio entre dois postes, com a barriga do peso.
+## A lâmpada do poste: amarela e acesa (de dia quase não se nota).
+static func _mat_lampada() -> StandardMaterial3D:
+	if not _mats.has("lampada"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(1.0, 0.88, 0.6)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.8, 0.45)
+		m.emission_energy_multiplier = 1.6
+		_mats["lampada"] = m
+	return _mats["lampada"]
+
+
+## Fios entre dois postes, com a barriga do peso: dois de energia nas pontas
+## da cruzeta e um de telefone mais baixo (D-254: antes os dois fios ficavam
+## um em cima do outro, deslocados no sentido da rua).
 static func _fio(pai: Node3D, a: Vector3, b: Vector3) -> void:
 	var im := ImmediateMesh.new()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.05, 0.05, 0.05)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for desvio in [-0.7, 0.7]:
+	var lado := (b - a).cross(Vector3.UP)
+	lado = lado.normalized() if lado.length_squared() > 1e-6 else Vector3.FORWARD
+	for fio in [[-0.85, 0.0, 1.1], [0.85, 0.0, 1.1], [0.0, -1.5, 0.8]]:
 		im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, mat)
 		var antes := Vector3.INF
 		for k in 13:
 			var t := k / 12.0
-			var p := a.lerp(b, t) + Vector3(desvio, -1.1 * 4.0 * t * (1.0 - t), 0.0)
+			var p := a.lerp(b, t) + lado * float(fio[0]) + Vector3(0.0, float(fio[1]) - float(fio[2]) * 4.0 * t * (1.0 - t), 0.0)
 			im.surface_add_vertex(p)
 			if antes != Vector3.INF:
 				obstaculos.add_fio(antes, p)   # D-080: a linha enrosca no fio
@@ -1845,6 +1873,29 @@ static func _fio(pai: Node3D, a: Vector3, b: Vector3) -> void:
 	m.mesh = im
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(m)
+
+
+## D-254: postes com fios ao longo de uma rua, de `de` até `ate`, a cada
+## `passo` m, na calçada (`para_rua` aponta da calçada para o asfalto). Pula
+## onde tem casa ou outra rua (e então começa um lance novo de fios).
+static func _postes_da_rua(pai: Node3D, de: Vector3, ate: Vector3, passo: float, para_rua: Vector3) -> void:
+	var n := maxi(int(floor(de.distance_to(ate) / passo)), 1)
+	var anterior := Vector3.INF
+	for k in n + 1:
+		var p := de.lerp(ate, float(k) / float(n))
+		var no_asfalto := false
+		for r in _ruas:
+			var rr: Vector4 = r
+			if p.x > rr.x - 0.6 and p.x < rr.y + 0.6 and p.z > rr.z - 0.6 and p.z < rr.w + 0.6:
+				no_asfalto = true
+		if no_asfalto or not _lote_livre(p.x, p.z, 0.5, 0.5, 0.4):
+			anterior = Vector3.INF
+			continue
+		p.y = chao_y(p.x, p.z)
+		var topo := _poste(pai, p, true, para_rua)
+		if anterior != Vector3.INF:
+			_fio(pai, anterior, topo)
+		anterior = topo
 
 
 ## Morros com casinhas ao fundo (para onde o vento leva as pipas).
