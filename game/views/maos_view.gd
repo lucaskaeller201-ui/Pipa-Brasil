@@ -490,10 +490,12 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				poses["d"] = {"pinch_tight": aperta, "pinch_large": 1.0 - aperta}
 				poses["e"] = {"grip": 1.0}
 			"andar", "erguer" when bool(estado.get("uma_mao", false)):
-				# D-206: a direita segura a pipa pelo meio (no cabresto) e joga
-				# para o alto; a esquerda está com a carretilha
+				# D-206: a direita segura a pipa e joga para o alto; a esquerda
+				# está com a carretilha. D-255: segura na vareta do meio, no
+				# terço de baixo (como no Manda Busca), e não no cabresto
 				var solta := smoothstep(0.7, 0.95, fase) if modo == "erguer" else 0.0
-				alvo["d"] = Transform3D(_rot(55.0 + 30.0 * solta, 8.0, -15.0), pipa + Vector3(0.0, -0.05 - 0.04 * solta, 0.07))
+				var pegada: Vector3 = estado.get("pegada", pipa + Vector3(0.0, -0.05, 0.0))
+				alvo["d"] = Transform3D(_rot(40.0 + 30.0 * solta, 10.0, -20.0), pegada + Vector3(0.015, -0.06 - 0.04 * solta, 0.06))
 				alvo["e"] = Transform3D.IDENTITY
 				poses["d"] = {"grip": 1.0 - solta, "default_pose": solta}
 				poses["e"] = {"grip": 1.0}

@@ -1515,7 +1515,7 @@ func _process(delta: float) -> void:
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform
-		var cabresto := tp * modo.kite_for(modo.you_style).tow_point
+		var cabresto := tp * (_pipa_mao.call("ponto_do_no") as Vector3)   # D-255: cabresto curto
 		var pts := PackedVector3Array([_camera.global_transform * (_maos.call("ponto_mao", "d") as Vector3)])
 		# D-091: o nó no cabresto — as voltas da linha vão aparecendo enquanto amarra
 		var voltas := 3.0 if _lanc_fase != 1 else clampf(_t_amarrar() / LARGADA_AMARRAR, 0.0, 1.0) * 3.0
@@ -3506,7 +3506,9 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		if _pipa_mao != null and _pipa_mao.visible:
 			estado["pipa_t"] = inv * _pipa_mao.global_transform
 			estado["corpo"] = inv.basis * Basis(Vector3.UP, _corpos[0].rotation.y)
-			estado["cabresto"] = inv * (_pipa_mao.global_transform * modo.kite_for(modo.you_style).tow_point)
+			estado["cabresto"] = inv * (_pipa_mao.global_transform * (_pipa_mao.call("ponto_do_no") as Vector3))   # D-255: cabresto curto
+			if _lanc_fase >= 2:
+				estado["pegada"] = inv * (_pipa_mao.global_transform * (_pipa_mao.call("ponto_da_pegada") as Vector3))
 	elif _guardar_ativo() and bool(_guardando["na_mao"]):
 		# D-106: pega a pipa, desfaz o nó e põe no canto
 		var inv2 := _camera.global_transform.affine_inverse()
@@ -3555,6 +3557,9 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			# D-235: andando com a pipa equipada na mão direita (a carretilha na
 			# esquerda), como no Manda Busca
 			estado = {"modo": "andar", "uma_mao": true, "fase": 0.0, "pipa": PIPA_CARREGADA + _bambu_balanco * 1.3}
+			# D-255: a mão na vareta do meio, embaixo (não no cabresto)
+			if _pipa_carregada != null and _pipa_carregada.visible:
+				estado["pegada"] = _camera.global_transform.affine_inverse() * (_pipa_carregada.global_transform * (_pipa_carregada.call("ponto_da_pegada") as Vector3))
 	elif modo.you_on_hand or eu == null:
 		estado = {"modo": "mao"}
 	else:
@@ -3581,7 +3586,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 
 ## D-235: a pipa equipada na mão enquanto anda (1ª pessoa): um desenho da
 ## pipa, do mesmo estilo, segura pelo meio pela mão direita.
-const PIPA_CARREGADA := Vector3(0.36, -0.2, -0.66)   ## no espaço da câmera (m)
+const PIPA_CARREGADA := Vector3(0.36, -0.15, -0.62)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto (como no Manda Busca)
 var _pipa_carregada: Node3D
 var _pipa_carregada_estilo := -1
 
@@ -3602,6 +3607,7 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 			_pipa_carregada.queue_free()
 		_pipa_carregada = KiteView.new()
 		_pipa_carregada.name = "PipaCarregada"
+		_pipa_carregada.set("cabresto_curto", true)   # D-255
 		add_child(_pipa_carregada)
 		_pipa_carregada.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
 		_pipa_carregada_estilo = modo.you_style
@@ -5668,6 +5674,7 @@ func _colocar_no_alto_animado() -> void:
 	_lanc_frente = _frente_do_vento()
 	_pipa_mao = KiteView.new()
 	_pipa_mao.name = "PipaNaMao"
+	_pipa_mao.set("cabresto_curto", true)   # D-255
 	add_child(_pipa_mao)
 	_pipa_mao.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
 	_busca = {}

@@ -794,11 +794,11 @@ static func _escada_casa(d: Dictionary) -> void:
 static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	var quero := 22 if qualidade == "leve" else (36 if qualidade == "alto" else 55)   # D-138: mais árvores
+	var quero := 22 if qualidade == "leve" else (44 if qualidade == "alto" else 70)   # D-138: mais árvores; D-255: mais ainda (eram 36 e 55)
 	if no_morro:
 		quero = quero / 3   # D-151: na comunidade quase não sobra lugar para árvore
 	if celular:
-		quero = mini(quero, 32)
+		quero = mini(quero, 40)   # D-255: era 32
 	var feitas := 0
 	for tent in 500:
 		if feitas >= quero:
@@ -1589,7 +1589,10 @@ static func _arvore_real(pai: Node3D, base: Vector3, rng: RandomNumberGenerator)
 	ArvoreCheia.copa(pai, centro, lado * 0.3, rng_c)
 	# física: tronco liso, a copa agarra (como antes)
 	obstaculos.add_haste(base, base + Vector3(0.0, float(c[1]) * f, 0.0), 0.25, 0.5)
-	obstaculos.add_bola(centro, lado * 0.32, 0.12)
+	# D-255: a bola da copa do tamanho das folhas que se vê (a copa cheia vai
+	# a ~0,38 do lado nas pontas e é achatada): antes a pipa e a linha entravam
+	# ~0,7 m nas folhas antes de encostar
+	obstaculos.add_bola(centro - Vector3(0.0, lado * 0.03, 0.0), lado * 0.35, 0.12)
 	return true
 
 

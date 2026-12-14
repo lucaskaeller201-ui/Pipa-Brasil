@@ -15,6 +15,34 @@ func no_desenho(p_local: Vector3) -> Vector3:
 	return _tow + (p_local - _tow) * ESCALA_DESENHO
 
 
+## D-255: a pipa na mão (carregada e na largada) tem o cabresto curto, como o
+## de verdade: o nó a ~16 cm do papel (o da física fica a ~36 cm no desenho,
+## e de perto parecia enorme). Só o desenho dessas pipas; a que voa continua
+## com o nó no ponto da física. Ligar antes de construir().
+var cabresto_curto := false
+const NO_CURTO := 0.43   ## fração da distância do nó ao papel na física
+
+
+## Onde fica o nó do cabresto, no espaço da pipa (antes de crescer).
+func _no_cru(def: KiteDefinition) -> Vector3:
+	if not cabresto_curto:
+		return def.tow_point
+	return Vector3(def.tow_point.x, def.tow_point.y, def.tow_point.z * NO_CURTO)
+
+
+## O nó do cabresto já no desenho (onde a linha amarra), no espaço do nó.
+var _no_local := Vector3.ZERO
+func ponto_do_no() -> Vector3:
+	return _no_local
+
+
+## D-255: onde a mão segura a pipa: na vareta do meio, no terço de baixo
+## (como no Manda Busca), e não no cabresto. No espaço do nó.
+var _pegada_local := Vector3.ZERO
+func ponto_da_pegada() -> Vector3:
+	return _pegada_local
+
+
 ## `estilo` (de estilos_pipa.gd) muda só o desenho: forma e estampa (D-043).
 ## D-159: materiais que envergam juntos (papel, varetas, barbante do bico)
 var _mats_enverga: Array = []
@@ -128,16 +156,17 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	# D-198: o cabresto como o de verdade (fotos e moldes que o Lucas mandou).
 	# Só o desenho: a linha continua presa no mesmo ponto da física (o nó).
 	var pernas := pernas_do_cabresto(def, estilo)
+	var no := _no_cru(def)
 	for perna in pernas:
 		linhas.surface_add_vertex(perna)
-		linhas.surface_add_vertex(def.tow_point)
+		linhas.surface_add_vertex(no)
 	linhas.surface_end()
 	# D-091: o cabresto com volume (barbante), para aparecer de perto
 	var cab := SurfaceTool.new()
 	cab.begin(Mesh.PRIMITIVE_TRIANGLES)
 	cab.set_color(Color(0.96, 0.94, 0.88))
 	for perna in pernas:
-		_tubo(cab, perna, def.tow_point, 0.0011)
+		_tubo(cab, perna, no, 0.0011)
 	cab.generate_normals()
 	var cab_mat := StandardMaterial3D.new()
 	cab_mat.vertex_color_use_as_albedo = true
@@ -188,6 +217,8 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	# em volta do ponto do cabresto (onde a linha prende): a física (tamanho,
 	# área, peso, voo) continua a mesma.
 	_tow = def.tow_point
+	_no_local = no_desenho(no)
+	_pegada_local = no_desenho(Vector3(0.0, lerpf(def.corners[1].y, def.corners[0].y, 0.25), 0.0))
 	var cresce := Transform3D(Basis.from_scale(Vector3.ONE * ESCALA_DESENHO), def.tow_point * (1.0 - ESCALA_DESENHO))
 	for filho in get_children():
 		if not (filho as Node).is_queued_for_deletion() and filho is Node3D:

@@ -69,6 +69,15 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-255 — Pipa segura pela vareta, cabresto curto, árvores e pássaros (2026-12-14)
+
+Pedido do Lucas (print do Manda Busca): "a pipa na mão está como se segurasse no cabresto, mas não se segura no cabresto; o cabresto está bem maior do que deveria".
+
+- **Onde a mão segura**: a direita segurava a pipa pelo meio, na altura do nó do cabresto. Agora segura a vareta do meio no terço de baixo (`KiteView.ponto_da_pegada`), carregando e na largada. A pipa carregada fica um pouco mais alta e mais perto (como no Manda Busca).
+- **Cabresto curto**: o nó da física fica a ~36 cm do papel no desenho (a pipa é desenhada 1,3× em volta dele). Nas pipas da mão (carregada e na largada) o nó agora fica a ~16 cm (`KiteView.cabresto_curto`); a linha da largada amarra nesse nó. A pipa que voa e a física não mudam.
+- **Árvores**: a bola que segura pipa e linha na copa cheia passou do tamanho do miolo para o das folhas que se vê (0,32 → 0,35 do tamanho, um pouco mais baixa): antes a pipa entrava ~0,7 m nas folhas antes de encostar. Mais árvores cheias: 70 no Ultra (eram 55), 44 no Alto (36), até 40 no celular (32).
+- **Pássaros**: com forma de pássaro (corpo afinando com cabeça e bico, rabo em forquilha, asas pontudas para trás) no lugar da cápsula com asas retangulares; as mesmas peças e o mesmo alcance.
+
 ### D-254 — Postes, fios, portas e janelas (2026-12-14)
 
 Pedido do Lucas: "mais postes e fios nos mapas, linhas enroscando nos fios; melhore portas, janelas, maçanetas, vidros e postes de iluminação".

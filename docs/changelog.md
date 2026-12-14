@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.99.2 — 2026-12-14
+
+- A mão segura a pipa pela vareta do meio, embaixo (como no Manda Busca), e não no cabresto; a pipa carregada fica um pouco mais alta (D-255).
+- Cabresto da pipa na mão menor, como o de verdade (D-255).
+- Pipa e linha param na beira das folhas das árvores (antes entravam na copa); mais árvores cheias (D-255).
+- Pássaros com forma de pássaro: cabeça, bico, rabo em forquilha e asas pontudas (D-255).
+
 ## 0.99.1 — 2026-12-14
 
 - Mais postes e fios (nas quatro ruas do Bairro e do Campo), com três fios por lance em que a linha enrosca; postes com cruzeta, luminária e lâmpada acesa, mais leves que os de antes (D-254).

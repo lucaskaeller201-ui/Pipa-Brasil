@@ -288,11 +288,118 @@ func _bando(n: int) -> void:
 	var cor: Color = [Color(0.12, 0.12, 0.13), Color(0.45, 0.35, 0.25), Color(0.3, 0.3, 0.33)][_rng.randi() % 3]
 	var vel := Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)).normalized() * 7.0
 	for k in n:
-		var b := _bicho(cor, Vector3(0.035, 0.0, 0.16))
-		var asas := [_asa(b, -1.0, Vector2(0.17, 0.07), cor), _asa(b, 1.0, Vector2(0.17, 0.07), cor)]
+		var b := _passaro_corpo(cor)
+		var asas := [_passaro_asa(b, -1.0, cor), _passaro_asa(b, 1.0, cor)]
 		b.position = centro + Vector3(_rng.randf_range(-2.0, 2.0), _rng.randf_range(-0.6, 0.6), _rng.randf_range(-2.0, 2.0))
 		_passaros.append({"n": b, "asas": asas, "estado": "voa", "vel": vel, "fase": _rng.randf() * TAU,
 			"t": _rng.randf_range(15.0, 40.0), "alvo": Vector3.INF, "lider": k == 0, "bando": _passaros.size() - k if k > 0 else _passaros.size()})
+
+
+## D-255: pássaro com forma de pássaro (antes uma cápsula e duas asas
+## retangulares): corpo afinando com cabeça e bico amarelo, rabo em forquilha
+## e asas pontudas jogadas para trás, como as de andorinha. As mesmas peças
+## (corpo e duas asas) e o mesmo alcance; as malhas são feitas uma vez.
+var _malha_corpo_passaro: ArrayMesh
+var _malha_asa_passaro: ArrayMesh
+var _mats_passaro := {}
+
+
+func _mat_passaro(cor: Color) -> StandardMaterial3D:
+	var k := cor.to_html()
+	if not _mats_passaro.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = cor
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.75
+		_mats_passaro[k] = m
+	return _mats_passaro[k]
+
+
+func _passaro_corpo(cor: Color) -> Node3D:
+	if _malha_corpo_passaro == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# corpo: anéis ao longo de z (frente em -z), grosso no peito e fino no rabo
+		var perfil := [[-0.085, 0.0], [-0.075, 0.018], [-0.055, 0.024], [-0.03, 0.028], [0.0, 0.03], [0.035, 0.024], [0.07, 0.014], [0.09, 0.006]]
+		var lados := 8
+		var branco := Color(1, 1, 1)
+		for i in perfil.size() - 1:
+			var z0 := float(perfil[i][0])
+			var r0 := float(perfil[i][1])
+			var z1 := float(perfil[i + 1][0])
+			var r1 := float(perfil[i + 1][1])
+			for j in lados:
+				var a0 := TAU * j / lados
+				var a1 := TAU * (j + 1) / lados
+				var p00 := Vector3(cos(a0) * r0, sin(a0) * r0 * 0.9, z0)
+				var p01 := Vector3(cos(a1) * r0, sin(a1) * r0 * 0.9, z0)
+				var p10 := Vector3(cos(a0) * r1, sin(a0) * r1 * 0.9, z1)
+				var p11 := Vector3(cos(a1) * r1, sin(a1) * r1 * 0.9, z1)
+				# barriga um pouco mais clara
+				var c0 := branco if sin(a0) > -0.3 else Color(1.35, 1.3, 1.2)
+				for v in [[p00, c0], [p10, c0], [p11, c0], [p00, c0], [p11, c0], [p01, c0]]:
+					st.set_color(v[1])
+					st.set_normal(Vector3((v[0] as Vector3).x, (v[0] as Vector3).y, 0.0).normalized())
+					st.add_vertex(v[0])
+		# bico
+		var bico := Color(1.6, 1.3, 0.3)
+		var pb := Vector3(0.0, -0.002, -0.115)
+		for j in 4:
+			var a0 := TAU * j / 4.0
+			var a1 := TAU * (j + 1) / 4.0
+			st.set_color(bico)
+			st.set_normal(Vector3(0, 0, -1))
+			st.add_vertex(Vector3(cos(a0) * 0.007, sin(a0) * 0.006, -0.083))
+			st.add_vertex(pb)
+			st.add_vertex(Vector3(cos(a1) * 0.007, sin(a1) * 0.006, -0.083))
+		# rabo em forquilha
+		st.set_color(branco)
+		st.set_normal(Vector3.UP)
+		for v in [Vector3(-0.012, 0.0, 0.08), Vector3(0.012, 0.0, 0.08), Vector3(-0.045, 0.0, 0.17),
+				Vector3(0.012, 0.0, 0.08), Vector3(0.045, 0.0, 0.17), Vector3(0.0, 0.0, 0.12),
+				Vector3(-0.012, 0.0, 0.08), Vector3(0.0, 0.0, 0.12), Vector3(0.012, 0.0, 0.08)]:
+			st.add_vertex(v)
+		_malha_corpo_passaro = st.commit()
+	var n := Node3D.new()
+	add_child(n)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _malha_corpo_passaro
+	mi.material_override = _mat_passaro(cor)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = ALCANCE_PASSARO
+	mi.visibility_range_end_margin = 4.0
+	n.add_child(mi)
+	return n
+
+
+func _passaro_asa(pai: Node3D, lado: float, cor: Color) -> Node3D:
+	if _malha_asa_passaro == null:
+		# asa direita (x para fora): a raiz larga e a ponta fina, para trás
+		var pts := [Vector3(0.0, 0.0, -0.03), Vector3(0.07, 0.0, -0.028), Vector3(0.15, 0.0, 0.0), Vector3(0.21, 0.0, 0.05),
+			Vector3(0.12, 0.0, 0.03), Vector3(0.05, 0.0, 0.035), Vector3(0.0, 0.0, 0.035)]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_normal(Vector3.UP)
+		for i in range(1, pts.size() - 1):
+			var t := float(i) / pts.size()
+			st.set_color(Color(1, 1, 1).darkened(0.25 * t))
+			st.add_vertex(pts[0])
+			st.add_vertex(pts[i])
+			st.add_vertex(pts[i + 1])
+		_malha_asa_passaro = st.commit()
+	var piv := Node3D.new()
+	piv.position = Vector3(lado * 0.012, 0.012, -0.01)
+	pai.add_child(piv)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _malha_asa_passaro
+	mi.material_override = _mat_passaro(cor)
+	mi.scale = Vector3(lado, 1.0, 1.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = ALCANCE_PASSARO
+	mi.visibility_range_end_margin = 4.0
+	piv.add_child(mi)
+	return piv
 
 
 func _borboleta(centro: Vector3) -> void:
