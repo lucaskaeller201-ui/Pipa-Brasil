@@ -19,12 +19,19 @@ uniform vec3 pele : source_color = vec3(0.8, 0.6, 0.48);
 // D-226: tom de pele escolhido (= pele: sem troca)
 uniform vec3 alvo : source_color = vec3(0.8, 0.6, 0.48);
 
-vec3 tingir(vec3 c) {
+// D-245 (etapa 6 do plano visual): roupa de cor lisa com as dobras bem de
+// leve, pele lisa (sem poros, pelos e manchas da foto) e sem relevo.
+uniform float estilizado = 1.0;
+
+float e_pele(vec3 c) {
 	vec3 cn = c / max(c.r + c.g + c.b, 1e-4);
 	vec3 pn = pele / max(pele.r + pele.g + pele.b, 1e-4);
 	float w = 1.0 - smoothstep(0.035, 0.09, distance(cn, pn));
-	w *= smoothstep(0.02, 0.08, max(c.r, max(c.g, c.b)));
-	return mix(c, c * (alvo / max(pele, vec3(1e-3))), w);
+	return w * smoothstep(0.02, 0.08, max(c.r, max(c.g, c.b)));
+}
+
+vec3 tingir(vec3 c) {
+	return mix(c, c * (alvo / max(pele, vec3(1e-3))), e_pele(c));
 }
 // Alturas no espaço do esqueleto (o vértice já vem com o esqueleto; no
 // Rocketbox é em centímetros a partir da bacia): calculadas pelos ossos.
@@ -80,6 +87,11 @@ void fragment() {
 	float lum = dot(textureLod(corpo, uv, 2.5).rgb, vec3(0.299, 0.587, 0.114));   // borrado: some a estampa original, ficam as dobras
 	float media = dot(textureLod(corpo, uv, 5.0).rgb, vec3(0.299, 0.587, 0.114));
 	float dobra = clamp(lum / max(media, 0.03), 0.55, 1.35);   // as dobras do pano continuam
+	if (estilizado > 0.5) {
+		dobra = mix(1.0, clamp(dobra, 0.8, 1.15), 0.55);   // D-245: só a sombra das dobras grandes
+		vec3 liso = textureLod(corpo, uv, 2.5).rgb;
+		cor = mix(cor, tingir(liso), e_pele(t) * e_pele(liso) * 0.9);
+	}
 	bool centro = uv.x > 0.302 && uv.x < 0.692 && uv.y < 0.872;
 	bool lado = uv.x < 0.3 || uv.x > 0.694;
 	float rug = 0.85;
@@ -120,7 +132,7 @@ void fragment() {
 	}
 	ALBEDO = cor;
 	ROUGHNESS = rug;
-	if (tem_relevo > 0.5 && !canela) {
+	if (tem_relevo > 0.5 && !canela && estilizado < 0.5) {
 		NORMAL_MAP = texture(relevo, uv).rgb;
 	}
 }

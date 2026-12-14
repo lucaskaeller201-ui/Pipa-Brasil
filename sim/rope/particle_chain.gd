@@ -293,6 +293,69 @@ func solve_segments(h: float) -> float:
 	return first_dl
 
 
+## D-245: todas as restrições de distância de uma vez (sistema tridiagonal,
+## algoritmo de Thomas), em vez de uma por uma. Na passada uma por uma
+## (`solve_segments`) a correção anda um segmento por passada: numa linha de
+## 60 a 80 pedaços a tensão não chega inteira ao meio e a linha fica com
+## barriga a mais (medido em test_barriga: 4,4% com 10 passadas, 2,3% com 80,
+## com a mesma tensão e a mesma altura da pipa). Aqui cada correção já leva
+## em conta as vizinhas: é a mesma restrição (mesma complacência, mesmos
+## pesos), resolvida até o fim na posição linearizada.
+## Linha (i, i+1), n_i = direção de i+1 para i:
+##   (w_i + w_{i+1} + α_i) λ_i − w_i (n_i·n_{i−1}) λ_{i−1} − w_{i+1} (n_i·n_{i+1}) λ_{i+1} = −C_i
+##   Δp_i = w_i (n_i λ_i − n_{i−1} λ_{i−1})
+var _dir := PackedVector3Array()
+var _diag := PackedFloat64Array()
+var _sup := PackedFloat64Array()
+var _lam := PackedFloat64Array()
+
+
+func solve_direct(h: float) -> float:
+	var n := pos.size()
+	var m := n - 1
+	if m < 1:
+		return 0.0
+	if _dir.size() != m:
+		_dir.resize(m)
+		_diag.resize(m)
+		_sup.resize(m)
+		_lam.resize(m)
+	var alpha_per_meter := compliance_per_meter / (h * h)
+	for i in m:
+		var d := pos[i] - pos[i + 1]
+		var dist := d.length()
+		var e := d / dist if dist > 1e-9 else Vector3.ZERO
+		_dir[i] = e
+		_diag[i] = inv_mass[i] + inv_mass[i + 1] + alpha_per_meter * rest[i]
+		_lam[i] = -(dist - rest[i]) if dist > 1e-9 else 0.0
+	# _sup[i] = coeficiente entre i e i+1 (simétrico)
+	for i in m - 1:
+		_sup[i] = -inv_mass[i + 1] * _dir[i].dot(_dir[i + 1])
+	# eliminação (Thomas): _diag vira o pivô e _lam o lado direito modificado
+	for i in range(1, m):
+		var piv := _diag[i - 1]
+		if absf(piv) < 1e-12:
+			continue
+		var f := _sup[i - 1] / piv
+		_diag[i] -= f * _sup[i - 1]
+		_lam[i] -= f * _lam[i - 1]
+	# substituição de trás para frente: _lam vira λ
+	for i in range(m - 1, -1, -1):
+		var acima := _sup[i] * _lam[i + 1] if i < m - 1 else 0.0
+		_lam[i] = (_lam[i] - acima) / _diag[i] if absf(_diag[i]) > 1e-12 else 0.0
+	for i in n:
+		var w := inv_mass[i]
+		if w <= 0.0:
+			continue
+		var dp := Vector3.ZERO
+		if i < m:
+			dp += _dir[i] * _lam[i]
+		if i > 0:
+			dp -= _dir[i - 1] * _lam[i - 1]
+		pos[i] += dp * w
+	return _lam[0]
+
+
 ## Restrição de alcance máximo a partir da partícula 0 (presa na mão):
 ## nenhuma partícula fica mais longe da mão do que o comprimento de linha até
 ## ela. Deixa a linha praticamente inextensível com custo baixo.

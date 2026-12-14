@@ -194,6 +194,14 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 ## ficava com barriga e "V" perto do cabresto — medido em tests/unit/
 ## test_barriga.gd contra a referência de 1/480 s. Com 0 é a física de sempre.
 var extra_sweeps := 0
+## D-245: depois da 1ª passada (uma restrição por vez, como sempre), até
+## `passadas_diretas` passadas resolvem a linha inteira de uma vez
+## (ParticleChain.solve_direct): sem a barriga a mais do cálculo (4,4% → 1,5%
+## com 6 passadas), com a mesma tensão e a mesma altura da pipa. A 1ª passada
+## continua a antiga: com todas diretas, na puxada rápida e forte de quem tem
+## só 1 passada, as linhas se atravessavam (test_puxada_forte_d197: 5 em 10).
+## 0 = como antes.
+static var passadas_diretas := 1000
 
 
 func solve_internal(h: float) -> void:
@@ -202,13 +210,19 @@ func solve_internal(h: float) -> void:
 	for k in extra_sweeps + 1:
 		if line != null:
 			line.pos[0] = hand_position
-			line.solve_segments(h)
+			if k >= 1 and k <= passadas_diretas:
+				line.solve_direct(h)
+			else:
+				line.solve_segments(h)
 			line.solve_max_reach()
 			if not cut:
 				_attach(line, line.size() - 1, d.tow_point)
 				soma += absf(_attach_dl)
 		if cut and trailing_line != null:
-			trailing_line.solve_segments(h)
+			if k >= 1 and k <= passadas_diretas:
+				trailing_line.solve_direct(h)
+			else:
+				trailing_line.solve_segments(h)
 			_attach(trailing_line, trailing_line.size() - 1, d.tow_point)
 			soma += absf(_attach_dl)
 		if tail != null:

@@ -418,7 +418,8 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 	# inteira por baixo dela, 2 cm abaixo: no celular as duas superfícies quase
 	# no mesmo plano "brigavam" e o chão parecia transparente), mais alta que o
 	# chão do bairro (4 cm) e com a foto de terra batida
-	var mat_terra := Texturas.material("terra", Color(0.42, 0.33, 0.23), 2.5)
+	# D-245 (etapa 4): terra e grama do Campo sem foto, em cor lisa
+	var mat_terra := _mat_liso(Color(0.44, 0.34, 0.24), 0.95)
 	var larg_t := w + 2.0 * (4.0 + ARQUIBANCADA.x + 3.0)
 	var comp_t := l + 8.0
 	var gw := w + 3.0
@@ -435,8 +436,8 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 		tb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# grama de verdade (foto CC0) em faixas de corte claro/escuro, como campo aparado
 	var faixas := 10
-	var mat_g1 := Texturas.material("grama", Color(0.24, 0.42, 0.15), 3.0)
-	var mat_g2 := Texturas.material("grama", Color(0.2, 0.36, 0.12), 3.0)
+	var mat_g1 := _mat_liso(Color(0.27, 0.47, 0.17), 0.9)
+	var mat_g2 := _mat_liso(Color(0.22, 0.4, 0.14), 0.9)
 	for k in faixas:
 		var zf := c.z - (l + 3.0) * 0.5 + (l + 3.0) * (k + 0.5) / faixas
 		var gr := _caixa(no, Vector3(c.x, 0.0225, zf), Vector3(w + 3.0, 0.095, (l + 3.0) / faixas), Color(0.22, 0.4, 0.15), 0.95)   # D-188: de -2,5 a 7 cm (sem plano comum com o chão)
@@ -1803,6 +1804,15 @@ static func _coqueiro(pai: Node3D, base: Vector3, rng: RandomNumberGenerator) ->
 		coco.material_override = mc
 		coco.position = topo + Vector3(sin(k * 2.1) * 0.22, -0.25, cos(k * 2.1) * 0.22)
 		pai.add_child(coco)
+
+
+## D-245: material de cor lisa e fosca (sem foto), para o chão estilizado.
+static func _mat_liso(cor: Color, aspereza := 0.9) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = cor
+	m.roughness = aspereza
+	m.metallic_specular = 0.25
+	return m
 
 
 static func _poste(pai: Node3D, base: Vector3, simples := false) -> Vector3:

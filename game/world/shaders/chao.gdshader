@@ -1,6 +1,12 @@
 shader_type spatial;
 // Chão do bairro (D-057): ruas de asfalto com calçada e faixa, e o resto de
-// terra e cimento batido com manchas. Coordenadas do mundo (sem textura).
+// terra e cimento batido. Coordenadas do mundo.
+//
+// D-245 (etapa 4 do plano visual): sem fotos. Cores lisas com variação larga
+// e suave, e o detalhe desenhado com borda limpa (juntas da calçada,
+// meio-fio, remendos no asfalto, pedrinhas na terra, ondinhas na areia). O
+// detalhe fino some sozinho com a distância (pela largura do pixel no chão),
+// em vez de virar chuvisco. Nenhuma textura: só contas.
 
 uniform vec4 rua_x1 = vec4(-1000.0, 1000.0, 26.0, 34.0);   // xmin, xmax, zmin, zmax
 uniform vec4 rua_x2 = vec4(-1000.0, 1000.0, -62.0, -54.0);
@@ -12,41 +18,25 @@ uniform float comunidade = 0.0;  // D-152: morro: quintais de cimento batido e t
 uniform float calcadao_z = -30.0; // começa o calçadão (para o mar é -Z)
 uniform float areia_z = -37.0;    // começa a areia
 
+// Paleta (cores lisas)
+const vec3 TERRA_A = vec3(0.40, 0.31, 0.22);
+const vec3 TERRA_B = vec3(0.46, 0.36, 0.26);
+const vec3 MATO_A = vec3(0.23, 0.31, 0.13);
+const vec3 MATO_B = vec3(0.28, 0.36, 0.15);
+const vec3 PEDRINHA = vec3(0.50, 0.44, 0.36);
+const vec3 ASFALTO = vec3(0.205, 0.205, 0.215);
+const vec3 REMENDO = vec3(0.16, 0.16, 0.17);
+const vec3 FAIXA = vec3(0.86, 0.70, 0.16);
+const vec3 CALCADA = vec3(0.67, 0.65, 0.61);
+const vec3 JUNTA = vec3(0.50, 0.49, 0.46);
+const vec3 MEIO_FIO = vec3(0.76, 0.75, 0.71);
+const vec3 SARJETA = vec3(0.30, 0.30, 0.30);
+const vec3 CIMENTO = vec3(0.55, 0.53, 0.50);
+const vec3 AREIA_A = vec3(0.64, 0.52, 0.35);
+const vec3 AREIA_B = vec3(0.72, 0.60, 0.41);
+const vec3 AREIA_MOLHADA = vec3(0.42, 0.33, 0.22);
+
 varying vec3 mundo;
-
-// D-067: fotos CC0 (Poly Haven). "m_" = cor média da foto, para repintar.
-uniform float texturas = 0.0;
-// D-227: no celular o relevo (mapa de normais) do chão e das paredes fica
-// desligado: uma leitura de textura e conta de luz a menos em quase toda a
-// tela; de longe e na tela pequena não se nota.
-uniform float relevo_on = 1.0;
-uniform sampler2D t_asfalto : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D n_asfalto : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D t_concreto : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D n_concreto : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D t_terra : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D n_terra : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D t_grama : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D n_grama : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D t_areia : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D n_areia : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 m_asfalto = vec3(0.35);
-uniform vec3 m_concreto = vec3(0.45);
-uniform vec3 m_terra = vec3(0.4);
-uniform vec3 m_grama = vec3(0.4);
-uniform vec3 m_areia = vec3(0.5);
-
-// Duas leituras em escalas/ângulos diferentes: esconde a repetição da foto.
-vec3 _n(sampler2D s, vec2 uv) {
-	return relevo_on > 0.5 ? texture(s, uv).rgb : vec3(0.5, 0.5, 1.0);
-}
-
-vec3 foto(sampler2D t, vec2 p, float metros) {
-	vec2 uv = p / metros;
-	vec3 a = texture(t, uv).rgb;
-	vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.37 + vec2(0.31, 0.17);
-	return mix(a, texture(t, uv2).rgb, 0.35);
-}
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -60,20 +50,53 @@ float ruido(vec2 p) {
 		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
-// 0 fora; 1 asfalto; 2 calçada. eixo = coordenada ao longo da rua; meio = distância ao centro
-vec3 na_rua(vec4 r, vec2 p, bool ao_longo_x) {
+// Borda limpa e sem serrilhado: 1 dentro (d < 0), 0 fora; `px` = tamanho do
+// pixel no chão, em metros.
+float dentro(float d, float px) {
+	return 1.0 - smoothstep(-px, px, d);
+}
+
+// Quanto do detalhe de `tamanho` metros ainda dá para ver: some quando o
+// pixel fica do tamanho dele (de longe vira a cor média, sem chuvisco).
+float visivel(float tamanho, float px) {
+	return 1.0 - smoothstep(tamanho * 0.25, tamanho * 0.7, px);
+}
+
+// Linhas de uma grade (juntas): 1 na junta. `passo` em metros, `larg` = meia largura.
+float grade(vec2 p, float passo, float larg, float px) {
+	vec2 q = abs(fract(p / passo + 0.5) - 0.5) * passo;   // distância à junta mais perto
+	float d = min(q.x, q.y) - larg;
+	return dentro(d, px) * visivel(larg * 4.0, px);
+}
+
+// x: 0 fora, 1 asfalto, 2 calçada; y: ao longo da rua; z: distância ao
+// centro; w: meia largura do asfalto
+vec4 na_rua(vec4 r, vec2 p, bool ao_longo_x) {
 	float cal = 1.6;
 	if (p.x < r.x - cal || p.x > r.y + cal || p.y < r.z - cal || p.y > r.w + cal) {
-		return vec3(0.0);
+		return vec4(0.0);
 	}
 	bool asf = p.x >= r.x && p.x <= r.y && p.y >= r.z && p.y <= r.w;
 	float meio = ao_longo_x ? abs(p.y - (r.z + r.w) * 0.5) : abs(p.x - (r.x + r.y) * 0.5);
 	float eixo = ao_longo_x ? p.x : p.y;
-	return vec3(asf ? 1.0 : 2.0, eixo, meio);
+	float meia = ao_longo_x ? (r.w - r.z) * 0.5 : (r.y - r.x) * 0.5;
+	return vec4(asf ? 1.0 : 2.0, eixo, meio, meia);
 }
 
 float prioridade(float t) {
 	return t == 1.0 ? 2.0 : (t == 2.0 ? 1.0 : 0.0);
+}
+
+// Pedrinhas espalhadas (células de `cel` m, uma pedrinha em parte delas)
+float pedrinhas(vec2 p, float cel, float chance, float px) {
+	vec2 c = floor(p / cel);
+	float h = hash(c);
+	if (h > chance) {
+		return 0.0;
+	}
+	vec2 centro = (c + 0.25 + 0.5 * vec2(hash(c + 3.1), hash(c + 7.7))) * cel;
+	float raio = cel * (0.04 + 0.05 * hash(c + 1.3));
+	return dentro(length(p - centro) - raio, px) * visivel(raio * 2.0, px);
 }
 
 void vertex() {
@@ -82,104 +105,88 @@ void vertex() {
 
 void fragment() {
 	vec2 p = mundo.xz;
-	float n = ruido(p * 0.35) * 0.6 + ruido(p * 2.1) * 0.4;
-	// terra batida mais escura, com manchas de mato (de dia não fica branca)
-	vec3 terra = mix(vec3(0.3, 0.24, 0.18), vec3(0.4, 0.34, 0.26), n);
-	terra = mix(terra, vec3(0.22, 0.34, 0.14), smoothstep(0.55, 0.72, ruido(p * 0.045 + vec2(7.0, 3.0))) * 0.85);
-	vec3 cor = terra;
+	float px = max(length(fwidth(p)), 1e-4);   // tamanho do pixel no chão (m)
+	float macro = ruido(p * 0.025);            // manchas largas (40 m): de longe não vira chuvisco
+	float meso = ruido(p * 0.11 + vec2(5.0, 1.0));
+
+	// terra batida com manchas de mato de borda limpa e pedrinhas
+	float mato = smoothstep(0.55, 0.62, ruido(p * 0.045 + vec2(7.0, 3.0)));
+	vec3 terra = mix(TERRA_A, TERRA_B, macro);
+	terra = mix(terra, terra * 0.88, smoothstep(0.5, 0.62, meso) * 0.8);
+	terra = mix(terra, PEDRINHA, pedrinhas(p, 1.6, 0.18, px) * (1.0 - mato) * 0.6);
+	vec3 grama = mix(MATO_A, MATO_B, meso);
+	vec3 cor = mix(terra, grama, mato * 0.9);
 	float rug = 0.95;
-	// D-133: no cruzamento o asfalto ganha da calçada (antes a calçada de uma
-	// rua atravessava a outra rua num quadrado)
-	vec3 r = na_rua(rua_x1, p, true);
-	vec3 r2 = na_rua(rua_x2, p, true);
+
+	// D-133: no cruzamento o asfalto ganha da calçada
+	vec4 r = na_rua(rua_x1, p, true);
+	vec4 r2 = na_rua(rua_x2, p, true);
 	if (prioridade(r2.x) > prioridade(r.x)) { r = r2; }
-	vec3 r3 = na_rua(rua_z1, p, false);
+	vec4 r3 = na_rua(rua_z1, p, false);
 	if (prioridade(r3.x) > prioridade(r.x)) { r = r3; }
-	vec3 r4 = na_rua(rua_z2, p, false);
+	vec4 r4 = na_rua(rua_z2, p, false);
 	if (prioridade(r4.x) > prioridade(r.x)) { r = r4; }
+
 	if (praia > 0.5 && p.y < calcadao_z) {
 		if (p.y > areia_z) {
-			// calçadão de pedra portuguesa: as ondas pretas e brancas
+			// calçadão de pedra portuguesa: as ondas pretas e brancas, de borda limpa
 			float ondinha = sin(p.x * 0.55) * 1.1;
-			float faixa = fract((p.y + ondinha) / 1.6);
-			cor = faixa < 0.5 ? vec3(0.08, 0.08, 0.09) : vec3(0.8, 0.77, 0.7);
-			rug = 0.55;
+			float f = fract((p.y + ondinha) / 1.6);
+			float d = abs(f - 0.5) - 0.25;   // < 0 na faixa clara
+			float clara = dentro(d * 1.6, px);
+			cor = mix(vec3(0.09, 0.09, 0.1), vec3(0.82, 0.79, 0.72), clara);
+			rug = 0.6;
 		} else {
-			// areia clara, mais escura e molhada perto do mar
+			// areia dourada, mais escura e molhada perto do mar, com as
+			// ondinhas do vento (D-239) desenhadas lisas
 			float molhada = smoothstep(-80.0, -95.0, p.y);
-			// D-233: bege natural (era dourada: D-223; antes quase branca)
-			vec3 seca = mix(vec3(0.62, 0.5, 0.34), vec3(0.72, 0.6, 0.41), n);   // D-239: bege-dourado
-			cor = mix(seca, vec3(0.36, 0.28, 0.19), molhada);
+			vec3 seca = mix(AREIA_A, AREIA_B, macro);
+			float torce = ruido(p * 0.08) * 6.0;
+			float onda = sin(p.x * 2.1 + p.y * 0.7 + torce);
+			float marcas = (1.0 - molhada) * smoothstep(0.35, 0.75, ruido(p * 0.035 + vec2(3.0, 9.0)));
+			seca *= 1.0 + 0.055 * onda * marcas * visivel(1.5, px);
+			cor = mix(seca, AREIA_MOLHADA, molhada);
+			// a marca da maré: uma faixa um pouco mais clara onde a areia molha
+			float mare = abs(p.y + 80.0 + sin(p.x * 0.07) * 1.5) - 0.35;
+			cor = mix(cor, cor * 1.08, dentro(mare, px) * 0.6);
 			rug = mix(0.95, 0.35, molhada);
 		}
 	} else if (r.x > 1.5) {
-		float lajota = step(0.94, fract(p.x * 0.5)) + step(0.94, fract(p.y * 0.5));
-		cor = mix(vec3(0.68, 0.66, 0.62), vec3(0.5, 0.49, 0.47), clamp(lajota, 0.0, 1.0)) * (0.9 + 0.1 * n);
+		// calçada: lajotas de 1 m com junta fina, um tom por lajota, e o
+		// meio-fio claro com a sarjeta escura encostada no asfalto
+		vec2 lj = floor(p);
+		cor = CALCADA * (0.96 + 0.08 * hash(lj)) * (0.97 + 0.06 * macro);
+		cor = mix(cor, JUNTA, grade(p, 1.0, 0.012, px));
+		float borda = r.z - r.w;   // m depois do asfalto
+		cor = mix(cor, MEIO_FIO, dentro(borda - 0.16, px));
+		cor = mix(cor, SARJETA, dentro(borda - 0.03, px) * 0.8);
 		rug = 0.9;
 	} else if (r.x > 0.5) {
-		cor = mix(vec3(0.16, 0.16, 0.17), vec3(0.24, 0.23, 0.23), n);
-		// faixa amarela tracejada no meio
-		if (r.z < 0.08 && fract(r.y * 0.25) < 0.5) {
-			cor = vec3(0.85, 0.7, 0.15);
+		cor = ASFALTO * (0.95 + 0.1 * macro);
+		// remendos: retângulos mais escuros, de borda limpa
+		vec2 cel = floor(p / 7.0);
+		if (hash(cel + 11.0) < 0.22) {
+			vec2 c = (cel + 0.5) * 7.0 + (vec2(hash(cel), hash(cel + 2.0)) - 0.5) * 2.0;
+			vec2 tam = vec2(0.8, 0.6) + vec2(hash(cel + 4.0), hash(cel + 5.0)) * vec2(1.6, 1.2);
+			vec2 q = abs(p - c) - tam;
+			float d = max(q.x, q.y);
+			cor = mix(cor, REMENDO, dentro(d, px) * 0.85);
 		}
+		// faixa amarela tracejada no meio (16 cm, 2 m pintados a cada 4 m)
+		float tra = fract(r.y * 0.25);
+		float d_faixa = max(r.z - 0.08, max(0.02 - tra, tra - 0.48) * 4.0);
+		cor = mix(cor, FAIXA, dentro(d_faixa, px));
 		rug = 0.8;
-	}
-	if (texturas > 0.5) {
-		// D-067: mesmas áreas, agora com foto de verdade repintada na cor certa
-		vec3 nm = vec3(0.5, 0.5, 1.0);
-		float macro = 0.85 + 0.3 * ruido(p * 0.02);
-		if (praia > 0.5 && p.y < calcadao_z) {
-			if (p.y > areia_z) {
-				vec3 det = foto(t_concreto, p, 2.0) / m_concreto;
-				cor *= mix(vec3(1.0), det, 0.6);
-				nm = _n(n_concreto, p / 2.0);
-			} else {
-				float molhada = smoothstep(-80.0, -95.0, p.y);
-				vec3 det = foto(t_areia, p, 2.5) / m_areia;
-				// D-233: bege natural com variação larga e discreta (manchas de
-				// areia mais fofa/mais batida), molhada mais escura perto do mar
-				// D-239: bege-dourado (como a areia do Manda Busca) e as marcas
-				// do vento: ondinhas finas e tortas, só na areia seca
-				vec3 seca = mix(vec3(0.62, 0.5, 0.34), vec3(0.72, 0.6, 0.41), (macro - 0.85) / 0.3);
-				float torce = ruido(p * 0.08) * 6.0 + ruido(p * 0.31) * 1.2;
-				float onda = sin(p.x * 2.1 + p.y * 0.7 + torce);
-				float marcas = (1.0 - molhada) * smoothstep(0.35, 0.75, ruido(p * 0.035 + vec2(3.0, 9.0)));
-				seca *= 1.0 + 0.06 * onda * marcas;
-				cor = mix(seca, vec3(0.36, 0.28, 0.19), molhada) * mix(vec3(1.0), det, 0.55);
-				nm = _n(n_areia, p / 2.5);
-				nm.x += 0.12 * cos(p.x * 2.1 + p.y * 0.7 + torce) * marcas;
-			}
-		} else if (r.x > 1.5) {
-			float lajota = step(0.96, fract(p.x * 0.5)) + step(0.96, fract(p.y * 0.5));
-			cor = foto(t_concreto, p, 2.0) / m_concreto * vec3(0.62, 0.6, 0.57) * (1.0 - 0.3 * clamp(lajota, 0.0, 1.0));
-			nm = _n(n_concreto, p / 2.0);
-		} else if (r.x > 0.5) {
-			cor = foto(t_asfalto, p, 3.0) / m_asfalto * vec3(0.2, 0.2, 0.21) * macro;
-			if (r.z < 0.08 && fract(r.y * 0.25) < 0.5) {
-				cor = vec3(0.8, 0.66, 0.15) * (0.7 + 0.3 * foto(t_asfalto, p, 3.0) / m_asfalto);
-			}
-			nm = _n(n_asfalto, p / 3.0);
-		} else {
-			float mato = smoothstep(0.5, 0.72, ruido(p * 0.045 + vec2(7.0, 3.0)));
-			vec3 chao_terra = foto(t_terra, p, 3.0) / m_terra * vec3(0.34, 0.27, 0.19);
-			vec3 chao_grama = foto(t_grama, p, 4.0) / m_grama * vec3(0.24, 0.32, 0.13);
-			cor = mix(chao_terra, chao_grama, mato) * macro;
-			nm = mix(_n(n_terra, p / 3.0), _n(n_grama, p / 4.0), mato);
-			if (comunidade > 0.5) {
-				// D-152: na comunidade quase tudo é cimento batido (encardido), com terra
-				float barro = smoothstep(0.45, 0.75, ruido(p * 0.08 + vec2(2.0, 9.0)));
-				vec3 cimento = foto(t_concreto, p, 2.5) / m_concreto * vec3(0.5, 0.48, 0.45);
-				cor = mix(cimento, chao_terra, barro * 0.8) * macro;
-				cor = mix(cor, chao_grama * macro, mato * 0.15);
-				nm = mix(_n(n_concreto, p / 2.5), _n(n_terra, p / 3.0), barro);
-			}
-		}
-		if (relevo_on > 0.5) { NORMAL_MAP = nm; }
-		NORMAL_MAP_DEPTH = 1.0;
+	} else if (comunidade > 0.5) {
+		// D-152: na comunidade quase tudo é cimento batido em placas, com terra
+		float barro = smoothstep(0.5, 0.56, ruido(p * 0.08 + vec2(2.0, 9.0)));
+		vec3 cimento = CIMENTO * (0.95 + 0.1 * macro) * (0.97 + 0.06 * hash(floor(p / 2.5)));
+		cimento = mix(cimento, cimento * 0.78, grade(p, 2.5, 0.02, px));
+		cor = mix(cimento, terra, barro * 0.85);
+		cor = mix(cor, grama, mato * 0.15);
 	}
 	ALBEDO = cor;
 	ROUGHNESS = rug;
-	// D-233: chão fosco (o padrão 0,5 dava brilho de plástico no reboco,
-	// no asfalto e na areia seca contra o sol)
+	// D-233: chão fosco
 	SPECULAR = mix(0.2, 0.45, clamp((0.9 - rug) * 2.0, 0.0, 1.0));
 }

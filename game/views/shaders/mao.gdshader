@@ -26,6 +26,10 @@ void vertex() {
 	BINORMAL = normalize((MODELVIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz);
 }
 
+// D-245 (etapa 6 do plano visual): pele lisa (sem poros e rugas da foto, o
+// relevo bem de leve) e o braço sem os pontinhos.
+uniform float estilizado = 1.0;
+
 void fragment() {
 	if (braco) {
 		// D-142: braço com pele de verdade: manchinhas, um tom mais vermelho
@@ -33,16 +37,20 @@ void fragment() {
 		vec2 q = UV * vec2(9.0, 26.0);
 		float n1 = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
 		float n2 = fract(sin(dot(floor(q * 3.1), vec2(39.346, 11.135))) * 24634.6345);
-		vec3 c = cor_braco * (0.93 + 0.08 * n1 + 0.04 * n2);
+		vec3 c = cor_braco * (estilizado > 0.5 ? 0.985 : 0.93 + 0.08 * n1 + 0.04 * n2);
 		c = mix(c, c * vec3(1.06, 0.93, 0.9), smoothstep(0.3, 0.7, UV.x));
 		ALBEDO = c;
 		ROUGHNESS = 0.52 + 0.1 * n2;
 		SPECULAR = 0.35;
 		NORMAL_MAP = normalize(vec3(0.5 + 0.08 * (n2 - 0.5), 0.5 + 0.08 * (n1 - 0.5), 1.0));
-		NORMAL_MAP_DEPTH = 0.3;
+		NORMAL_MAP_DEPTH = estilizado > 0.5 ? 0.0 : 0.3;
 		BACKLIGHT = c * vec3(0.3, 0.12, 0.08);
 	} else {
 		vec3 c = mix(texture(pele_clara, UV).rgb, texture(pele_escura, UV).rgb, tom);
+		if (estilizado > 0.5) {
+			vec3 c_liso = mix(textureLod(pele_clara, UV, 3.0).rgb, textureLod(pele_escura, UV, 3.0).rgb, tom);
+			c = mix(c, c_liso, 0.8);
+		}
 		// a foto clara é bem alaranjada: tira um pouco da saturação
 		c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.7) * tinta;
 		vec3 o = texture(orm, UV).rgb;
@@ -53,7 +61,7 @@ void fragment() {
 		SPECULAR = 0.35;
 		METALLIC = 0.0;
 		NORMAL_MAP = texture(relevo, UV).rgb;
-		NORMAL_MAP_DEPTH = 0.35;
+		NORMAL_MAP_DEPTH = estilizado > 0.5 ? 0.12 : 0.35;
 		// pele deixa passar um pouco de luz (orelha, dedos contra o sol)
 		BACKLIGHT = c * vec3(0.35, 0.12, 0.08);
 	}

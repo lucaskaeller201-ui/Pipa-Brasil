@@ -12,3 +12,5 @@ export_credentials.cfg
 *.keystore
 *.jks
 __pycache__/
+tools/_sessao_tmp.gd
+tools/_vitrine_chao.gd

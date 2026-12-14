@@ -297,7 +297,7 @@ func _ready() -> void:
 	modo.rabiola_bots = 12    # D-083: rabiola dos bots com metade dos pontos (são vistos de longe)
 	modo.segmento_bots = 2.5  # D-143: linha dos bots com metade dos pontos (física de cada rival pela metade)
 	modo.passadas_bots = 1   # D-143: rivais com 1 passada extra (a sua continua com 4)
-	modo.passadas_extras = 10 if not no_celular else 5  # D-206: no celular 5 (a linha mais leve estica com menos passadas; era 7); D-157: no celular um pouco menos (FPS); D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
+	modo.passadas_extras = 5  # D-245: com a linha resolvida inteira (Flyer.passadas_diretas), 5 bastam também no computador (era 10): barriga 1,5% e menos conta; D-206: no celular 5 (a linha mais leve estica com menos passadas; era 7); D-157: no celular um pouco menos (FPS); D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
 	for p in modo.players:
 		if p["flyer"] != null:
 			(p["flyer"] as Flyer).extra_sweeps = modo.passadas_extras if int(p["flyer"].tag) == 0 else 4

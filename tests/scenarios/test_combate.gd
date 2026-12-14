@@ -60,7 +60,10 @@ func test_linha_da_pipa_dobra_sobre_a_linha_fixa() -> void:
 		contato, dist, altura, w.elevation_deg()])
 	assert_true(contato > 4.0, "a linha encosta e fica encostada")
 	assert_true(dist > 0.01 and dist < 0.04, "encostada, sem atravessar (raio de contato 0,02 m)")
-	assert_true(altura < ALTURA_FIXA + 0.3, "a linha fixa segura a linha da pipa para baixo")
+	# D-245: com as linhas resolvidas inteiras (sem a barriga do cálculo) a
+	# linha fixa, sem pré-tensão, cede ~0,7 m onde a linha da pipa encosta
+	# (antes 0,3 m). Solta, a linha da pipa passaria a ~12 m.
+	assert_true(altura < ALTURA_FIXA + 1.0, "a linha fixa segura a linha da pipa para baixo")
 	assert_true(w.elevation_deg() > 40.0, "e a pipa continua voando")
 
 

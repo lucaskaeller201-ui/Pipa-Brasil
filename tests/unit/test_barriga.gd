@@ -123,7 +123,75 @@ func test_sua_linha_mais_esticada() -> void:
 		dobra = maxf(dobra, rad_to_deg(acos(clampf(s1.dot(s2), -1.0, 1.0))))
 	print("      [barriga] dobra perto do cabresto %.0f°" % dobra)
 	assert_true(dobra < 25.0, "sem \"V\" perto do cabresto")
-	print("      [barriga] %.0f m de linha: barriga %.1f%% do comprimento (era 6,5%%)" % [eu.line_length(), barriga])
+	print("      [barriga] %.0f m de linha: barriga %.1f%% do comprimento (era 6,5%%; 4,4%% antes da D-245)" % [eu.line_length(), barriga])
 	assert_true(barriga < 5.6, "linha mais esticada")
-	assert_true(barriga > 1.0, "mas ainda com um pouco de barriga (linha de verdade)")
+	assert_true(barriga > 0.3, "mas ainda com um pouco de barriga (linha de verdade)")
 	assert_true(modo.world.is_finite_state())
+
+
+## D-245 (etapa 5 do plano visual): a sua linha como no jogo (5 passadas a
+## mais), com a linha resolvida inteira (Flyer.passadas_diretas) e com o
+## cálculo antigo (uma restrição por vez). A barriga cai para perto da conta
+## de uma linha de verdade (peso + vento na linha, ~1 a 2%), e o voo não muda:
+## mesma tensão, mesma altura, mesmo comprimento de linha.
+func _sua_linha(diretas: int) -> Dictionary:
+	var antes := Flyer.passadas_diretas
+	Flyer.passadas_diretas = diretas
+	var modo := FreeMode.new(1, 3, false)
+	modo.world.substeps = 3
+	modo.world.leve = true
+	modo.passadas_extras = 5
+	modo.put_you_on_hand()
+	modo.launch_you(0, 0)
+	var eu := modo.you()
+	eu.extra_sweeps = 5
+	var dt := 1.0 / 60.0
+	for k in 12 * 60:
+		modo.update(dt)
+	for k in 20 * 60:
+		eu.input.haul_speed = -3.0
+		modo.update(dt)
+	eu.input.haul_speed = 0.0
+	var soma := {"barriga": 0.0, "tensao": 0.0, "elev": 0.0, "dobra": 0.0}
+	var n := 0
+	for k in 13 * 60:
+		modo.update(dt)
+		if k < 300 or k % 10 != 0:
+			continue
+		var pos := eu.line.pos
+		var a: Vector3 = pos[0]
+		var b: Vector3 = pos[pos.size() - 1]
+		var ab := b - a
+		var m := 0.0
+		for q in pos:
+			var t := clampf((q - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			m = maxf(m, q.distance_to(a + ab * t))
+		var dobra := 0.0
+		for i in range(maxi(1, pos.size() - 7), pos.size() - 1):
+			var s1 := (pos[i] - pos[i - 1]).normalized()
+			var s2 := (pos[i + 1] - pos[i]).normalized()
+			dobra = maxf(dobra, rad_to_deg(acos(clampf(s1.dot(s2), -1.0, 1.0))))
+		soma["barriga"] += m / ab.length() * 100.0
+		soma["tensao"] += eu.tension
+		soma["elev"] += eu.elevation_deg()
+		soma["dobra"] = maxf(soma["dobra"], dobra)
+		n += 1
+	Flyer.passadas_diretas = antes
+	assert_true(modo.world.is_finite_state())
+	return {"barriga": soma["barriga"] / n, "tensao": soma["tensao"] / n, "elev": soma["elev"] / n,
+		"dobra": soma["dobra"], "linha": eu.line_length()}
+
+
+func test_linha_inteira_sem_barriga_d245() -> void:
+	var velha := _sua_linha(0)
+	var nova := _sua_linha(1000)
+	for par in [["antes", velha], ["D-245", nova]]:
+		var r: Dictionary = par[1]
+		print("      [barriga D-245] %-6s barriga %.2f%% · tensão %.2f N · elevação %.1f° · linha %.1f m · dobra no cabresto %.0f°" % [
+			par[0], r["barriga"], r["tensao"], r["elev"], r["linha"], r["dobra"]])
+	assert_true(nova["barriga"] < 2.0, "linha quase reta (era %.1f%%)" % velha["barriga"])
+	assert_true(nova["barriga"] < velha["barriga"] * 0.5, "menos da metade da barriga de antes")
+	assert_true(absf(nova["tensao"] - velha["tensao"]) < 0.05 * velha["tensao"] + 0.1, "mesma tensão")
+	assert_true(absf(nova["elev"] - velha["elev"]) < 2.0, "mesma altura da pipa")
+	assert_true(absf(nova["linha"] - velha["linha"]) < 0.5, "mesmo comprimento de linha")
+	assert_true(nova["dobra"] < 25.0, "sem \"V\" perto do cabresto")

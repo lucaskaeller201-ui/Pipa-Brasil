@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.96.0 — 2026-12-13
+
+- Etapa 4 do plano: chão, areia e mar sem foto, em cores lisas com o detalhe desenhado de borda limpa (lajotas e meio-fio na calçada, remendos e faixa no asfalto, mato e pedrinhas na terra, ondinhas e marca da maré na areia). De longe não vira chuvisco. Mar turquesa com a areia aparecendo na beira e espuma limpa. Campo com grama e terra lisas. 10 fotos a menos na memória (D-245).
+- Etapa 5 do plano: linha sem a barriga a mais. O cálculo agora estica a linha inteira de uma vez: a sua linha caiu de ~5% para ~1,5% de barriga, com a mesma força e a mesma altura da pipa e menos conta no processador. Linhas continuam sem se atravessar na puxada forte (D-245).
+- Etapa 6 do plano: bonecos e braços com pele lisa (sem poros, veias e manchas da foto) e roupa de cor lisa (D-245).
+
 ## 0.95.0 — 2026-12-13
 
 - Interface nova no estilo dos jogos de pipa de celular: cartão do jogador com o nível num círculo amarelo, o título e a barra de XP; cortes e sequência ao lado; vento num cartão com a direção; "Missão do dia" no alto à direita (tocar abre as missões); botões redondos escuros e translúcidos (PUXAR em amarelo); nomes dos rivais em duas linhas, título em amarelo e nome em azul, sem fundo; joystick cinza translúcido. Letras novas: Anton e Roboto condensada (licença livre OFL) (D-244).

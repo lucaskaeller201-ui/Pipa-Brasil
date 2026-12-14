@@ -256,7 +256,12 @@ func _substep(h: float) -> void:
 		for f in flyers:
 			(f as Flyer).solve_internal(h)
 	for c in loose_chains:
-		(c as ParticleChain).solve_segments(h)
+		# D-245: linhas soltas e presas em dois pontos também inteiras de uma vez
+		var lc := c as ParticleChain
+		if lc.kind == ParticleChain.Kind.LINE and Flyer.passadas_diretas > 0:
+			lc.solve_direct(h)
+		else:
+			lc.solve_segments(h)
 	if medir:
 		m = _marca("restrições (linha, pipa)", m)
 	combat.solve(flyers, loose_chains, h)

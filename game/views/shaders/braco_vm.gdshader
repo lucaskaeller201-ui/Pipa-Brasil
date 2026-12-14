@@ -36,20 +36,31 @@ float _ruido(vec2 p) {
 	return mix(mix(_h(i), _h(i + vec2(1.0, 0.0)), f.x), mix(_h(i + vec2(0.0, 1.0)), _h(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// D-245 (etapa 6 do plano visual): braço liso, sem poros, veias e relevo
+// da foto; a manga com menos textura de pano.
+uniform float estilizado = 1.0;
+
 void fragment() {
 	vec4 c = texture(foto, UV) * cor;
 	vec3 liso = textureLod(foto, UV, 2.0).rgb * cor.rgb;
+	if (estilizado > 0.5) {
+		liso = textureLod(foto, UV, 2.5).rgb * cor.rgb;
+		c.rgb = mix(c.rgb, liso, 0.5);
+	}
 	// é pele? (avermelhada, nem escura nem cinza)
 	float pele = pele_detalhe * smoothstep(0.03, 0.14, liso.r - liso.b) * smoothstep(0.15, 0.32, liso.r) * smoothstep(-0.02, 0.06, liso.r - liso.g);
-	vec3 base = mix(c.rgb, mix(c.rgb, liso, 0.65), pele);
-	// poros e manchinhas
-	float poros = _ruido(UV * 900.0);   // D-211: um ruído só (mais leve no celular)
-	base *= 1.0 + (poros - 0.5) * 0.09 * pele;
-	// veias: linhas finas de um ruído "dobrado", um pouco mais azuladas
-	vec2 uv_v = UV * vec2(38.0, 18.0);
-	float rv = _ruido(uv_v);
-	float veia = smoothstep(0.9, 1.0, 1.0 - abs(rv * 2.0 - 1.0)) * pele;
-	base = mix(base, base * vec3(0.82, 0.85, 0.96), veia * 0.2);
+	vec3 base = mix(c.rgb, mix(c.rgb, liso, estilizado > 0.5 ? 1.0 : 0.65), pele);
+	float poros = 0.5;
+	if (estilizado < 0.5) {
+		// poros e manchinhas
+		poros = _ruido(UV * 900.0);   // D-211: um ruído só (mais leve no celular)
+		base *= 1.0 + (poros - 0.5) * 0.09 * pele;
+		// veias: linhas finas de um ruído "dobrado", um pouco mais azuladas
+		vec2 uv_v = UV * vec2(38.0, 18.0);
+		float rv = _ruido(uv_v);
+		float veia = smoothstep(0.9, 1.0, 1.0 - abs(rv * 2.0 - 1.0)) * pele;
+		base = mix(base, base * vec3(0.82, 0.85, 0.96), veia * 0.2);
+	}
 	base = mix(base, base * tom_mul, pele);
 	ALBEDO = base * 0.86;   // a pele saía alaranjada demais contra o céu claro
 	if (recorte > 0.0) {
@@ -59,7 +70,7 @@ void fragment() {
 	// o brilho do sol na pele (mais lisa e com mais reflexo que a roupa)
 	ROUGHNESS = mix(0.7, 0.48 + poros * 0.1, pele);
 	SPECULAR = mix(0.3, 0.5, pele);
-	if (tem_relevo) {
+	if (tem_relevo && estilizado < 0.5) {
 		NORMAL_MAP = texture(relevo, UV).rgb;
 		NORMAL_MAP_DEPTH = 0.6;
 	}
