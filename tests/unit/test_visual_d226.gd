@@ -38,6 +38,16 @@ func test_bambu_pega_a_rabiola_alta_e_traz_para_a_mao() -> void:
 	av.line.add_wear(av.line.size() / 2, 0.5, av.line.strength * 3.0)
 	for i in 10:
 		modo.update(DT)
+	# D-257: o estado dos bots depois de 15 s varia (física da pipa puxada
+	# mudou e o CI não roda igual à máquina local): se a linha ainda não
+	# arrebentou, gasta de novo até virar avoada
+	for i in 120:
+		if av.cut:
+			break
+		if av.line != null and i % 10 == 0:
+			av.line.add_wear(av.line.size() / 2, 0.5, av.line.strength * 3.0)
+		modo.update(DT)
+	assert_true(av.cut, "a pipa do bot virou avoada")
 	av.tag = -1
 	var n := av.tail.size() - 1
 	for i in 4:
@@ -102,6 +112,16 @@ func test_bambu_pega_a_pipa_que_passa_pela_vara() -> void:
 	av.line.add_wear(av.line.size() / 2, 0.5, av.line.strength * 3.0)
 	for i in 10:
 		modo.update(DT)
+	# D-257: o estado dos bots depois de 15 s varia (física da pipa puxada
+	# mudou e o CI não roda igual à máquina local): se a linha ainda não
+	# arrebentou, gasta de novo até virar avoada
+	for i in 120:
+		if av.cut:
+			break
+		if av.line != null and i % 10 == 0:
+			av.line.add_wear(av.line.size() / 2, 0.5, av.line.strength * 3.0)
+		modo.update(DT)
+	assert_true(av.cut, "a pipa do bot virou avoada")
 	av.tag = -1
 	var a := Vector3(0.0, 7.0, 0.0)
 	var b := Vector3(0.0, 11.5, -1.5)
