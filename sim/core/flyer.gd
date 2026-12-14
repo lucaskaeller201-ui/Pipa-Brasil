@@ -96,7 +96,22 @@ func bridle_position() -> Vector3:
 
 # ---------------- subpasso ----------------
 
+## D-247: escala do vento que a pipa AVOADA sente (1 = o vento real). No
+## jogo o vento é forte (11 a 12 m/s) e o Lucas quer a avoada mais lenta que
+## a pipa de quem manda linha atrás dela, para dar para aparar: 0,45.
+var vento_avoada := 1.0
+var _vento_avo: WindField
+var _vento_de: WindField
+
+
 func begin_substep(wind: WindField, t: float, h: float) -> void:
+	if cut and vento_avoada != 1.0:
+		if _vento_de != wind or _vento_avo == null or _vento_avo.escala != vento_avoada:
+			_vento_avo = wind.escalado(vento_avoada)
+			_vento_de = wind
+		_vento_avo.speed = wind.speed
+		_vento_avo.direction = wind.direction
+		wind = _vento_avo
 	var k := kite
 	var d := k.definition
 	if pilot != null and not cut and line != null:

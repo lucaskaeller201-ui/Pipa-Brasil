@@ -48,8 +48,9 @@ void fragment() {
 	} else {
 		vec3 c = mix(texture(pele_clara, UV).rgb, texture(pele_escura, UV).rgb, tom);
 		if (estilizado > 0.5) {
-			vec3 c_liso = mix(textureLod(pele_clara, UV, 3.0).rgb, textureLod(pele_escura, UV, 3.0).rgb, tom);
-			c = mix(c, c_liso, 0.8);
+			// D-246: nível 1,5 (o 3 puxava o claro das bordas: mão "branca")
+			vec3 c_liso = mix(textureLod(pele_clara, UV, 1.5).rgb, textureLod(pele_escura, UV, 1.5).rgb, tom);
+			c = mix(c, c_liso, 0.6) * 0.9;
 		}
 		// a foto clara é bem alaranjada: tira um pouco da saturação
 		c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.7) * tinta;
@@ -67,5 +68,5 @@ void fragment() {
 	}
 	// luz de contorno do céu, para a mão não sumir contra o fundo
 	float aro = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = vec3(0.55, 0.65, 0.8) * aro * 0.12;
+	EMISSION = vec3(0.55, 0.65, 0.8) * aro * (estilizado > 0.5 ? 0.04 : 0.12);   // D-246: contorno mais fraco
 }

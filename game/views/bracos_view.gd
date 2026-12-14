@@ -41,6 +41,9 @@ func usar_tom(alvo: Color, orig: Color) -> void:
 	var a := alvo.srgb_to_linear()
 	var o := orig.srgb_to_linear()
 	_tom_mul = Vector3(a.r / maxf(o.r, 0.001), a.g / maxf(o.g, 0.001), a.b / maxf(o.b, 0.001))
+	# D-246: no máximo 1,5× mais claro (o tom "Clara" sobre um boneco moreno
+	# multiplicava por mais de 2 e o braço estourava para branco)
+	_tom_mul = _tom_mul.clamp(Vector3.ONE * 0.35, Vector3.ONE * 1.5)
 	for sm in _mats_vm:
 		(sm as ShaderMaterial).set_shader_parameter("tom_mul", _tom_mul)
 
@@ -82,7 +85,12 @@ func usar_personagem(i: int) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 4.0
 		for s in mi.mesh.get_surface_count():
-			var orig := mi.get_active_material(s)
+			# D-246: o material da própria malha (a foto do Rocketbox). Antes era
+			# o material ativo: se a camisa de time (ShaderMaterial, D-224) já
+			# estava aplicada no boneco, o braço ficava sem foto e saía BRANCO.
+			var orig: Material = mi.mesh.surface_get_material(s)
+			if orig == null:
+				orig = mi.get_active_material(s)
 			# pelo nome do MATERIAL (a malha do corpo inteiro se chama
 			# "..._opacity" no Rocketbox e escondia tudo)
 			var nome := (orig.resource_name if orig != null else "").to_lower()
@@ -103,6 +111,13 @@ func usar_personagem(i: int) -> void:
 					sm.set_shader_parameter("tem_relevo", true)
 				if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 					sm.set_shader_parameter("recorte", bm.alpha_scissor_threshold)
+			elif orig is ShaderMaterial:
+				# D-246: camisa (roupa_time: "corpo") ou rosto (pele_tom: "foto")
+				var so := orig as ShaderMaterial
+				var t: Variant = so.get_shader_parameter("corpo")
+				if t == null:
+					t = so.get_shader_parameter("foto")
+				sm.set_shader_parameter("foto", t)
 			sm.set_shader_parameter("tom_mul", _tom_mul)
 			mi.set_surface_override_material(s, sm)
 			_mats_vm.append(sm)

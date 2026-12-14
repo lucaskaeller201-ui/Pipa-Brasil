@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.97.0 — 2026-12-14
+
+- Escada de mão quase em pé (78°), encostada na parede como no Manda Busca (D-246).
+- Encostado numa parede, as mãos, a carretilha e a pipa não entram mais nela: o corpo para um pouco antes (D-246).
+- Braços não ficam mais brancos: a cor da pele dos braços estourava em alguns tons e bonecos; tons de pele mais naturais (D-246).
+- Vento de 11 a 12 m/s, como no Manda Busca (sobe e desce devagar): as pipas sobem mais e a linha corre mais rápido. A pipa avoada anda mais devagar que o vento real (~3 m/s), para dar para alcançar mandando linha e aparar (D-247).
+- Configurações: Limite de FPS (30, 60, 120, 144 ou sem limite; padrão 60). No iPhone o Safari vai até 60 (D-248).
+
 ## 0.96.0 — 2026-12-13
 
 - Etapa 4 do plano: chão, areia e mar sem foto, em cores lisas com o detalhe desenhado de borda limpa (lajotas e meio-fio na calçada, remendos e faixa no asfalto, mato e pedrinhas na terra, ondinhas e marca da maré na areia). De longe não vira chuvisco. Mar turquesa com a areia aparecendo na beira e espuma limpa. Campo com grama e terra lisas. 10 fotos a menos na memória (D-245).

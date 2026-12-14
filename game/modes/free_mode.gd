@@ -88,6 +88,23 @@ const BOTS_MIN := 1
 const BOTS_MAX := 19
 
 
+## D-247: o vento do jogo, como no Manda Busca: 11 a 12 m/s no alto (o vento
+## a 10 m de altura é 10,3 m/s e sobe e desce 3% devagar). A pipa avoada
+## sente o vento mais fraco (38%, ~4 m/s): quem manda linha atrás
+## dela é mais rápido e dá para aparar (pedido do Lucas). Os testes antigos
+## continuam com o vento de 5 m/s do FreeMode.new.
+const VENTO_JOGO := 10.3
+const VENTO_OSCILA := 0.03
+const VENTO_AVOADA := 0.38
+var vento_avoada := 1.0
+
+
+func vento_do_jogo() -> void:
+	world.wind.speed = VENTO_JOGO
+	world.wind.oscila = VENTO_OSCILA
+	vento_avoada = VENTO_AVOADA
+
+
 ## n_bots rivais; se `you_bot`, um bot também pilota a sua pipa (testes, capturas).
 func _init(n_bots := 3, seed_ := 1, you_bot := false, variar := false) -> void:
 	_rng.seed = seed_
@@ -253,6 +270,8 @@ func ranking() -> Array:
 ## Avança um passo de física. Os comandos do jogador já devem estar em you().input.
 func update(dt: float) -> void:
 	var t := world.time
+	for f in world.flyers:
+		(f as Flyer).vento_avoada = vento_avoada   # D-247
 	for i in players.size():
 		var p: Dictionary = players[i]
 		var f: Flyer = p["flyer"]

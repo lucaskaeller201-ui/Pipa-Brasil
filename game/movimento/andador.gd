@@ -18,7 +18,7 @@ const ACELERA := 9.0          ## m/s²
 const FREIA := 14.0           ## m/s² (soltou: para logo, sem deslizar)
 const PASSO_MAX := 0.08       ## m por sub-passo (não atravessa parede)
 const PULO := 6.9             ## m/s para cima: sobe ~1,3 m (D-133: sobe na mureta e passa por cima)
-const ESCADA_MAO_VERTICAL := 1.5   ## D-243: m/s para cima ou para baixo na escada de mão (62°)
+const ESCADA_MAO_VERTICAL := 1.5   ## D-243: m/s para cima ou para baixo na escada de mão (78°, D-246)
 
 var mundo: MundoSolido
 var pos := Vector3.ZERO
@@ -80,16 +80,22 @@ func _passo_um(direcao: Vector2, dt: float) -> void:
 	# D-243: na escada de mão (chão muito inclinado) sobe e desce devagar,
 	# degrau por degrau; correndo ela subia ~10 m/s. Na rua, na laje e no
 	# telhado (inclinação até 1,2) nada muda.
+	# D-246: a escada agora fica quase em pé (78°): a inclinação é medida
+	# bem perto (5 cm) e, nela, o sub-passo é curto para cada um subir menos
+	# que o degrau que o andador sobe sozinho.
+	var passo_max := PASSO_MAX
 	if no_chao and atual.length() > 0.05:
 		var dv2 := atual.normalized()
-		var y_f := mundo.chao(pos.x + dv2.x * 0.25, pos.z + dv2.y * 0.25, pos.y + 0.8)
-		var y_t := mundo.chao(pos.x - dv2.x * 0.25, pos.z - dv2.y * 0.25, pos.y + 0.8)
-		var incl := absf(y_f - y_t) / 0.5
-		if incl > 1.2 and atual.length() * incl > ESCADA_MAO_VERTICAL:
-			atual = atual.normalized() * (ESCADA_MAO_VERTICAL / incl)
+		var y_f := mundo.chao(pos.x + dv2.x * 0.05, pos.z + dv2.y * 0.05, pos.y + 0.5)
+		var y_t := mundo.chao(pos.x - dv2.x * 0.05, pos.z - dv2.y * 0.05, pos.y + 0.5)
+		var incl := absf(y_f - y_t) / 0.1
+		if incl > 1.2:
+			passo_max = minf(PASSO_MAX, DEGRAU * 0.5 / incl)
+			if atual.length() * incl > ESCADA_MAO_VERTICAL:
+				atual = atual.normalized() * (ESCADA_MAO_VERTICAL / incl)
 	# horizontal em sub-passos curtos, empurrando para fora das paredes
 	var mover := atual * dt
-	var n := maxi(1, ceili(mover.length() / PASSO_MAX))
+	var n := mini(maxi(1, ceili(mover.length() / passo_max)), 40)
 	var antes := Vector2(pos.x, pos.z)
 	var c := antes
 	for k in n:
@@ -135,6 +141,50 @@ func _passo_um(direcao: Vector2, dt: float) -> void:
 
 ## D-121: pulo (só do chão). Durante o pulo os pés ficam mais altos, então
 ## a mureta passa a ser "degrau": dá para pular a mureta e descer da laje.
+## D-246: inclinação do chão onde está (escada de mão: mais que 1,2).
+func na_escada() -> bool:
+	if not no_chao:
+		return false
+	for d: Vector2 in [Vector2(0.05, 0.0), Vector2(0.0, 0.05)]:
+		var a := mundo.chao(pos.x + d.x, pos.z + d.y, pos.y + 0.5)
+		var b := mundo.chao(pos.x - d.x, pos.z - d.y, pos.y + 0.5)
+		if absf(a - b) / 0.1 > 1.2:
+			return true
+	return false
+
+
+## D-246: em 1ª pessoa as mãos (e a carretilha e a pipa nelas) ficam até
+## ~0,8 m à frente do corpo: encostado numa parede, elas entravam nela ("a
+## casa sem parede"). Se há parede na frente, na altura das mãos, o corpo
+## para antes (recua o que falta, se atrás estiver livre e no mesmo chão).
+## Na escada de mão não (ali o corpo sobe de frente para a parede), e a
+## mureta da laje (mais baixa que as mãos) não conta.
+const ALCANCE_MAOS := 0.8
+func afastar_da_frente(frente: Vector2, alcance := ALCANCE_MAOS) -> void:
+	if frente.length() < 0.01 or na_escada():
+		return
+	frente = frente.normalized()
+	var livre := alcance
+	for alt: float in [1.15, 1.5]:
+		var k := 0.1
+		while k <= alcance:
+			var q := Vector3(pos.x + frente.x * k, pos.y + alt, pos.z + frente.y * k)
+			if mundo.parede_em(q):
+				livre = minf(livre, k)
+				break
+			k += 0.05
+	if livre >= alcance:
+		return
+	var alvo := Vector2(pos.x, pos.z) - frente * (alcance - livre)
+	var c := mundo.empurrar(alvo, RAIO, pos.y, DEGRAU, ALTURA)
+	var ch := mundo.chao(c.x, c.y, pos.y + DEGRAU)
+	if absf(ch - pos.y) > DEGRAU or mundo.dentro_de_algo(Vector3(c.x, pos.y, c.y), RAIO, ALTURA):
+		return
+	pos.x = c.x
+	pos.z = c.y
+	pos.y = ch
+
+
 func pular() -> bool:
 	if not no_chao:
 		return false

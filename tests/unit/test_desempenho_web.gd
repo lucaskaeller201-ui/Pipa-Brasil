@@ -212,16 +212,20 @@ func test_ultra_eficiente_e_classico() -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(raiz)
 	raiz.set("_celular_arg", true)
 	raiz.set("_graficos", "ultra")
-	raiz.set("_no_lobby", false)   # D-202: no menu é 15 (descanso); jogando, 30
+	raiz.set("_no_lobby", false)   # D-202: no menu é 15 (descanso); jogando, o limite escolhido
+	raiz.set("_limite_fps", 30)
 	raiz.call("_aplicar_graficos")
-	assert_eq(Engine.max_fps, 30, "Ultra eficiente: 30 FPS no celular")
+	assert_eq(Engine.max_fps, 30, "D-248: limite de 30 escolhido")
+	raiz.set("_limite_fps", 60)
+	raiz.call("_aplicar_graficos")
+	assert_eq(Engine.max_fps, 60, "D-248: 60 (o padrão; era 30 fixo)")
 	assert_eq(Engine.max_physics_steps_per_frame, 2, "D-173: sem passo extra (afundava o FPS)")
 	assert_eq(Engine.physics_ticks_per_second, 60, "física com a mesma frequência")
 	assert_near(raiz.get_viewport().scaling_3d_scale, 1.0, 1e-4, "resolução do Ultra no celular (D-223: 0,66; D-243: 0,85; D-244: 1,0)")
 	assert_eq(raiz.get_viewport().msaa_3d, Viewport.MSAA_2X, "D-243: antisserrilhado que funciona na Web (o FXAA não existe no Compatibility)")
 	raiz.set("_graficos", "classico")
 	raiz.call("_aplicar_graficos")
-	assert_eq(Engine.max_fps, 60, "Clássico: 60 FPS como antes")
+	assert_eq(Engine.max_fps, 60, "Clássico: o limite escolhido (60)")
 	assert_eq(Engine.max_physics_steps_per_frame, 2, "Clássico: como antes")
 	assert_near(raiz.get_viewport().scaling_3d_scale, 1.0, 1e-4, "mesmo visual do Ultra")
 	# D-202: no menu (ou pausado), 15 quadros por segundo no celular

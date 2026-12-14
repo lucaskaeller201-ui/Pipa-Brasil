@@ -620,7 +620,7 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 		m.add_caixa(bs + Vector3(4.0, hl + 0.45, -0.75), Vector3(0.2, 0.9, 6.7))
 		m.add_caixa(bs + Vector3(-2.8, hl + 0.6, 2.8), Vector3(1.3, 1.2, 1.3))          # caixa d'água
 		m.add_cilindro(bs + Vector3(-3.3, hl, -0.5), 0.32, 0.9)                         # bombona
-		# D-243: escada de mão: rampa íngreme (62°) do alto da laje (x_topo,
+		# D-243: escada de mão: rampa íngreme (78°, D-246) do alto da laje (x_topo,
 		# na passagem da mureta) até o chão (x_pe); sem patamar nem corrimão
 		var xt: float = float(e["x_topo"])
 		# a rampa começa dentro da laje (plana, no alto) e desce íngreme depois
@@ -636,13 +636,13 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 ## D-243: escada de mão (como a da foto do Lucas) no lugar da de concreto:
 ## encostada na parede +x, de frente para a passagem da mureta (z de 2,6 a
 ## 3,9); sobe para −x. Pé em x_pe, topo na parede (x_topo).
-const ESCADA_MAO_INCL := 1.88   ## subida por metro (62°: escada de mão encostada)
+const ESCADA_MAO_INCL := 4.7    ## subida por metro (78°: escada de mão encostada na parede, como no Manda Busca; D-246, era 1,88 = 62°)
 ## Em cima, um degrau de 35 cm na altura da laje (o corpo tem 30 cm de raio:
 ## sem ele o pé não alcança o piso ao lado da parede).
 const ESCADA_MAO_TOPO := 0.35
 ## A passagem da mureta fica de z 2,6 a 3,5 (um pilarzinho fecha o canto de
 ## trás: correndo na diagonal o boneco para no canto, não desce sem querer).
-const ESCADA := {"z0": 2.65, "z1": 3.45, "x_topo": 4.1, "x_pe": 4.1 + ESCADA_MAO_TOPO + 6.0 / 1.88}
+const ESCADA := {"z0": 2.65, "z1": 3.45, "x_topo": 4.1, "x_pe": 4.1 + ESCADA_MAO_TOPO + 6.0 / ESCADA_MAO_INCL}
 const ESCADA_DENTRO := 0.45   ## m da rampa dentro da laje (plana, no alto dela)
 
 
@@ -676,7 +676,7 @@ static func _escada_mao(st, pe: Vector3, topo: Vector3, largura := 0.5) -> void:
 
 
 ## D-121: escada por fora de uma casa. D-243: escada de mão, de frente para
-## a parede (sobe em direção a ela, 62°), sem patamar nem corrimão.
+## a parede (sobe em direção a ela, 78°: D-246), sem patamar nem corrimão.
 ## eixo 2: na parede +x, no canto +z (onde a mureta tem a passagem), subindo
 ## para −x; eixo 0: na parede +z (beiral), subindo para −z.
 static func _escada_geometria(base: Vector3, t: Vector3, eixo: int) -> Dictionary:

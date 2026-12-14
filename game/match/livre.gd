@@ -178,6 +178,10 @@ const GRAFICOS := ["ultra", "classico", "alto", "leve"]
 ## continua com 60 passos por segundo); "classico" = o Ultra de antes (60 FPS)
 const NOMES_GRAFICOS := {"ultra": "ULTRA eficiente", "classico": "Clássico (Ultra a 60 FPS)", "alto": "Alto", "leve": "Leve (celular fraco)"}
 var _graficos := "ultra"
+## D-248: limite de FPS escolhido nas Configurações (0 = sem limite). No
+## iPhone o Safari desenha no máximo 60 por segundo.
+const LIMITES_FPS := [30, 60, 120, 144, 0]
+var _limite_fps := 60
 var _titulo_pipa: Control
 const ARQUIVO_PREFERENCIAS := "user://preferencias.json"
 var _mapa_arg := ""
@@ -289,6 +293,7 @@ func _ready() -> void:
 	# D-086: 60 passos × 3 subpassos (1/180 s) + 4 passadas extras na linha e
 	# vento/pares por passo: linha como na física de referência (sem barriga
 	# nem "V") e mais barato que a de 0.30.3 (medido em test_barriga.gd)
+	modo.vento_do_jogo()   # D-247: 11 a 12 m/s, como no Manda Busca; avoada mais lenta
 	modo.world.substeps = 3
 	modo.world.leve = true
 	# D-142: cada pipa num núcleo do processador (no navegador não há núcleos extras)
@@ -571,6 +576,8 @@ func _resolucao_dinamica(fps_teste := -1.0) -> void:
 	var fps := Engine.get_frames_per_second() if fps_teste < 0.0 else fps_teste
 	# D-169: relativo ao limite (com 30 FPS travados, 30 é o normal, não lento)
 	var alvo := float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
+	if OS.has_feature("web"):
+		alvo = minf(alvo, 60.0)   # D-248: o navegador do celular não passa de 60
 	# D-233: quando o aparelho fica lento por muito tempo (calor: o iPhone
 	# reduz a velocidade), primeiro a sombra do sol fica mais curta e depois
 	# sai; só então a resolução 3D cai. A sombra longe quase não se vê; a
@@ -901,7 +908,7 @@ func _nivel() -> String:
 ## do trabalho de desenho; a física não muda: 2 passos de 1/60 s por quadro),
 ## 60 no Clássico.
 func _fps_celular() -> int:
-	return 60 if _graficos == "classico" else 30
+	return _limite_fps   # D-248: o que o jogador escolheu (era 30, e 60 no Clássico)
 
 
 ## D-202: no celular, com o jogo pausado ou nas telas de menu, desenha a 15
@@ -950,6 +957,10 @@ func _aplicar_graficos() -> void:
 		Graficos.aplicar(vp, _nivel(), true)   # D-243: valores e histórico em game/world/graficos.gd
 		return
 	Graficos.aplicar(vp, _nivel(), false)
+	# D-248: no computador, o limite escolhido (sem limite: sem esperar a tela)
+	Engine.max_fps = _limite_fps
+	if not OS.has_feature("web") and not _automatico:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if _limite_fps == 0 or _limite_fps > 60 else DisplayServer.VSYNC_ENABLED)
 
 
 func _trocar_graficos() -> void:
@@ -992,6 +1003,9 @@ func _carregar_preferencias() -> void:
 		if vb is bool:
 			vibrar = vb
 			_texto_vibrar()
+		var lf: Variant = (dados as Dictionary).get("fps", null)
+		if (lf is float or lf is int) and LIMITES_FPS.has(int(lf)):
+			_limite_fps = int(lf)
 		var dg: Variant = (dados as Dictionary).get("diagnostico", null)
 		if dg is bool:
 			_diag_salvo = dg
@@ -1023,7 +1037,7 @@ func _salvar_preferencias() -> void:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "ciclo_d235": true, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
 			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO, "time": _meu_time,
 			"bone": _meu_bone, "cordao": _meu_cordao, "pele": _minha_pele,
-			"diagnostico": _diag != null and _diag.ligado,
+			"diagnostico": _diag != null and _diag.ligado, "fps": _limite_fps,
 			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha, "toque_solta_d237": true,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
 
@@ -1219,6 +1233,15 @@ func _texto_controles() -> void:
 		_botao_modo_puxar.text = "Puxar com: " + ("Botão PUXAR" if puxar_com_botao else "Deslizar para baixo")
 	if _botao_toque_solta != null:
 		_botao_toque_solta.text = "Toque solta linha: " + ("Ligado" if toque_solta_linha else "Desligado")
+
+
+var _botao_fps: Button
+
+
+func _texto_fps() -> void:
+	if _botao_fps != null:
+		var t := "Sem limite" if _limite_fps == 0 else str(_limite_fps)
+		_botao_fps.text = "Limite de FPS: " + t + (" (iPhone: até 60)" if _limite_fps == 0 or _limite_fps > 60 else "")
 
 
 func _texto_diag() -> void:
@@ -2183,6 +2206,8 @@ func _andar(delta: float) -> void:
 	if _andar_forcado != Vector2.ZERO:
 		dir = Vector3(_andar_forcado.x, 0.0, _andar_forcado.y)   # D-123: indo ao canto da laje
 	_andador.passo(Vector2(dir.x, dir.z), delta)
+	if _primeira_pessoa or modo.you_on_hand:
+		_andador.afastar_da_frente(Vector2(frente.x, frente.z))   # D-246: mãos e pipa não entram na parede
 	_nao_atravessa_veiculo()
 	var nova := _andador.pos
 	modo.players[0]["base"] = nova
@@ -4536,6 +4561,16 @@ func _criar_interface() -> void:
 		_texto_controles()
 		_salvar_preferencias())
 	_texto_controles()
+	# D-248: limite de FPS (30, 60, 120, 144 ou sem limite; fica salvo)
+	_botao_fps = _botao_capsula(caixa, "", Visual.AZUL)
+	_botao_fps.name = "LimiteFPS"
+	_botao_fps.add_to_group("botao_livre")
+	_botao_fps.pressed.connect(func() -> void:
+		_limite_fps = int(LIMITES_FPS[(LIMITES_FPS.find(_limite_fps) + 1) % LIMITES_FPS.size()])
+		_texto_fps()
+		_aplicar_graficos()
+		_salvar_preferencias())
+	_texto_fps()
 	_botao_diag = _botao_capsula(caixa, "", Visual.AZUL)
 	_botao_diag.name = "Diagnostico"
 	_botao_diag.add_to_group("botao_livre")
@@ -5954,7 +5989,9 @@ func _vestir_meu(corpo: Node) -> void:
 
 func _tom_nos_bracos() -> void:
 	if _maos != null and _maos.has_method("usar_tom"):
-		var orig: Color = Camisas.PELES.get(Pessoa.MODELOS[0], Color(0.73, 0.52, 0.42))
+		# D-246: a pele do boneco dos braços (antes sempre a do 1º boneco)
+		var mi := int(_maos.get("modelo")) if _maos.get("modelo") != null else 0
+		var orig: Color = Camisas.PELES.get(Pessoa.MODELOS[posmod(mi, Pessoa.MODELOS.size())], Color(0.73, 0.52, 0.42))
 		_maos.call("usar_tom", Pessoa.TONS[_minha_pele][1], orig)
 
 

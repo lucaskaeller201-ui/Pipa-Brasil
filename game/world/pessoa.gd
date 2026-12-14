@@ -306,9 +306,10 @@ func vestir(i: int) -> bool:
 
 
 ## D-226: o visual escolhido no lobby (boné, cordão, cor de pele).
+## D-246: tons um pouco mais escuros e quentes (o "Clara" saía quase branco no sol)
 const TONS := [
-	["Clara", Color(0.93, 0.74, 0.62)], ["Morena clara", Color(0.82, 0.6, 0.46)],
-	["Morena", Color(0.67, 0.46, 0.34)], ["Negra", Color(0.42, 0.27, 0.2)],
+	["Clara", Color(0.86, 0.66, 0.53)], ["Morena clara", Color(0.76, 0.54, 0.4)],
+	["Morena", Color(0.6, 0.4, 0.29)], ["Negra", Color(0.38, 0.24, 0.17)],
 ]
 const BONES := [
 	["Sem boné", Color(0, 0, 0, 0)], ["Preto", Color(0.06, 0.06, 0.07)], ["Branco", Color(0.92, 0.92, 0.9)],

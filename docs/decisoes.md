@@ -69,6 +69,22 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-248 — Limite de FPS nas Configurações (2026-12-14)
+
+Pedido do Lucas: "30 fica muito baixo; o Manda Busca vai até 144". Novo botão nas Configurações: Limite de FPS 30, 60, 120, 144 ou sem limite (fica salvo; padrão 60, era 30 fixo no celular e 60 no Clássico). No computador vale o escolhido (sem limite e acima de 60: sem esperar a tela). No iPhone o Safari desenha no máximo 60 quadros por segundo: acima disso o jogo fica em 60, e a economia por calor (D-233) e a resolução automática (D-139) miram no máximo 60 no navegador (mirar 120 derrubaria a qualidade à toa). A física continua a 60 passos por segundo (as pipas andam a 60 Hz mesmo com a tela a 120/144). No menu e pausado o celular continua a 15. Antes no iPhone o desenho levava ~25 ms (cabia em 30 FPS); para 60 a resolução automática e a sombra baixam quando não cabe.
+
+### D-247 — Vento de 11 a 12 m/s e pipa avoada mais lenta (2026-12-14)
+
+Pedido do Lucas: vento como o do Manda Busca, de 11 a 12 m/s, e a avoada mais lenta que o real, para dar para mandar linha mais rápido que ela e aparar. Jogo (`FreeMode.vento_do_jogo`, chamado em `livre.gd`): vento de 10,3 m/s a 10 m de altura (era 5), que sobe e desce 3% num ciclo de 45 s (`WindField.oscila`): entre 17 e 30 m de altura, 10,9 a 12,6 m/s. A pipa cortada sente 38% do vento (`Flyer.vento_avoada`, `WindField.escalado`): ~4 m/s, quase o vento de antes; anda ~3 m/s em vez de ~7. Medido em 75 s com 6 bots (`test_d247`): física estável, elevação média 26° (era ~18°), tensão média ~13 N (era ~3,5), pipa no ar ~6,5 m/s, 4 a 12 cortes por partida, avoada ~3 m/s (< 55% da pipa no ar). Mandar linha fica mais rápido porque a pipa puxa mais (a mecânica de dar linha é a mesma). Os testes antigos (FreeMode.new) continuam com 5 m/s, como referência da mecânica. Física mais pesada (~+25% de CPU no teste, mais contato entre linhas).
+
+### D-246 — Escada colada na parede, mãos sem entrar na parede e braço branco (2026-12-14)
+
+Pedido do Lucas (fotos do Manda Busca). Backup: ramo `backup-antes-0.97` (0.96.0).
+
+- **Escada de mão a 78°** (era 62°): `Bairro.ESCADA_MAO_INCL` 1,88 → 4,7; o pé fica a ~1,6 m da parede. O andador mede a inclinação a 5 cm (era 25 cm) e, na escada, anda em sub-passos curtos (cada um sobe menos que o degrau de 24 cm): sobe em 49 de 49 casas e na laje dos pipeiros.
+- **"Casas sem parede"**: as paredes eram sólidas (o corpo para nelas), mas em 1ª pessoa as mãos, a carretilha e a pipa ficam até ~0,8 m à frente do corpo e entravam na parede. Agora, com uma parede na frente na altura das mãos (`MundoSolido.parede_em`, sem contar rampas/escadas), o corpo para 0,8 m antes (`Andador.afastar_da_frente`); de lado continua rente, na mureta da laje (mais baixa que as mãos) encosta como antes, e na escada não vale. Teste: `test_d246`.
+- **Braço branco**: o tom de pele dos braços em 1ª pessoa multiplicava a foto do boneco por até 2,4 (o tom "Clara" sobre um boneco moreno) e estourava para branco; e a pele de referência era sempre a do 1º boneco. Agora a do boneco dos braços, no máximo 1,5× mais claro, e os tons de pele um pouco mais escuros e quentes (Clara 0,93/0,74/0,62 → 0,86/0,66/0,53 etc.). Contorno de luz do céu nos braços mais fraco e a pele lisa (D-245) com o nível 1,5 da foto (o 2,5/3 puxava o claro das bordas).
+
 ### D-245 — Etapas 4, 5 e 6 do plano visual: chão sem foto, linha sem barriga e bonecos lisos (2026-12-13)
 
 Pedido do Lucas: "Faça tudo de uma vez" (as três etapas que faltavam do doc "PIPA BRASIL × Manda Busca — auditoria visual e plano"). Backup: ramo `backup-antes-etapas-4-5-6` (0.95.0). Capturas antes e depois com a mesma câmera, hora e perfil de celular.

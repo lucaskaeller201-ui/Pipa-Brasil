@@ -175,6 +175,27 @@ func empurrar(c: Vector2, r: float, y: float, degrau: float, altura: float) -> V
 
 
 ## Há sólido ocupando o corpo (para os testes: nunca pode acontecer).
+## D-246: o ponto p está dentro de uma parede (caixa, telhado ou tronco)?
+## Rampas (escadas) não contam: o pipeiro chega nelas de frente para subir.
+func parede_em(p: Vector3) -> bool:
+	for i in perto(p.x, p.z, 0.05):
+		var s: Dictionary = solidos[i]
+		var tipo := int(s["tipo"])
+		if tipo == RAMPA:
+			continue
+		var mn: Vector3 = s["mn"]
+		var mx: Vector3 = s["mx"]
+		if p.y < mn.y or p.y > mx.y:
+			continue
+		if tipo == CILINDRO:
+			if Vector2(p.x, p.z).distance_to(s["c"]) < float(s["r"]):
+				return true
+			continue
+		if p.x > mn.x and p.x < mx.x and p.z > mn.z and p.z < mx.z and topo(s, p.x, p.z) > p.y:
+			return true
+	return false
+
+
 func dentro_de_algo(p: Vector3, r: float, altura: float, folga := 0.02) -> bool:
 	for i in perto(p.x, p.z, r):
 		var s: Dictionary = solidos[i]

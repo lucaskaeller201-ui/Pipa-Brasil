@@ -44,8 +44,10 @@ void fragment() {
 	vec4 c = texture(foto, UV) * cor;
 	vec3 liso = textureLod(foto, UV, 2.0).rgb * cor.rgb;
 	if (estilizado > 0.5) {
-		liso = textureLod(foto, UV, 2.5).rgb * cor.rgb;
-		c.rgb = mix(c.rgb, liso, 0.5);
+		// D-246: o nível 2,5 da foto puxava o claro das bordas do mapa (braço
+		// "muito branco"): nível 1,5 e só a luz do borrado, com a cor da pele
+		liso = textureLod(foto, UV, 1.5).rgb * cor.rgb;
+		c.rgb = mix(c.rgb, liso, 0.45);
 	}
 	// é pele? (avermelhada, nem escura nem cinza)
 	float pele = pele_detalhe * smoothstep(0.03, 0.14, liso.r - liso.b) * smoothstep(0.15, 0.32, liso.r) * smoothstep(-0.02, 0.06, liso.r - liso.g);
@@ -62,7 +64,7 @@ void fragment() {
 		base = mix(base, base * vec3(0.82, 0.85, 0.96), veia * 0.2);
 	}
 	base = mix(base, base * tom_mul, pele);
-	ALBEDO = base * 0.86;   // a pele saía alaranjada demais contra o céu claro
+	ALBEDO = base * (estilizado > 0.5 ? 0.74 : 0.86);   // a pele saía alaranjada demais contra o céu claro; D-246: mais escura (estava clara/branca)
 	if (recorte > 0.0) {
 		ALPHA = c.a;
 		ALPHA_SCISSOR_THRESHOLD = recorte;
@@ -76,5 +78,5 @@ void fragment() {
 	}
 	BACKLIGHT = c.rgb * vec3(0.16, 0.06, 0.03);
 	float aro = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = vec3(0.55, 0.65, 0.8) * aro * 0.08 + vec3(1.0, 0.55, 0.4) * aro * 0.04 * pele;
+	EMISSION = (vec3(0.55, 0.65, 0.8) * aro * 0.08 + vec3(1.0, 0.55, 0.4) * aro * 0.04 * pele) * (estilizado > 0.5 ? 0.35 : 1.0);   // D-246: contorno mais fraco (embranquecia)
 }
