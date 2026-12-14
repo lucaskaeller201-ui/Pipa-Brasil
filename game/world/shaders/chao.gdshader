@@ -17,6 +17,12 @@ uniform float praia = 0.0;       // 1 = mapa da praia (D-063)
 uniform float comunidade = 0.0;  // D-152: morro: quintais de cimento batido e terra, quase sem mato
 uniform float calcadao_z = -30.0; // começa o calçadão (para o mar é -Z)
 uniform float areia_z = -37.0;    // começa a areia
+// D-257: a areia volta a ter a foto (Poly Haven coast_sand_01, CC0) só no
+// grão: o claro e escuro da foto e o relevo, sobre a cor dourada (a cor lisa
+// com listras do D-245 ficou "fria", sem vida). Só a Praia usa.
+uniform sampler2D areia_foto : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D areia_relevo : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float areia_com_foto = 0.0;
 
 // Paleta (cores lisas)
 const vec3 TERRA_A = vec3(0.40, 0.31, 0.22);
@@ -33,9 +39,10 @@ const vec3 JUNTA = vec3(0.50, 0.49, 0.46);
 const vec3 MEIO_FIO = vec3(0.76, 0.75, 0.71);
 const vec3 SARJETA = vec3(0.30, 0.30, 0.30);
 const vec3 CIMENTO = vec3(0.55, 0.53, 0.50);
-const vec3 AREIA_A = vec3(0.64, 0.52, 0.35);
-const vec3 AREIA_B = vec3(0.72, 0.60, 0.41);
-const vec3 AREIA_MOLHADA = vec3(0.42, 0.33, 0.22);
+// D-257: areia mais quente e dourada (era 0,64/0,52/0,35: bege pálido no sol)
+const vec3 AREIA_A = vec3(0.52, 0.38, 0.21);
+const vec3 AREIA_B = vec3(0.6, 0.45, 0.26);
+const vec3 AREIA_MOLHADA = vec3(0.36, 0.26, 0.15);
 
 varying vec3 mundo;
 
@@ -149,14 +156,23 @@ void fragment() {
 			cor = mix(vec3(0.09, 0.09, 0.1), vec3(0.82, 0.79, 0.72), clara);
 			rug = 0.6;
 		} else {
-			// areia dourada, mais escura e molhada perto do mar, com as
-			// ondinhas do vento (D-239) desenhadas lisas
+			// areia dourada, mais escura e molhada perto do mar; montinhos
+			// largos (pegadas e vento) e, perto, o grão da foto em duas
+			// escalas (não aparece a repetição)
 			float molhada = smoothstep(-80.0, -95.0, p.y);
 			vec3 seca = mix(AREIA_A, AREIA_B, macro);
-			float torce = ruido(p * 0.08) * 6.0;
-			float onda = sin(p.x * 2.1 + p.y * 0.7 + torce);
-			float marcas = (1.0 - molhada) * smoothstep(0.35, 0.75, ruido(p * 0.035 + vec2(3.0, 9.0)));
-			seca *= 1.0 + 0.055 * onda * marcas * visivel(1.5, px);
+			seca *= 0.93 + 0.14 * meso;
+			if (areia_com_foto > 0.5) {
+				vec2 uv1 = p / 2.3;
+				vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 7.1;
+				float g1 = dot(texture(areia_foto, uv1).rgb, vec3(0.3, 0.59, 0.11)) / 0.19;
+				float g2 = dot(texture(areia_foto, uv2).rgb, vec3(0.3, 0.59, 0.11)) / 0.19;
+				float grao = 1.0 + (g1 * 0.55 + g2 * 0.45 - 1.0) * 1.5 * visivel(1.2, px);
+				seca *= clamp(grao, 0.55, 1.4);
+				vec3 nm = texture(areia_relevo, uv1).rgb;
+				NORMAL_MAP = nm;
+				NORMAL_MAP_DEPTH = 0.8 * visivel(1.5, px) * (1.0 - molhada * 0.6);
+			}
 			cor = mix(seca, AREIA_MOLHADA, molhada);
 			// a marca da maré: uma faixa um pouco mais clara onde a areia molha
 			float mare = abs(p.y + 80.0 + sin(p.x * 0.07) * 1.5) - 0.35;

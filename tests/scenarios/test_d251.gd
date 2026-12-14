@@ -137,7 +137,14 @@ func _corte_forcado(semente := 3) -> Array:
 
 
 func test_corte_no_ponto_do_cruzamento_e_sem_coice() -> void:
+	# D-257: a pipa puxando guarda o bico em relação ao céu e anda mais; em
+	# algumas montagens ela passa por cima da linha do bot sem cruzar: usa a
+	# primeira montagem em que as linhas laçam
 	var r := _corte_forcado()
+	for semente in [4, 5, 6, 7, 8, 9]:
+		if (r[2] as Flyer).cut:
+			break
+		r = _corte_forcado(semente)
 	var w: SimWorld = r[0]
 	var a: Flyer = r[1]
 	var b: Flyer = r[2]

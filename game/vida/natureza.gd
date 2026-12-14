@@ -141,6 +141,8 @@ func _flores(leve: bool) -> void:
 			continue
 		if Bairro.no_campo and Bairro._no_campo(c0.x, c0.z, 1.0, 1.0):
 			continue   # D-181: o gramado do campo fica limpo
+		if Bairro.esta_na_praia() and c0.z < -19.0:
+			continue   # D-257: flor do mato não nasce no calçadão nem na areia
 		var cor_m: Color = CORES_FLOR[_rng.randi() % CORES_FLOR.size()]
 		for j in _rng.randi_range(3, 7):
 			lista.append([c0 + Vector3(_rng.randf_range(-0.6, 0.6), 0.0, _rng.randf_range(-0.6, 0.6)), cor_m, _rng.randf_range(0.14, 0.3)])
@@ -194,6 +196,8 @@ func _grama(leve: bool) -> void:
 			continue
 		if Bairro.no_campo and Bairro._no_campo(c0.x, c0.z, 2.0, 2.0):
 			continue   # D-181
+		if Bairro.esta_na_praia() and c0.z < -19.0:
+			continue   # D-257: tufo de grama não nasce no calçadão nem na areia
 		for j in _rng.randi_range(3, 8):
 			var q := c0 + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.5, 1.5))
 			if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(q, 0.15, 0.3):
@@ -207,6 +211,8 @@ func _grama(leve: bool) -> void:
 			var lado := _rng.randf() < 0.5
 			var d := _rng.randf_range(1.75, 2.25)   # entre a calçada e as casas
 			var p := Vector3(t, 0.0, (rv.z - d) if lado else (rv.w + d)) if ao_longo_x else Vector3((rv.x - d) if lado else (rv.y + d), 0.0, t)
+			if Bairro.esta_na_praia() and p.z < -19.0:
+				continue   # D-257
 			if Bairro.solidos != null and Bairro.solidos.dentro_de_algo(p, 0.15, 0.3):
 				continue
 			pontos.append(p)

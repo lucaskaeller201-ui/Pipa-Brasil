@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.99.4 — 2026-12-14
+
+- Puxando com o bico de lado, a pipa vai de lado sem afundar (antes ia parar no chão): chega mais longe na lateral, na mão de quem está do seu lado (D-257).
+- Areia da praia com grão e relevo de foto e um dourado mais quente, sem as listras (D-257).
+- Sem os tufos de grama e flores espalhados na areia e no calçadão (D-257).
+
 ## 0.99.3 — 2026-12-14
 
 - Entrar no relô puxando rápido agora corta: quem já entra com a linha correndo leva a iniciativa no começo do relô (vale para você e para os bots). Antes o bot reagia em 0,1 s e você perdia sempre (D-256).

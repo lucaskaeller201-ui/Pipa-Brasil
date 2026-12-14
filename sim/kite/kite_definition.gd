@@ -84,6 +84,9 @@ extends Resource
 ## Pressão da puxada (N por m/s puxado, D-034): com a linha esticada, puxar
 ## empurra a pipa na direção do bico; deixa ir longe para os lados.
 @export var pull_assist := 0.0
+## D-257: puxando, o bico guarda o ângulo em relação ao céu (vai de lado na
+## mesma altura) em vez da direção no mundo (afundava indo de lado).
+@export var pull_hold_sky := false
 
 @export_group("Rabiola")
 @export var tail_enabled := true
@@ -170,6 +173,7 @@ static func pipa_rio() -> KiteDefinition:
 	d.spin_bias_only_giving = true
 	d.spin_give_rate_deg = 360.0
 	d.pull_assist = 0.12
+	d.pull_hold_sky = true   # D-257
 	d.spin_return = 4.0
 	d.flex_reference_tension = 2.5  # relaxa mais fácil ao descarregar: gira o tempo todo
 	d.tail_enabled = true

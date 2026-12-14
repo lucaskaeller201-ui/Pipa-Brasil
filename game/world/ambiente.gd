@@ -218,6 +218,10 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	# desenhado no shader): 10 texturas a menos na memória do celular
 	if mapa == "praia":
 		material.set_shader_parameter("praia", 1.0)
+		# D-257: o grão e o relevo da foto de areia (só a areia usa)
+		material.set_shader_parameter("areia_foto", load("res://assets/texturas/areia_cor.jpg"))
+		material.set_shader_parameter("areia_relevo", load("res://assets/texturas/areia_normal.jpg"))
+		material.set_shader_parameter("areia_com_foto", 1.0)
 		material.set_shader_parameter("rua_x2", Vector4(-1000.0, 1000.0, -29.0, -21.0))  # avenida da orla
 		material.set_shader_parameter("rua_z1", Vector4(-60.0, -52.0, -21.0, 1000.0))
 		material.set_shader_parameter("rua_z2", Vector4(62.0, 70.0, -21.0, 1000.0))

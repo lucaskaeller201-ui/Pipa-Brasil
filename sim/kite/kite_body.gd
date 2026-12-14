@@ -58,6 +58,16 @@ var pull_taut := false
 ## uma pausa (D-036), para o tenteio mudar a direção de verdade.
 var since_kick := 99.0
 var _hold_ang := 0.0   ## ângulo do bico guardado no fim do tenteio (rad)
+var _lock_ang := 0.0   ## D-257: ângulo do bico (em relação ao céu) quando começou a puxar
+var _lock_prev := false
+var voando_livre := true   ## D-257: fora do chão, de telhado e de copa (o Flyer diz)
+var _segurou_ceu := false   ## D-257: o bico guardou o ângulo com o céu neste passo
+var _lock_alt := 0.0   ## D-257: altura em que começou a puxar
+var _comp_puxa := 0.0  ## D-257: quanto o bico mira para cima indo de lado (rad)
+const PULL_HOLD_K := 6.0  ## D-257: 1/s, quão firme o bico guarda o ângulo puxando
+const PULL_HOLD_MAX_DEG := 90.0  ## D-257: o mais rápido que o bico gira para guardar o ângulo (°/s)
+const PULL_HOLD_ZENITE := 0.9  ## D-257: seno da elevação da linha acima do qual não guarda (64°)
+const PULL_HOLD_BAIXO := 0.26  ## D-257: abaixo de 15° (rente ao chão) também não guarda
 ## Direção da linha (da mão para a pipa), informada pelo Flyer.
 var line_dir := Vector3.UP
 ## Coice da largada (D-042): s restantes do empurrão para a frente.
@@ -413,6 +423,37 @@ func integrate(h: float) -> void:
 					_tenteio_ativo = true
 			SpinMode.SPIN_LOCK:
 				novo = 0.0   # puxando: trava seca, o bico fica onde está (D-033)
+				_segurou_ceu = false
+				if d.pull_hold_sky and pull_taut and voando_livre and line_dir.length_squared() > 0.5 and not drifting and not towed:
+					# D-257: puxando, o bico guarda a direção EM RELAÇÃO AO CÉU (o
+					# ângulo com o "para cima" em volta da linha), não a direção
+					# no mundo. Antes, puxando com o bico de lado a pipa seguia
+					# um círculo máximo da esfera e afundava até o chão no meio
+					# do caminho (bico a 90°: chegava a 55° de lado já no chão);
+					# agora vai de lado na mesma altura, até a mão de quem está
+					# do seu lado.
+					var ang_ceu := _nose_ang(nn)
+					_segurou_ceu = true
+					if not _lock_prev:
+						_lock_alt = position.y
+						_comp_puxa = 0.0
+					if not _lock_prev or line_dir.y > PULL_HOLD_ZENITE or line_dir.y < PULL_HOLD_BAIXO or absf(nn.dot(line_dir)) < 0.5:
+						# rente ao chão não guarda (a pipa só sobe); lá em cima
+						# (linha quase em pé) o "para cima" em volta
+						# da linha não existe, e com a pipa de quina para a
+						# linha (logo depois de soltar, capotando) o ângulo não
+						# vale: trava seca como antes e acompanha o ângulo
+						# (senão o bico vira e ela mergulha)
+						_lock_ang = ang_ceu
+						_comp_puxa = 0.0
+					# indo de lado, mira um pouco para cima o quanto ela cai (como
+					# o tenteio de lado, D-062): a altura fica onde começou
+					var alvo_lock := _lock_ang
+					if absf(_lock_ang) > deg_to_rad(25.0) and absf(_lock_ang) < deg_to_rad(150.0):
+						var quer := (_lock_alt - position.y) * deg_to_rad(3.0) - velocity.y * deg_to_rad(2.0)
+						_comp_puxa = lerpf(_comp_puxa, clampf(quer, 0.0, deg_to_rad(25.0)), 1.0 - exp(-6.0 * h))
+						alvo_lock = _lock_ang - signf(_lock_ang) * _comp_puxa
+					novo = clampf(wrapf(ang_ceu - alvo_lock, -PI, PI) * PULL_HOLD_K, -deg_to_rad(PULL_HOLD_MAX_DEG), deg_to_rad(PULL_HOLD_MAX_DEG))
 			_:
 				novo = wnn * exp(-d.spin_release_drag * bow_factor() * h)
 				# solta, mas sem furacão: nunca mais rápido que o teto do giro
@@ -429,6 +470,9 @@ func integrate(h: float) -> void:
 						novo = lerpf(novo, volta, 1.0 - exp(-8.0 * h))
 		_kick_prev = spin_mode == SpinMode.SPIN_KICK
 		_giving_prev = spin_mode == SpinMode.SPIN_GIVE
+		# D-257: só conta como "já estava segurando" se o bico guardou o
+		# ângulo neste passo (linha frouxa no meio: começa de novo ao esticar)
+		_lock_prev = spin_mode == SpinMode.SPIN_LOCK and _segurou_ceu
 		if spin_mode == SpinMode.SPIN_GIVE or spin_mode == SpinMode.SPIN_LOCK or drifting or towed \
 				or (spin_mode == SpinMode.SPIN_FREE and since_kick >= KICK_HOLD):
 			_tenteio_ativo = false

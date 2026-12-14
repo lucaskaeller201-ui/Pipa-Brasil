@@ -173,6 +173,9 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 		lunges += 1
 	_was_giving = k.spin_mode == KiteBody.SpinMode.SPIN_GIVE
 	k.pull_taut = tension > 1.0
+	# D-257: o bico só guarda o ângulo com o céu com a pipa voando livre (no
+	# chão, num telhado ou presa na copa ela tem de poder virar para subir)
+	k.voando_livre = not kite_on_ground and kite_snagged <= 0.0
 	# Sentido do giro do desbico, para o bico ir para o lado pedido no céu.
 	if k.spin_mode == KiteBody.SpinMode.SPIN_KICK:
 		var n := k.rotation * Vector3(0.0, 0.0, 1.0)
