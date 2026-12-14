@@ -56,8 +56,13 @@ func test_texturas_fotograficas() -> void:
 	Ambiente.criar(raiz, "meio_dia", "bairro")
 	var chao: MeshInstance3D = raiz.get_node("Chao")
 	var mat: ShaderMaterial = chao.material_override
-	assert_eq(float(mat.get_shader_parameter("texturas")), 1.0, "chão usa as fotos")
-	assert_not_null(mat.get_shader_parameter("t_asfalto"))
+	# D-245 (etapa 4 do plano visual): o chão não usa mais as fotos (cores
+	# lisas e detalhe desenhado no shader); as fotos continuam para o resto
+	assert_null(mat.get_shader_parameter("t_asfalto"), "chão sem foto")
+	var nomes := []
+	for u in mat.shader.get_shader_uniform_list():
+		nomes.append(String(u["name"]))
+	assert_false(nomes.has("t_asfalto") or nomes.has("t_areia"), "shader do chão sem as fotos")
 	raiz.free()
 
 
