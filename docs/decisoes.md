@@ -69,6 +69,35 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-261 — Música da partida: "Disputa na Laje", em laço sem fim (2026-12-15)
+
+Pedido do Lucas: uma música de fundo na partida, parecida no clima com a do
+Manda Busca (sem copiar), mais para o lado competitivo, mas suave; "não deve
+ter fim enquanto o jogador estiver na partida", "não pode ficar tão alta",
+tocando quando o jogador entra no mapa.
+
+Feito com ele, por amostras (bossa leve, batucada de disputa, versão suave,
+808 com berimbau, que ele recusou). A escolhida junta as primeiras com o balanço
+da referência (só medido: uns 130 BPM e uma frase de baixo curta que se repete
+a cada compasso, com deslizadas).
+
+Decidido:
+- "Disputa na Laje": composição do projeto (CC0), sintetizada por
+  `tools/musica/disputa_na_laje.py` (numpy/scipy, sem amostras de ninguém):
+  violão, cavaquinho e marimba conversando, baixo com deslizadas, ganzá,
+  surdo, tamborim, agogô e palmas; 124 BPM, Mi menor, 24 compassos (46,5 s).
+- Laço sem começo nem fim: já começa com todos tocando, o último compasso (Si7)
+  cai no primeiro (Mi menor) e o eco do fim é somado ao começo. No Godot o
+  arquivo abre com `loop = true`; na web é um segundo `<audio loop>` da página
+  (fora da memória do jogo, como a música do lobby, D-222).
+- Toca fora do lobby: espera 2,5 s (a tela de carregamento) e entra em 4 s;
+  ao voltar ao lobby some.
+- Mais baixa que a do lobby: média do arquivo −20 dB e volumes 0,08 (Baixa,
+  padrão), 0,13 e 0,2, contra 0,3 da música do lobby em Média. Botão próprio
+  nas Configurações ("Música da partida"), salvo em `musica_partida`.
+
+Teste: `test_musica_partida_d261.gd`.
+
 ### D-260 — Pipa encostando em casa, árvore ou chão não "arrebenta" mais (2026-12-15)
 
 Pedido do Lucas: "mal encosta em uma casa aparece 'embolou e perdeu a pipa'…

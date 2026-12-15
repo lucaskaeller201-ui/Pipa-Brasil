@@ -25,7 +25,7 @@ const DICAS := [
 	"Amarre uma *avoada* na sua linha e enrole até a carretilha.",
 	"Linha ruim? *Arrebentar linha* (dois toques) solta a sua pipa.",
 	"No lobby você troca o *mapa*, a hora do dia e os gráficos.",
-	"A *música* do lobby tem volume próprio nas Configurações.",
+	"A *música* do lobby e a da partida têm volume próprio nas Configurações.",
 	"Rabiola comprida deixa a pipa mais *firme* no vento.",
 	"Use o *vento* a seu favor: fique de olho na seta no canto da tela.",
 	"Aqui a briga é só no jogo: solte pipa *longe da rede elétrica*.",

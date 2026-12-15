@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.99.8 — 2026-12-15
+
+- Música na partida: "Disputa na Laje", feita para o PIPA BRASIL (violão, cavaquinho, marimba e percussão leve). Começa devagar quando você entra no mapa, toca sem parar enquanto você joga e some ao voltar ao lobby. Fica baixinha, atrás do vento e da carretilha, com volume próprio nas Configurações ("Música da partida") (D-261).
+
 ## 0.99.7 — 2026-12-15
 
 - A pipa encostando numa casa, numa árvore ou no chão não some mais com "A linha embolou e arrebentou!": era a conta da física que explodia no encosto. Agora ela encosta, para e você puxa de volta (D-260).

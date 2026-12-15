@@ -202,6 +202,7 @@ var _estatisticas := {"cortes": 0, "aparadas": 0, "perdidas": 0, "melhor_sequenc
 var _sons: Node   ## D-145: sons do jogo
 var _musica: Node   ## D-222: músicas do lobby
 var _botao_musica: Button
+var _botao_musica_partida: Button   ## D-261
 var _meu_time := 0   ## D-224: camisa de time do seu pipeiro (Camisas.TIMES; 0 = Brasil)
 var _botao_time: Button
 ## D-226: o visual do seu pipeiro (Pessoa.BONES / CORDOES / TONS)
@@ -1016,6 +1017,9 @@ func _carregar_preferencias() -> void:
 		var nm: Variant = (dados as Dictionary).get("musica", null)
 		if (nm is float or nm is int) and int(nm) >= 0 and int(nm) < Musica.NIVEIS.size() and _musica != null:
 			_musica.nivel = int(nm)
+		var mp: Variant = (dados as Dictionary).get("musica_partida", null)
+		if (mp is float or mp is int) and int(mp) >= 0 and int(mp) < Musica.NIVEIS_PARTIDA.size() and _musica != null:
+			_musica.nivel_partida = int(mp)
 		var vb: Variant = (dados as Dictionary).get("vibrar", null)
 		if vb is bool:
 			vibrar = vb
@@ -1053,6 +1057,7 @@ func _salvar_preferencias() -> void:
 	if f != null:
 		f.store_string(JSON.stringify({"mapa": _mapa, "hora": _hora, "ciclo_d235": true, "graficos": _graficos, "som": _nivel_som, "vibrar": vibrar,
 			"musica": int(_musica.nivel) if _musica != null else Musica.NIVEL_PADRAO, "time": _meu_time,
+			"musica_partida": int(_musica.nivel_partida) if _musica != null else Musica.NIVEL_PARTIDA_PADRAO,
 			"bone": _meu_bone, "cordao": _meu_cordao, "pele": _minha_pele,
 			"diagnostico": _diag != null and _diag.ligado, "fps": _limite_fps,
 			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha, "toque_solta_d237": true,
@@ -4549,6 +4554,14 @@ func _criar_interface() -> void:
 		_musica.trocar_nivel()
 		_texto_musica()
 		_salvar_preferencias())
+	# D-261: volume da música da partida (fica salvo)
+	_botao_musica_partida = _botao_capsula(caixa, "", Visual.AZUL)
+	_botao_musica_partida.name = "MusicaPartida"
+	_botao_musica_partida.add_to_group("botao_livre")
+	_botao_musica_partida.pressed.connect(func() -> void:
+		_musica.trocar_nivel_partida()
+		_texto_musica()
+		_salvar_preferencias())
 	_texto_musica()
 	# D-233: painel de diagnóstico (fica salvo)
 	_diag = Diagnostico.new()
@@ -6006,6 +6019,8 @@ func _voltar_ao_lobby() -> void:
 func _texto_musica() -> void:
 	if _botao_musica != null and _musica != null:
 		_botao_musica.text = "Música do lobby: " + String(Musica.NOMES[_musica.nivel])
+	if _botao_musica_partida != null and _musica != null:
+		_botao_musica_partida.text = "Música da partida: " + String(Musica.NOMES[_musica.nivel_partida])
 
 
 ## D-222: imagem da tela de carregamento, sorteada e preparada ainda no
