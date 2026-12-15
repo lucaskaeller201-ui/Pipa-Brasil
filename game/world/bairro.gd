@@ -1037,6 +1037,16 @@ static func _telhado(pai: Node3D, topo: Vector3, tamanho: Vector3, rng: RandomNu
 	pai.add_child(m)
 
 
+## D-262: um só material para todos os pisos de cerâmica das lajes antigas.
+static var _mat_piso_laje: ShaderMaterial = null
+static func material_piso_laje() -> ShaderMaterial:
+	if _mat_piso_laje == null:
+		_mat_piso_laje = ShaderMaterial.new()
+		_mat_piso_laje.shader = load("res://game/world/shaders/piso_ceramica.gdshader")
+		Texturas.aplicar(_mat_piso_laje, ["concreto"])
+	return _mat_piso_laje
+
+
 static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumberGenerator, sua := false) -> void:
 	var h := ALTURA_LAJE
 	_embasamento(base, Vector3(8.0, h, 8.0))
@@ -1047,11 +1057,9 @@ static func _laje(pai: Node3D, base: Vector3, cor_parede: Color, rng: RandomNumb
 	# Piso de cerâmica avermelhada, pouco rugosa (brilho do sol baixo).
 	# Piso de cerâmica com verniz leve: brilha com o sol, sem ofuscar (D-063).
 	var piso := _caixa(pai, base + Vector3(0.0, h - 0.05, 0.0), Vector3(8.2, 0.1, 8.2), Color(0.62, 0.27, 0.18), 0.32)
-	# D-080: cerâmica de verdade (foto CC0), avermelhada, com verniz leve
-	var mp := Texturas.material("piso", Color(0.62, 0.3, 0.2), 2.0, true, 0.25)
-	mp.roughness = 0.3
-	mp.metallic_specular = 0.6
-	piso.material_override = mp
+	# D-262: cerâmica em placas de 45 cm com rejunte (a foto do D-080 era um
+	# piso xadrez, que parecia tabuleiro de jogo)
+	piso.material_override = material_piso_laje()
 	# Mureta. Na SUA laje a da frente (para onde a pipa vai) é baixinha, para
 	# não tapar a pipa quando você afunda (D-060).
 	for lado in [Vector3(0, 0, 4.0), Vector3(0, 0, -4.0)]:

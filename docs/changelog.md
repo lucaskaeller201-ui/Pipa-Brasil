@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.99.9 — 2026-12-15
+
+- Materiais mais de verdade (D-262): casas de tijolo sem reboco no bairro, com pilar e viga de concreto à mostra; paredes com respingo de barro embaixo, escorrido de chuva e manchas de umidade; telhado com limo; piso das lajes em placas de cerâmica com rejunte (saiu o xadrez); grama em touceiras de folhas finas (saíram os "cones").
+
 ## 0.99.8 — 2026-12-15
 
 - Música na partida: "Disputa na Laje", feita para o PIPA BRASIL (violão, cavaquinho, marimba e percussão leve). Começa devagar quando você entra no mapa, toca sem parar enquanto você joga e some ao voltar ao lobby. Fica baixinha, atrás do vento e da carretilha, com volume próprio nas Configurações ("Música da partida") (D-261).

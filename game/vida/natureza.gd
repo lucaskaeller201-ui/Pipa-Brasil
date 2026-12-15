@@ -71,16 +71,30 @@ func _malha_flor() -> ArrayMesh:
 
 
 func _malha_tufo(altura: float, largura: float) -> ArrayMesh:
-	# folhas cruzadas (3 lâminas), base mais escura
+	# D-262: touceira de 7 folhas finas, cada uma inclinada para fora e de um
+	# tamanho (eram 3 lâminas largas, que de perto pareciam cones verdes);
+	# base escura, ponta mais clara e amarelada. Um triângulo por folha.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 3:
-		var a := PI * k / 3.0
-		var d := Vector3(cos(a), 0.0, sin(a)) * largura * 0.5
-		var topo := Vector3(cos(a + 0.4) * 0.03, altura, sin(a + 0.4) * 0.03)
-		for q in [[-d, Color(0.5, 0.6, 0.5)], [d, Color(0.5, 0.6, 0.5)], [topo, Color(1, 1, 1)]]:
+	var r := RandomNumberGenerator.new()
+	r.seed = 262
+	var folhas := 7
+	for k in folhas:
+		var a := TAU * (float(k) + r.randf_range(-0.3, 0.3)) / folhas
+		var fora := Vector3(cos(a), 0.0, sin(a))
+		var lado := Vector3(-sin(a), 0.0, cos(a))
+		var h := altura * r.randf_range(0.6, 1.15)
+		var base := fora * largura * r.randf_range(0.05, 0.25)
+		var meia := largura * r.randf_range(0.07, 0.11)
+		var ponta := base + fora * h * r.randf_range(0.35, 0.7) + Vector3(0.0, h, 0.0)
+		var n := lado.cross(ponta - base).normalized()
+		if n.y < 0.0:
+			n = -n
+		var escuro := Color(0.42, 0.5, 0.38)
+		var claro := Color(1.0, 1.0, 0.82).lerp(Color(1, 1, 1), r.randf())
+		for q in [[base - lado * meia, escuro], [base + lado * meia, escuro], [ponta, claro]]:
 			st.set_color(q[1])
-			st.set_normal(Vector3.UP)
+			st.set_normal(n.lerp(Vector3.UP, 0.5).normalized())
 			st.add_vertex(q[0])
 	return st.commit()
 

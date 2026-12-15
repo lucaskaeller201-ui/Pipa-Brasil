@@ -69,6 +69,36 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-262 — Materiais: casas de tijolo, sujeira de verdade, piso e grama (2026-12-15)
+
+Pedido do Lucas, antes de pensar na App Store: melhorar materiais e texturas
+(e depois as telas do jogo), para o jogo bater de frente com o Manda Busca.
+Fotos do jogo como estava mostraram paredes limpas demais (cara de plástico),
+o piso das lajes antigas num xadrez grande (cara de tabuleiro), todas as casas
+pintadas e touceiras de grama que de perto eram cones verdes.
+
+Decidido (só materiais e malhas leves; nada de física, controles ou pipas):
+- Casa sem reboco: cerca de 1 casa em 4 do estilo novo (D-241), escolhida pelo
+  lugar (o sorteio do bairro não muda), é de bloco cerâmico à mostra, com
+  pilares e vigas de concreto. No shader (`casa_estilo.gdshader`, alfa 0,3):
+  blocos de 29 × 19 cm em fiadas desencontradas, cada um num tom de barro,
+  argamassa nas juntas e o grão da foto de concreto.
+- O tempo nas casas: a UV de cada casa leva a altura do chão e do topo; tinta,
+  tijolo, cimento e telha ganham respingo de barro até ~70 cm, escorrido de
+  chuva (faixas verticais mais fortes perto do topo) e manchas grandes de
+  umidade; telha ganha limo. A sujeira vem depois do limite de brilho da tinta
+  (antes do limite ela sumia no branco). Peças soltas (UV x = 100 000) ficam sem.
+- Piso das lajes antigas: `piso_ceramica.gdshader`, placas de 45 cm com
+  rejunte, tons por placa, verniz e manchas de uso (a foto xadrez saiu; um
+  material só para todas).
+- Touceira de grama: 7 folhas finas inclinadas (um triângulo cada), base
+  escura e ponta clara (eram 3 lâminas largas).
+- Desempenho: o shader das casas ganhou algumas contas de ruído (sem leitura
+  de textura nova); a grama passou de 3 para 7 triângulos por touceira, com os
+  mesmos desenhos (MultiMesh em pedaços).
+
+Teste: `test_materiais_d262.gd`.
+
 ### D-261 — Música da partida: "Disputa na Laje", em laço sem fim (2026-12-15)
 
 Pedido do Lucas: uma música de fundo na partida, parecida no clima com a do

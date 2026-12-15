@@ -20,6 +20,11 @@ const MOLDURA := Color(0.96, 0.95, 0.92)
 const VIDRO := Color(0.16, 0.22, 0.28, 0.4)
 const CALCADA := Color(0.74, 0.72, 0.68, 0.2)   # D-256: era 0,82 (estourava no sol)
 const CIMENTO := Color(0.66, 0.65, 0.62, 0.2)
+## D-262: casa sem reboco (bloco cerâmico, o "tijolo baiano" à mostra), como
+## tantas casas de bairro; o alfa 0,3 é o tijolo no shader
+const TIJOLO := Color(0.42, 0.19, 0.11, 0.3)
+const VIGA := Color(0.32, 0.31, 0.3, 0.2)    # viga e pilar de concreto à mostra
+const SEM_BASE := 100000.0   ## D-262: UV.x das peças que não são de uma casa (sem sujeira por altura)
 const VENEZIANAS := [Color(0.2, 0.45, 0.62, 0.6), Color(0.25, 0.5, 0.3, 0.6), Color(0.55, 0.22, 0.18, 0.6), Color(0.92, 0.92, 0.9, 0.6)]
 
 ## D-256: pisos de laje como os de verdade (o topo da casa era da cor da
@@ -56,6 +61,16 @@ func _init(acumulador = null) -> void:
 	else:
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# D-262: a UV leva a altura do chão e do topo da casa (sujeira de baixo e
+	# escorrido de cima no shader); fora de uma casa, sem altura
+	st.set_uv(Vector2(SEM_BASE, 0.0))
+
+
+## D-262: cerca de 1 casa em 4 fica sem reboco (pelo lugar: o resto do bairro
+## sai igual, sem mexer no sorteio)
+static func sem_reboco(base: Vector3) -> bool:
+	var k := absf(sin(base.x * 12.9898 + base.z * 78.233) * 43758.5453)
+	return k - floorf(k) < 0.27
 
 
 func malha() -> ArrayMesh:
@@ -114,13 +129,24 @@ func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator, 
 	var h := t.y
 	var andares: int = int(op.get("andares", maxi(1, roundi(h / 3.0))))
 	var pe := h / andares   # pé-direito de cada andar
+	st.set_uv(Vector2(base.y, base.y + h))   # D-262
+	var tijolo: bool = op.get("tijolo", sem_reboco(base))
+	if tijolo:
+		cor = TIJOLO
 	# corpo, com o barrado (faixa de 70 cm embaixo, um dedo para fora)
 	caixa(base + Vector3(0.0, h * 0.5, 0.0), t, cor)
-	caixa(base + Vector3(0.0, 0.35, 0.0), Vector3(t.x + 0.04, 0.7, t.z + 0.04), barra)
+	if not tijolo:
+		caixa(base + Vector3(0.0, 0.35, 0.0), Vector3(t.x + 0.04, 0.7, t.z + 0.04), barra)
 	caixas.append([base + Vector3(0.0, h * 0.5, 0.0), t + Vector3(0.3, 0.0, 0.3), 0.55])
 	# cinta entre os andares (a laje de cada andar aparece na parede)
 	for a in range(1, andares):
-		caixa(base + Vector3(0.0, a * pe, 0.0), Vector3(t.x + 0.08, 0.16, t.z + 0.08), cor.darkened(0.12))
+		caixa(base + Vector3(0.0, a * pe, 0.0), Vector3(t.x + 0.08, 0.16, t.z + 0.08), VIGA if tijolo else cor.darkened(0.12))
+	if tijolo:
+		# D-262: pilares de concreto nos cantos e a viga em cima (a estrutura à mostra)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				caixa(base + Vector3(sx * (t.x * 0.5 - 0.1), h * 0.5, sz * (t.z * 0.5 - 0.1)), Vector3(0.24, h, 0.24), VIGA)
+		caixa(base + Vector3(0.0, h - 0.1, 0.0), Vector3(t.x + 0.04, 0.2, t.z + 0.04), VIGA)
 	# calçada na frente
 	var zf := base.z + frente * (t.z * 0.5 + 0.9)
 	caixa(Vector3(base.x, base.y + 0.05, zf), Vector3(t.x + 0.6, 0.1, 1.8), CALCADA)
@@ -150,9 +176,10 @@ func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator, 
 	var topo := base + Vector3(0.0, h, 0.0)
 	var com_telhado: bool = op["telhado"] if op.has("telhado") else rng.randf() < 0.65
 	if com_telhado:
-		_telhado(topo, t, rng)
+		_telhado(topo, t, rng, TIJOLO if tijolo else Color(0.93, 0.9, 0.84))
 	else:
 		_laje(topo, t, cor, rng, op)
+	st.set_uv(Vector2(SEM_BASE, 0.0))
 
 
 ## D-254: porta com almofadas (os dois quadros em relevo), maçaneta de
@@ -203,7 +230,7 @@ func _janela_lado(c: Vector3, sx: float, veneziana: Color) -> void:
 
 ## Telhado de duas águas com telha colonial (ondulada), beiral de 45 cm,
 ## cumeeira e oitões (as pontas triangulares) da cor da parede.
-func _telhado(topo: Vector3, t: Vector3, rng: RandomNumberGenerator) -> void:
+func _telhado(topo: Vector3, t: Vector3, rng: RandomNumberGenerator, cor_oitao := Color(0.93, 0.9, 0.84)) -> void:
 	var beiral := 0.45
 	var meio_z := t.z * 0.5 + beiral
 	var altura := t.z * rng.randf_range(0.2, 0.26)
@@ -252,7 +279,6 @@ func _telhado(topo: Vector3, t: Vector3, rng: RandomNumberGenerator) -> void:
 	# cumeeira
 	caixa(Vector3(topo.x, cumeeira + 0.06, topo.z), Vector3(x1 - x0 + 0.05, 0.14, 0.3), TELHA_ESCURA)
 	# oitões
-	var cor_oitao := Color(0.93, 0.9, 0.84)
 	for sx: float in [-1.0, 1.0]:
 		var x := topo.x + sx * t.x * 0.5
 		var a := Vector3(x, topo.y, topo.z - t.z * 0.5)
