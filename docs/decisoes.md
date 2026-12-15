@@ -85,6 +85,7 @@ Pedido do Lucas (teste da 0.99.4): "por que você não colocou para deixar dar 3
 - **Sem giro encostado na linha de alguém** (até 1 s depois do último contato, `Flyer.giro_permitido`): o relô e o embolo são com a física de sempre, e a linha girando rápido atravessava a do outro (`test_puxada_forte_d197`: 4 a 5 em 10 rodadas; uma passada a mais na linha girando deu 7). Com isso, 1 (o teste aceita 1).
 - **Linhas**: puxando forte não atravessam (`test_puxada_forte_d197`: 1 em 10 rodadas); sem "V" no cabresto (`test_barriga`: pior 13°). O relô continua (D-251, D-256).
 - Testes ajustados: no D-251, o teste do ponto de corte puxa até laçar e depois só segura (puxando sem parar, a pipa agora girava e passava da linha do bot antes de o laço firmar); `test_d257` compara com "sem os dois" (sem guardar o ângulo e sem o giro); `test_barriga` não conta a pipa caída abaixo da mão (linha frouxa largada) e, na medida da linha da D-245, o bot não corta a sua no meio (ele agora chega de lado com facilidade).
+- CI: o passo dos testes tinha 25 min e estourou duas vezes nesta versão (o mesmo conjunto que levou 14 min no D-257 levou mais de 25, tudo uns 1,8× mais lento por igual; na máquina local os mesmos testes levam o mesmo tempo antes e depois). Agora 45 min (o trabalho, 50).
 - **Gasta linha**: puxar recolhe linha; para dar a volta inteira, alterna puxar e dar linha.
 
 ### D-257 — Pipa que vai de lado sem afundar e areia de volta (2026-12-14)
