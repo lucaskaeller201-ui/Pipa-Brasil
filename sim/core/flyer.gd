@@ -32,6 +32,11 @@ var tension := 0.0
 ## Direção da força da linha sobre a pipa (unitária).
 var tension_direction := Vector3.ZERO
 var kite_on_ground := false
+var _arrasto_linha := -1.0     ## D-258: freio do ar da linha sem o giro
+var _arrasto_rabiola := 1.0
+var _giro_suave := 0.0         ## D-258: 0 = sem giro, 1 = girando (puxando)
+const GIRO_LINHA_ARRASTO := 0.3    ## D-258: fração do freio do ar da linha girando
+const GIRO_RABIOLA_ARRASTO := 0.4  ## D-258: e da rabiola
 ## D-199: a esteira de redemoinhos balança a avoada (os testes de mecânica
 ## do aparo, que dependem de um caminho exato, desligam).
 var esteira := true
@@ -176,6 +181,23 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 	# D-257: o bico só guarda o ângulo com o céu com a pipa voando livre (no
 	# chão, num telhado ou presa na copa ela tem de poder virar para subir)
 	k.voando_livre = not kite_on_ground and kite_snagged <= 0.0
+	# D-258: giro de 360°: puxando com a pipa voando, a linha e a rabiola
+	# cortam o ar com menos freio (senão a linha comprida, arrastada de lado,
+	# segura a pipa pela ponta e ela não passa da lateral)
+	if k.definition.giro_livre and line != null:
+		if _arrasto_linha < 0.0:
+			_arrasto_linha = line.drag_coefficient
+			_arrasto_rabiola = tail.drag_coefficient if tail != null else 1.0
+		# encostada na linha de alguém (até 1 s depois), sem giro: o relô e
+		# o embolo são com a física de sempre, e a linha girando rápido
+		# atravessava a do outro (test_puxada_forte_d197)
+		k.giro_permitido = not cut and line.contato_resta <= 0.0
+		var girando := k.giro_permitido and k.voando_livre and k.pull_taut and k.pull_speed > 0.1 \
+				and k.spin_mode == KiteBody.SpinMode.SPIN_LOCK
+		_giro_suave = move_toward(_giro_suave, 1.0 if girando else 0.0, h * 3.0)
+		line.drag_coefficient = _arrasto_linha * lerpf(1.0, GIRO_LINHA_ARRASTO, _giro_suave)
+		if tail != null:
+			tail.drag_coefficient = _arrasto_rabiola * lerpf(1.0, GIRO_RABIOLA_ARRASTO, _giro_suave)
 	# Sentido do giro do desbico, para o bico ir para o lado pedido no céu.
 	if k.spin_mode == KiteBody.SpinMode.SPIN_KICK:
 		var n := k.rotation * Vector3(0.0, 0.0, 1.0)

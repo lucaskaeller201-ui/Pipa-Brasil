@@ -87,6 +87,8 @@ extends Resource
 ## D-257: puxando, o bico guarda o ângulo em relação ao céu (vai de lado na
 ## mesma altura) em vez da direção no mundo (afundava indo de lado).
 @export var pull_hold_sky := false
+## D-258: giro de 360° puxando (passa da lateral e vai atrás do pipeiro)
+@export var giro_livre := false
 
 @export_group("Rabiola")
 @export var tail_enabled := true
@@ -174,6 +176,7 @@ static func pipa_rio() -> KiteDefinition:
 	d.spin_give_rate_deg = 360.0
 	d.pull_assist = 0.12
 	d.pull_hold_sky = true   # D-257
+	d.giro_livre = true      # D-258
 	d.spin_return = 4.0
 	d.flex_reference_tension = 2.5  # relaxa mais fácil ao descarregar: gira o tempo todo
 	d.tail_enabled = true

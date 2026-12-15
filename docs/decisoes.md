@@ -69,6 +69,24 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-258 — Giro de 360° puxando (2026-12-14)
+
+Pedido do Lucas (teste da 0.99.4): "por que você não colocou para deixar dar 360° com a pipa? Mal consigo ir na mão do meu oponente do meu lado"; "tem que ser fácil puxar os 360, não precisa ser difícil". Escolheu a opção 2: soltando, o vento traz a pipa de volta para a frente, devagar (a opção 1 era ela ficar parada onde está). Exceção pedida por ele à regra de não mexer na física; vale igual para os bots (mesma física, mesmos comandos).
+
+- **Por que não passava da lateral**: perto da beira da janela de vento o vento deixa de puxar a pipa (a linha afrouxava puxando), o vento passa a bater de frente nela (freio de ~14 N a 90°) e a linha comprida arrastada de lado segura a pipa pela ponta. Com o bico de lado e puxando a 6 m/s ela parava a ~70°.
+- **O giro** (`KiteDefinition.giro_livre`, `KiteBody._giro_livre`, `GIRO_*`), puxando com a pipa voando livre:
+  - empurra a pipa para onde o bico aponta até 6 + 1,5 × a puxada m/s (15 m/s puxando a 6 m/s), proporcional ao vento (cheio a partir de 10 m/s; no vento fraco ia tão rápido que o bico não segurava a direção, `test_pipa_rio`), com teto de 16 N;
+  - o vento de frente não a freia;
+  - a pipa "pega pressão": puxa a linha com pelo menos 10 N (a linha não afrouxa na beira da janela);
+  - a linha e a rabiola freiam menos no ar enquanto gira (30% e 40%; `Flyer.GIRO_*_ARRASTO`, entra e sai em 1/3 s).
+- **Fora da janela** (linha a mais de 41° do vento, inteiro a 87°): sem o peso e sem o vento nas costas jogando a pipa na mão. Soltando, isso some em 4 s e o vento a traz de volta pela frente, sem cair.
+- A correção de altura do D-257 não mira mais para cima acima da elevação em que começou a puxar (com a linha encurtando, guardar a altura levava a pipa para cima da cabeça). Testada e descartada: guardar a elevação em vez da altura (dava "V" de 50–60° perto do cabresto nos bots).
+- **Medido** (`tests/scenarios/test_d258.gd`, vento do jogo, linha de 60 m, bico de lado): puxando a 6 m/s, 104° em 4 s e 206° em 6 s, sem baixar de 40°; puxando a 3 m/s, 150° em 8 s; soltando a 104°, 8 s depois está a 9° (de volta na frente), sem baixar de 43°. Parada, igual (51°).
+- **Sem giro encostado na linha de alguém** (até 1 s depois do último contato, `Flyer.giro_permitido`): o relô e o embolo são com a física de sempre, e a linha girando rápido atravessava a do outro (`test_puxada_forte_d197`: 4 a 5 em 10 rodadas; uma passada a mais na linha girando deu 7). Com isso, 1 (o teste aceita 1).
+- **Linhas**: puxando forte não atravessam (`test_puxada_forte_d197`: 1 em 10 rodadas); sem "V" no cabresto (`test_barriga`: pior 13°). O relô continua (D-251, D-256).
+- Testes ajustados: no D-251, o teste do ponto de corte puxa até laçar e depois só segura (puxando sem parar, a pipa agora girava e passava da linha do bot antes de o laço firmar); `test_d257` compara com "sem os dois" (sem guardar o ângulo e sem o giro); `test_barriga` não conta a pipa caída abaixo da mão (linha frouxa largada) e, na medida da linha da D-245, o bot não corta a sua no meio (ele agora chega de lado com facilidade).
+- **Gasta linha**: puxar recolhe linha; para dar a volta inteira, alterna puxar e dar linha.
+
 ### D-257 — Pipa que vai de lado sem afundar e areia de volta (2026-12-14)
 
 Pedido do Lucas (teste da 0.99.3, print na praia): "a areia está fria demais; não parece real. Antigamente era mais bonita"; "quando venho puxando a pipa com a carretilha a pipa vai devagar, ela poderia ter uma velocidade maior, inclusive ela poderia ter mais facilidade de poder ir com ela onde você quiser, poder virar o vento atrás de você, na lateral com mais facilidade; é difícil ir na mão do meu oponente que está na minha lateral, deveria ser fácil". Exceção pedida por ele à regra de não mexer na física.

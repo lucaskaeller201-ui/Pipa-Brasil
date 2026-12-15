@@ -60,10 +60,24 @@ var since_kick := 99.0
 var _hold_ang := 0.0   ## ângulo do bico guardado no fim do tenteio (rad)
 var _lock_ang := 0.0   ## D-257: ângulo do bico (em relação ao céu) quando começou a puxar
 var _lock_prev := false
+var giro_permitido := true   ## D-258: sem linha de outro encostada (o Flyer diz)
 var voando_livre := true   ## D-257: fora do chão, de telhado e de copa (o Flyer diz)
-var _segurou_ceu := false   ## D-257: o bico guardou o ângulo com o céu neste passo
+var _segurou_ceu := false
+var _giro_memo := 99.0   ## D-258: s desde a última puxada (giro de 360°)
+var _h_giro := 0.0   ## D-257: o bico guardou o ângulo com o céu neste passo
 var _lock_alt := 0.0   ## D-257: altura em que começou a puxar
+var _lock_el := 0.0    ## D-258: seno da elevação da linha quando começou a puxar
 var _comp_puxa := 0.0  ## D-257: quanto o bico mira para cima indo de lado (rad)
+const GIRO_V := 6.0           ## D-258: m/s de base na direção do bico, puxando
+const GIRO_V_PUXADA := 1.5    ## D-258: m/s a mais por m/s puxado (6 m/s → 15 m/s)
+const GIRO_ACEL := 250.0      ## D-258: 1/s, quão rápido chega nessa velocidade
+const GIRO_FORA_COS := 0.75   ## D-258: a sustentação começa com a linha a 41° do vento
+const GIRO_FORA_FAIXA := 0.7  ## D-258: e é inteira a ~87°
+const GIRO_ESTICA := 6.0      ## D-258: m/s² para fora, segurando a linha esticada
+const GIRO_VENTO_REF := 10.0  ## D-258: m/s de vento em que o giro tem a velocidade cheia
+const GIRO_FORCA_MAX := 16.0  ## D-258: N, teto do empurrão (mais que isso dava um "V" na linha perto do cabresto)
+const GIRO_PRESSAO := 10.0    ## D-258: N; puxando, a pipa nunca puxa a linha menos que isso (perto da beira da janela o vento não puxa mais e a linha afrouxava)
+const GIRO_SOLTA_S := 4.0     ## D-258: s em que a sustentação some depois de soltar
 const PULL_HOLD_K := 6.0  ## D-257: 1/s, quão firme o bico guarda o ângulo puxando
 const PULL_HOLD_MAX_DEG := 90.0  ## D-257: o mais rápido que o bico gira para guardar o ângulo (°/s)
 const PULL_HOLD_ZENITE := 0.9  ## D-257: seno da elevação da linha acima do qual não guarda (64°)
@@ -307,6 +321,9 @@ func integrate(h: float) -> void:
 	if d_pull_assist() > 0.0 and pull_taut and pull_speed > 0.1:
 		# Pressão da puxada: a pipa ganha velocidade na direção do bico.
 		f += (rotation * Vector3.UP) * (d_pull_assist() * pull_speed)
+	if definition.giro_livre and voando_livre and giro_permitido and not towed and not drifting and lunge <= 0.0:
+		_h_giro = h
+		f += _giro_livre(f, m)
 	var tau_esteira := Vector3.ZERO
 	if not (drifting and esteira_livre):
 		_esteira_t = 0.0
@@ -436,6 +453,7 @@ func integrate(h: float) -> void:
 					_segurou_ceu = true
 					if not _lock_prev:
 						_lock_alt = position.y
+						_lock_el = line_dir.y
 						_comp_puxa = 0.0
 					if not _lock_prev or line_dir.y > PULL_HOLD_ZENITE or line_dir.y < PULL_HOLD_BAIXO or absf(nn.dot(line_dir)) < 0.5:
 						# rente ao chão não guarda (a pipa só sobe); lá em cima
@@ -451,6 +469,11 @@ func integrate(h: float) -> void:
 					var alvo_lock := _lock_ang
 					if absf(_lock_ang) > deg_to_rad(25.0) and absf(_lock_ang) < deg_to_rad(150.0):
 						var quer := (_lock_alt - position.y) * deg_to_rad(3.0) - velocity.y * deg_to_rad(2.0)
+						# D-258: com a linha encurtando, guardar a altura levava a
+						# pipa para cima da cabeça: acima da elevação do começo
+						# não mira mais para cima
+						if line_dir.y > _lock_el:
+							quer = 0.0
 						_comp_puxa = lerpf(_comp_puxa, clampf(quer, 0.0, deg_to_rad(25.0)), 1.0 - exp(-6.0 * h))
 						alvo_lock = _lock_ang - signf(_lock_ang) * _comp_puxa
 					novo = clampf(wrapf(ang_ceu - alvo_lock, -PI, PI) * PULL_HOLD_K, -deg_to_rad(PULL_HOLD_MAX_DEG), deg_to_rad(PULL_HOLD_MAX_DEG))
@@ -625,6 +648,65 @@ func _nose_ang(nn: Vector3) -> float:
 	if cima.length_squared() < 1e-6 or bico.length_squared() < 1e-6:
 		return 0.0
 	return atan2(eixo.dot(bico.cross(cima)), bico.normalized().dot(cima.normalized()))
+
+
+## D-258: giro de 360° (pedido do Lucas: "tem que ser fácil puxar os 360";
+## opção 2: soltando, o vento traz de volta). Puxando com a linha esticada,
+## a pipa anda firme e rápido para onde o bico aponta (a rabiola e a beira da
+## janela de vento não a freiam mais até quase parar) e passa da lateral, até
+## atrás do pipeiro. Fora da janela de vento (de lado para trás, onde o vento
+## de verdade não a seguraria) ela é sustentada: sem o peso, sem o vento nas
+## costas a jogando na mão, e com a linha esticada. Soltando, a sustentação
+## continua, mas sem o empurrão: o vento a traz devagar de volta para a
+## frente. Devolve a força a somar.
+func _giro_livre(f: Vector3, m: float) -> Vector3:
+	var extra := Vector3.ZERO
+	var puxando := pull_speed > 0.1 and spin_mode == SpinMode.SPIN_LOCK
+	if puxando:
+		_giro_memo = 0.0
+	else:
+		_giro_memo += _h_giro
+	# depois de soltar a sustentação some aos poucos (o vento a traz de volta)
+	var sustenta := 1.0 if puxando else clampf(1.0 - _giro_memo / GIRO_SOLTA_S, 0.0, 1.0)
+	if line_dir.length_squared() < 0.5 or sustenta <= 0.0 or (not pull_taut and not puxando):
+		return extra
+	var ld := line_dir.normalized()
+	# o quanto a pipa está fora da janela: 0 a favor do vento, 1 de lado
+	# para trás (pela direção da linha no chão contra o vento)
+	var fora := 0.0
+	var vh := Vector3(last_wind.x, 0.0, last_wind.z)
+	var lh := Vector3(ld.x, 0.0, ld.z)
+	if vh.length() > 0.5 and lh.length() > 0.05:
+		var cosw := lh.normalized().dot(vh.normalized())
+		fora = clampf((GIRO_FORA_COS - cosw) / GIRO_FORA_FAIXA, 0.0, 1.0)
+	fora *= sustenta
+	if fora > 0.0:
+		extra += Vector3.UP * (m * 9.81 * fora)
+		var para_mao := f.dot(-ld)
+		if para_mao > 0.0:
+			extra += ld * (para_mao * fora)
+	if puxando:
+		# a puxada estica a linha (a pipa "pega pressão"): sem isso, indo de
+		# lado ela vinha na mão mais rápido que a linha e a linha afrouxava
+		var falta := clampf(1.0 - (f + extra).dot(ld) / GIRO_PRESSAO, 0.0, 1.0)
+		extra += ld * (GIRO_PRESSAO * falta)
+		var bico := rotation * Vector3.UP
+		var tg := bico - ld * bico.dot(ld)
+		if tg.length_squared() > 0.01:
+			tg = tg.normalized()
+			# o vento de frente (perto da beira da janela e contra o vento)
+			# não freia a pipa puxada
+			var freio := f.dot(tg)
+			if freio < 0.0:
+				extra -= tg * freio
+			# vento fraco, giro mais calmo (o vento do jogo é ~10 m/s)
+			var alvo := (GIRO_V + GIRO_V_PUXADA * pull_speed) * clampf(last_wind.length() / GIRO_VENTO_REF, 0.4, 1.0)
+			var vt := velocity.dot(tg)
+			if vt < alvo:
+				extra += tg * minf(m * GIRO_ACEL * minf(alvo - vt, alvo), GIRO_FORCA_MAX)
+	elif fora > 0.0:
+		extra += ld * (m * GIRO_ESTICA * fora)
+	return extra
 
 
 ## Inclinação de lado (rad): quanto a face da pipa virou em torno do eixo do

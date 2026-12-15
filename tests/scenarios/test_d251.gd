@@ -122,7 +122,9 @@ func _corte_forcado(semente := 3) -> Array:
 	var t := 0.0
 	var cp := Vector3.ZERO
 	while t < 12.0 and not b.cut:
-		a.input.haul_speed = 3.0
+		# D-258: puxando, a pipa agora gira (passa da linha do bot antes de o
+		# laço firmar): laçou, ela para de puxar e segura até o corte
+		a.input.haul_speed = 3.0 if w.combat.engagements.is_empty() else 0.0
 		for e in w.combat.engagements:
 			if float(e.get("solto", 0.0)) == 0.0 and float(e.get("idade", 0.0)) > 1.0:
 				if w.combat.contact_points.size() > 0:

@@ -36,6 +36,10 @@ func _medir(passo: float, sub: int, extras: int, leve := false, segundos := 30.0
 			var fl: Flyer = f
 			if fl.cut or fl.line == null or fl.line_length() < 15.0:
 				continue
+			# D-258: pipa caída abaixo da mão (linha frouxa largada no ar) não
+			# é linha voando: a dobra ali é da linha solta, não do cabresto
+			if fl.elevation_deg() < 3.0:
+				continue
 			var pos := fl.line.pos
 			var a := pos[0]
 			var b := pos[pos.size() - 1]
@@ -141,6 +145,9 @@ func _sua_linha(diretas: int) -> Dictionary:
 	modo.world.substeps = 3
 	modo.world.leve = true
 	modo.passadas_extras = 5
+	# D-258: aqui só se mede o desenho da linha; o bot (que agora chega mais
+	# fácil de lado) não corta a sua no meio da medida
+	modo.world.combat.wear_rate = 0.0
 	modo.put_you_on_hand()
 	modo.launch_you(0, 0)
 	var eu := modo.you()

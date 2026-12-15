@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.99.5 — 2026-12-14
+
+- Giro de 360°: puxando, a pipa vai firme para onde o bico aponta, passa da lateral e vai para trás de você, sem afundar; soltando, o vento a traz devagar de volta para a frente (D-258).
+- Chegar na mão de quem está do seu lado ficou fácil: com o bico de lado, puxando forte, uns 4 s (D-258).
+
 ## 0.99.4 — 2026-12-14
 
 - Puxando com o bico de lado, a pipa vai de lado sem afundar (antes ia parar no chão): chega mais longe na lateral, na mão de quem está do seu lado (D-257).

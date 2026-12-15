@@ -10,6 +10,7 @@ func _voo(bico_deg: float, puxa: float, tempo: float, guarda := true) -> Diction
 	w.wind = WindField.new(FreeMode.VENTO_JOGO)
 	var dd := KiteDefinition.pipa_rio()
 	dd.pull_hold_sky = guarda
+	dd.giro_livre = guarda   # D-258: "antes" = sem os dois
 	var a := w.add_flyer(dd, Vector3.ZERO, 30.0, 50.0, 0.0, true, 3.0)
 	var t := 0.0
 	while t < 6.0:
