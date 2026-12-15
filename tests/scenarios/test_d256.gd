@@ -78,11 +78,15 @@ func test_entrando_puxando_rapido_corta_ate_o_mestre() -> void:
 	assert_true(int(r0["bot"]) == 0, "e nunca perde do Pipeiro de rua")
 
 
-func test_puxada_mais_lenta_fica_disputada() -> void:
+func test_puxada_mais_lenta_tambem_leva_vantagem() -> void:
+	# D-259: com o Mestre reagindo em tempo de gente (0,25 s ou mais), quem
+	# entra com a linha esticada correndo, mesmo a 4 m/s, sai na frente
 	var r := _placar(1.0, "puxa4")
-	assert_true(int(r["jogador"]) >= 1 and int(r["bot"]) >= 1, "a 4 m/s contra o Mestre do céu é disputado (%d × %d)" % [int(r["jogador"]), int(r["bot"])])
+	assert_true(int(r["jogador"]) >= int(r["bot"]), "a 4 m/s, entrando correndo, contra o Mestre do céu (%d × %d)" % [int(r["jogador"]), int(r["bot"])])
 
 
-func test_quem_reage_tarde_ainda_perde_do_mestre() -> void:
+func test_quem_reage_tarde_disputa_com_o_mestre() -> void:
+	# D-259: antes (D-256) reagir em 0,35 s perdia sempre do Mestre, que
+	# reagia em 0,08 s. Agora é disputado: ganha quem puxa mais rápido.
 	var r := _placar(1.0, "puxa")
-	assert_true(int(r["bot"]) > int(r["jogador"]), "entrar parado e reagir em 0,35 s contra o Mestre do céu ainda perde (%d × %d)" % [int(r["jogador"]), int(r["bot"])])
+	assert_true(int(r["bot"]) >= 1 and int(r["jogador"]) >= 1, "entrar parado e reagir em 0,35 s contra o Mestre do céu é disputado (%d × %d)" % [int(r["jogador"]), int(r["bot"])])

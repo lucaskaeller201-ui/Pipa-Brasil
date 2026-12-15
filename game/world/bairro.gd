@@ -21,6 +21,8 @@ const LAJES_PLANO := [Vector3(0.0, 0.0, 0.0), Vector3(16.0, 0.0, -4.0), Vector3(
 	Vector3(44.0, 0.0, 14.0), Vector3(-44.0, 0.0, 16.0), Vector3(30.0, 0.0, -20.0),
 	Vector3(-30.0, 0.0, -20.0), Vector3(84.0, 0.0, 4.0), Vector3(-78.0, 0.0, 4.0),
 	Vector3(84.0, 0.0, 20.0), Vector3(-78.0, 0.0, 20.0), Vector3(98.0, 0.0, -10.0)]
+## D-259: meia largura da laje de pipeiro (8,2 m) para afastar das ruas
+const LAJE_MEIA := 4.1
 ## D-152: as lajes do mapa atual (no morro cada uma fica na altura da encosta)
 static var LAJES: Array = LAJES_PLANO.duplicate()
 const CORES_LAJE := [Color(0.93, 0.78, 0.55), Color(0.55, 0.70, 0.80), Color(0.85, 0.45, 0.35),
@@ -166,6 +168,14 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_ruas = RUAS_PRAIA if praia else RUAS
 	# D-152: no morro o chão desce em declive; as lajes ficam na altura dele
 	LAJES = LAJES_PLANO.duplicate()
+	if praia:
+		# D-259: na Praia a avenida da orla (z de -29 a -21) passava por cima
+		# das lajes de pipeiro de (±30, -20): a casa ficava no meio da rua, com
+		# os carros atravessando. Elas sobem para fora da avenida.
+		for i in LAJES.size():
+			var lp: Vector3 = LAJES[i]
+			if lp.z < -21.0 + LAJE_MEIA + 1.5 and lp.z > -29.0 - LAJE_MEIA:
+				LAJES[i] = Vector3(lp.x, lp.y, -21.0 + LAJE_MEIA + 1.5)
 	terreno = null
 	if no_morro:
 		for i in LAJES.size():

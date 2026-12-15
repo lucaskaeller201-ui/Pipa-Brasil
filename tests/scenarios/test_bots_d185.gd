@@ -45,19 +45,19 @@ func _duelo(semente: int, v_jog: float, reage := 0.3) -> String:
 	return "jogador" if b.cut else ("bot" if a.cut else "ninguém")
 
 
-func test_bot_profissional_ganha_de_quem_so_puxa() -> void:
-	var r := {"jogador": 0, "bot": 0, "ninguém": 0}
+func test_bot_profissional_no_relo() -> void:
+	# D-259 (relô como no Manda Busca): o profissional reage em tempo de gente
+	# e puxar forte com a linha esticada (aqui, por baixo da linha dele) vence;
+	# só dar linha perde para ele, e ele nunca perde de quem só dá linha.
+	var puxa := {"jogador": 0, "bot": 0, "ninguém": 0}
+	var solta := {"jogador": 0, "bot": 0, "ninguém": 0}
 	for s in 8:
-		r[_duelo(s, 6.0)] += 1
-	for s in 8:
-		r[_duelo(s, -4.0)] += 1
-	print("      [bot pro] 16 relôs (puxando a 6 m/s e descarregando a 4): bot %d · jogador %d · nada %d" % [r["bot"], r["jogador"], r["ninguém"]])
-	assert_true(r["bot"] >= 2 * r["jogador"] and r["bot"] >= 6, "o bot profissional ganha bem mais do que perde (D-192: muitos relôs agora acabam sem corte)")
-	var rapido := {"jogador": 0, "bot": 0, "ninguém": 0}
-	for s in 8:
-		rapido[_duelo(s, 6.0, 0.15)] += 1
-	print("      [bot pro] jogador rápido (0,15 s) puxando: bot %d · jogador %d" % [rapido["bot"], rapido["jogador"]])
-	assert_true(rapido["jogador"] >= 1, "mas dá para ganhar dele (reagindo rápido e puxando)")
+		puxa[_duelo(s, 6.0)] += 1
+		solta[_duelo(s, -4.0)] += 1
+	print("      [bot pro] 8 relôs puxando a 6 m/s: bot %d · jogador %d · nada %d" % [puxa["bot"], puxa["jogador"], puxa["ninguém"]])
+	print("      [bot pro] 8 relôs só dando linha a 4 m/s: bot %d · jogador %d · nada %d" % [solta["bot"], solta["jogador"], solta["ninguém"]])
+	assert_true(puxa["jogador"] >= 4, "puxando forte por baixo dá para cortar o profissional")
+	assert_true(solta["jogador"] == 0, "só dando linha nunca corta o profissional (ele puxa forte)")
 
 
 func test_bot_usa_os_limites_do_jogador() -> void:

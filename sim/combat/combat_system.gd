@@ -58,6 +58,12 @@ const PERDIDA_CHAO := 5.0     ## s com a pipa no chão até virar perdida (a lin
 const CUT_RATE := 5.5          ## m/s de linha puxada acima dos quais o contato decepa
 const DECEPAR_GRACE := 4.0     ## s depois do corte em que a avoada não decepa (dá tempo de aparar)
 const LARGADA_PRESSAO := 8.0  ## N: pressão (puxada) acima do voo parado que arma a largada
+const RELO_LINHA_PARADA := 1.5  ## D-259: m/s abaixo disso a linha conta como parada (o tenteio serra)
+const LARGADA_PERDE_PUXADA := 4.5  ## D-259: m/s de puxada do outro que derruba a largada
+const RELO_ESPALHA := 0.4     ## D-259: por m/s de linha correndo, quanto o atrito se espalha (a linha parada leva tudo num ponto)
+const RELO_PRESSAO := 1.0     ## D-259: quanto a linha com menos pressão (frouxa) perde
+const RELO_POSICAO := 0.8     ## D-259: vantagem de cruzar perto da pipa do outro com a sua longe
+const RELO_POR_BAIXO := 0.3   ## D-259: quem puxa por baixo da linha do outro serra 30% a mais
 const INICIATIVA_V := 3.0     ## D-256: m/s de linha correndo ao encostar para ter a iniciativa
 const INICIATIVA_S := 1.2     ## D-256: s de relô em que vale a iniciativa
 const INICIATIVA_K := 1.45    ## D-256: quanto a mais serra quem entrou correndo
@@ -1127,8 +1133,11 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 			# Relo (D-027): a linha que corre (quem está dando ou puxando linha)
 			# gasta a outra; um pouco para as duas sempre.
 			# Cada tenteio no relô também serra (D-035).
-			var corre_a := fa.line_rate * _largada(fa) + (2.0 if fa.tenteio_age < 0.3 else 0.0)
-			var corre_b := fb.line_rate * _largada(fb) + (2.0 if fb.tenteio_age < 0.3 else 0.0)
+			# D-259 (Manda Busca): a largada só vale contra linha segurada ou
+			# puxada devagar (falha contra puxada forte ou desbicada do outro),
+			# e a serrada curta do tenteio só vence linha parada.
+			var corre_a := fa.line_rate * _largada_contra(fa, fb) + (2.0 if fa.tenteio_age < 0.3 and fb.line_rate < RELO_LINHA_PARADA else 0.0)
+			var corre_b := fb.line_rate * _largada_contra(fb, fa) + (2.0 if fb.tenteio_age < 0.3 and fa.line_rate < RELO_LINHA_PARADA else 0.0)
 			# D-162: serrada de cada lado (ponto correndo para a mão do outro)
 			corre_a += SERRA_PESO * float(e.get("serra_a", 0.0))
 			corre_b += SERRA_PESO * float(e.get("serra_b", 0.0))
@@ -1141,11 +1150,38 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 					corre_a *= INICIATIVA_K
 				if bool(e.get("ini_b", false)):
 					corre_b *= INICIATIVA_K
+			# D-259: por baixo, puxando: quem passa por baixo da linha do outro
+			# e puxa para si tem a alavanca (a linha de cima segura o vento todo
+			# no ponto do atrito)
+			var pa_pt := a.pos[bi].lerp(a.pos[bi + 1], bst.x)
+			var pb_pt := b.pos[bj].lerp(b.pos[bj + 1], bst.y)
+			var a_por_baixo := pb_pt.y > pa_pt.y
+			if a_por_baixo and fa.input.haul_speed > 0.5:
+				corre_a *= 1.0 + RELO_POR_BAIXO
+			elif not a_por_baixo and fb.input.haul_speed > 0.5:
+				corre_b *= 1.0 + RELO_POR_BAIXO
 			var base := 0.15 * (corre_a + corre_b) + 0.05
 			# Integridade de cada linha neste laço (não espalha pelo comprimento).
 			# D-181: a linha que corre gasta a outra conforme o "corte" dela
-			e["wa"] = float(e.get("wa", 0.0)) + wear_k * f * (corre_b * b.corte + base) * h
-			e["wb"] = float(e.get("wb", 0.0)) + wear_k * f * (corre_a * a.corte + base) * h
+			var gasta_a := corre_b * b.corte + base
+			var gasta_b := corre_a * a.corte + base
+			# D-259 (como no Manda Busca): (1) a linha que corre espalha o
+			# atrito pelo comprimento, a parada leva tudo num ponto só; (2) a
+			# linha com menos pressão (frouxa, com barriga) perde: corta a
+			# mais esticada; (3) cruzar perto da pipa do outro com a sua longe
+			# (muita linha sua do cruzamento até a sua pipa) é mais linha para
+			# correr no mesmo ponto dele.
+			gasta_a /= 1.0 + RELO_ESPALHA * corre_a
+			gasta_b /= 1.0 + RELO_ESPALHA * corre_b
+			gasta_a *= 1.0 + RELO_PRESSAO * _frouxa(fa)
+			gasta_b *= 1.0 + RELO_PRESSAO * _frouxa(fb)
+			var fr_a := clampf(ma / maxf(a.rest_total(), 1.0), 0.0, 1.0)
+			var fr_b := clampf(mb / maxf(b.rest_total(), 1.0), 0.0, 1.0)
+			var vant_a := fr_a - fr_b
+			gasta_b *= 1.0 + RELO_POSICAO * maxf(0.0, vant_a)
+			gasta_a *= 1.0 + RELO_POSICAO * maxf(0.0, -vant_a)
+			e["wa"] = float(e.get("wa", 0.0)) + wear_k * f * gasta_a * h
+			e["wb"] = float(e.get("wb", 0.0)) + wear_k * f * gasta_b * h
 		e["ia"] = bi
 		e["ib"] = bj
 		var cp := a.pos[bi].lerp(a.pos[bi + 1], bst.x)
@@ -1179,6 +1215,22 @@ static func _entrou_correndo(f: Flyer) -> bool:
 
 ## Largada (D-034): puxou (linha com pressão) e soltou de uma vez no relô —
 ## a linha corre com força e serra a outra: desgaste em dobro.
+## D-259: quanto a linha está frouxa (com barriga) no relô: 0 esticada,
+## 1 sem pressão nenhuma, comparando com a força normal dela naquela hora.
+## Linha frouxa não aperta a outra: perde o relô.
+func _frouxa(f: Flyer) -> float:
+	var pr := maxf(f.tension, 0.6 * f.tension_memo)
+	return clampf(1.0 - pr / (0.5 * f.tension_media + 0.5), 0.0, 1.0)
+
+
+## D-259: a largada contra o outro: não vale se ele está dando uma puxada
+## forte ou desbicando (aí quem largou fica com menos pressão e perde).
+func _largada_contra(f: Flyer, outro: Flyer) -> float:
+	if outro.input.haul_speed > LARGADA_PERDE_PUXADA or outro.tenteio_age < 0.3:
+		return 1.0
+	return _largada(f)
+
+
 func _largada(f: Flyer) -> float:
 	# D-162: pressão acima de 8 N ou bem acima da força normal daquela hora
 	var pressao := f.tension_memo > LARGADA_PRESSAO or (f.tension_memo > 3.0 and f.tension_memo > 1.6 * f.tension_media)

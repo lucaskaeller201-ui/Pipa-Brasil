@@ -895,6 +895,10 @@ const RELO_SOLTA := Vector2(0.4, 0.65)  ## s descarregando em cada largada (D-18
 ## (abraçando) e descarrega a 4 m/s (o máximo de dar linha do jogador). Antes
 ## puxava a 4 e soltava a 3,5 e perdia sempre de quem só puxa (medido: 0 de 6).
 const RELO_PUXA_V := 6.0
+const RELO_REACAO_MIN := 0.25  ## D-259: s, a reação mais rápida do melhor bot no laço
+const RELO_REACAO_MAX := 0.45
+const RELO_RESPONDE := 0.7    ## D-259: chance (× mão) de responder puxada forte com puxada
+const RELO_VE_PUXADA := 4.0   ## D-259: m/s de linha recolhendo que o bot vê como puxada forte
 const RELO_SOLTA_V := 4.0
 const RELO_TENTEIO := 0.28     ## s entre os toques enquanto descarrega
 
@@ -916,7 +920,10 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 	var t := float(p.get("relo_t", -1.0))
 	if t < 0.0:
 		# acabou de encostar: tempo de reação de cada um
-		var reage := _rng.randf_range(lerpf(0.35, 0.08, hab), lerpf(0.75, 0.25, hab))
+		# D-259: reação de gente (o melhor pipeiro leva uns 0,25 s para sentir
+		# o laço e reagir); antes o Mestre reagia em 0,08 s e o relô ficava
+		# decidido antes de qualquer pessoa conseguir puxar.
+		var reage := _rng.randf_range(lerpf(0.4, RELO_REACAO_MIN, hab), lerpf(0.8, RELO_REACAO_MAX, hab))
 		if perfil == "tecnico" or perfil == "cacador":
 			reage *= 0.7
 		p["relo_reage"] = reage
@@ -929,6 +936,17 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 		return
 	var e := f.input
 	e.reel_in = false
+	# D-259: o bot sente quando o outro está puxando forte (a linha dele
+	# recolhendo rápido, que dá para ver) e, com mão, responde abraçando
+	# (puxando também) em vez de largar, porque largada perde para puxada forte
+	var outro_puxa := _outro_puxando_forte(p, f, dt)
+	if outro_puxa and int(p["relo_fase"]) == 1 and not bool(p.get("relo_respondeu", false)):
+		p["relo_respondeu"] = true
+		if _rng.randf() < RELO_RESPONDE * hab:
+			p["relo_fase"] = 0
+			p["relo_fim"] = t + RELO_PUXA * lerpf(1.7, 1.0, hab)
+	if not outro_puxa:
+		p["relo_respondeu"] = false
 	if t >= float(p["relo_fim"]):
 		# próxima fase do ciclo: puxa (pressão) → descarrega (largada)
 		var fase := 1 - int(p["relo_fase"])
@@ -961,6 +979,30 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 			e.kick_scale = 1.0
 			e.kick_base_shift = 0.0
 			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
+
+
+## D-259: o outro do laço está recolhendo linha rápido? Mede pelo
+## comprimento da linha dele (o que se vê), não pelo comando.
+func _outro_puxando_forte(p: Dictionary, f: Flyer, dt: float) -> bool:
+	if world == null or world.combat == null:
+		return false
+	var outro: Flyer = null
+	for en in world.combat.engagements:
+		if world.combat.piloto(en, "a") == f:
+			outro = world.combat.piloto(en, "b")
+		elif world.combat.piloto(en, "b") == f:
+			outro = world.combat.piloto(en, "a")
+		if outro != null:
+			break
+	if outro == null or outro.line == null:
+		p.erase("outro_len")
+		return false
+	var comp := outro.line_length()
+	var antes := float(p.get("outro_len", comp))
+	p["outro_len"] = comp
+	var v := lerpf(float(p.get("outro_v", 0.0)), (antes - comp) / maxf(dt, 1e-4), 1.0 - exp(-dt / 0.1))
+	p["outro_v"] = v
+	return v > RELO_VE_PUXADA
 
 
 ## D-177: linha de bot — uma das linhas de resistência normal ou forte, a

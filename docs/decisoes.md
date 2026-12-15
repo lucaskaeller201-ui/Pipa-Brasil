@@ -69,6 +69,53 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-259 — Relô como no Manda Busca; casas fora da avenida da praia (2026-12-14)
+
+Pedido do Lucas: "sinto ainda que está difícil cortar, não parece como na vida
+real… tipo o Manda Busca" (corte no puxão, corte na largada, tenteio de serrada
+curta, por baixo e perto do cabresto); e duas lajes da Praia (a casa roxa) em
+cima da avenida da orla, onde passam os carros.
+
+Medido antes (16 relôs por jeito de jogar, contra o Pipeiro de rua e o Mestre
+do céu): o relô se decidia em ~0,6 s e o Mestre reagia em 0,08 s; quem reagia
+puxando em tempo de gente (0,35 s) perdia 8 de 8 do Mestre, e a largada ganhava
+até de quem puxava forte.
+
+Decidido (só regras do relô em `KiteCombatSystem`, mesma física para todos):
+- Corte no puxão: ganha quem corre mais linha esticada. A linha que corre
+  espalha o atrito pelo comprimento (`RELO_ESPALHA`); a parada leva tudo num
+  ponto só.
+- Linha frouxa perde: `_frouxa()` compara a pressão da linha com a força normal
+  dela; com barriga, ela gasta até 2× (`RELO_PRESSAO`).
+- Corte na largada: dar linha de uma vez vale 2× contra linha segurada ou
+  puxada devagar, mas não vale se o outro está dando uma puxada forte
+  (> `LARGADA_PERDE_PUXADA` 4,5 m/s) ou desbicando (`_largada_contra`).
+- Tenteio (serrada curta): o toque só serra mais contra linha parada
+  (< `RELO_LINHA_PARADA` 1,5 m/s).
+- Posição: cruzar perto da pipa do outro com a sua longe (muita linha sua
+  correndo) gasta mais a dele (`RELO_POSICAO`); passar por baixo da linha do
+  outro puxando dá 30% a mais (`RELO_POR_BAIXO`).
+- Bots com reação de gente no laço: o Mestre do céu reage em 0,25 a 0,45 s
+  (`RELO_REACAO_MIN/MAX` em `FreeMode`); antes 0,08 s, ninguém conseguia.
+- O bot com mão sente quando o outro está recolhendo linha rápido (pelo
+  comprimento da linha dele, que se vê) e responde puxando em vez de largar
+  (`RELO_RESPONDE` × mão), porque largada perde para puxada forte.
+- Testado e descartado: deixar o relô mais lento (3 a 5 s). As linhas se
+  afastam antes de cortar e o laço se desfaz sozinho (nenhum corte em 20 s).
+
+Medido depois (mesmo teste, contra o Mestre do céu): parado 0 × 8, frouxo
+0 × 8, só tenteando 0 × 8, só largada 0 × 8 (ele puxa forte), reagindo puxando
+4 × 3, puxando e soltando 4 × 3, entrando puxando 7 × 0. Contra o Pipeiro de rua
+a largada e a puxada ganham 8 × 0. Testes: `test_d259.gd`; `test_d256.gd`
+revisto (reagir tarde agora é disputado, não perde sempre); `test_bots_d185.gd`
+revisto: puxar a 6 m/s por baixo da linha do profissional corta (8 de 8), só dar
+linha nunca corta (0 de 8).
+
+Praia: as lajes do plano em (±30, −20) ficavam em cima da avenida da orla
+(z −29 a −21); na Praia elas vão para z −15,4, logo depois da calçada da avenida
+(`bairro.gd`). Teste `test_casas_fora_da_rua_d259.gd` (nenhuma casa em cima de
+rua nos quatro mapas).
+
 ### D-258 — Giro de 360° puxando (2026-12-14)
 
 Pedido do Lucas (teste da 0.99.4): "por que você não colocou para deixar dar 360° com a pipa? Mal consigo ir na mão do meu oponente do meu lado"; "tem que ser fácil puxar os 360, não precisa ser difícil". Escolheu a opção 2: soltando, o vento traz a pipa de volta para a frente, devagar (a opção 1 era ela ficar parada onde está). Exceção pedida por ele à regra de não mexer na física; vale igual para os bots (mesma física, mesmos comandos).

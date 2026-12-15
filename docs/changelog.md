@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.99.6 — 2026-12-14
+
+- Relô no estilo do Manda Busca: ganha quem corre mais linha esticada; linha parada ou com barriga perde; a largada vence linha segurada, mas perde para uma puxada forte ou desbicada; o tenteio serra linha parada; passar por baixo puxando e cruzar perto da pipa do outro dão vantagem (D-259).
+- Os bots reagem no laço em tempo de gente (o Mestre do céu em 0,25 s ou mais; antes 0,08 s): reagindo puxando, dá para cortar até ele (D-259).
+- Praia: a casa roxa e a vizinha saíram de cima da avenida onde passam os carros (D-259).
+
 ## 0.99.5 — 2026-12-14
 
 - Giro de 360°: puxando, a pipa vai firme para onde o bico aponta, passa da lateral e vai para trás de você, sem afundar; soltando, o vento a traz devagar de volta para a frente (D-258).
