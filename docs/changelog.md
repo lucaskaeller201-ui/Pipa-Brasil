@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.99.7 — 2026-12-15
+
+- A pipa encostando numa casa, numa árvore ou no chão não some mais com "A linha embolou e arrebentou!": era a conta da física que explodia no encosto. Agora ela encosta, para e você puxa de volta (D-260).
+
 ## 0.99.6 — 2026-12-14
 
 - Relô no estilo do Manda Busca: ganha quem corre mais linha esticada; linha parada ou com barriga perde; a largada vence linha segurada, mas perde para uma puxada forte ou desbicada; o tenteio serra linha parada; passar por baixo puxando e cruzar perto da pipa do outro dão vantagem (D-259).

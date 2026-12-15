@@ -69,6 +69,45 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-260 — Pipa encostando em casa, árvore ou chão não "arrebenta" mais (2026-12-15)
+
+Pedido do Lucas: "mal encosta em uma casa aparece 'embolou e perdeu a pipa'…
+na árvore a mesma coisa. Tire isso."
+
+Causa (achada jogando 90 s com a pipa batendo nas casas, ao acaso, nos mapas
+Bairro, Praia e Campo): não era uma regra do jogo. A conta da física explodia
+no encosto e a proteção do D-225/D-232 tirava a pipa estragada com "A linha
+embolou e arrebentou!". Três vazamentos de energia no encosto:
+1. Os obstáculos são conferidos só no último subpasso. Um ponto da linha ou da
+   rabiola que tinha entrado fundo na casa era jogado para fora de uma vez, e
+   esse empurrão virava velocidade (até 200 m/s num subpasso); com o arrasto do
+   ar, a rabiola explodia.
+2. A varredura do caminho da pipa (D-196) a devolvia para o último ponto livre,
+   e essa volta também virava velocidade (0,45 m num subpasso = 90 m/s).
+3. Rolando no chão ou batendo de quina na parede, a pipa chegava a 190 rad/s.
+4. A raiz da explosão: o arrasto do ar nos pontos leves da rabiola (0,3 g) é
+   somado de uma vez por subpasso. Com o ponto rápido em relação ao vento
+   (depois de um encosto, ou numa puxada forte), o arrasto passava do ponto:
+   em vez de frear até a velocidade do vento, jogava o ponto mais rápido para o
+   outro lado, e a cada subpasso dobrava. O mesmo acontecia no teste da puxada
+   forte (D-197): 2 das 10 rodadas viravam NaN e não eram contadas.
+
+Decidido:
+- Encosto sem quique: a saída do obstáculo só para o que entrava, não atira
+  para fora (`Obstacles.resolver_n` e `ParticleChain.solve_obstacles`;
+  `KiteBody.voltar_sem_quicar` na varredura).
+- Encostada (chão, casa, árvore), a pipa fica no máximo a 20 m/s e 25 rad/s
+  (`Flyer.ENCOSTO_V_MAX`, `ENCOSTO_W_MAX`): o atrito do encosto segura.
+- O arrasto de cada pedaço de linha ou rabiola freia o ponto no máximo até a
+  velocidade do vento num subpasso, nunca além (`ParticleChain.compute_forces`).
+- Limites de segurança bem acima do voo normal: pipa 100 m/s e 100 rad/s,
+  pontos de linha e rabiola 400 m/s.
+
+Medido: 18 rodadas de 90 s batendo nas casas (6 por mapa): antes 3 pipas
+"arrebentadas"; depois nenhuma. Puxada forte (D-197): antes 2 de 10 rodadas
+com NaN, depois nenhuma, 1 travessia. Teste `test_d260.gd` (falha sem a
+correção).
+
 ### D-259 — Relô como no Manda Busca; casas fora da avenida da praia (2026-12-14)
 
 Pedido do Lucas: "sinto ainda que está difícil cortar, não parece como na vida

@@ -193,6 +193,27 @@ func generalized_inv_mass(r: Vector3, n: Vector3) -> float:
 	return 1.0 / definition.mass + rn.dot(inv_inertia_world(rn))
 
 
+## D-260: corrige a posição (a pipa volta para onde estava livre) sem
+## transformar a volta em velocidade: só tira o que ia para dentro do
+## obstáculo, como num choque sem quique.
+func voltar_sem_quicar(dx: Vector3) -> void:
+	var d := dx.length()
+	if d < 1e-9:
+		return
+	position += dx
+	var n := dx / d
+	var vn := velocity.dot(n)
+	if vn < 0.0:
+		velocity -= n * vn
+	var sn := _step_delta.dot(n)
+	if sn < 0.0:
+		_step_delta -= n * sn
+
+
+const V_MAX := 100.0   ## D-260: m/s
+const W_MAX := 100.0   ## D-260: rad/s
+
+
 ## Aplica uma correção de posição (impulso posicional P) no ponto de offset r.
 func apply_position_impulse(r: Vector3, impulse: Vector3) -> void:
 	var dx := impulse / definition.mass
@@ -558,6 +579,10 @@ func integrate(h: float) -> void:
 		var we := angular_velocity.dot(eixo)
 		angular_velocity = (angular_velocity - eixo * we) * exp(-20.0 * h) + eixo * (we if towed_tail else we * exp(-20.0 * h))
 		velocity *= exp(-1.5 * h)
+	# D-260: os mesmos limites de segurança depois das forças do subpasso
+	# (com a pipa rodopiando, o torque do ar podia somar 1000 rad/s de uma vez)
+	velocity = velocity.limit_length(V_MAX)
+	angular_velocity = angular_velocity.limit_length(W_MAX)
 	_prev_rotation = rotation
 	_step_delta = velocity * h
 	position += _step_delta
@@ -576,6 +601,10 @@ func update_velocities(h: float) -> void:
 	var dq := rotation * _prev_rotation.inverse()
 	var s := 2.0 / h if dq.w >= 0.0 else -2.0 / h
 	angular_velocity = Vector3(dq.x, dq.y, dq.z) * s
+	# D-260: limites de segurança (muito acima do voo normal), para um
+	# encosto ruim não virar bola de neve até a conta explodir
+	velocity = velocity.limit_length(V_MAX)
+	angular_velocity = angular_velocity.limit_length(W_MAX)
 	if _spin_controlado:
 		# Giro comandado (D-028/D-032): as restrições da linha e da rabiola não
 		# podem acelerar o giro no plano da pipa além do comando.

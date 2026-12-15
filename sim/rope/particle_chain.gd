@@ -287,11 +287,22 @@ func compute_forces(wind: WindField, t: float) -> void:
 			fd = vn * (0.5 * RHO * drag_coefficient * thickness * seg_len * vn.length())
 		else:
 			fd = vrel * (0.5 * RHO * drag_coefficient * thickness * seg_len * vrel.length())
+		# D-260: o arrasto só pode frear o ponto até a velocidade do vento,
+		# nunca passar dela num subpasso (pontos leves da rabiola, puxados
+		# rápido, passavam do ponto, voltavam mais rápido e a conta explodia)
+		var lim := vrel.length() / (0.5 * _h_ult * maxf(maxf(inv_mass[i], inv_mass[i + 1]), 1e-6))
+		var fl := fd.length()
+		if fl > lim:
+			fd *= lim / fl
 		_forces[i] += fd * 0.5
 		_forces[i + 1] += fd * 0.5
 
 
+var _h_ult := 1.0 / 180.0   ## D-260: o subpasso (para o limite do arrasto)
+
+
 func integrate(h: float) -> void:
+	_h_ult = h
 	for i in pos.size():
 		prev[i] = pos[i]
 		var w := inv_mass[i]
@@ -443,7 +454,17 @@ func solve_obstacles(obs: Obstacles) -> void:
 			continue
 		if p.y > float(topo.get(Vector2i(floori(p.x / cel), floori(p.z / cel)), -INF)):
 			continue
-		pos[i] = obs.resolver(p, prev[i])
+		var rn: Array = obs.resolver_n(p, prev[i])
+		pos[i] = rn[0]
+		# D-260: encosto sem quique. Os obstáculos são conferidos só no último
+		# subpasso: um ponto que entrou fundo era jogado para fora de uma vez
+		# e saía a 200 m/s (a rabiola explodia e a pipa sumia). Agora a saída
+		# não vira velocidade para fora: só para de entrar.
+		var nn: Vector3 = rn[1]
+		if nn != Vector3.ZERO:
+			var vn := (pos[i] - prev[i]).dot(nn)
+			if vn > 0.0:
+				prev[i] += nn * vn
 	# D-080: a linha entre dois pontos pega no fio do poste e enrosca
 	if obs.fios.is_empty():
 		return
@@ -480,7 +501,13 @@ func solve_obstacles(obs: Obstacles) -> void:
 
 func update_velocities(h: float) -> void:
 	for i in pos.size():
-		vel[i] = (pos[i] - prev[i]) / h
+		vel[i] = ((pos[i] - prev[i]) / h).limit_length(VEL_MAX)
+
+
+## D-260: nenhum ponto de linha ou rabiola passa disto (bem acima do que
+## acontece voando). Se um encosto ou um puxão de restrição jogar um ponto
+## longe num subpasso, a velocidade não vira bola de neve até a conta explodir.
+const VEL_MAX := 400.0
 
 
 func max_speed() -> float:

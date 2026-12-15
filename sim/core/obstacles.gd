@@ -273,6 +273,19 @@ func resolver(p: Vector3, anterior: Vector3) -> Vector3:
 	var c := contato(p)
 	if c.is_empty():
 		return p
+	return _resolver_com(c, p, anterior)
+
+
+## D-260: o mesmo, devolvendo também a normal do encosto ([ponto, normal];
+## normal zero se não encostou), para a linha não sair "atirada" da casa.
+func resolver_n(p: Vector3, anterior: Vector3) -> Array:
+	var c := contato(p)
+	if c.is_empty():
+		return [p, Vector3.ZERO]
+	return [_resolver_com(c, p, anterior), c[0]]
+
+
+func _resolver_com(c: Array, p: Vector3, anterior: Vector3) -> Vector3:
 	var n: Vector3 = c[0]
 	var s: Vector3 = p + n * float(c[1])
 	var d := s - anterior

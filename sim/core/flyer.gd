@@ -302,6 +302,9 @@ func solve_ground(terreno: Terreno = null) -> void:
 ## é conferido em pedaços de 10 cm: a pipa rápida não pula mais um poste ou
 ## fio fino — para no último ponto livre antes de entrar.
 const COLISAO_ESCALA := 1.3      ## igual a KiteView.ESCALA_DESENHO (o desenho)
+const ENCOSTO_V_MAX := 20.0      ## D-260: m/s, o máximo encostada (chão, casa, árvore)
+const ENCOSTO_W_MAX := 25.0      ## D-260: rad/s, o giro máximo encostada
+var _encostou := false            ## D-260: encostou num obstáculo neste subpasso
 const COLISAO_PASSO := 0.1       ## m: pedaço do caminho conferido
 var _obs_prev := Vector3.INF
 var _pontos_colisao := PackedVector3Array()
@@ -343,6 +346,7 @@ func solve_obstacles(obs: Obstacles) -> void:
 	for c in chains():
 		c.solve_obstacles(obs)
 	kite_snagged = 0.0
+	_encostou = false
 	var atual := kite.position
 	# D-197: a pipa (com o caminho) passa acima de tudo o que há embaixo
 	# dela? Então nenhum ponto encosta: pula a conferência (mesmo resultado,
@@ -372,7 +376,11 @@ func solve_obstacles(obs: Obstacles) -> void:
 					break
 			if bateu >= 0:
 				var livre := _obs_prev + mov * (float(bateu - 1) / n)
-				kite.apply_position_impulse(Vector3.ZERO, (livre - atual) * kite.definition.mass)
+				# D-260: volta para onde estava livre e para ali (sem quicar).
+				# Antes a volta virava velocidade: 0,45 m num subpasso eram
+				# 90 m/s para trás, a conta explodia e a pipa "arrebentava".
+				kite.voltar_sem_quicar(livre - atual)
+				_encostou = true
 	for c in pts:
 		var wp := kite.world_point(c)
 		if wp.y > obs.altura_max:
@@ -382,6 +390,7 @@ func solve_obstacles(obs: Obstacles) -> void:
 			continue
 		_push_kite(c, ct[0], float(ct[1]))
 		kite_snagged = maxf(kite_snagged, 1.0 - float(ct[2]))
+		_encostou = true
 	_obs_prev = kite.position
 
 
@@ -397,6 +406,13 @@ func end_substep(h: float) -> void:
 		var fica := 1.0 - 0.6 * kite_snagged
 		kite.velocity *= fica
 		kite.angular_velocity *= fica
+	if kite_on_ground or _encostou:
+		# D-260: encostada no chão, numa casa ou numa árvore, a pipa não
+		# rodopia nem dispara: o atrito do encosto segura. Antes, rolando no
+		# chão ou batendo de quina numa parede, ela chegava a 190 rad/s e
+		# 90 m/s num subpasso e a conta explodia (a pipa sumia).
+		kite.velocity = kite.velocity.limit_length(ENCOSTO_V_MAX)
+		kite.angular_velocity = kite.angular_velocity.limit_length(ENCOSTO_W_MAX)
 
 
 ## Prende a partícula idx da cadeia ao ponto local da pipa (comprimento zero,
