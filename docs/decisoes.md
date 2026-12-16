@@ -69,6 +69,33 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-268 — Morro e Campo revistos, graminha fora das calçadas, piscina e banhistas (2026-12-16)
+
+Pedido do Lucas: "melhore mais coisas, próxima etapa". Fotos do Morro e do
+Campo ao meio-dia (os dois mapas que não tinham sido revistos) mostraram: o
+chão de cimento do Morro cinza-claro quase branco (parecia neve), o mar ao
+longe com listras tremidas, o gramado do campo de futebol num verde-limão
+liso e graminhas furando a calçada das casas. Na Praia faltava gente na
+areia, e a borda da piscina continuava estourando no sol (D-267).
+
+Decidido (só visual; nada de física, controles ou pipas):
+- Graminha (`grama_viva`): uma máscara de 1 m por ponto (640 × 640 m),
+  feita uma vez com as caixas que encostam no chão (casas, muros), com 1,9 m
+  de folga (a calçada): ali não nasce touceira.
+- Campo de várzea (`campo_grama.gdshader`): faixas de corte, grão, manchas de
+  grama seca e a terra pisada nas pequenas áreas, nas marcas do pênalti e no
+  meio-campo.
+- Morro: o cimento batido mais quente e mais fundo, cada placa de um jeito
+  (cimento velho escuro, cimentado vermelho), manchas de água, juntas sujas e
+  mais terra à mostra.
+- Mar: as ondinhas somem com a distância (sem listras tremidas ao longe).
+- Piscina: fibra num azul mais fundo e borda de pedra em volta.
+- Gente na areia da Praia (`fundo_vivo.gd`): deitados na canga, sentados e em
+  pé, e uns andando na beira, indo e voltando. Cada pose é um desenho só
+  (MultiMesh), animados no shader, sem sombra; no Leve, menos.
+
+Teste: `test_d268.gd`.
+
 ### D-267 — Prédios da Praia, mar com ondas, branco sem estourar e vida no fundo (2026-12-16)
 
 Pedido do Lucas: seguir as ideias da 0.99.13 (prédios da Praia, mar, lajes

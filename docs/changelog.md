@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.99.15 — 2026-12-16
+
+- Morro: o chão de cimento não fica mais branco no sol (D-268); placas diferentes, cimentado vermelho, manchas e mais terra.
+- Campo de futebol com faixas de corte, grama seca e terra pisada nas áreas e no meio.
+- A graminha não fura mais a calçada nem nasce colada nas casas.
+- Mar sem listras tremidas ao longe.
+- Piscina com borda de pedra e azul mais fundo.
+- Gente na areia da Praia: deitados na canga, sentados, em pé e andando na beira.
+
 ## 0.99.14 — 2026-12-16
 
 - Prédios da Praia de apartamento de verdade (D-267): cores de praia, varandas, portaria de vidro com marquise, muro com grade, ar-condicionado, coluna da escada, casa de máquinas e caixa d'água no topo.

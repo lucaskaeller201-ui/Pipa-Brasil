@@ -264,10 +264,21 @@ void fragment() {
 		rug = 0.8;
 	} else if (comunidade > 0.5) {
 		// D-152: na comunidade quase tudo é cimento batido em placas, com terra
-		float barro = smoothstep(0.5, 0.56, ruido(p * 0.08 + vec2(2.0, 9.0)));
-		vec3 cimento = CIMENTO * (0.95 + 0.1 * macro) * (0.97 + 0.06 * hash(floor(p / 2.5)));
+		// D-268: o cimento batido ficava cinza-claro quase branco no sol (parecia
+		// neve): agora um cinza mais quente e mais fundo, cada placa de um jeito
+		// (umas de cimento velho escuro, umas de cimentado vermelho), manchas de
+		// água e de uso, mais terra à mostra
+		float barro = smoothstep(0.46, 0.53, ruido(p * 0.08 + vec2(2.0, 9.0)));
+		vec2 placa = floor(p / 2.5);
+		float hp = hash(placa + 31.0);
+		vec3 base_c = CIMENTO * vec3(0.86, 0.84, 0.82);
+		if (hp < 0.05) base_c = vec3(0.44, 0.3, 0.25);         // cimentado vermelho (poucas, desbotadas)
+		else if (hp < 0.3) base_c = CIMENTO * vec3(0.76, 0.75, 0.73);   // cimento velho
+		vec3 cimento = base_c * (0.95 + 0.1 * macro) * (0.95 + 0.1 * hash(placa));
+		float mancha_agua = smoothstep(0.55, 0.75, ruido(p * 0.35 + vec2(4.0, 1.0)));
+		cimento *= 1.0 - mancha_agua * 0.16;
 		cimento *= 1.0 + (gr.b - 0.5) * 0.5 * perto;   // D-263
-		cimento = mix(cimento, cimento * 0.78, grade(p, 2.5, 0.02, px));
+		cimento = mix(cimento, cimento * 0.6, grade(p, 2.5, 0.03, px));   // junta suja
 		cor = mix(cimento, terra, barro * 0.85);
 		cor = mix(cor, grama, (1.0 - smoothstep(0.35, 0.42, ruido(p * 0.045 + vec2(7.0, 3.0)))) * 0.3);
 	}

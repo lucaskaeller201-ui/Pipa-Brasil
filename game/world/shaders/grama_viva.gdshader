@@ -15,6 +15,10 @@ uniform float raio = 16.0;
 uniform float celula = 0.45;
 uniform vec2 vento_dir = vec2(0.0, -1.0);
 uniform float vento_forca = 1.0;
+// D-268: onde tem casa e calçada (branco) não nasce graminha
+uniform sampler2D mascara : filter_linear, repeat_disable;
+uniform vec3 mascara_ret = vec3(-320.0, -320.0, 640.0);
+uniform float com_mascara = 0.0;
 
 varying float alt;
 varying vec3 tom;
@@ -47,6 +51,12 @@ float gramado(vec2 p) {
 	}
 	if (sem_grama.y > sem_grama.x && dentro(sem_grama, p, 0.0)) {
 		return 0.0;
+	}
+	if (com_mascara > 0.5) {
+		vec2 uv = (p - mascara_ret.xy) / mascara_ret.z;
+		if (textureLod(mascara, uv, 0.0).r > 0.35) {
+			return 0.0;
+		}
 	}
 	return 1.0 - smoothstep(0.6, 0.64, ruido(p * 0.045 + vec2(7.0, 3.0)));
 }

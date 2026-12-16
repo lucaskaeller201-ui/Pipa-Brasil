@@ -81,6 +81,11 @@ void fragment() {
 	// inclinação das ondas (derivadas de três senos), mais suave
 	float dx = cos(p.x * 0.35 + TIME * 1.1) * 0.35 * 0.12 + cos((p.x + p.y) * 0.9 + TIME * 1.7) * 0.9 * 0.035;
 	float dz = cos(p.y * 0.42 + TIME * 1.3) * 0.42 * 0.14 + cos((p.x + p.y) * 0.9 + TIME * 1.7) * 0.9 * 0.035;
+	// D-268: longe (cada ponto da tela cobre muitos metros) as ondinhas viravam
+	// listras tremidas: somem aos poucos com a distância
+	float liso = 1.0 - smoothstep(0.12, 0.9, px);
+	dx *= liso;
+	dz *= liso;
 	float dist = beira - p.y;   // m mar adentro (negativo: água em cima da areia)
 	// D-267: cristas vindo para a praia (a cada ~11 m), tortas pelo ruído
 	float torto = ruido1(p.x * 0.03) * 6.0 + ruido1(p.x * 0.1) * 1.5;

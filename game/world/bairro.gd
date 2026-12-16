@@ -456,8 +456,15 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 		tb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# grama de verdade (foto CC0) em faixas de corte claro/escuro, como campo aparado
 	var faixas := 10
-	var mat_g1 := _mat_liso(Color(0.27, 0.47, 0.17), 0.9)
-	var mat_g2 := _mat_liso(Color(0.22, 0.4, 0.14), 0.9)
+	# D-268: um shader só para o gramado (faixas de corte, grão, grama seca e a
+	# terra pisada nas áreas e no meio), no lugar das duas cores lisas
+	var mat_g := ShaderMaterial.new()
+	mat_g.shader = load("res://game/world/shaders/campo_grama.gdshader")
+	mat_g.set_shader_parameter("centro", c)
+	mat_g.set_shader_parameter("tam", Vector2(w, l))
+	mat_g.set_shader_parameter("faixas", float(faixas))
+	var mat_g1 := mat_g
+	var mat_g2 := mat_g
 	for k in faixas:
 		var zf := c.z - (l + 3.0) * 0.5 + (l + 3.0) * (k + 0.5) / faixas
 		var gr := _caixa(no, Vector3(c.x, 0.0225, zf), Vector3(w + 3.0, 0.095, (l + 3.0) / faixas), Color(0.22, 0.4, 0.15), 0.95)   # D-188: de -2,5 a 7 cm (sem plano comum com o chão)
@@ -1184,7 +1191,8 @@ static func _piscina(pai: Node3D, base: Vector3, t: Vector2) -> void:
 		_mat_piscina = ShaderMaterial.new()
 		_mat_piscina.shader = load("res://game/world/shaders/piscina.gdshader")
 		_mat_fibra = StandardMaterial3D.new()
-		_mat_fibra.albedo_color = Color(0.55, 0.82, 0.92)
+		# D-268: azul da fibra mais fundo (o azul-claro de antes virava branco no sol)
+		_mat_fibra.albedo_color = Color(0.34, 0.6, 0.76)
 		_mat_fibra.roughness = 0.3
 		_mat_fibra.metallic_specular = 0.7
 	var alt := 0.6
@@ -1199,6 +1207,17 @@ static func _piscina(pai: Node3D, base: Vector3, t: Vector2) -> void:
 		var mi := _caixa(pai, base + (pp[0] as Vector3), pp[1], Color.WHITE, 0.3)
 		mi.material_override = _mat_fibra
 		obstaculos.add_caixa(base + (pp[0] as Vector3), (pp[1] as Vector3) + Vector3(0.05, 0.0, 0.05), 0.5)
+	# D-268: borda de pedra em volta (como nas piscinas de laje de verdade);
+	# antes a borda era a própria fibra azul-clara, branca no sol
+	var pedra := _mat_simples(Color(0.6, 0.55, 0.48), 0.85)
+	var lb := 0.24
+	for bb in [[Vector3(0.0, alt + 0.03, t.y * 0.5 + esp * 0.5), Vector3(t.x + esp * 2.0 + lb * 2.0, 0.06, lb)],
+			[Vector3(0.0, alt + 0.03, -t.y * 0.5 - esp * 0.5), Vector3(t.x + esp * 2.0 + lb * 2.0, 0.06, lb)],
+			[Vector3(t.x * 0.5 + esp * 0.5, alt + 0.03, 0.0), Vector3(lb, 0.06, t.y)],
+			[Vector3(-t.x * 0.5 - esp * 0.5, alt + 0.03, 0.0), Vector3(lb, 0.06, t.y)]]:
+		var borda := _caixa(pai, base + (bb[0] as Vector3), bb[1], Color(0.6, 0.55, 0.48), 0.85)
+		borda.material_override = pedra
+		borda.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# borda arredondada em cima (faixa mais larga) e o fundo
 	var fundo_p := _caixa(pai, base + Vector3(0.0, 0.03, 0.0), Vector3(t.x, 0.06, t.y), Color.WHITE, 0.3)
 	fundo_p.material_override = _mat_fibra

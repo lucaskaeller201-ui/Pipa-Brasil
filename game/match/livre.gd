@@ -390,6 +390,10 @@ func _montar_cenario() -> void:
 	Ambiente.criar(_cenario, hora_ini, _mapa)
 	Bairro._mat_morros = null
 	Bairro.criar(_cenario, Bairro.LAJES.size(), 7, _mapa)   # D-124: todas as lajes (bots entram e saem)
+	# D-268: graminha não fura a calçada nem nasce encostada nas casas
+	var gv := _cenario.find_child("GramaViva", true, false)
+	if gv != null and gv.has_method("mascara"):
+		gv.call("mascara", Bairro.obstaculos.caixas)
 	var we := _cenario.find_children("*", "WorldEnvironment", true, false)
 	if not we.is_empty() and (we[0] as WorldEnvironment).environment != null:
 		Bairro.ar_dos_morros((we[0] as WorldEnvironment).environment.fog_light_color)   # D-226

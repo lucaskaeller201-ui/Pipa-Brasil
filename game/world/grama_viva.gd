@@ -95,3 +95,35 @@ static func _touceira() -> ArrayMesh:
 				st.set_normal(Vector3.UP)
 				st.add_vertex(q[0])
 	return st.commit()
+
+
+## D-268: onde tem casa (e a calçada em volta dela) não nasce graminha: antes
+## as touceiras furavam a calçada das casas. Uma imagem de 1 m por ponto (640 ×
+## 640 m em volta do centro), feita uma vez com as caixas que encostam no chão.
+const MASCARA_TAM := 640
+const MASCARA_FOLGA := 1.9   ## m em volta da casa (a calçada da frente tem 1,8 m)
+var mascara_pontos := 0
+
+
+func mascara(caixas: Array, centro := Vector2.ZERO) -> void:
+	var img := Image.create(MASCARA_TAM, MASCARA_TAM, false, Image.FORMAT_L8)
+	var x0 := centro.x - MASCARA_TAM * 0.5
+	var z0 := centro.y - MASCARA_TAM * 0.5
+	mascara_pontos = 0
+	for c in caixas:
+		var mn: Vector3 = c[0]
+		var mx: Vector3 = c[1]
+		# só o que encosta no chão e tem altura de casa ou muro
+		if mn.y > 0.6 or mx.y - mn.y < 0.8:
+			continue
+		var ia := clampi(int(floor(mn.x - MASCARA_FOLGA - x0)), 0, MASCARA_TAM - 1)
+		var ib := clampi(int(ceil(mx.x + MASCARA_FOLGA - x0)), 0, MASCARA_TAM - 1)
+		var ja := clampi(int(floor(mn.z - MASCARA_FOLGA - z0)), 0, MASCARA_TAM - 1)
+		var jb := clampi(int(ceil(mx.z + MASCARA_FOLGA - z0)), 0, MASCARA_TAM - 1)
+		if ib - ia > 120 or jb - ja > 120:
+			continue   # caixa enorme (chão, morro): não é casa
+		img.fill_rect(Rect2i(ia, ja, ib - ia + 1, jb - ja + 1), Color.WHITE)
+		mascara_pontos += (ib - ia + 1) * (jb - ja + 1)
+	_mat.set_shader_parameter("mascara", ImageTexture.create_from_image(img))
+	_mat.set_shader_parameter("mascara_ret", Vector3(x0, z0, float(MASCARA_TAM)))
+	_mat.set_shader_parameter("com_mascara", 1.0)

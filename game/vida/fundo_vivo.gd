@@ -51,6 +51,7 @@ func montar(qualidade: String, mapa: String) -> void:
 	if praia:
 		_grupo(itens, Color(0.92, 0.92, 0.9), "Gaivotas", func(it: Array) -> bool: return String(it[3]) == "branco")
 		_barcos(rng)
+		_banhistas(rng)
 
 
 ## Um MultiMesh com os pássaros que passam no filtro (todos na mesma cor).
@@ -179,3 +180,106 @@ func _malha_barco(casco: Color, vela: bool) -> ArrayMesh:
 			q.call(c0 + Vector3(-0.7, 0, s * 1.0), c0 + Vector3(-0.7, 1.4, s * 1.0), c0 + Vector3(0.7, 1.4, s * 1.0), c0 + Vector3(0.7, 0, s * 1.0), Color(0.95, 0.95, 0.93))
 		q.call(c0 + Vector3(-0.8, 1.4, -1.1), c0 + Vector3(0.8, 1.4, -1.1), c0 + Vector3(0.8, 1.4, 1.1), c0 + Vector3(-0.8, 1.4, 1.1), casco)
 	return st.commit()
+
+
+# ---------------- D-268: gente na areia ----------------
+
+const BANHISTAS := preload("res://game/vida/shaders/banhistas.gdshader")
+const ROUPAS := [Color(0.85, 0.12, 0.15), Color(0.1, 0.25, 0.65), Color(0.1, 0.1, 0.12), Color(0.95, 0.75, 0.1),
+	Color(0.1, 0.55, 0.35), Color(0.95, 0.4, 0.6), Color(0.95, 0.5, 0.1), Color(0.3, 0.75, 0.9)]
+var n_banhistas := 0
+
+
+func _caixa_p(st: SurfaceTool, c: Vector3, t: Vector3, peca: float, perna: float, quadril: float, xf := Transform3D.IDENTITY) -> void:
+	var h := t * 0.5
+	var faces := [[Vector3.UP, Vector3.RIGHT, Vector3.BACK], [Vector3.DOWN, Vector3.RIGHT, Vector3.FORWARD],
+		[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.FORWARD, Vector3.UP],
+		[Vector3.BACK, Vector3.LEFT, Vector3.UP], [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP]]
+	for fc in faces:
+		var n: Vector3 = fc[0]
+		var u: Vector3 = fc[1]
+		var w: Vector3 = fc[2]
+		var o := c + n * h.abs().dot(n.abs())
+		var du := u * h.abs().dot(u.abs())
+		var dw := w * h.abs().dot(w.abs())
+		var pts := [o - du - dw, o + du - dw, o + du + dw, o - du + dw]
+		for i in [0, 2, 1, 0, 3, 2]:
+			st.set_color(Color(0, 0, 0, peca))
+			st.set_uv(Vector2(perna, quadril))
+			st.set_normal(xf.basis * n)
+			st.add_vertex(xf * (pts[i] as Vector3))
+
+
+## Pessoa em pé (frente +z), 1,7 m. xf leva para outra pose.
+func _corpo(st: SurfaceTool, xf := Transform3D.IDENTITY, pernas := true) -> void:
+	var q := 0.86
+	if pernas:
+		for s: float in [-1.0, 1.0]:
+			_caixa_p(st, Vector3(s * 0.09, 0.42, 0.0), Vector3(0.13, 0.84, 0.14), 1.0, s, q, xf)
+	_caixa_p(st, Vector3(0.0, 0.87, 0.0), Vector3(0.35, 0.2, 0.19), 0.6, 0.0, q, xf)
+	_caixa_p(st, Vector3(0.0, 1.21, 0.0), Vector3(0.34, 0.5, 0.2), 1.0, 0.0, q, xf)
+	for s: float in [-1.0, 1.0]:
+		_caixa_p(st, Vector3(s * 0.23, 1.15, 0.0), Vector3(0.09, 0.6, 0.1), 1.0, 0.0, q, xf)
+	_caixa_p(st, Vector3(0.0, 1.6, 0.0), Vector3(0.2, 0.24, 0.22), 1.0, 0.0, q, xf)
+	_caixa_p(st, Vector3(0.0, 1.73, -0.01), Vector3(0.22, 0.07, 0.24), 0.1, 0.0, q, xf)
+
+
+func _malha_pose(pose: String) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match pose:
+		"em_pe":
+			_corpo(st)
+		"deitado":
+			_caixa_p(st, Vector3(0.0, 0.01, 0.0), Vector3(0.95, 0.02, 1.9), 0.3, 0.0, 0.0)
+			# deitado de costas ao longo de z (a cabeça em −z)
+			_corpo(st, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, 0.13, 0.85)))
+		"sentado":
+			_caixa_p(st, Vector3(0.0, 0.01, 0.2), Vector3(0.95, 0.02, 1.9), 0.3, 0.0, 0.0)
+			# pernas esticadas para a frente, o tronco em pé (sem as pernas de pé)
+			for s: float in [-1.0, 1.0]:
+				_caixa_p(st, Vector3(s * 0.09, 0.09, 0.42), Vector3(0.13, 0.14, 0.84), 1.0, 0.0, 0.0)
+			_corpo(st, Transform3D(Basis.IDENTITY, Vector3(0.0, -0.72, 0.0)), false)
+	return st.commit()
+
+
+func _banhistas(rng: RandomNumberGenerator) -> void:
+	var poses := {"em_pe": [], "deitado": [], "sentado": []}
+	var n := 14 if leve else 34
+	for k in n:
+		var r := rng.randf()
+		var pose := "deitado" if r < 0.4 else ("sentado" if r < 0.7 else "em_pe")
+		var p := Vector3(rng.randf_range(-140.0, 140.0), 0.02, rng.randf_range(-80.0, -46.0))
+		var anda := 0.0
+		if pose == "em_pe" and rng.randf() < 0.5:
+			anda = rng.randf_range(0.9, 1.4)
+			p.z = rng.randf_range(-93.0, -87.0)   # andando na beira
+		var giro := rng.randf() * TAU if anda == 0.0 else 0.0
+		var roupa: Color = ROUPAS[rng.randi() % ROUPAS.size()]
+		var tom := rng.randf()
+		(poses[pose] as Array).append([Transform3D(Basis(Vector3.UP, giro), p), roupa, Color(tom, rng.randf(), rng.randf(), anda)])
+	for pose in poses:
+		var lista: Array = poses[pose]
+		if lista.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = _malha_pose(pose)
+		mm.instance_count = lista.size()
+		for i in lista.size():
+			var it: Array = lista[i]
+			mm.set_instance_transform(i, it[0])
+			mm.set_instance_color(i, it[1])
+			mm.set_instance_custom_data(i, it[2])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "Banhistas_" + String(pose)
+		mi.multimesh = mm
+		var mat := ShaderMaterial.new()
+		mat.shader = BANHISTAS
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-200.0, -1.0, -110.0), Vector3(400.0, 4.0, 80.0))
+		add_child(mi)
+		n_banhistas += lista.size()
