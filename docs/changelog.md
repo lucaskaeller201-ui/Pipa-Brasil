@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.99.19 — 2026-12-16
+
+- Lojinhas de bairro (D-272): bar, padaria e borracharia no Bairro; bar e borracharia no Campo; açaí, bar e mercadinho na Praia. Dá para entrar; letreiro acende à noite.
+- Atendente no balcão de cada lojinha e vendedor do lado dos carrinhos de picolé e pipoca.
+- Cachorros dormindo na calçada (acordam com carinho e voltam a dormir).
+- Bicicletas encostadas na parede das lojinhas.
+
 ## 0.99.18 — 2026-12-16
 
 - Grafites coloridos nas paredes lisas das casas (D-271), bem mais no Morro.

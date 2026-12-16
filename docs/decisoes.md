@@ -69,6 +69,38 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-272 — Lojinhas de bairro, gente parada, cachorros dormindo e bicicletas (2026-12-16)
+
+O Lucas pediu ("Faça") as ideias sugeridas depois da 0.99.18. Só cenário e
+vida na rua: física, controles, mecânica e o movimento das pipas não mudam.
+
+- **Lojinhas** (`game/world/lojinha.gd`): casinha térrea de 6,5 × 5,5 m com o
+  vão de 4 m aberto para a rua (porta de aço enrolada lá em cima), letreiro de
+  caixa de luz que acende à noite (`assets/lojinhas/letreiros.png`, feito por
+  `tools/texturas/gerar_lojinhas.py`, CC0 do projeto) e o dentro de cada uma:
+  **bar** (balcão com estufa de salgado, banquinhos, prateleira de garrafas,
+  freezer, TV, sinuca; mesas de plástico e engradados na calçada), **padaria**
+  (vitrine de pães, cestos, caixa, café; banco e lousa na calçada),
+  **borracharia** (bancada, painel de ferramentas, pneus na parede, compressor,
+  tambores; pilhas de pneus na calçada), **açaí** e **mercadinho** na Praia.
+  Bairro: bar, padaria e borracharia; Campo: bar e borracharia; Praia: açaí,
+  bar e mercadinho. No Morro não coube (o platô é em degraus e cheio de casas).
+- Onde: de frente para a rua, recuadas 4 m do asfalto (quem anda na calçada
+  passa na frente), a uns 45 m da sua laje, longe umas das outras e da Loja de
+  Pipa, em lote livre e sem poste ou árvore no meio. Montadas depois das casas
+  (o sorteio do mapa não muda) e antes dos postes, lixeiras e carrinhos; a
+  frente e o lado ficam reservados (`_reservas` no `_lote_livre`).
+- Paredes, balcões, mesas e pilhas de pneu são obstáculos (a linha bate e o
+  boneco não atravessa); pelo vão dá para entrar. Todas as lojinhas do mapa
+  são 3 desenhos.
+- **Gente parada**: atendente atrás do balcão de cada lojinha e vendedor do
+  lado de cada carrinho (menos no "leve"); olham para você quando chega perto.
+- **Cachorros dormindo** (`dorme` em `cachorro.gd`): na calçada das lojinhas,
+  perto dos carrinhos e na calçada da rua; não saem do lugar, respiram, mexem
+  o rabo devagar; acordam com carinho e depois voltam a dormir.
+- **Bicicletas encostadas** na parede do lado das lojinhas (só enfeite).
+- `tests/unit/test_d272.gd`.
+
 ### D-271 — Grafites, ferros de espera, carrinhos e mural (2026-12-16)
 
 O Lucas pediu a próxima etapa depois da 0.99.17 (ideias sugeridas: grafites,

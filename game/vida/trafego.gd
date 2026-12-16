@@ -26,6 +26,8 @@ const CORES_CARRO := [Color(0.85, 0.85, 0.86), Color(0.12, 0.12, 0.13), Color(0.
 var veiculos: Array = []      ## [{v: Veiculo, sentido, s, vel, vdes}]
 var estacionados: Array = []  ## Veiculo
 var gaiolas: Array = []       ## D-150: pedestres com gaiola de passarinho
+var parados: Array = []      ## D-272: atendentes das lojinhas e vendedores dos carrinhos [{p, olha}]
+var bicicletas_encostadas: Array = []   ## D-272: Veiculo (só enfeite)
 var pedestres: Array = []     ## [{p, laco, s, vel, sentido, lado, crianca, carrinho, cao, dono}]
 var caes: Array = []          ## [{c, modo, ...}]
 var _caminhos: Array = []     ## [faixa sentido 0, faixa sentido 1] -> {"pts", "s", "total"}
@@ -91,6 +93,7 @@ func montar(qualidade: String, mundo: MundoSolido) -> void:
 		pv.rotation.y = e[2]
 		estacionados.append(pv)
 	_pedestres(leve, mundo, medio)
+	_vida_parada(leve, medio)
 
 
 ## caminho fechado em volta do anel, deslocado para a direita do sentido
@@ -148,6 +151,7 @@ func _process(delta: float) -> void:
 	_trafego(delta)
 	_andar_pedestres(delta, cam_pos)
 	_conversar(delta, cam_pos)
+	_parados_passo(delta, cam_pos)
 	for c in caes:
 		var d: Dictionary = c
 		(d["c"] as Node3D).call("passo", delta, cam_pos)
@@ -722,3 +726,87 @@ func todos_veiculos() -> Array:
 		if not bool(e["fora"]):
 			out.append(e["v"])
 	return out
+
+
+# ---------------- D-272: gente parada, cachorros dormindo, bicicletas encostadas ----------------
+
+## Atendentes atrás do balcão das lojinhas e vendedores do lado dos carrinhos
+## de picolé e pipoca (Bairro.lojinhas, Bairro.carrinhos); cachorros dormindo
+## na calçada das lojinhas e perto dos carrinhos; bicicletas encostadas na
+## parede do lado das lojinhas (só enfeite: não dá para pegar). Depois de todo
+## o resto (o sorteio da rua sai igual).
+func _vida_parada(leve: bool, medio: bool) -> void:
+	# cachorros dormindo
+	var lugares_c: Array = []
+	for lj: Dictionary in Bairro.lojinhas:
+		lugares_c.append(lj["cachorro"])
+	for cp: Vector3 in Bairro.carrinhos:
+		lugares_c.append(cp + Vector3(-0.4, 0.0, 1.35))
+	for k in 2:   # e na calçada mesmo (o Morro não tem lojinha nem carrinho)
+		var cal: Dictionary = _calcadas[(k + 1) % 2]
+		var lp: Array = _no_laco(cal, float(cal["total"]) * (k + 0.83) / 2.7)
+		lugares_c.append((lp[0] as Vector3) + Vector3(0.0, 0.0, 0.0))
+	for i in mini(lugares_c.size(), 2 if leve else 4):
+		var cao: Node3D = Cachorro.new()
+		add_child(cao)
+		cao.call("construir", (i + 3) % 5, _rng.randf_range(0.8, 1.1))
+		cao.set("dorme", true)
+		var p: Vector3 = lugares_c[i]
+		cao.position = Vector3(p.x, Bairro.chao_y(p.x, p.z), p.z)
+		cao.rotation.y = _rng.randf() * TAU
+		caes.append({"c": cao})
+	# atendentes e vendedores
+	if Pessoa.disponivel():
+		var mods := _modelos_disponiveis()
+		var todos: Array = (mods["homens"] as Array) + (mods["mulheres"] as Array)
+		var lista: Array = []
+		for lj: Dictionary in Bairro.lojinhas:
+			lista.append(lj["atendente"])
+		if not leve:
+			for cp: Vector3 in Bairro.carrinhos:
+				lista.append([cp + Vector3(0.35, 0.0, 0.8), cp + Vector3(0.35, 0.0, 6.0)])
+		for i in lista.size():
+			if todos.is_empty():
+				break
+			var it: Array = lista[i]
+			var pe := _pessoa(String(todos[(i * 3 + 1) % todos.size()]))
+			var pos: Vector3 = it[0]
+			var olha: Vector3 = it[1]
+			pe.position = Vector3(pos.x, maxf(pos.y, Bairro.chao_y(pos.x, pos.z)), pos.z)
+			pe.look_at(Vector3(olha.x, pe.position.y, olha.z), Vector3.UP)
+			pe.set("conversando", 1.0)
+			parados.append({"p": pe, "olha": olha})
+	# bicicletas encostadas na parede do lado das lojinhas
+	for i in mini(Bairro.lojinhas.size(), 1 if leve else (2 if medio else 3)):
+		var b: Array = Bairro.lojinhas[i]["bicicleta"]
+		var pos: Vector3 = b[0]
+		var fr: Vector3 = b[1]
+		var parede: Vector3 = b[2]
+		var v: Node3D = Veiculo.new()
+		add_child(v)
+		v.call("construir", Veiculo.BICICLETA, [Color(0.1, 0.55, 0.85), Color(0.85, 0.15, 0.15), Color(0.15, 0.15, 0.15)][i % 3])
+		var rumo := atan2(-fr.x, -fr.z)
+		v.set("rumo", rumo)
+		var giro := Basis(Vector3.UP, rumo)
+		# inclinada para a parede (gira no eixo da frente: +a leva o alto para −x)
+		var a := -0.2 if parede.dot(giro.x) > 0.0 else 0.2
+		v.transform = Transform3D(giro * Basis(Vector3(0.0, 0.0, 1.0), a), Vector3(pos.x, Bairro.chao_y(pos.x, pos.z), pos.z))
+		for g in v.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).visibility_range_end = 45.0
+		bicicletas_encostadas.append(v)
+
+
+func _parados_passo(dt: float, cam_pos: Vector3) -> void:
+	for d: Dictionary in parados:
+		var p: Node3D = d["p"]
+		var dist := p.global_position.distance_to(cam_pos)
+		p.visible = dist < 75.0
+		if dist > 45.0:
+			continue
+		var cada := 1 if dist < 20.0 else 3
+		if (Engine.get_process_frames() + p.get_instance_id()) % cada != 0:
+			continue
+		p.call("andar", Vector3.ZERO, dt * cada)   # parado, de pé
+		# olha para você quando chega perto; senão para a rua
+		var alvo: Vector3 = (cam_pos if dist < 9.0 else (d["olha"] as Vector3) + Vector3(0.0, 1.5, 0.0))
+		p.call("atualizar", p.global_transform * Vector3(0.2, 0.95, -0.1), alvo, 0.0, dt * cada)

@@ -10,6 +10,7 @@ const Modelos := preload("res://game/world/modelos.gd")
 const MalhaLeve := preload("res://game/world/malha_leve.gd")
 const CasaEstilo := preload("res://game/world/casa_estilo.gd")
 const LojaPipa := preload("res://game/world/loja_pipa.gd")   ## D-269
+const Lojinha := preload("res://game/world/lojinha.gd")   ## D-272
 const ArvoreCheia := preload("res://game/world/arvore_cheia.gd")   ## D-249
 const ALTURA_LAJE := 6.0
 ## Lajes de onde se solta pipa (a primeira é a sua). O vento sopra para -Z.
@@ -203,6 +204,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	varais.clear()
 	_escadas_casas.clear()
 	_rampas_extra.clear()
+	_reservas.clear()
+	lojinhas.clear()
 	_caixas_sem_andar.clear()
 	_muretas_com_vao.clear()
 	for i in mini(lajes, LAJES.size()):
@@ -303,6 +306,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 			_coqueiro(raiz, pos, rng)
 		else:
 			_arvore(raiz, pos, rng)
+	# D-272: bar, padaria, borracharia... (antes dos postes, que desviam delas)
+	_lojinhas(raiz, praia, lajes)
 	# Postes com fios na rua da frente.
 	var topo_anterior := Vector3.INF
 	for x in range(-90, 111, 20):
@@ -892,6 +897,9 @@ static func _mais_arvores(pai: Node3D, praia: bool, lajes: int) -> void:
 ## que já está no chão (casas, lajes, muros).
 static func _lote_livre(x: float, z: float, lx: float, lz: float, folga: float) -> bool:
 	var a := Rect2(x - lx * 0.5 - folga, z - lz * 0.5 - folga, lx + folga * 2.0, lz + folga * 2.0)
+	for r: Rect2 in _reservas:   # D-272: a calçada da frente das lojinhas
+		if a.intersects(r):
+			return false
 	for c in obstaculos.caixas:
 		var mn: Vector3 = c[0]
 		var mx: Vector3 = c[1]
@@ -3420,6 +3428,11 @@ static func acender_noite(pai: Node3D, ligado: bool) -> void:
 		var ml := (no as MeshInstance3D).material_override as StandardMaterial3D
 		if ml != null:
 			ml.emission_energy_multiplier = 1.1 if ligado else 0.0
+	# D-272: os letreiros das lojinhas (caixa de luz)
+	for no in pai.find_children("LojinhasLetreiro", "MeshInstance3D", true, false):
+		var ml2 := (no as MeshInstance3D).material_override as StandardMaterial3D
+		if ml2 != null:
+			ml2.emission_energy_multiplier = 0.85 if ligado else 0.0
 	# D-150: o morro lá longe também acende
 	for no in pai.find_children("Casinhas", "MultiMeshInstance3D", true, false):
 		var mt := (no as MultiMeshInstance3D).material_override as ShaderMaterial
@@ -4273,3 +4286,124 @@ static func _mural_arquibancadas(raiz: Node3D) -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(mi)
+
+
+# ---------------- D-272: lojinhas de bairro ----------------
+
+## As lojinhas do mapa: {"tipo", "caixas", "centro", "atendente", "bicicleta", "cachorro"} (lojinha.gd).
+static var lojinhas: Array = []
+static var _reservas: Array = []   ## Rect2 (x, z) que nada mais ocupa (a frente e o lado das lojinhas)
+
+
+## Bar, padaria, borracharia (açaí e mercadinho na Praia; bar do morro e
+## padaria no Morro) de frente para a rua, recuadas da calçada (quem anda na
+## calçada passa na frente), a uns 45 m da sua laje, longe umas das outras e
+## da Loja de Pipa, em lote livre. Depois das casas e das árvores da calçada
+## (o sorteio do mapa não muda); antes dos postes, das lixeiras e dos
+## carrinhos (que desviam delas).
+static func _lojinhas(raiz: Node3D, praia: bool, lajes: int) -> void:
+	lojinhas.clear()
+	_reservas.clear()
+	var tipos: Array = ["bar", "padaria", "borracharia"]
+	if praia:
+		tipos = ["acai", "bar", "mercadinho"]
+	elif no_morro:
+		tipos = []   # o platô do Morro é em degraus e cheio de casas: não cabe
+	elif no_campo:
+		tipos = ["bar", "borracharia"]
+	var largura: float = Lojinha.W
+	var fundo: float = Lojinha.D
+	var frente_livre: float = Lojinha.FRENTE_LIVRE
+	var recuo := 4.0 + fundo * 0.5   # da beira do asfalto até o meio da lojinha
+	var ref: Vector3 = LAJES[0]
+	var cands: Array = []   # [preferência, x, z, para a rua]
+	for r in _ruas:
+		var rr: Vector4 = r
+		for s: float in [-1.0, 1.0]:
+			if rr.x < -500.0:
+				var z := rr.z - recuo if s < 0.0 else rr.w + recuo
+				var x := -96.0
+				while x <= 106.0:
+					cands.append([absf(Vector2(x - ref.x, z - ref.z).length() - 45.0), x, z, Vector3(0.0, 0.0, -s)])
+					x += 3.0
+			else:
+				var x2 := rr.x - recuo if s < 0.0 else rr.y + recuo
+				var z2 := -110.0
+				while z2 <= 100.0:
+					cands.append([absf(Vector2(x2 - ref.x, z2 - ref.z).length() - 45.0), x2, z2, Vector3(-s, 0.0, 0.0)])
+					z2 += 3.0
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var loja_c := Vector3.INF
+	if loja_balcao != Vector3.INF:
+		loja_c = LOJA_PRAIA if praia else LOJA_POS
+	var lj = Lojinha.new()
+	for c: Array in cands:
+		if lojinhas.size() >= tipos.size():
+			break
+		var x: float = c[1]
+		var z: float = c[2]
+		var d: Vector3 = c[3]
+		var ao_z := absf(d.z) > 0.5   # a porta olha para ±z
+		var bw := largura if ao_z else fundo   # o prédio no mundo (x, z)
+		var bd := fundo if ao_z else largura
+		var lx := (largura + 2.0) if ao_z else (fundo + frente_livre + 0.6)   # com a calçada da frente e a bicicleta do lado
+		var lz := (fundo + frente_livre + 0.6) if ao_z else (largura + 2.0)
+		var cx := x + d.x * frente_livre * 0.5
+		var cz := z + d.z * frente_livre * 0.5
+		if praia and z < -14.0:
+			continue   # da avenida para o mar só o que é da orla
+		if no_morro and not MORRO_PLATO.grow(-4.0).has_point(Vector2(x, z)):
+			continue
+		var perto := false
+		for k in mini(lajes, LAJES.size()):
+			var l: Vector3 = LAJES[k]
+			if absf(x - l.x) < 7.5 + bw * 0.5 and absf(z - l.z) < 7.5 + bd * 0.5:
+				perto = true
+		for f: Dictionary in lojinhas:
+			if (f["centro"] as Vector3).distance_to(Vector3(x, (f["centro"] as Vector3).y, z)) < 30.0:
+				perto = true
+		if loja_c != Vector3.INF and Vector2(x - loja_c.x, z - loja_c.z).length() < 18.0:
+			perto = true
+		if perto or _na_rua(x, z, bw, bd):
+			continue
+		if no_campo and _no_campo(cx, cz, lx * 0.5 + 2.0, lz * 0.5 + 2.0):
+			continue
+		if not _lote_livre(cx, cz, lx, lz, 0.6):
+			continue
+		for hh in obstaculos.hastes:
+			var a: Vector3 = hh[0]
+			if absf(a.x - cx) < lx * 0.5 + 0.6 and absf(a.z - cz) < lz * 0.5 + 0.6:
+				perto = true
+		if perto:
+			continue
+		# no chão torto (a ladeira do Morro) fica em cima de um calço de cimento
+		# na altura do canto mais alto (no máximo 85 cm, com um degrau na frente:
+		# o boneco sobe degraus de até 45 cm)
+		var y_min := chao_y(x, z)
+		var y := y_min
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var yc := chao_y(cx + sx * lx * 0.5, cz + sz * lz * 0.5)
+				y_min = minf(y_min, yc)
+				y = maxf(y, yc)
+		if y - y_min > 0.85:
+			continue
+		if y - y_min > 0.03 and _estilo != null:
+			var cal := Vector3(cx, (y + y_min) * 0.5 - 0.1, cz)
+			var tc := Vector3(lx - 0.6, y - y_min + 0.2, lz - 0.4)
+			_estilo.caixa(cal, tc, Color(0.62, 0.6, 0.57, 0.2))
+			obstaculos.add_caixa(cal, tc, 0.5)
+			# degrau na frente (meia altura), na largura da porta
+			var pf := Vector3(cx, 0.0, cz) + d * (( lz if ao_z else lx) * 0.5 - 0.2 + 0.25)
+			var yf := chao_y(pf.x, pf.z)
+			if y - yf > 0.4:
+				var td := Vector3(4.4, (y + yf) * 0.5 - yf + 0.1, 0.5) if ao_z else Vector3(0.5, (y + yf) * 0.5 - yf + 0.1, 4.4)
+				var cd := Vector3(pf.x, yf - 0.1 + td.y * 0.5, pf.z)
+				_estilo.caixa(cd, td, Color(0.62, 0.6, 0.57, 0.2))
+				obstaculos.add_caixa(cd, td, 0.5)
+		var info: Dictionary = lj.fazer(String(tipos[lojinhas.size()]), Vector3(x, y, z), d)
+		for cxx in info["caixas"]:
+			obstaculos.add_caixa(cxx[0], cxx[1], 0.5)
+		_reservas.append(Rect2(cx - lx * 0.5, cz - lz * 0.5, lx, lz))
+		lojinhas.append(info)
+	lj.fechar(raiz)

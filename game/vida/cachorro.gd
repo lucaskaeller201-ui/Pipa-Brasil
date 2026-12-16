@@ -33,6 +33,9 @@ var piso := NAN
 ## D-179: s de alegria depois de um carinho (abana o rabo, pula, corações)
 var feliz := 0.0
 var _t_feliz := 0.0
+## D-272: cachorro dormindo na calçada (não sai do lugar; acorda com carinho
+## e depois volta a dormir)
+var dorme := false
 
 
 ## D-179: fazer carinho: ele vira para você e fica feliz uns segundos.
@@ -139,6 +142,9 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 			_estado = "anda"
 			_t = 0.0
 		return
+	if dorme:
+		_dormir(dt, cam_pos)
+		return
 	var quero := Vector3.INF
 	var vmax := 1.3
 	if dono != null and is_instance_valid(dono):
@@ -207,3 +213,20 @@ func passo(dt: float, cam_pos: Vector3) -> void:
 	if deita > 0.0:
 		for p in _patas:
 			(p[0] as Node3D).rotation.x = 1.3   # patas dobradas, deitado
+
+
+## D-272: deitado de barriga, patas dobradas, a cabeça no chão, respirando
+## devagar e o rabo mexendo de leve.
+func _dormir(dt: float, cam_pos: Vector3) -> void:
+	position.y = _chao(position.x, position.z)
+	var longe := position.distance_to(cam_pos) > 60.0
+	visible = not longe
+	if longe:
+		return
+	var t := Time.get_ticks_msec() / 1000.0 + float(get_instance_id() % 97)
+	_corpo.position.y = lerpf(_corpo.position.y, -0.22 * _porte, 1.0 - exp(-3.0 * dt))
+	_corpo.scale = Vector3(_porte, _porte * (1.0 + 0.025 * sin(t * 2.1)), _porte)
+	for p in _patas:
+		(p[0] as Node3D).rotation.x = 1.3
+	_cabeca.rotation.x = lerpf(_cabeca.rotation.x, -0.45, 1.0 - exp(-3.0 * dt))
+	_rabo.rotation.y = sin(t * 1.4) * 0.12
