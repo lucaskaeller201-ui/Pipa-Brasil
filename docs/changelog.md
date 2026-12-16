@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.99.12 — 2026-12-16
+
+- Folhas das árvores mais bonitas (D-265): folhas com forma de folha de verdade, borda lisa de perto, tons de verde variados e algumas amareladas, brilho leve no sol; a borda da copa sem as "lâminas" verdes esticadas; copa um pouco mais clara por dentro.
+- A dica dos gestos no começo da partida no mesmo estilo dos outros cartões.
+
 ## 0.99.11 — 2026-12-15
 
 - Telas do jogo no estilo do lobby (D-264): Configurações numa janela no meio da tela, em grupos (som e vibração, controles, desempenho), com o valor de cada opção numa pílula; X ou tocar fora fecha.

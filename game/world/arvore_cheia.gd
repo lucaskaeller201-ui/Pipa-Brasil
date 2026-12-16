@@ -14,13 +14,21 @@ static var _malhas: Array = []
 static var _mat: ShaderMaterial
 static var _mat_miolo: ShaderMaterial
 static var _tex: ImageTexture
+static var _tex_pronta: Texture2D
+const FOLHAS_PNG := "res://assets/vegetacao/folhas_copa.png"   ## D-265
 static var tufos := 80
 static var _n := 0   ## por copa (no celular menos: ver preparar)
 
 
 ## Folhas: um tufo redondo de ~260 folhinhas (elipses com nervura), em tons de
 ## verde, mais densas no meio. 256 × 256, com mipmaps.
-static func textura() -> ImageTexture:
+static func textura() -> Texture2D:
+	# D-265: a imagem nova (512, borda lisa, folhas com forma de folha) vem
+	# pronta de tools/texturas/gerar_folhas.py; a de antes fica de reserva
+	if _tex_pronta == null and ResourceLoader.exists(FOLHAS_PNG):
+		_tex_pronta = load(FOLHAS_PNG) as Texture2D
+	if _tex_pronta != null:
+		return _tex_pronta
 	if _tex != null:
 		return _tex
 	var n := 256
@@ -149,13 +157,15 @@ static func malha(v: int) -> ArrayMesh:
 		var b2 := n.cross(t2).normalized()
 		var cantos := [c - t2 * tam - b2 * tam, c + t2 * tam - b2 * tam, c + t2 * tam + b2 * tam, c - t2 * tam + b2 * tam]
 		var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-		var escuro := 0.74 + 0.26 * clampf(d.y * 0.6 + 0.55, 0.0, 1.0)
+		# D-265: um pouco mais claro por dentro (as sombras ficavam pesadas)
+		var escuro := 0.8 + 0.24 * clampf(d.y * 0.6 + 0.55, 0.0, 1.0)
+		var tom := rng.randf()   # D-265: cada tufo num tom
 		var balanca := clampf(0.4 + d.y * 0.4 + 0.3, 0.2, 1.0)
 		for idx in [0, 1, 2, 0, 2, 3]:
 			var p: Vector3 = cantos[idx]
 			# luz de bola: a normal sai do centro da copa (fica redonda e macia)
 			st2.set_normal((p * Vector3(1.0, 1.0 / achata, 1.0)).normalized().lerp(n, 0.25).normalized())
-			st2.set_color(Color(escuro, balanca, 0.0))
+			st2.set_color(Color(escuro, balanca, tom))
 			st2.set_uv(uvs[idx])
 			st2.add_vertex(p)
 	st2.commit(am)

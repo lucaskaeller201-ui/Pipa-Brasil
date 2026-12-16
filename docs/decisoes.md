@@ -69,6 +69,33 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-265 — Folhas das copas mais bonitas; dica dos gestos no estilo do HUD (2026-12-16)
+
+Pedido do Lucas: continuar as melhorias e as próximas etapas (a 0.99.10 deixou
+as folhas das árvores para depois). Fotos de perto das copas cheias (D-249):
+as folhas eram desenhadas pelo jogo ao abrir, em 256 × 256, ponto a ponto
+(de perto ficavam "de pixel"), e os tufos vistos de quina esticavam a imagem
+em riscas verdes na borda da copa (pareciam lâminas).
+
+Decidido (só visual; nada de física: a bola da copa do D-255 é a mesma):
+- Imagem nova das folhas, pronta no projeto: `assets/vegetacao/folhas_copa.png`
+  (512 × 512), feita por `tools/texturas/gerar_folhas.py` (CC0 do projeto,
+  sem foto): desenhada em 2048 e reduzida (borda lisa), folhas largas no meio
+  e de ponta fina, dobradas na nervura (um lado claro, o outro escuro), com
+  veias, um brilho leve, tons de verde variados e algumas amareladas, as de
+  trás mais escuras. Comprimida na placa de vídeo, com mipmaps. O jogo não
+  desenha mais a imagem ao abrir (abre um pouco mais rápido).
+- Shader da copa: tufo visto de quina some aos poucos (a borda fica recortada
+  em folhas); cada tufo num tom (uns mais amarelos, outros mais fundos); um
+  pouco mais claro por dentro (as sombras da copa ficavam pesadas); brilho
+  leve no sol e mais luz atravessando a folha contra o sol.
+- Dica dos gestos (começo da partida): o mesmo cartão e a mesma letra dos
+  outros cartões do HUD.
+- Desempenho: a mesma quantidade de tufos e desenhos; uma imagem de 512 no
+  lugar de uma de 256 (comprimida, ~170 KB na placa).
+
+Teste: `test_folhas_d265.gd`.
+
 ### D-264 — Telas do jogo no estilo do lobby: Configurações, Pausa e escolha (2026-12-15)
 
 Pedido do Lucas: depois dos materiais (D-262, D-263), "próxima etapa" do plano

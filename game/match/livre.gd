@@ -5044,10 +5044,11 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 				x += Visual.largura_c(String(pt[0]), int(pt[2]), 600)
 	# dica dos gestos (só no começo)
 	if _dica.visible and _dica.text != "":
-		var wd := Visual.largura(_dica.text, 16) + 40.0
-		var rd := Rect2(Vector2((tela.x - wd) * 0.5, tela.y - 120.0), Vector2(wd, 38.0))
-		Visual.pilula(c, rd, Color(0.04, 0.08, 0.18, 0.7))
-		Visual.texto(c, rd.position + Vector2(20.0, 25.0), _dica.text, 16, Color(0.9, 0.95, 1.0))
+		# D-264: no estilo dos outros cartões do HUD (Roboto condensada)
+		var wd := Visual.largura_c(_dica.text, 19, 500) + 40.0
+		var rd := Rect2(Vector2((tela.x - wd) * 0.5, tela.y - 116.0), Vector2(wd, 38.0))
+		Visual.cartao(c, rd, Color(0.03, 0.06, 0.13, 0.66), 19)
+		Visual.texto_c(c, rd.position + Vector2(20.0, 26.0), _dica.text, 19, Color(0.9, 0.95, 1.0), 500)
 	# aviso curto (toast) no alto, no meio
 	if _aviso.visible and _aviso.text != "":
 		var wa := Visual.largura(_aviso.text, 20, 700) + 48.0
