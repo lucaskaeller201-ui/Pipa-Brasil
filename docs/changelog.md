@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.99.11 — 2026-12-15
+
+- Telas do jogo no estilo do lobby (D-264): Configurações numa janela no meio da tela, em grupos (som e vibração, controles, desempenho), com o valor de cada opção numa pílula; X ou tocar fora fecha.
+- Pausa nova: CONTINUAR amarelo, Configurações e Voltar ao lobby à esquerda; à direita os números da sua partida (cortes, aparadas, pipas perdidas, sequência, XP ganho e tempo) e a missão do dia.
+- Escolha de pipa e linha nas cores do lobby, com o EQUIPAR amarelo.
+- Botões BAMBU, PULAR e FAZER CARINHO no mesmo azul dos botões de cima.
+
 ## 0.99.10 — 2026-12-15
 
 - Chão de verdade (D-263): grama com folhinhas e relevo, beira recortada na terra; terra com grão e barro úmido; calçada com grão, manchas e trincas; asfalto com grão, trincas, óleo e marca de pneu; areia com marolas do vento. Tudo em duas imagens leves, pensando no celular.

@@ -45,6 +45,7 @@ const BotaoCapsula := preload("res://game/ui/botao_capsula.gd")
 const Logo := preload("res://game/ui/logo.gd")
 const Diagnostico := preload("res://game/ui/diagnostico.gd")   ## D-233
 const LobbyNovo := preload("res://game/ui/lobby.gd")   ## D-250
+const Telas := preload("res://game/ui/telas.gd")   ## D-264: Configurações, Pausa e escolha no estilo do lobby
 
 ## Ajustes finos (também na tela, no botão "Ajustes"):
 ## velocidade do giro mandando linha (graus/s) e força da puxada (m/s de linha
@@ -4220,14 +4221,16 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 
 ## D-244: botão redondo do HUD: círculo escuro translúcido e letra Anton.
 func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
+	# D-264: o mesmo azul-marinho translúcido dos botões redondos de cima
+	# (antes era cinza com aro claro)
 	var e := StyleBoxFlat.new()
-	e.bg_color = Color(0.03, 0.04, 0.08, 0.42)
+	e.bg_color = Color(0.02, 0.05, 0.12, 0.6)
 	e.set_corner_radius_all(60)
-	e.border_color = Color(1, 1, 1, 0.14)
-	e.set_border_width_all(2)
+	e.border_color = Color(1, 1, 1, 0.1)
+	e.set_border_width_all(1)
 	e.anti_aliasing = true
 	var e2 := e.duplicate() as StyleBoxFlat
-	e2.bg_color = Color(0.2, 0.22, 0.3, 0.6)
+	e2.bg_color = Color(0.15, 0.22, 0.4, 0.82)
 	for st in ["normal", "hover", "focus"]:
 		b.add_theme_stylebox_override(st, e)
 	b.add_theme_stylebox_override("pressed", e2)
@@ -4515,98 +4518,7 @@ func _criar_interface() -> void:
 	camada.process_mode = Node.PROCESS_MODE_ALWAYS
 	_criar_pausa(raiz)
 
-	_painel_ajustes = PanelContainer.new()
-	_painel_ajustes.name = "Ajustes"
-	_painel_ajustes.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_painel_ajustes.offset_left = -430.0
-	_painel_ajustes.offset_right = -12.0
-	_painel_ajustes.offset_top = 150.0
-	_painel_ajustes.add_theme_stylebox_override("panel", Visual.caixa(18))
-	_painel_ajustes.visible = false
-	_painel_ajustes.add_to_group("botao_livre")
-	raiz.add_child(_painel_ajustes)
-	var caixa := VBoxContainer.new()
-	_painel_ajustes.add_child(caixa)
-	# D-157: as configurações do jogo (ficam salvas)
-	var titulo_aj := Label.new()
-	titulo_aj.text = "Configurações"
-	titulo_aj.add_theme_font_size_override("font_size", 26)
-	titulo_aj.add_theme_color_override("font_color", Visual.AMARELO)
-	caixa.add_child(titulo_aj)
-	# D-163: giro (360°/s), puxada (6 m/s), tenteio (30°) e toque duplo (45°)
-	# são fixos, iguais para todos os jogadores: não aparecem mais aqui
-	# D-161: voltar ao lobby (dois toques, para não sair sem querer)
-	# D-193: vibrar enquanto a sua linha cruza com outra (fica salvo)
-	_botao_vibrar = _botao_capsula(caixa, "", Visual.AZUL)
-	_botao_vibrar.name = "Vibrar"
-	_botao_vibrar.add_to_group("botao_livre")
-	_botao_vibrar.pressed.connect(func() -> void:
-		vibrar = not vibrar
-		_texto_vibrar()
-		_salvar_preferencias()
-		if vibrar:
-			_pulso_vibrar())   # o toque no botão já testa (no iPhone precisa ser num toque)
-	_texto_vibrar()
-	# D-222: volume da música do lobby (fica salvo)
-	_botao_musica = _botao_capsula(caixa, "", Visual.AZUL)
-	_botao_musica.name = "Musica"
-	_botao_musica.add_to_group("botao_livre")
-	_botao_musica.pressed.connect(func() -> void:
-		_musica.trocar_nivel()
-		_texto_musica()
-		_salvar_preferencias())
-	# D-261: volume da música da partida (fica salvo)
-	_botao_musica_partida = _botao_capsula(caixa, "", Visual.AZUL)
-	_botao_musica_partida.name = "MusicaPartida"
-	_botao_musica_partida.add_to_group("botao_livre")
-	_botao_musica_partida.pressed.connect(func() -> void:
-		_musica.trocar_nivel_partida()
-		_texto_musica()
-		_salvar_preferencias())
-	_texto_musica()
-	# D-233: painel de diagnóstico (fica salvo)
-	_diag = Diagnostico.new()
-	raiz.add_child(_diag)
-	_diag.mostrar(_diag_salvo)
-	_diag.visible = _diag_salvo and not _no_lobby
-	# D-235: puxar com botão ou deslizando; toque solta linha
-	_botao_modo_puxar = _botao_capsula(caixa, "", Visual.AZUL)
-	_botao_modo_puxar.name = "ModoPuxar"
-	_botao_modo_puxar.add_to_group("botao_livre")
-	_botao_modo_puxar.pressed.connect(func() -> void:
-		puxar_com_botao = not puxar_com_botao
-		_texto_controles()
-		_salvar_preferencias())
-	_botao_toque_solta = _botao_capsula(caixa, "", Visual.AZUL)
-	_botao_toque_solta.name = "ToqueSolta"
-	_botao_toque_solta.add_to_group("botao_livre")
-	_botao_toque_solta.pressed.connect(func() -> void:
-		toque_solta_linha = not toque_solta_linha
-		_texto_controles()
-		_salvar_preferencias())
-	_texto_controles()
-	# D-248: limite de FPS (30, 60, 120, 144 ou sem limite; fica salvo)
-	_botao_fps = _botao_capsula(caixa, "", Visual.AZUL)
-	_botao_fps.name = "LimiteFPS"
-	_botao_fps.add_to_group("botao_livre")
-	_botao_fps.pressed.connect(func() -> void:
-		_limite_fps = int(LIMITES_FPS[(LIMITES_FPS.find(_limite_fps) + 1) % LIMITES_FPS.size()])
-		_texto_fps()
-		_aplicar_graficos()
-		_salvar_preferencias())
-	_texto_fps()
-	_botao_diag = _botao_capsula(caixa, "", Visual.AZUL)
-	_botao_diag.name = "Diagnostico"
-	_botao_diag.add_to_group("botao_livre")
-	_botao_diag.pressed.connect(func() -> void:
-		_diag.mostrar(not _diag.ligado)
-		_texto_diag()
-		_salvar_preferencias())
-	_texto_diag()
-	_botao_lobby = _botao_capsula(caixa, "Voltar ao lobby", Visual.AZUL)
-	_botao_lobby.name = "VoltarLobby"
-	_botao_lobby.add_to_group("botao_livre")
-	_botao_lobby.pressed.connect(_voltar_ao_lobby)
+	_criar_ajustes(raiz)
 
 	_criar_painel_mao(raiz)
 	_criar_lobby(raiz)
@@ -4621,6 +4533,152 @@ func _criar_interface() -> void:
 	versao.modulate.a = 0.7
 	versao.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	raiz.add_child(versao)
+
+
+## D-264: Configurações numa janela no meio da tela, no estilo do lobby:
+## o jogo escurece atrás, as opções em grupos (Som, Controles, Desempenho),
+## cada linha com o nome e o valor numa pílula; X ou tocar fora fecha. Os
+## botões e os nomes são os mesmos de antes (os textos "Nome: valor" também).
+func _criar_ajustes(raiz: Control) -> void:
+	_painel_ajustes = PanelContainer.new()
+	_painel_ajustes.name = "Ajustes"
+	_painel_ajustes.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_painel_ajustes.add_theme_stylebox_override("panel", Telas.fundo_escuro())
+	_painel_ajustes.visible = false
+	_painel_ajustes.mouse_filter = Control.MOUSE_FILTER_STOP
+	_painel_ajustes.add_to_group("botao_livre")
+	raiz.add_child(_painel_ajustes)
+	_painel_ajustes.gui_input.connect(func(ev: InputEvent) -> void:
+		# tocar fora da janela fecha
+		if (ev is InputEventMouseButton and not (ev as InputEventMouseButton).pressed) or (ev is InputEventScreenTouch and not (ev as InputEventScreenTouch).pressed):
+			_painel_ajustes.visible = false)
+	_painel_ajustes.visibility_changed.connect(func() -> void:
+		if _botao_lobby != null:
+			_botao_lobby.visible = not _no_lobby
+		if _painel_ajustes.visible and _painel_ajustes.get_parent() != null:
+			_painel_ajustes.get_parent().move_child(_painel_ajustes, -1))
+	var centro := CenterContainer.new()
+	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_painel_ajustes.add_child(centro)
+	var folha := PanelContainer.new()
+	folha.name = "Janela"
+	var est := Telas.vidro(Telas.VIDRO_FORTE, 26)
+	est.content_margin_left = 30
+	est.content_margin_right = 26
+	est.content_margin_top = 20
+	est.content_margin_bottom = 24
+	folha.add_theme_stylebox_override("panel", est)
+	folha.custom_minimum_size = Vector2(1000.0, 0.0)
+	folha.mouse_filter = Control.MOUSE_FILTER_STOP
+	centro.add_child(folha)
+	var caixa := VBoxContainer.new()
+	caixa.add_theme_constant_override("separation", 16)
+	folha.add_child(caixa)
+	# cabeçalho: título, frase e o X
+	var cab := HBoxContainer.new()
+	caixa.add_child(cab)
+	var tit := VBoxContainer.new()
+	tit.add_theme_constant_override("separation", -2)
+	tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cab.add_child(tit)
+	var titulo_aj := Telas.rotulo("CONFIGURAÇÕES", 42)
+	titulo_aj.name = "Titulo"
+	tit.add_child(titulo_aj)
+	tit.add_child(Telas.rotulo("Toque numa opção para trocar. Tudo fica salvo neste aparelho.", 18, Telas.CINZA, false, 500))
+	var fechar := Telas.BotaoFechar.new()
+	fechar.name = "Fechar"
+	fechar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	fechar.pressed.connect(func() -> void: _painel_ajustes.visible = false)
+	cab.add_child(fechar)
+	# duas colunas de opções
+	var colunas := HBoxContainer.new()
+	colunas.add_theme_constant_override("separation", 24)
+	caixa.add_child(colunas)
+	var col1 := VBoxContainer.new()
+	col1.add_theme_constant_override("separation", 10)
+	col1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	colunas.add_child(col1)
+	var col2 := VBoxContainer.new()
+	col2.add_theme_constant_override("separation", 10)
+	col2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	colunas.add_child(col2)
+	var linha := func(pai: Control, nome: String, icone: String, cor: Color) -> Button:
+		var b := Telas.LinhaAjuste.new(icone, cor)
+		b.name = nome
+		pai.add_child(b)
+		return b
+	col1.add_child(Telas.secao("SOM E VIBRAÇÃO"))
+	# D-222: volume da música do lobby (fica salvo)
+	_botao_musica = linha.call(col1, "Musica", "som", Telas.AMARELO)
+	_botao_musica.pressed.connect(func() -> void:
+		_musica.trocar_nivel()
+		_texto_musica()
+		_salvar_preferencias())
+	# D-261: volume da música da partida (fica salvo)
+	_botao_musica_partida = linha.call(col1, "MusicaPartida", "som", Telas.AMARELO)
+	_botao_musica_partida.pressed.connect(func() -> void:
+		_musica.trocar_nivel_partida()
+		_texto_musica()
+		_salvar_preferencias())
+	_texto_musica()
+	# D-193: vibrar enquanto a sua linha cruza com outra (fica salvo)
+	_botao_vibrar = linha.call(col1, "Vibrar", "carretel", Telas.AMARELO)
+	_botao_vibrar.pressed.connect(func() -> void:
+		vibrar = not vibrar
+		_texto_vibrar()
+		_salvar_preferencias()
+		if vibrar:
+			_pulso_vibrar())   # o toque no botão já testa (no iPhone precisa ser num toque)
+	_texto_vibrar()
+	# D-233: painel de diagnóstico (fica salvo)
+	_diag = Diagnostico.new()
+	raiz.add_child(_diag)
+	_diag.mostrar(_diag_salvo)
+	_diag.visible = _diag_salvo and not _no_lobby
+	# D-235: puxar com botão ou deslizando; toque solta linha
+	col2.add_child(Telas.secao("CONTROLES"))
+	_botao_modo_puxar = linha.call(col2, "ModoPuxar", "pipa", Telas.AZUL_VIVO)
+	_botao_modo_puxar.pressed.connect(func() -> void:
+		puxar_com_botao = not puxar_com_botao
+		_texto_controles()
+		_salvar_preferencias())
+	_botao_toque_solta = linha.call(col2, "ToqueSolta", "pipa", Telas.AZUL_VIVO)
+	_botao_toque_solta.pressed.connect(func() -> void:
+		toque_solta_linha = not toque_solta_linha
+		_texto_controles()
+		_salvar_preferencias())
+	_texto_controles()
+	col2.add_child(Telas.secao("DESEMPENHO"))
+	# D-248: limite de FPS (30, 60, 120, 144 ou sem limite; fica salvo)
+	_botao_fps = linha.call(col2, "LimiteFPS", "graficos", Telas.VERDE)
+	_botao_fps.pressed.connect(func() -> void:
+		_limite_fps = int(LIMITES_FPS[(LIMITES_FPS.find(_limite_fps) + 1) % LIMITES_FPS.size()])
+		_texto_fps()
+		_aplicar_graficos()
+		_salvar_preferencias())
+	_texto_fps()
+	_botao_diag = linha.call(col2, "Diagnostico", "graficos", Telas.VERDE)
+	_botao_diag.pressed.connect(func() -> void:
+		_diag.mostrar(not _diag.ligado)
+		_texto_diag()
+		_salvar_preferencias())
+	_texto_diag()
+	# rodapé: a versão e o Voltar ao lobby (D-161: dois toques)
+	var rodape := HBoxContainer.new()
+	rodape.add_theme_constant_override("separation", 16)
+	caixa.add_child(rodape)
+	var ver := Telas.rotulo("PIPA BRASIL %s" % ProjectSettings.get_setting("application/config/version", "?"), 15, Color(Telas.CINZA, 0.7), false, 500)
+	ver.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ver.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rodape.add_child(ver)
+	var sair := Telas.LinhaAjuste.new("", Telas.VERMELHO)
+	sair.perigo = true
+	sair.text = "Voltar ao lobby"
+	sair.custom_minimum_size = Vector2(300.0, 58.0)
+	_botao_lobby = sair
+	_botao_lobby.name = "VoltarLobby"
+	_botao_lobby.pressed.connect(_voltar_ao_lobby)
+	rodape.add_child(sair)
 
 
 func _rotulo(pai: Control, tamanho: int, cor: Color, alinhamento: HorizontalAlignment) -> Label:
@@ -5019,41 +5077,150 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 
 
 ## Pausa (D-094): para o jogo; dá para continuar ou abrir o laboratório de voo.
+## D-264: Pausa nova, no estilo do lobby: o jogo escurece atrás; à esquerda
+## o título e os botões (CONTINUAR, Configurações, Voltar ao lobby); à direita
+## "SUA PARTIDA" com os números desta partida e a missão do dia. Os créditos
+## (D-114) ficam embaixo, pequenos.
+var _pausa_numeros := {}
+var _pausa_missao: Label
+var _pausa_sair: Button
+var _estat_inicio := {}      ## _estatisticas no começo da partida
+var _xp_inicio := 0
+
+
 func _criar_pausa(raiz: Control) -> void:
 	_painel_pausa = PanelContainer.new()
 	_painel_pausa.name = "Pausa"
-	_painel_pausa.set_anchors_preset(Control.PRESET_CENTER)
-	_painel_pausa.offset_left = -190.0
-	_painel_pausa.offset_right = 190.0
-	_painel_pausa.offset_top = -175.0
-	_painel_pausa.offset_bottom = 175.0
-	_painel_pausa.add_theme_stylebox_override("panel", Visual.caixa(26, Visual.AZUL))
+	_painel_pausa.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_painel_pausa.add_theme_stylebox_override("panel", Telas.fundo_escuro())
 	_painel_pausa.visible = false
+	_painel_pausa.mouse_filter = Control.MOUSE_FILTER_STOP
 	_painel_pausa.add_to_group("botao_livre")
 	raiz.add_child(_painel_pausa)
-	var caixa := VBoxContainer.new()
-	caixa.add_theme_constant_override("separation", 14)
-	caixa.alignment = BoxContainer.ALIGNMENT_CENTER
-	_painel_pausa.add_child(caixa)
-	var t := Label.new()
-	t.text = "PAUSA"
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_override("font", Visual.fonte_titulo())
-	t.add_theme_font_size_override("font_size", 40)
-	t.add_theme_color_override("font_color", Visual.AMARELO)
-	caixa.add_child(t)
-	var cont := _botao_capsula(caixa, "Continuar", Visual.VERDE)
+	var margem := MarginContainer.new()
+	for lado in ["left", "right"]:
+		margem.add_theme_constant_override("margin_" + lado, 60)
+	for lado in ["top", "bottom"]:
+		margem.add_theme_constant_override("margin_" + lado, 36)
+	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_painel_pausa.add_child(margem)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 18)
+	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margem.add_child(coluna)
+	var corpo := HBoxContainer.new()
+	corpo.add_theme_constant_override("separation", 28)
+	corpo.alignment = BoxContainer.ALIGNMENT_CENTER
+	corpo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.add_child(corpo)
+	# esquerda: título e botões
+	var esq := VBoxContainer.new()
+	esq.custom_minimum_size = Vector2(400.0, 0.0)
+	esq.add_theme_constant_override("separation", 14)
+	esq.alignment = BoxContainer.ALIGNMENT_CENTER
+	esq.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corpo.add_child(esq)
+	var t := Telas.rotulo("PAUSA", 76, Telas.AMARELO)
+	t.name = "Titulo"
+	t.add_theme_constant_override("outline_size", 10)
+	t.add_theme_color_override("font_outline_color", Color(0, 0.03, 0.1, 0.5))
+	esq.add_child(t)
+	var sub := Telas.rotulo("A pipa fica parada no ar esperando você.", 19, Telas.CINZA, false, 500)
+	esq.add_child(sub)
+	var vao := Control.new()
+	vao.custom_minimum_size = Vector2(1.0, 6.0)
+	vao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	esq.add_child(vao)
+	var cont := Telas.BotaoAcao.new("CONTINUAR", "play")
+	cont.name = "Continuar"
+	cont.custom_minimum_size = Vector2(400.0, 84.0)
+	cont.tamanho = 38
 	cont.pressed.connect(_pausar)
+	esq.add_child(cont)
+	var aj := Telas.LinhaAjuste.new("engrenagem", Telas.AMARELO)
+	aj.name = "AbrirConfiguracoes"
+	aj.text = "Configurações"
+	aj.custom_minimum_size = Vector2(400.0, 60.0)
+	aj.pressed.connect(func() -> void: _painel_ajustes.visible = true)
+	esq.add_child(aj)
+	_pausa_sair = Telas.LinhaAjuste.new("", Telas.VERMELHO)
+	_pausa_sair.name = "SairLobby"
+	_pausa_sair.perigo = true
+	_pausa_sair.text = "Voltar ao lobby"
+	_pausa_sair.custom_minimum_size = Vector2(400.0, 60.0)
+	_pausa_sair.pressed.connect(func() -> void: _voltar_ao_lobby(_pausa_sair))
+	esq.add_child(_pausa_sair)
+	# direita: a sua partida
+	var dir := PanelContainer.new()
+	dir.name = "SuaPartida"
+	var est := Telas.vidro(Telas.VIDRO_FORTE, 24)
+	est.content_margin_left = 24
+	est.content_margin_right = 24
+	est.content_margin_top = 18
+	est.content_margin_bottom = 20
+	dir.add_theme_stylebox_override("panel", est)
+	dir.custom_minimum_size = Vector2(520.0, 0.0)
+	dir.mouse_filter = Control.MOUSE_FILTER_STOP
+	corpo.add_child(dir)
+	var vd := VBoxContainer.new()
+	vd.add_theme_constant_override("separation", 12)
+	vd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dir.add_child(vd)
+	vd.add_child(Telas.secao("SUA PARTIDA"))
+	var grade := GridContainer.new()
+	grade.columns = 3
+	grade.add_theme_constant_override("h_separation", 10)
+	grade.add_theme_constant_override("v_separation", 10)
+	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vd.add_child(grade)
+	for par in [["cortes", "CORTES", Telas.VERDE], ["aparadas", "APARADAS", Telas.AMARELO], ["perdidas", "PIPAS PERDIDAS", Telas.VERMELHO],
+			["sequencia", "SEQUÊNCIA", Telas.AMARELO], ["xp", "XP GANHO", Telas.AZUL_VIVO], ["tempo", "TEMPO", Color.WHITE]]:
+		var c := Telas.cartao_numero("0", String(par[1]), par[2])
+		c.name = "Numero" + String(par[0]).capitalize()
+		c.custom_minimum_size = Vector2(150.0, 86.0)
+		grade.add_child(c)
+		_pausa_numeros[String(par[0])] = c.find_child("Valor", true, false)
+	vd.add_child(Telas.secao("MISSÃO DO DIA"))
+	_pausa_missao = Telas.rotulo("", 22, Color.WHITE, false, 600)
+	_pausa_missao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vd.add_child(_pausa_missao)
 	# D-114: créditos dos modelos (CC BY pede o nome dos autores)
 	var cred := Label.new()
-	cred.text = "Créditos — personagens: Microsoft Rocketbox (MIT) · árvores e texturas: Poly Haven (CC0) · coqueiros: Yughues (CC0) · casas: iagoDev e alexferrart3D · mãos: nikita887H · coqueiros: hamzaunity3d e 00amza (CC BY, Sketchfab) · fontes: Baloo 2 e Luckiest Guy"
+	cred.name = "Creditos"
+	cred.text = "Créditos — personagens: Microsoft Rocketbox (MIT) · árvores e texturas: Poly Haven (CC0) · coqueiros: Yughues (CC0) · casas: iagoDev e alexferrart3D · mãos: nikita887H · coqueiros: hamzaunity3d e 00amza (CC BY, Sketchfab) · fontes: Baloo 2, Luckiest Guy, Anton e Roboto (OFL)"
 	cred.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cred.custom_minimum_size = Vector2(340.0, 0.0)
 	cred.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cred.add_theme_font_override("font", Visual.fonte(500))
-	cred.add_theme_font_size_override("font_size", 11)
-	cred.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	caixa.add_child(cred)
+	cred.add_theme_font_override("font", Visual.fonte_condensada(500))
+	cred.add_theme_font_size_override("font_size", 13)
+	cred.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	cred.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cred.custom_minimum_size = Vector2(940.0, 0.0)
+	cred.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	coluna.add_child(cred)
+
+
+## Números desta partida na Pausa (diferença desde o começo da partida).
+func _atualizar_pausa() -> void:
+	if _pausa_numeros.is_empty():
+		return
+	var dif := func(k: String) -> int:
+		return maxi(int(_estatisticas.get(k, 0)) - int(_estat_inicio.get(k, 0)), 0)
+	(_pausa_numeros["cortes"] as Label).text = str(dif.call("cortes"))
+	(_pausa_numeros["aparadas"] as Label).text = str(dif.call("aparadas"))
+	(_pausa_numeros["perdidas"] as Label).text = str(dif.call("perdidas"))
+	(_pausa_numeros["sequencia"] as Label).text = str(int(modo.players[0]["streak"])) if modo != null and modo.players.size() > 0 else "0"
+	(_pausa_numeros["xp"] as Label).text = "+%d" % maxi(int(economia.xp) - _xp_inicio, 0) if economia != null else "+0"
+	var seg := int(maxf(modo.world.time - _inicio_jogo, 0.0)) if modo != null else 0
+	(_pausa_numeros["tempo"] as Label).text = "%d:%02d" % [seg / 60, seg % 60]
+	if _pausa_missao != null and missoes != null:
+		var ab: Array = missoes.abertas()
+		if ab.is_empty():
+			_pausa_missao.text = "Todas as missões feitas!"
+		else:
+			var mi: Array = ab[0]
+			var feito := float((missoes.progresso as Dictionary).get(mi[0], 0.0))
+			_pausa_missao.text = "%s   %d / %d" % [String(mi[1]), int(minf(feito, float(mi[3]))), int(mi[3])]
 
 
 func _botao_capsula(pai: Control, texto: String, cor: Color) -> Button:
@@ -5200,6 +5367,12 @@ func _sincronizar_corpos() -> void:
 func _pausar() -> void:
 	var pausado := not get_tree().paused
 	get_tree().paused = pausado
+	if pausado:
+		_atualizar_pausa()   # D-264
+		if _painel_pausa.get_parent() != null:
+			_painel_pausa.get_parent().move_child(_painel_pausa, -1)   # por cima de todo o HUD
+	elif _painel_ajustes != null:
+		_painel_ajustes.visible = false
 	_painel_pausa.visible = pausado
 	_fps_descanso()
 
@@ -5279,11 +5452,12 @@ func _rolar_lista(evento: InputEvent) -> bool:
 ## detalhes amarelos; prévia grande à esquerda (com os atributos em barras) e
 ## a grade à direita. Tocar um cartão só marca; EQUIPAR confirma (chama as
 ## mesmas funções de antes: _escolheu_pipa / _escolheu_linha).
-const SEL_FUNDO := Color(0.055, 0.07, 0.105, 0.97)
-const SEL_PAINEL := Color(0.09, 0.115, 0.165)
-const SEL_CARTAO := Color(0.12, 0.15, 0.21)
-const SEL_CIANO := Color(0.2, 0.85, 0.95)
-const SEL_AMARELO := Color(1.0, 0.84, 0.22)
+## D-264: nas cores do lobby (azul-marinho, amarelo no destaque).
+const SEL_FUNDO := Color(0.018, 0.032, 0.075, 0.97)
+const SEL_PAINEL := Color(0.045, 0.075, 0.15)
+const SEL_CARTAO := Color(0.07, 0.105, 0.19)
+const SEL_CIANO := Color(1.0, 0.82, 0.18)
+const SEL_AMARELO := Color(1.0, 0.82, 0.18)
 var _sel_modo := ""            ## "pipa" ou "linha"
 var _sel_marcada := 0
 var _sel_previa: Control
@@ -5324,14 +5498,18 @@ func _criar_selecao(raiz: Control) -> void:
 	var topo := HBoxContainer.new()
 	topo.add_theme_constant_override("separation", 12)
 	coluna.add_child(topo)
-	var voltar := _botao(topo, "‹ Voltar")
-	voltar.add_theme_font_size_override("font_size", 20)
-	voltar.add_theme_stylebox_override("normal", _caixa_estilo(SEL_PAINEL, 12))
-	voltar.add_theme_stylebox_override("hover", _caixa_estilo(SEL_PAINEL, 12))
+	var voltar := Telas.botao("‹  VOLTAR", 20, Color(1, 1, 1, 0.08), Color.WHITE, 16)
+	voltar.name = "Voltar"
+	voltar.custom_minimum_size = Vector2(130.0, 48.0)
+	topo.add_child(voltar)
 	voltar.pressed.connect(_voltar_selecao)
-	_sel_titulo = _rotulo(topo, 26, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	_sel_titulo = _rotulo(topo, 34, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	_sel_titulo.add_theme_font_override("font", Visual.fonte_rotulo())
+	_sel_titulo.add_theme_constant_override("outline_size", 0)
 	_sel_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sel_passo = _rotulo(topo, 16, SEL_CIANO, HORIZONTAL_ALIGNMENT_RIGHT)
+	_sel_passo = _rotulo(topo, 18, SEL_CIANO, HORIZONTAL_ALIGNMENT_RIGHT)
+	_sel_passo.add_theme_font_override("font", Visual.fonte_rotulo())
+	_sel_passo.add_theme_constant_override("outline_size", 0)
 	# corpo: prévia (esquerda) e grade (direita)
 	var corpo := HBoxContainer.new()
 	corpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -5340,7 +5518,9 @@ func _criar_selecao(raiz: Control) -> void:
 	var painel := PanelContainer.new()
 	painel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	painel.size_flags_stretch_ratio = 0.8
-	painel.add_theme_stylebox_override("panel", _caixa_estilo(SEL_PAINEL, 18, SEL_CIANO.darkened(0.55), 1))
+	var est_p := Telas.vidro(SEL_PAINEL, 22, Color(1, 1, 1, 0.1), false)
+	est_p.set_content_margin_all(14)
+	painel.add_theme_stylebox_override("panel", est_p)
 	corpo.add_child(painel)
 	var pv := VBoxContainer.new()
 	pv.add_theme_constant_override("separation", 6)
@@ -5350,22 +5530,20 @@ func _criar_selecao(raiz: Control) -> void:
 	_sel_previa_caixa.custom_minimum_size = Vector2(0.0, 120.0)
 	_sel_previa_caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(_sel_previa_caixa)
-	_sel_nome = _rotulo(pv, 24, SEL_AMARELO, HORIZONTAL_ALIGNMENT_CENTER)
-	_sel_sub = _rotulo(pv, 14, Color(0.7, 0.78, 0.88), HORIZONTAL_ALIGNMENT_CENTER)
+	_sel_nome = _rotulo(pv, 34, SEL_AMARELO, HORIZONTAL_ALIGNMENT_CENTER)
+	_sel_nome.add_theme_font_override("font", Visual.fonte_rotulo())
+	_sel_nome.add_theme_constant_override("outline_size", 0)
+	_sel_sub = _rotulo(pv, 16, Telas.CINZA, HORIZONTAL_ALIGNMENT_CENTER)
+	_sel_sub.add_theme_font_override("font", Visual.fonte_condensada(500))
+	_sel_sub.add_theme_constant_override("outline_size", 0)
 	_sel_barras = VBoxContainer.new()
 	_sel_barras.add_theme_constant_override("separation", 6)
 	pv.add_child(_sel_barras)
-	_sel_equipar = Button.new()
-	_sel_equipar.focus_mode = Control.FOCUS_NONE
-	_sel_equipar.custom_minimum_size = Vector2(0.0, 58.0)
-	_sel_equipar.add_theme_font_size_override("font_size", 22)
-	_sel_equipar.add_theme_color_override("font_color", Color(0.03, 0.08, 0.12))
-	_sel_equipar.add_theme_color_override("font_pressed_color", Color(0.03, 0.08, 0.12))
-	_sel_equipar.add_theme_color_override("font_hover_color", Color(0.03, 0.08, 0.12))
-	_sel_equipar.add_theme_stylebox_override("normal", _caixa_estilo(SEL_CIANO, 16))
-	_sel_equipar.add_theme_stylebox_override("hover", _caixa_estilo(SEL_CIANO, 16))
-	_sel_equipar.add_theme_stylebox_override("pressed", _caixa_estilo(SEL_CIANO.lightened(0.25), 16, SEL_AMARELO, 3))
-	_sel_equipar.add_to_group("botao_livre")
+	# D-264: o EQUIPAR é o botão amarelo do lobby (como o JOGAR)
+	_sel_equipar = Telas.BotaoAcao.new("", "")
+	_sel_equipar.name = "Equipar"
+	_sel_equipar.custom_minimum_size = Vector2(0.0, 66.0)
+	(_sel_equipar as Telas.BotaoAcao).tamanho = 30
 	_sel_equipar.pressed.connect(_equipar)
 	pv.add_child(_sel_equipar)
 	_sel_rolagem = ScrollContainer.new()
@@ -5395,12 +5573,15 @@ func _limpar_grade() -> void:
 func _cartao(texto_cima: String, _linhas: Array) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(130.0, 150.0)
+	b.custom_minimum_size = Vector2(130.0, 158.0)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var normal := _caixa_estilo(SEL_CARTAO, 14, Color(1, 1, 1, 0.06), 1)
+	var normal := _caixa_estilo(SEL_CARTAO, 16, Color(1, 1, 1, 0.07), 1)
+	normal.anti_aliasing = true
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", normal)
-	b.add_theme_stylebox_override("pressed", _caixa_estilo(SEL_CARTAO.lightened(0.08), 14, SEL_CIANO, 2))
+	var apertado := _caixa_estilo(SEL_CARTAO.lightened(0.08), 16, SEL_CIANO, 2)
+	apertado.anti_aliasing = true
+	b.add_theme_stylebox_override("pressed", apertado)
 	var caixa := VBoxContainer.new()
 	caixa.set_anchors_preset(Control.PRESET_FULL_RECT)
 	caixa.offset_left = 6.0
@@ -5412,8 +5593,9 @@ func _cartao(texto_cima: String, _linhas: Array) -> Button:
 	b.add_child(caixa)
 	var numero := Label.new()
 	numero.text = texto_cima
-	numero.add_theme_font_size_override("font_size", 12)
-	numero.add_theme_color_override("font_color", Color(0.6, 0.68, 0.78))
+	numero.add_theme_font_override("font", Visual.fonte_rotulo())
+	numero.add_theme_font_size_override("font_size", 13)
+	numero.add_theme_color_override("font_color", Color(0.6, 0.68, 0.8, 0.8))
 	numero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caixa.add_child(numero)
 	b.set_meta("caixa", caixa)
@@ -5424,8 +5606,9 @@ func _linha_info(caixa: VBoxContainer, texto: String, grande := false) -> void:
 	var l := Label.new()
 	l.text = texto
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 14 if grande else 12)
-	l.add_theme_color_override("font_color", Color.WHITE if grande else Color(0.7, 0.78, 0.88))
+	l.add_theme_font_override("font", Visual.fonte_rotulo() if grande else Visual.fonte_condensada(500))
+	l.add_theme_font_size_override("font_size", 15 if grande else 12)
+	l.add_theme_color_override("font_color", Color.WHITE if grande else Color(0.74, 0.8, 0.92))
 	l.clip_text = true
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caixa.add_child(l)
@@ -5438,9 +5621,10 @@ func _barra(rotulo: String, valor: float, texto: String) -> void:
 	_sel_barras.add_child(linha)
 	var r := Label.new()
 	r.text = rotulo
-	r.custom_minimum_size = Vector2(96.0, 0.0)
-	r.add_theme_font_size_override("font_size", 14)
-	r.add_theme_color_override("font_color", Color(0.75, 0.82, 0.9))
+	r.custom_minimum_size = Vector2(110.0, 0.0)
+	r.add_theme_font_override("font", Visual.fonte_rotulo())
+	r.add_theme_font_size_override("font_size", 16)
+	r.add_theme_color_override("font_color", Color(0.74, 0.8, 0.92))
 	linha.add_child(r)
 	var fundo := Panel.new()
 	fundo.custom_minimum_size = Vector2(0.0, 10.0)
@@ -5459,7 +5643,8 @@ func _barra(rotulo: String, valor: float, texto: String) -> void:
 	v.text = texto
 	v.custom_minimum_size = Vector2(64.0, 0.0)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	v.add_theme_font_size_override("font_size", 14)
+	v.add_theme_font_override("font", Visual.fonte_rotulo())
+	v.add_theme_font_size_override("font_size", 17)
 	v.add_theme_color_override("font_color", SEL_AMARELO)
 	linha.add_child(v)
 
@@ -5523,7 +5708,7 @@ func _abrir_linhas() -> void:
 		c.set("modelo", int(l.get("carretilha", 0)))
 		caixa.add_child(c)
 		_linha_info(caixa, String(l.get("vitrine", l["nome"])), true)
-		_linha_info(caixa, "Resistência %d%% · corte %d%%" % [roundi(float(l["resistencia"]) * 100.0), roundi(float(l.get("corte", 1.0)) * 100.0)])
+		_linha_info(caixa, "Resist. %d%% · corte %d%%" % [roundi(float(l["resistencia"]) * 100.0), roundi(float(l.get("corte", 1.0)) * 100.0)])
 		if not economia.tem_linha(i):
 			_linha_info(caixa, "🔒 %s" % Economia.reais(Economia.preco_linha(i)))
 		b.pressed.connect(_marcar.bind(i))
@@ -5988,19 +6173,22 @@ func _trocar_hora() -> void:
 ## cena recomeça do zero, como ao abrir o jogo; as configurações ficam salvas).
 var _botao_lobby: Button
 var _confirma_lobby_ate := 0.0
+var _botao_confirmando: Button   ## D-264: o da Pausa ou o das Configurações
 
 
-func _voltar_ao_lobby() -> void:
+func _voltar_ao_lobby(botao: Button = null) -> void:
+	var b := botao if botao != null else _botao_lobby
 	var agora := Time.get_ticks_msec() / 1000.0
 	if _no_lobby:
 		_painel_ajustes.visible = false
 		return
-	if agora > _confirma_lobby_ate:
+	if agora > _confirma_lobby_ate or b != _botao_confirmando:
 		_confirma_lobby_ate = agora + 3.0
-		_botao_lobby.text = "Toque de novo para sair"
+		_botao_confirmando = b
+		b.text = "Toque de novo para sair"
 		get_tree().create_timer(3.0, true).timeout.connect(func() -> void:
-			if is_instance_valid(_botao_lobby):
-				_botao_lobby.text = "Voltar ao lobby")
+			if is_instance_valid(b):
+				b.text = "Voltar ao lobby")
 		return
 	_confirma_lobby_ate = 0.0
 	_salvar_preferencias()
@@ -6098,6 +6286,8 @@ func _jogar() -> void:
 
 func _comecar_partida() -> void:
 	_no_lobby = false
+	_estat_inicio = _estatisticas.duplicate()   # D-264: os números da Pausa são desta partida
+	_xp_inicio = int(economia.xp) if economia != null else 0
 	_fps_descanso()   # D-202
 	_inicio_jogo = modo.world.time
 	_lobby.visible = false

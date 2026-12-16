@@ -69,6 +69,43 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-264 — Telas do jogo no estilo do lobby: Configurações, Pausa e escolha (2026-12-15)
+
+Pedido do Lucas: depois dos materiais (D-262, D-263), "próxima etapa" do plano
+para bater de frente com o Manda Busca: as telas do jogo. Fotos das telas como
+estavam: o lobby (D-250) já era moderno, mas as telas de dentro da partida
+ficaram para trás. As Configurações eram uma coluna de botões azuis que
+passava da tela no celular (o "Diagnóstico de desempenho" saía cortado e a
+coluna ficava em cima do "Colocar no alto"), a Pausa era uma caixinha com
+"Continuar" e os créditos, e a escolha de pipa/linha era cinza com ciano,
+outra cara.
+
+Decidido (só interface; nada de física, controles ou pipas):
+- Peças novas em `game/ui/telas.gd`, as mesmas cores e letras do lobby
+  (vidro azul-marinho, Anton nos títulos, Roboto condensada nos textos,
+  amarelo no destaque): `LinhaAjuste` (ícone, nome à esquerda e o valor numa
+  pílula à direita; o texto do botão continua "Nome: valor", então o jogo e os
+  testes leem e trocam como antes), `BotaoAcao` (o amarelo-laranja do JOGAR),
+  `BotaoFechar` (X) e cartões de número.
+- Configurações: janela no meio da tela, o jogo escurece atrás; grupos "Som e
+  vibração", "Controles" e "Desempenho" em duas colunas; X ou tocar fora
+  fecha; embaixo a versão e "Voltar ao lobby" em vermelho (só jogando; os dois
+  toques do D-161 continuam). Os botões têm os mesmos nomes.
+- Pausa: tela inteira escura por cima de todo o HUD; à esquerda PAUSA, o
+  CONTINUAR amarelo, Configurações e Voltar ao lobby (com o mesmo "toque de
+  novo para sair"); à direita "Sua partida" com os números desta partida
+  (cortes, aparadas, pipas perdidas, sequência, XP ganho e tempo) e a missão
+  do dia; os créditos (D-114) embaixo, pequenos.
+- Escolha de pipa e linha: fundo e cartões azul-marinho, destaque amarelo
+  (era ciano), títulos em Anton, EQUIPAR amarelo como o JOGAR, VOLTAR em
+  vidro; "Resistência" virou "Resist." nos cartões para não sair cortado.
+- Botões redondos da partida (BAMBU, PULAR, FAZER CARINHO): o mesmo
+  azul-marinho translúcido dos botões de cima (eram cinza com aro claro).
+- Desempenho: tudo desenhado com caixas e texto (sem imagem nova); as janelas
+  só existem quando abertas, nada muda no quadro do jogo.
+
+Teste: `test_telas_d264.gd`.
+
 ### D-263 — Chão com o grão das fotos (2 imagens), barro, trincas, óleo, areia; telha de barro (2026-12-15)
 
 Pedido do Lucas: "mais melhorias nas gramas, nos matos, nas folhas, na areia,
