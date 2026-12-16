@@ -192,7 +192,7 @@ func _predio() -> void:
 
 func _fachada_e_lados() -> void:
 	var hw := W * 0.5
-	var hd := D * 0.5 + 0.12
+	var hd := D * 0.5 + 0.22   # na frente da platibanda (o letreiro não fica escondido)
 	var u := func(x: float) -> float: return (x + hw) / W * 0.5          # fachada: metade esquerda da imagem
 	var v := func(y: float) -> float: return 1.0 - y / ALTO
 	# frente: painel esquerdo, direito e a faixa de cima (o vão da porta fica livre)
@@ -205,7 +205,7 @@ func _fachada_e_lados() -> void:
 			Vector2(u.call(x0), v.call(y0)), Vector2(u.call(x1), v.call(y0)), Vector2(u.call(x1), v.call(y1)), Vector2(u.call(x0), v.call(y1)))
 	# lados (metade direita da imagem), vistos de fora sem espelhar
 	var zd := D * 0.5
-	var xl := hw + 0.12
+	var xl := hw + 0.17
 	# lado +x: a direita de quem olha é −z
 	_tq(_st_graf, Vector3(xl, 0.0, zd), Vector3(xl, 0.0, -zd), Vector3(xl, ALTO, -zd), Vector3(xl, ALTO, zd),
 		Vector2(0.5, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0), Vector2(0.5, 0.0))
