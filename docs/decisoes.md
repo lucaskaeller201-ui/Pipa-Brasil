@@ -69,6 +69,48 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-269 — Loja de Pipa nos mapas (no lugar da lojinha de lona) (2026-12-16)
+
+Pedido do Lucas: a lojinha do Campo (balcão, lona e cinco quadradinhos)
+"parece uma banca de feira". Quer uma loja de pipa de verdade nos mapas: uma
+casa de tamanho razoável onde caibam umas 6 pessoas sem aperto, pichada com a
+logo, cores vibrantes e alegres, pipas de várias estampas com e sem rabiola
+nas paredes, linhas nas prateleiras, carretilhas, varetas e tudo o que uma
+loja de pipa tem; e caprichar nos gráficos sem deixar o jogo pesado.
+
+Decidido (só cenário; nada de física, controles ou pipas):
+- `game/world/loja_pipa.gd`: casa térrea de 8 × 6,5 m e 3,6 m de pé-direito,
+  porta de enrolar aberta (vão de 2,6 m) com toldo listrado e pipas
+  penduradas, banco e vasos na calçada, laje com platibanda e caixa d'água.
+- Fachada e lados grafitados (`tools/texturas/gerar_loja.py` →
+  `assets/loja/loja_fachada.png`, CC0 do projeto): fundo de spray colorido,
+  respingos, estrelas, "LOJA DE PIPA" no letreiro acima do toldo, a logo
+  PIPA BRASIL grande ao lado da porta; no lado, pipa grande com rabiola e
+  "Solte, combata, apare!".
+- Dentro: piso de cerâmica, paredes amarela, turquesa, rosa e roxa, forro,
+  bandeirinhas cruzando o teto, 25+ pipas com as estampas do jogo
+  (`assets/loja/loja_pipas.png`, 16 estampas numa imagem) nas paredes, no
+  toldo e penduradas do teto, com varetas e (em parte) rabiola; estante com
+  carretilhas, tubos e cones de linha, papel de seda e cola; painel com
+  carretilhas; varal de rabiolas; baldes de varetas; mesa com pipas prontas;
+  balcão com vitrine de carretilhas e caixa registradora; a placa da logo
+  atrás do balcão; o vendedor atrás do balcão.
+- Luz de dentro sem luz de verdade (pesada no celular): o material de dentro
+  (`loja_dentro.gdshader`) e as pipas têm um pouco de luz própria (como as
+  luminárias acesas); à noite a loja fica acesa.
+- Onde: no Bairro e no Campo entre a rua da frente e o campo (18; −68,2),
+  porta para a rua; na Praia de frente para a avenida da orla (18; −14,6).
+  No Morro não (só ladeira). Montada antes das casas (os lotes em volta
+  ficam livres). A lona do meio do campo saiu. O botão "LOJA DE PIPA" aparece
+  perto do balcão e abre a mesma loja de antes.
+- Leve: 5 desenhos (estrutura de fora com o material das casas, dentro,
+  grafite, pipas, logo), duas imagens comprimidas com mipmaps, sem sombra nas
+  pipas. Paredes, laje, balcão, estante, mesa, baldes e banco são obstáculos.
+- Conserto: os banhistas da 0.99.15 (D-268) não apareciam (o shader usava
+  INSTANCE_COLOR, que o Godot não tem: a cor da instância vem em COLOR).
+
+Teste: `test_loja_d269.gd`.
+
 ### D-268 — Morro e Campo revistos, graminha fora das calçadas, piscina e banhistas (2026-12-16)
 
 Pedido do Lucas: "melhore mais coisas, próxima etapa". Fotos do Morro e do

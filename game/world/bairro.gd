@@ -9,6 +9,7 @@ const Texturas := preload("res://game/world/texturas.gd")
 const Modelos := preload("res://game/world/modelos.gd")
 const MalhaLeve := preload("res://game/world/malha_leve.gd")
 const CasaEstilo := preload("res://game/world/casa_estilo.gd")
+const LojaPipa := preload("res://game/world/loja_pipa.gd")   ## D-269
 const ArvoreCheia := preload("res://game/world/arvore_cheia.gd")   ## D-249
 const ALTURA_LAJE := 6.0
 ## Lajes de onde se solta pipa (a primeira é a sua). O vento sopra para -Z.
@@ -48,7 +49,13 @@ const NOMES_MAPAS := {"bairro": "Bairro", "praia": "Praia", "morro": "Morro", "c
 ## no meio do campo.
 const CAMPO_CENTRO := Vector3(0.0, 0.0, -128.0)
 const CAMPO_TAM := Vector2(60.0, 100.0)     ## m: largura (x) e comprimento (z) — campo grande de várzea
-const LOJA_POS := Vector3(0.0, 0.0, -128.0) ## a lojinha no círculo central
+## D-269: a Loja de Pipa (loja_pipa.gd), entre a rua da frente e o campo, com a
+## porta para a rua (+z). No Bairro fica no mesmo lugar; na Praia, de frente
+## para a avenida da orla. A lojinha de lona no meio do campo saiu.
+const LOJA_POS := Vector3(18.0, 0.0, -68.2)
+const LOJA_PRAIA := Vector3(18.0, 0.0, -14.6)   ## porta para −z (a avenida)
+static var loja_balcao := Vector3.INF   ## onde se compra (INF = mapa sem loja)
+static var loja_vendedor: Array = []    ## [lugar, para onde olha]
 const ARQUIBANCADA := Vector2(6.0, 6.0)     ## m: fundo e altura de cada arquibancada (a lateral toda)
 static var no_campo := false
 
@@ -200,6 +207,16 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		_laje(raiz, LAJES[i], CORES_LAJE[i % CORES_LAJE.size()], rng, i == 0)
 		for k in range(antes, obstaculos.caixas.size()):
 			_caixas_das_lajes[k] = true
+	# D-269: a Loja de Pipa (antes das casas: os lotes em volta ficam livres)
+	loja_balcao = Vector3.INF
+	loja_vendedor = []
+	if not no_morro:
+		var lp := LOJA_PRAIA if praia else LOJA_POS
+		var info: Dictionary = LojaPipa.montar(raiz, Vector3(lp.x, chao_y(lp.x, lp.z), lp.z), -1.0 if praia else 1.0)
+		for cx in info["caixas"]:
+			obstaculos.add_caixa(cx[0], cx[1], 0.5)
+		loja_balcao = info["balcao"]
+		loja_vendedor = info["vendedor"]
 	# D-241: rua de teste do estilo novo (só no Bairro), antes das outras casas:
 	# os lotes dela ficam ocupados e as casas sorteadas não entram ali
 	if mapa == "bairro":
@@ -562,21 +579,8 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 			luz.material_override = ml
 			luz.rotation.z = sx * 0.35
 			obstaculos.add_bola(base + Vector3(-sx * 0.4, 18.2, 0.0), 1.4, 0.3)
-	# lojinha no meio do campo: balcão, telhado de lona e as pipas penduradas
-	var lj := LOJA_POS
-	var madeira := Color(0.55, 0.36, 0.2)
-	_caixa(no, lj + Vector3(0.0, 0.55, 0.9), Vector3(3.0, 1.1, 0.6), madeira, 0.8)    # balcão (virado para as lajes, +z)
-	_caixa(no, lj + Vector3(0.0, 1.25, -0.9), Vector3(3.0, 2.5, 0.15), Color(0.95, 0.85, 0.55), 0.8)   # fundo
-	for px2 in [-1.45, 1.45]:
-		for pz2 in [-1.0, 0.9]:
-			_cilindro(no, lj + Vector3(px2, 0.0, pz2), 0.05, 0.05, 2.7, madeira, 6)
-	var lona := _caixa(no, lj + Vector3(0.0, 2.75, 0.05), Vector3(3.4, 0.08, 2.4), Color(0.9, 0.2, 0.15), 0.7)
-	lona.rotation.x = 0.12
-	for k in 5:
-		var cor_p: Color = [Color(1.0, 0.86, 0.1), Color(0.2, 0.5, 1.0), Color(0.9, 0.1, 0.1), Color(0.3, 1.0, 0.25), Color(1.0, 0.25, 0.6)][k]
-		var pp := _caixa(no, lj + Vector3(-1.2 + k * 0.6, 2.0, -0.8), Vector3(0.42, 0.42, 0.02), cor_p, 0.6)
-		pp.rotation.z = PI * 0.25
-	obstaculos.add_caixa(lj + Vector3(0.0, 1.4, 0.0), Vector3(3.4, 2.8, 2.4))
+	# D-269: a lojinha de lona no meio do campo saiu (a Loja de Pipa fica
+	# entre o campo e a rua da frente: loja_pipa.gd)
 
 
 ## D-118: sólidos para andar. Casas, telhados, postes e troncos vêm das mesmas

@@ -47,7 +47,7 @@ void vertex() {
 	if (peca > 0.8) {
 		cor = pele;
 	} else if (peca > 0.45) {
-		cor = INSTANCE_COLOR.rgb;
+		cor = COLOR.rgb;   // (a cor da instância vem multiplicada na cor do ponto, que é branca)
 	} else if (peca > 0.2) {
 		cor = matiz(cd.y);
 	} else {

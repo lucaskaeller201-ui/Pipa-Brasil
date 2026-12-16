@@ -420,13 +420,14 @@ func _montar_cenario() -> void:
 	cao_laje.position = base_c + Vector3(1.2, 0.0, 0.8)
 	(_trafego.get("caes") as Array).append({"c": cao_laje})
 	# D-181: o vendedor da lojinha (no Campo)
-	if Bairro.no_campo and _trafego.has_method("_pessoa"):
+	# D-269: o vendedor atrás do balcão da Loja de Pipa (Bairro, Campo e Praia)
+	if not Bairro.loja_vendedor.is_empty() and _trafego.has_method("_pessoa"):
 		var mods: Dictionary = _trafego.call("_modelos_disponiveis")
 		if not (mods["homens"] as Array).is_empty():
 			_vendedor = _trafego.call("_pessoa", String(mods["homens"][0]))
 			_vendedor.name = "Vendedor"
-			_vendedor.position = Bairro.LOJA_POS + Vector3(0.0, 0.0, 0.0)
-			_vendedor.look_at(Bairro.LOJA_POS + Vector3(0.0, 0.0, 5.0), Vector3.UP)
+			_vendedor.position = Bairro.loja_vendedor[0]
+			_vendedor.look_at(Vector3(Bairro.loja_vendedor[1].x, _vendedor.position.y, Bairro.loja_vendedor[1].z), Vector3.UP)
 			_vendedor.set("conversando", 1.0)
 	if _celular:
 		# D-165: no celular os carros não fazem sombra (cada peça era desenhada
@@ -6399,7 +6400,7 @@ func _economia_por_quadro(delta: float) -> void:
 		var nv := Economia.nivel_de(economia.xp)
 		_dinheiro.text = "Nv %d · %s" % [nv, Economia.titulo(nv)]
 	if _botao_loja != null:
-		var perto := Bairro.no_campo and _andador != null and Vector2(_andador.pos.x - Bairro.LOJA_POS.x, _andador.pos.z - (Bairro.LOJA_POS.z + 1.8)).length() < 3.2
+		var perto := Bairro.loja_balcao != Vector3.INF and _andador != null and Vector2(_andador.pos.x - Bairro.loja_balcao.x, _andador.pos.z - Bairro.loja_balcao.z).length() < 2.6   # D-269
 		_botao_loja.visible = perto and _pode_andar() and (_painel_loja == null or not _painel_loja.visible)
 		if not perto and _painel_loja != null and _painel_loja.visible:
 			_painel_loja.visible = false
@@ -6477,7 +6478,7 @@ func _criar_loja_e_missoes(raiz: Control) -> void:
 	_painel_missoes.add_child(_lista_missoes)
 	raiz.add_child(_painel_missoes)
 	# botão da lojinha (perto do vendedor, no Campo)
-	_botao_loja = _botao_simples("LOJINHA")
+	_botao_loja = _botao_simples("LOJA DE PIPA")
 	_botao_loja.name = "BotaoLoja"
 	_botao_loja.add_theme_font_size_override("font_size", 22)
 	_botao_loja.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)

@@ -204,7 +204,7 @@ func _caixa_p(st: SurfaceTool, c: Vector3, t: Vector3, peca: float, perna: float
 		var dw := w * h.abs().dot(w.abs())
 		var pts := [o - du - dw, o + du - dw, o + du + dw, o - du + dw]
 		for i in [0, 2, 1, 0, 3, 2]:
-			st.set_color(Color(0, 0, 0, peca))
+			st.set_color(Color(1, 1, 1, peca))   # branco: o shader recebe a cor da instância
 			st.set_uv(Vector2(perna, quadril))
 			st.set_normal(xf.basis * n)
 			st.add_vertex(xf * (pts[i] as Vector3))

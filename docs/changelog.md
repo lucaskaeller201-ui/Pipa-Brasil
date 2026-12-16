@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.99.16 — 2026-12-16
+
+- Loja de Pipa de verdade no Bairro, no Campo e na Praia (D-269), no lugar da lojinha de lona: casa grafitada com a logo PIPA BRASIL, letreiro, toldo listrado, e por dentro pipas de várias estampas com e sem rabiola, bandeirinhas, linhas, carretilhas, papel de seda, cola, rabiolas, varetas, mesa e balcão com vitrine e o vendedor. À noite fica acesa.
+- Conserto: a gente na areia da Praia não aparecia.
+
 ## 0.99.15 — 2026-12-16
 
 - Morro: o chão de cimento não fica mais branco no sol (D-268); placas diferentes, cimentado vermelho, manchas e mais terra.
