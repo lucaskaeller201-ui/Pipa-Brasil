@@ -18,6 +18,8 @@ uniform float vento_forca = 1.0;
 
 varying float alt;
 varying vec3 tom;
+varying vec3 ponta;   // D-266: cor da ponta (semente do capim, florzinha)
+varying float alto;   // D-266: 1 no capim alto
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -62,7 +64,13 @@ void vertex() {
 	float vivo = step(h3, g * 0.92);
 	float d = length(w - cam.xz);
 	float esc = vivo * (1.0 - smoothstep(raio * 0.65, raio, d)) * smoothstep(0.0, 0.25, g);
-	float tamanho = mix(0.3, 0.62, h2) * esc;
+	// D-266: mato alto (capim de terreno) na beira da terra e em touceiras
+	// soltas; o resto é a graminha baixa de antes
+	float h4 = hash(cel + vec2(41.0, 13.7));
+	float beira_terra = smoothstep(0.2, 0.45, g) * (1.0 - smoothstep(0.75, 0.98, g));
+	float touceira = smoothstep(0.62, 0.7, ruido(w * 0.11 + vec2(5.0, 2.0)));
+	alto = step(h4, beira_terra * 0.55 + touceira * 0.35);
+	float tamanho = mix(mix(0.3, 0.62, h2), mix(0.85, 1.25, h2), alto) * esc;
 	float giro = h1 * 6.2832;
 	float cs = cos(giro);
 	float sn = sin(giro);
@@ -71,7 +79,7 @@ void vertex() {
 	// vento: a ponta deita a favor do vento e balança (ondas que correm)
 	float t = COLOR.g;
 	float onda = sin(TIME * 2.3 + dot(w, vento_dir) * 0.6 + h1 * 3.0) * 0.5 + 0.6;
-	vec2 dobra = vento_dir * (0.25 + 0.35 * onda) * vento_forca * t * t * tamanho;
+	vec2 dobra = vento_dir * (0.25 + 0.35 * onda) * (1.0 + alto * 0.35) * vento_forca * t * t * tamanho;
 	v.xz += dobra + vec2(sin(TIME * 5.1 + h2 * 9.0), cos(TIME * 4.3 + h1 * 7.0)) * 0.02 * t * tamanho;
 	v.y -= length(dobra) * 0.35 * t;
 	VERTEX = v + vec3(jit.x, 0.0, jit.y);
@@ -80,12 +88,24 @@ void vertex() {
 	// verde com uns tufos de capim seco (como as manchas do chão)
 	float seco = smoothstep(0.45, 0.8, ruido(w * 0.07 + vec2(1.0, 8.0))) * 0.6 + (h3 > 0.8 ? 0.35 : 0.0);
 	vec3 base = mix(vec3(0.2, 0.3, 0.09), vec3(0.3, 0.42, 0.13), h2);
-	tom = mix(base, vec3(0.5, 0.47, 0.2), clamp(seco, 0.0, 1.0));
+	// D-266: cada tufo um pouco diferente (uns mais azulados, outros mais amarelos)
+	base *= mix(vec3(0.92, 0.98, 1.06), vec3(1.08, 1.04, 0.9), h1);
+	tom = mix(base, vec3(0.5, 0.47, 0.2), clamp(seco + alto * 0.25, 0.0, 1.0));
+	// ponta: capim alto com semente palha; na graminha, umas florzinhas
+	// amarelas e brancas (poucas)
+	ponta = tom;
+	if (alto > 0.5) {
+		ponta = mix(vec3(0.72, 0.64, 0.42), vec3(0.6, 0.5, 0.36), h2);
+	} else if (h4 > 0.965) {
+		ponta = h2 > 0.5 ? vec3(1.0, 0.86, 0.2) : vec3(0.97, 0.96, 0.9);
+	}
 }
 
 void fragment() {
 	// escura no pé (sombra das outras folhas), clara na ponta
-	ALBEDO = tom * mix(0.55, 1.15, alt);
+	vec3 c = tom * mix(0.6, 1.15, alt);   // D-266: o pé um pouco menos escuro
+	c = mix(c, ponta, smoothstep(0.78, 0.95, alt));
+	ALBEDO = c;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
 	BACKLIGHT = tom * 0.3;

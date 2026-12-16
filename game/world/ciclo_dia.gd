@@ -34,7 +34,7 @@ func comecar(we_: WorldEnvironment, sol_: DirectionalLight3D, cenario_: Node3D, 
 	cenario = cenario_
 	hora = hora_inicial
 	t = t_inicial
-	_a = {"env": we.environment, "vals": _valores_env(we.environment, Ambiente.HORAS[hora])}
+	_a = {"env": we.environment, "vals": _valores_env(we.environment, Ambiente.HORAS[hora], hora)}
 	_b = {}
 
 
@@ -50,10 +50,10 @@ static func volta() -> float:
 	return s
 
 
-func _valores_env(env: Environment, h: Dictionary) -> Dictionary:
+func _valores_env(env: Environment, h: Dictionary, hr := "") -> Dictionary:
 	return {"exp": env.tonemap_exposure, "amb_e": env.ambient_light_energy, "amb_c": env.ambient_light_color,
 		"amb_s": env.ambient_light_sky_contribution, "fog_c": env.fog_light_color, "fog_d": env.fog_density,
-		"sol_c": h["sol_cor"], "sol_f": float(h["sol_forca"]),
+		"sol_c": h["sol_cor"], "sol_f": float(h["sol_forca"]), "sombra": float(Ambiente.SOMBRA.get(hr, 0.85)),
 		"sol_q": Basis.from_euler((h["sol_rot"] as Vector3) * (PI / 180.0)).get_rotation_quaternion()}
 
 
@@ -71,7 +71,7 @@ func passo(delta: float) -> void:
 		return
 	if _b.is_empty():
 		var luz := Ambiente.luz_da_hora(proxima())
-		_b = {"env": luz["env"], "vals": _valores_env(luz["env"], luz["h"])}
+		_b = {"env": luz["env"], "vals": _valores_env(luz["env"], luz["h"], proxima())}
 		_trocou = false
 		_preparar_ceu()
 	var k := clampf((t - ini) / TRANSICAO, 0.0, 1.0)
@@ -150,6 +150,7 @@ func _aplicar_valores(k: float) -> void:
 	env.fog_density = lerpf(a["fog_d"], b["fog_d"], k)
 	sol.light_color = (a["sol_c"] as Color).lerp(b["sol_c"], k)
 	sol.light_energy = lerpf(a["sol_f"], b["sol_f"], k)
+	sol.shadow_opacity = lerpf(float(a.get("sombra", 0.85)), float(b.get("sombra", 0.85)), k)   # D-266
 	var q := (a["sol_q"] as Quaternion).slerp(b["sol_q"], k)
 	sol.basis = Basis(q)
 

@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.99.13 — 2026-12-16
+
+- Sombras do sol mais claras de dia (D-266): dá para ver o chão na sombra das casas e das árvores; no pôr do sol continuam fortes.
+- Mato alto na beira da terra e em touceiras, com a ponta cor de palha, balançando no vento; umas florzinhas amarelas e brancas na grama.
+- Morros da Praia com a mata em copas de árvore e o granito com placas e líquen.
+
 ## 0.99.12 — 2026-12-16
 
 - Folhas das árvores mais bonitas (D-265): folhas com forma de folha de verdade, borda lisa de perto, tons de verde variados e algumas amareladas, brilho leve no sol; a borda da copa sem as "lâminas" verdes esticadas; copa um pouco mais clara por dentro.

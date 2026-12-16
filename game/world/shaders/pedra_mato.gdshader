@@ -25,6 +25,22 @@ float ruido(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// D-266: copas de árvore vistas de longe: cada célula é uma copa (centro
+// claro, borda escura entre uma copa e outra)
+float copas(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = vec2(fract(sin(dot(i + g, vec2(127.1, 311.7))) * 43758.5453), fract(sin(dot(i + g, vec2(269.5, 183.3))) * 43758.5453));
+			d = min(d, length(g + o * 0.8 + 0.1 - f));
+		}
+	}
+	return d;
+}
+
 void vertex() {
 	n_mundo = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	p_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -42,7 +58,19 @@ void fragment() {
 	float veio = smoothstep(0.55, 0.85, r1);
 	vec3 rocha = mix(pedra, pedra_escura, veio * 0.5 + (1.0 - deitado) * 0.12);
 	rocha *= 0.9 + r2 * 0.2;
+	// D-266: placas de granito descascando (faixas inclinadas mais claras) e
+	// manchas de líquen escuro onde a água escorre menos
+	float placa = smoothstep(0.62, 0.7, ruido(vec2(az * 14.0 + p_mundo.y * 0.02, p_mundo.y * 0.05)));
+	rocha = mix(rocha, rocha * 1.14, placa * (1.0 - deitado));
+	float liquen = smoothstep(0.6, 0.75, ruido(p_mundo.xz * 0.09 + p_mundo.y * 0.07));
+	rocha = mix(rocha, vec3(0.3, 0.32, 0.26), liquen * 0.45);
 	vec3 verde = mix(mata, mata_clara, ruido(p_mundo.xz * 0.12));
+	// D-266: a mata em copas (antes era uma mancha verde lisa)
+	vec2 pc = (p_mundo.xz + vec2(p_mundo.y * 0.7, -p_mundo.y * 0.4)) * 0.16;
+	float cp = copas(pc);
+	float cp2 = copas(pc * 2.3 + 7.0);
+	verde *= mix(1.22, 0.58, smoothstep(0.15, 0.85, cp)) * mix(1.06, 0.9, smoothstep(0.3, 0.8, cp2));
+	verde = mix(verde, verde * vec3(1.15, 1.08, 0.8), step(0.86, fract(sin(dot(floor(pc), vec2(12.9, 78.2))) * 4375.5)));   // umas copas mais amarelas
 	vec3 cor = mix(rocha, verde, tem_mata);
 	// um véu de ar (de longe as cores ficam mais claras e azuladas), mais no pé
 	float veu = ar_forca * (1.0 - 0.4 * smoothstep(0.0, 160.0, p_mundo.y));

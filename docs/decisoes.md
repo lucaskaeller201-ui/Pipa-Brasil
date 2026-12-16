@@ -69,6 +69,31 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-266 — Sombras mais claras de dia, mato alto e florzinhas, morros com copas (2026-12-16)
+
+Pedido do Lucas: "o que se pode fazer além de matos e moitas? Faça". Fotos de
+Bairro e Praia ao meio-dia mostraram: sombra do sol quase preta (entre as
+casas e debaixo das árvores não se via o chão), a mata dos morros da Praia
+como uma mancha verde lisa e o granito liso. As "moitas" do mapa são só os
+vasos das lajes (os modelos de foto, que já estão bons); o mato que aparece
+é a graminha 3D (D-249).
+
+Decidido (só visual; nada de física, controles ou pipas):
+- Sombras: `Ambiente.SOMBRA` diz quanto a sombra do sol escurece por hora
+  (manhã 0,8, meio-dia 0,78, pôr do sol 0,88, noite 0,9) em
+  `DirectionalLight3D.shadow_opacity`; o dia e noite passando (D-235) mistura
+  de uma hora para a outra. Custo zero (o mesmo mapa de sombra).
+- Mato: na graminha 3D, capim alto (0,85 a 1,25 m) na beira da terra e em
+  touceiras soltas, balançando um pouco mais com o vento, com a ponta cor de
+  palha (semente); na graminha baixa, umas poucas florzinhas amarelas e
+  brancas; cada tufo num tom; o pé um pouco menos escuro. Mesmo número de
+  tufos (só contas a mais no shader).
+- Morros da Praia (`pedra_mato.gdshader`): a mata vira copas de árvore vistas
+  de longe (centro claro, vão escuro entre uma e outra, algumas mais
+  amarelas); o granito ganha placas descascando e manchas de líquen.
+
+Teste: `test_mundo_d266.gd`.
+
 ### D-265 — Folhas das copas mais bonitas; dica dos gestos no estilo do HUD (2026-12-16)
 
 Pedido do Lucas: continuar as melhorias e as próximas etapas (a 0.99.10 deixou

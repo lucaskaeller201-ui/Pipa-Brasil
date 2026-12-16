@@ -42,6 +42,10 @@ static var _ceus_info := {}
 ## filtro de saturação na tela inteira
 const ENERGIA_CEU := 1.0
 const NEVOA_DIA := 0.00045   ## D-243: névoa de dia (era 0,001 a 0,0012)
+## D-266: quanto a sombra do sol escurece (1 = tudo o que a luz do sol dá).
+## De dia a sombra ficava quase preta (o céu de foto tem pouca luz ambiente):
+## o ar e o chão claro em volta clareiam a sombra de verdade.
+const SOMBRA := {"manha": 0.8, "meio_dia": 0.78, "por_do_sol": 0.88, "noite": 0.9}
 const EXPOSICAO := {"manha": 0.85, "meio_dia": 0.8, "por_do_sol": 0.74, "noite": 1.15}
 
 
@@ -203,6 +207,7 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	sol.directional_shadow_fade_start = 0.7
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if sombra_faixas >= 4 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sombra_faixas == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL)
 	sol.shadow_blur = 1.5   # D-066: sombra com borda macia, não serrilhada
+	sol.shadow_opacity = float(SOMBRA.get(hora, 0.85))   # D-266
 	sol.rotation_degrees = h["sol_rot"]
 	pai.add_child(sol)
 
