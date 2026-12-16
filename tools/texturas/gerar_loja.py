@@ -167,6 +167,21 @@ def main():
 	fach.alpha_composite(lateral(rng), (1024, 0))
 	fach.convert("RGB").save(os.path.join(SAIDA, "loja_fachada.png"))
 	atlas_pipas().save(os.path.join(SAIDA, "loja_pipas.png"))
+	# D-270: o letreiro (o mesmo pedaço da fachada) e a luz dele à noite: só as
+	# letras acendem (rosa-neon com o miolo branco e um brilho em volta)
+	fach.crop((0, 6, 1024, 156)).convert("RGB").save(os.path.join(SAIDA, "loja_letreiro.png"))
+	neon = Image.new("RGBA", (1024, 150), (0, 0, 0, 255))
+	f = ImageFont.truetype(FONTE, 108)
+	d = ImageDraw.Draw(neon)
+	l, t, r, b = d.textbbox((0, 0), "LOJA DE PIPA", font=f)
+	x, y = 512 - (r - l) / 2, 76 - (b - t) / 2 - t
+	brilho = Image.new("RGBA", (1024, 150), (0, 0, 0, 0))
+	ImageDraw.Draw(brilho).text((x, y), "LOJA DE PIPA", font=f, fill=(255, 40, 200, 255), stroke_width=12, stroke_fill=(255, 40, 200, 255))
+	brilho = brilho.filter(ImageFilter.GaussianBlur(10))
+	neon.alpha_composite(brilho)
+	d = ImageDraw.Draw(neon)
+	d.text((x, y), "LOJA DE PIPA", font=f, fill=(255, 120, 230), stroke_width=9, stroke_fill=(255, 255, 255))
+	neon.convert("RGB").save(os.path.join(SAIDA, "loja_letreiro_neon.png"))
 	print("ok")
 
 

@@ -17,6 +17,8 @@ extends RefCounted
 const CasaEstilo := preload("res://game/world/casa_estilo.gd")
 const FACHADA := "res://assets/loja/loja_fachada.png"
 const PIPAS := "res://assets/loja/loja_pipas.png"
+const LETREIRO := "res://assets/loja/loja_letreiro.png"        ## D-270
+const NEON := "res://assets/loja/loja_letreiro_neon.png"       ## D-270: a luz das letras à noite
 
 const W := 8.0     ## largura (x)
 const D := 6.5     ## fundo (z)
@@ -96,10 +98,34 @@ func _montar(pai: Node3D, base: Vector3, frente: float) -> Dictionary:
 	ml.emission_enabled = true
 	ml.emission = Color.WHITE
 	ml.emission_texture = mg.albedo_texture
+	ml.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY   # a imagem × a cor (o "somar" clareava tudo)
 	ml.emission_energy_multiplier = 0.45
 	logo.material_override = ml
 	logo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	no.add_child(logo)
+	# D-270: o letreiro "LOJA DE PIPA" acende à noite (como neon): a mesma
+	# imagem por cima do grafite, com luz própria que o Bairro liga à noite
+	var st_l := SurfaceTool.new()
+	st_l.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var zl := D * 0.5 + 0.235
+	var y0 := ALTO * (1.0 - 156.0 / 512.0)
+	var y1 := ALTO * (1.0 - 6.0 / 512.0)
+	_tq(st_l, Vector3(-W * 0.5, y0, zl), Vector3(W * 0.5, y0, zl), Vector3(W * 0.5, y1, zl), Vector3(-W * 0.5, y1, zl),
+		Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, 0.0))
+	var letreiro := MeshInstance3D.new()
+	letreiro.name = "LojaLetreiro"
+	letreiro.mesh = st_l.commit()
+	var mn := StandardMaterial3D.new()
+	mn.albedo_texture = load(LETREIRO) if ResourceLoader.exists(LETREIRO) else null
+	mn.roughness = 0.6
+	mn.emission_enabled = true
+	mn.emission = Color.WHITE
+	mn.emission_texture = load(NEON) if ResourceLoader.exists(NEON) else null   # só as letras acendem
+	mn.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mn.emission_energy_multiplier = 0.0
+	letreiro.material_override = mn
+	letreiro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.add_child(letreiro)
 	var pip := MeshInstance3D.new()
 	pip.name = "LojaPipas"
 	pip.mesh = _st_pipas.commit()
@@ -111,6 +137,7 @@ func _montar(pai: Node3D, base: Vector3, frente: float) -> Dictionary:
 	mp.emission_enabled = true   # a luz das luminárias (dentro da loja)
 	mp.emission = Color.WHITE
 	mp.emission_texture = mp.albedo_texture
+	mp.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	mp.emission_energy_multiplier = 0.4
 	pip.material_override = mp
 	pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -97,6 +97,8 @@ static var _escadas: Array = []      ## [base da laje] com escada
 ## D-121: escadas por fora das casas (sobe na laje ou no telhado)
 static var _candidatas_escada: Array = []
 static var _escadas_casas: Array = []
+## D-270: rampas a mais para andar (escadarias das arquibancadas): [mn, mx, eixo, y0, y1]
+static var _rampas_extra: Array = []
 static var _caixas_sem_andar := {}   ## obstáculos da linha que, para andar, viram mureta com vão
 static var _muretas_com_vao: Array = []
 ## D-128: canteiros de flores na frente das casas: [centro, tamanho (x, z)]
@@ -200,6 +202,7 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	canteiros.clear()
 	varais.clear()
 	_escadas_casas.clear()
+	_rampas_extra.clear()
 	_caixas_sem_andar.clear()
 	_muretas_com_vao.clear()
 	for i in mini(lajes, LAJES.size()):
@@ -324,6 +327,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	if no_campo:
 		_campo_de_futebol(raiz)
 	_mais_arvores(raiz, praia, lajes)
+	if not praia and not no_morro:
+		_rua_detalhes(raiz)   # D-270: faixa de pedestre, lixeiras, orelhões, placas e bueiros
 	if not no_morro:
 		_escadas_das_casas(lajes)   # D-152: no morro as casas ficam na encosta (sem escada por fora)
 	_fechar_estilo(raiz)
@@ -549,6 +554,10 @@ static func _campo_de_futebol(pai: Node3D) -> void:
 			_caixa(no, Vector3(xk - lado * prof * 0.2, alt + 0.05, c.z), Vector3(prof * 0.45, 0.1, l - 0.6), [Color(0.1, 0.4, 0.85), Color(0.95, 0.8, 0.1)][k % 2], 0.6)
 		# mureta na frente da arquibancada
 		_caixa(no, Vector3(xb - lado * 0.1, 0.6, c.z), Vector3(0.2, 1.2, l), Color(0.85, 0.85, 0.82), 0.9)
+		# D-270: escadaria na ponta (do lado das lajes) para subir até o último
+		# degrau (o Lucas quer subir na arquibancada para soltar pipa), com
+		# patamar lá em cima, corrimão e guarda-corpo atrás do último degrau
+		_escadaria_arquibancada(no, xb, lado, c.z + l * 0.5, l, c.z)
 	# casas ao fundo (atrás do gol do fundo)
 	var rng_c := RandomNumberGenerator.new()
 	rng_c.seed = 4242
@@ -630,6 +639,8 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 			m.add_cilindro(a, r, b.y - a.y)
 	for mv in _muretas_com_vao:
 		m.add_caixa(mv[0], mv[1])
+	for rp in _rampas_extra:   # D-270
+		m.add_rampa(rp[0], rp[1], int(rp[2]), float(rp[3]), float(rp[4]))
 	for es in _escadas_casas:
 		var d: Dictionary = es
 		# D-243: escada de mão: o alto (h) no começo do eixo, na parede
@@ -3397,6 +3408,11 @@ static func acender_noite(pai: Node3D, ligado: bool) -> void:
 			pedra.emission_enabled = ligado
 			pedra.emission = Color(0.85, 0.9, 1.0)
 			pedra.emission_energy_multiplier = 1.6
+	# D-270: o letreiro da Loja de Pipa acende (neon)
+	for no in pai.find_children("LojaLetreiro", "MeshInstance3D", true, false):
+		var ml := (no as MeshInstance3D).material_override as StandardMaterial3D
+		if ml != null:
+			ml.emission_energy_multiplier = 1.1 if ligado else 0.0
 	# D-150: o morro lá longe também acende
 	for no in pai.find_children("Casinhas", "MultiMeshInstance3D", true, false):
 		var mt := (no as MultiMeshInstance3D).material_override as ShaderMaterial
@@ -3792,3 +3808,185 @@ static func _material_juntavel(mat: Material) -> bool:
 		var cod := sh.code
 		return not (cod.contains("MODEL_MATRIX[3]") or cod.contains("NODE_POSITION_WORLD") or cod.contains("INSTANCE_"))
 	return true
+
+
+## D-270: escadaria de concreto da arquibancada: começa no chão do lado do
+## campo (x = xb) e sobe ao longo de x até o patamar de 6 m, encostada na
+## ponta da arquibancada (z0 = a ponta, saindo para +z). Degraus de 25 cm,
+## corrimão dos dois lados e guarda-corpo atrás do último degrau (ninguém
+## cai lá de cima). O boneco sobe pela rampa (MundoSolido); o patamar é uma
+## caixa. Tudo numa malha só (o material das casas).
+static func _escadaria_arquibancada(pai: Node3D, xb: float, lado: float, z0: float, l: float, cz: float) -> void:
+	var est = CasaEstilo.new()
+	var alt := ARQUIBANCADA.y
+	var larg := 1.8
+	var corrida := 5.0
+	var degraus := int(alt / 0.25)
+	var zc := z0 + larg * 0.5 + 0.05
+	var conc := Color(0.62, 0.61, 0.58, 0.2)
+	for k in degraus:
+		var y1 := alt * float(k + 1) / degraus
+		var x0 := xb + lado * corrida * float(k) / degraus
+		var x1 := xb + lado * corrida * float(k + 1) / degraus
+		est.caixa(Vector3((x0 + x1) * 0.5, y1 * 0.5, zc), Vector3(absf(x1 - x0) + 0.01, y1, larg), conc if k % 2 == 0 else conc.darkened(0.06))
+	# patamar
+	var xp := xb + lado * (corrida + 0.5)
+	est.caixa(Vector3(xp, alt * 0.5, zc), Vector3(1.0, alt, larg), conc)
+	obstaculos.add_caixa(Vector3(xp, alt * 0.5, zc), Vector3(1.0, alt, larg), 0.5)
+	# a rampa de andar (de 0 no chão a 6 m no fim da corrida)
+	var xa := minf(xb, xb + lado * corrida)
+	var xz := maxf(xb, xb + lado * corrida)
+	_rampas_extra.append([Vector3(xa, 0.0, zc - larg * 0.5), Vector3(xz, alt, zc + larg * 0.5), 0, 0.0 if lado > 0.0 else alt, alt if lado > 0.0 else 0.0])
+	# corrimão dos dois lados (cano de ferro pintado de amarelo)
+	var ferro := Color(0.95, 0.75, 0.1, 0.5)
+	for sz: float in [-1.0, 1.0]:
+		var z := zc + sz * (larg * 0.5 - 0.05)
+		if sz < 0.0:
+			continue   # do lado da arquibancada a própria arquibancada segura
+		var a := Vector3(xb, 1.0, z)
+		var b := Vector3(xb + lado * corrida, alt + 1.0, z)
+		var n := 8
+		for i in n + 1:
+			var p := a.lerp(b, float(i) / n)
+			est.caixa(Vector3(p.x, p.y - 0.5, z), Vector3(0.05, 1.0, 0.05), ferro)
+		var meio := (a + b) * 0.5
+		var comp := a.distance_to(b)
+		var corr := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(comp, 0.06, 0.06)
+		corr.mesh = cm
+		corr.material_override = _mat_simples(Color(0.95, 0.75, 0.1), 0.5)
+		corr.position = meio
+		corr.rotation.z = atan2(b.y - a.y, b.x - a.x)
+		pai.add_child(corr)
+	# guarda-corpo atrás do último degrau (e em volta do patamar)
+	var xg := xb + lado * (ARQUIBANCADA.x - 0.08)
+	est.caixa(Vector3(xg, alt + 0.55, cz), Vector3(0.12, 1.1, l), conc.lightened(0.05))
+	obstaculos.add_caixa(Vector3(xg, alt + 0.55, cz), Vector3(0.3, 1.1, l), 0.5)
+	est.caixa(Vector3(xp + lado * 0.44, alt + 0.55, zc), Vector3(0.12, 1.1, larg), conc.lightened(0.05))
+	obstaculos.add_caixa(Vector3(xp + lado * 0.44, alt + 0.55, zc), Vector3(0.3, 1.1, larg), 0.5)
+	est.caixa(Vector3(xp, alt + 0.55, zc + larg * 0.5 - 0.06), Vector3(1.0, 1.1, 0.12), conc.lightened(0.05))
+	obstaculos.add_caixa(Vector3(xp, alt + 0.55, zc + larg * 0.5 - 0.06), Vector3(1.0, 1.1, 0.3), 0.5)
+	var mi := MeshInstance3D.new()
+	mi.name = "Escadaria"
+	mi.mesh = est.malha()
+	mi.material_override = CasaEstilo.material()
+	pai.add_child(mi)
+
+
+## D-270: detalhes da rua (Bairro e Campo): faixas de pedestre nos quatro
+## cruzamentos, lixeiras laranja nas calçadas, orelhões, placas de rua azuis
+## e de PARE nas esquinas e bueiros na beira do asfalto. Uma malha só (o
+## material das casas); lixeira, orelhão e placa seguram o boneco e a linha.
+static var n_detalhes_rua := 0
+static func _rua_detalhes(raiz: Node3D) -> void:
+	var est = CasaEstilo.new()
+	n_detalhes_rua = 0
+	var tinta := Color(0.92, 0.92, 0.88, 0.2)
+	var cruz := [Vector2(-56.0, 30.0), Vector2(66.0, 30.0), Vector2(66.0, -58.0), Vector2(-56.0, -58.0)]
+	var meia := 4.0   # meia largura da rua
+	var livre := func(x: float, z: float, r: float) -> bool:
+		if not _lote_livre(x, z, r, r, 0.3):
+			return false
+		if no_campo and _no_campo(x, z, 2.0, 2.0):
+			return false
+		for hh in obstaculos.hastes:
+			var a: Vector3 = hh[0]
+			if Vector2(a.x - x, a.z - z).length() < 1.6:
+				return false
+		return true
+	# faixas de pedestre: nos 4 braços de cada cruzamento, logo depois do cruzamento
+	for c: Vector2 in cruz:
+		for s: float in [-1.0, 1.0]:
+			# atravessando a rua ao longo de x (o carro anda em x): listras ao longo de x
+			var xf := c.x + s * (meia + 2.6)
+			for k in 8:
+				var z := c.y - meia + 0.55 + k * 0.98
+				est.caixa(Vector3(xf, 0.012, z), Vector3(3.0, 0.02, 0.5), tinta)
+			# atravessando a rua ao longo de z
+			var zf := c.y + s * (meia + 2.6)
+			for k in 8:
+				var x := c.x - meia + 0.55 + k * 0.98
+				est.caixa(Vector3(x, 0.012, zf), Vector3(0.5, 0.02, 3.0), tinta)
+			n_detalhes_rua += 2
+	# placas nas esquinas: o nome da rua (azul) e PARE (vermelho) em duas delas
+	var k_esq := 0
+	for c: Vector2 in cruz:
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k_esq += 1
+				if k_esq % 2 == 0:
+					continue
+				var p := Vector3(c.x + sx * (meia + 0.8), 0.0, c.y + sz * (meia + 0.8))
+				if not livre.call(p.x, p.z, 0.5):
+					continue
+				p.y = chao_y(p.x, p.z)
+				est.caixa(p + Vector3(0.0, 1.4, 0.0), Vector3(0.07, 2.8, 0.07), Color(0.55, 0.56, 0.58, 0.5))
+				est.caixa(p + Vector3(0.0, 2.65, 0.0), Vector3(0.9, 0.24, 0.03), Color(0.08, 0.28, 0.62, 0.5))
+				est.caixa(p + Vector3(0.0, 2.38, 0.0), Vector3(0.03, 0.24, 0.9), Color(0.08, 0.28, 0.62, 0.5))
+				if k_esq % 4 == 1:
+					est.caixa(p + Vector3(0.0, 2.0, -sz * 0.05), Vector3(0.62, 0.62, 0.03), Color(0.95, 0.95, 0.95, 0.5))
+					est.caixa(p + Vector3(0.0, 2.0, -sz * 0.07), Vector3(0.54, 0.54, 0.03), Color(0.8, 0.08, 0.08, 0.5))
+					est.caixa(p + Vector3(0.0, 2.0, -sz * 0.09), Vector3(0.36, 0.08, 0.02), Color(0.95, 0.95, 0.95, 0.5))
+				obstaculos.add_caixa(p + Vector3(0.0, 1.4, 0.0), Vector3(0.2, 2.8, 0.2), 0.5)
+				n_detalhes_rua += 1
+	# lixeiras e bueiros ao longo das duas ruas compridas (x) e das duas de lado (z)
+	var ruas_x := [[30.0, -100.0, 110.0], [-58.0, -100.0, 110.0]]
+	var ruas_z := [[-56.0, -118.0, 68.0], [66.0, -118.0, 68.0]]
+	var lix := func(p: Vector3) -> void:
+		p.y = chao_y(p.x, p.z)
+		est.caixa(p + Vector3(0.0, 0.45, 0.0), Vector3(0.06, 0.9, 0.06), Color(0.4, 0.4, 0.42, 0.5))
+		est.caixa(p + Vector3(0.0, 0.82, 0.0), Vector3(0.42, 0.55, 0.34), Color(1.0, 0.5, 0.08, 0.5))
+		est.caixa(p + Vector3(0.0, 1.11, 0.0), Vector3(0.44, 0.04, 0.36), Color(0.85, 0.4, 0.05, 0.5))
+		obstaculos.add_caixa(p + Vector3(0.0, 0.55, 0.0), Vector3(0.45, 1.1, 0.4), 0.5)
+		n_detalhes_rua += 1
+	var bueiro := func(p: Vector3, ao_x: bool) -> void:
+		p.y = chao_y(p.x, p.z)
+		est.caixa(p + Vector3(0.0, 0.01, 0.0), Vector3(0.9, 0.02, 0.45) if ao_x else Vector3(0.45, 0.02, 0.9), Color(0.16, 0.16, 0.17, 0.5))
+		for i in 5:
+			var o := -0.32 + i * 0.16
+			est.caixa(p + Vector3(o if ao_x else 0.0, 0.022, 0.0 if ao_x else o), Vector3(0.05, 0.01, 0.4) if ao_x else Vector3(0.4, 0.01, 0.05), Color(0.3, 0.3, 0.31, 0.5))
+	for r in ruas_x:
+		var zc: float = r[0]
+		var x := float(r[1]) + 9.0
+		var i := 0
+		while x < float(r[2]):
+			for s: float in [-1.0, 1.0]:
+				var zl := zc + s * (meia + 0.6)
+				if (i + int(s > 0.0)) % 2 == 0 and livre.call(x, zl, 0.6):
+					lix.call(Vector3(x, 0.0, zl))
+				bueiro.call(Vector3(x + 6.0, 0.0, zc + s * (meia - 0.3)), true)
+			x += 22.0
+			i += 1
+	for r in ruas_z:
+		var xc: float = r[0]
+		var z := float(r[1]) + 11.0
+		var i := 0
+		while z < float(r[2]):
+			for s: float in [-1.0, 1.0]:
+				var xl := xc + s * (meia + 0.6)
+				if (i + int(s > 0.0)) % 2 == 0 and livre.call(xl, z, 0.6):
+					lix.call(Vector3(xl, 0.0, z))
+				bueiro.call(Vector3(xc + s * (meia - 0.3), 0.0, z + 6.0), false)
+			z += 22.0
+			i += 1
+	# orelhões: um perto da Loja de Pipa e dois na rua de trás das lajes
+	for p: Vector3 in [LOJA_POS + Vector3(6.0, 0.0, 4.7), Vector3(-12.0, 0.0, 25.2), Vector3(36.0, 0.0, 25.2)]:
+		if not livre.call(p.x, p.z, 0.8):
+			continue
+		p.y = chao_y(p.x, p.z)
+		est.caixa(p + Vector3(0.0, 1.0, 0.0), Vector3(0.1, 2.0, 0.1), Color(0.5, 0.5, 0.52, 0.5))
+		# a concha (laranja, aberta para a calçada) e o telefone
+		est.caixa(p + Vector3(0.0, 2.05, 0.0), Vector3(0.9, 0.12, 0.8), Color(1.0, 0.55, 0.1, 0.5))
+		for sx: float in [-1.0, 1.0]:
+			est.caixa(p + Vector3(sx * 0.42, 1.75, 0.0), Vector3(0.08, 0.6, 0.8), Color(1.0, 0.55, 0.1, 0.5))
+		est.caixa(p + Vector3(0.0, 1.75, -0.36), Vector3(0.84, 0.6, 0.08), Color(1.0, 0.55, 0.1, 0.5))
+		est.caixa(p + Vector3(0.0, 1.45, -0.28), Vector3(0.26, 0.4, 0.1), Color(0.15, 0.15, 0.16, 0.5))
+		est.caixa(p + Vector3(0.08, 1.55, -0.22), Vector3(0.06, 0.2, 0.05), Color(0.1, 0.1, 0.1, 0.5))
+		obstaculos.add_caixa(p + Vector3(0.0, 1.05, -0.1), Vector3(0.9, 2.1, 0.6), 0.5)
+		n_detalhes_rua += 1
+	var mi := MeshInstance3D.new()
+	mi.name = "DetalhesDaRua"
+	mi.mesh = est.malha()
+	mi.material_override = CasaEstilo.material()
+	raiz.add_child(mi)

@@ -69,6 +69,33 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-270 — Subir na arquibancada, letreiro aceso e detalhes da rua (2026-12-16)
+
+Pedido do Lucas: o céu, as nuvens e o pôr do sol ele acha bons (ficam como
+estão); nada de torcida: a arquibancada vazia é boa para subir e soltar
+pipa; o letreiro da loja aceso pode fazer; e melhorar tudo o que for
+possível.
+
+Decidido (cenário; nada de física de pipa, controles ou mecânica):
+- Arquibancada do Campo: dava para ver mas não para subir (degraus de 1 m).
+  Agora cada uma tem uma escadaria de concreto na ponta do lado das lajes
+  (degraus de 25 cm, 1,8 m de largura, corrimão amarelo), com patamar lá em
+  cima, e guarda-corpo atrás do último degrau e em volta do patamar. A subida
+  é uma rampa do MundoSolido (`Bairro._rampas_extra`); o patamar e os
+  guarda-corpos são obstáculos.
+- Letreiro "LOJA DE PIPA": uma cópia do letreiro por cima do grafite, com luz
+  própria que `Bairro.acender_noite` liga à noite (e apaga de dia), como
+  neon.
+- Detalhes da rua no Bairro e no Campo (`Bairro._rua_detalhes`, uma malha
+  com o material das casas): faixas de pedestre nos quatro braços dos quatro
+  cruzamentos, placas azuis de nome de rua e de PARE nas esquinas, lixeiras
+  laranja nas calçadas, três orelhões (um perto da Loja de Pipa) e bueiros na
+  beira do asfalto. Lixeira, orelhão e placa são obstáculos; nada fica em
+  cima da rua, das lajes, dos postes ou do campo.
+- Céu, nuvens e pôr do sol: sem mudança (o Lucas aprovou como está).
+
+Teste: `test_d270.gd`.
+
 ### D-269 — Loja de Pipa nos mapas (no lugar da lojinha de lona) (2026-12-16)
 
 Pedido do Lucas: a lojinha do Campo (balcão, lona e cinco quadradinhos)

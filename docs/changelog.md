@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.99.17 — 2026-12-16
+
+- Dá para subir na arquibancada do Campo (D-270): escadaria com corrimão na ponta de cada uma, patamar e guarda-corpo lá em cima.
+- O letreiro "LOJA DE PIPA" acende à noite, como neon.
+- Ruas com faixa de pedestre nos cruzamentos, placas de rua e de PARE, lixeiras, orelhões e bueiros.
+
 ## 0.99.16 — 2026-12-16
 
 - Loja de Pipa de verdade no Bairro, no Campo e na Praia (D-269), no lugar da lojinha de lona: casa grafitada com a logo PIPA BRASIL, letreiro, toldo listrado, e por dentro pipas de várias estampas com e sem rabiola, bandeirinhas, linhas, carretilhas, papel de seda, cola, rabiolas, varetas, mesa e balcão com vitrine e o vendedor. À noite fica acesa.
