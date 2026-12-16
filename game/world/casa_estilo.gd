@@ -124,6 +124,16 @@ func caixa(c: Vector3, t: Vector3, cor: Color, fundo := false, cor_topo := Color
 ## "vao_escada" (passagem na mureta +x, no canto +z), "piscina" (a laje deixa
 ## o canto +x −z livre) e "varal" (a caixa d'água fica na metade −z).
 func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator, op := {}) -> void:
+	# D-267: de 4 andares para cima é prédio de apartamento (a orla da Praia).
+	# A casa de antes é montada num rascunho jogado fora só para o sorteio
+	# andar igual (o resto do mapa sai no mesmo lugar)
+	if bool(op.get("predio", false)) and not bool(op.get("_rascunho", false)):
+		var rasc = (get_script() as GDScript).new()
+		var op2: Dictionary = op.duplicate()
+		op2["_rascunho"] = true
+		rasc.casa(base, t, frente, rng, op2)
+		predio(base, t, frente, op)
+		return
 	var cor: Color = op["cor"] if op.has("cor") else PAREDES[rng.randi() % PAREDES.size()]
 	var barra := cor.darkened(0.28) if rng.randf() < 0.6 else Color(0.82, 0.8, 0.76)
 	var h := t.y
@@ -357,3 +367,164 @@ func _caixa_dagua(base: Vector3) -> void:
 		st.set_normal(Vector3.UP)
 		for p in [q0, q1, tc]:
 			st.add_vertex(p)
+
+
+## D-267: prédios de apartamento da orla (antes eram a casa com mais andares:
+## caixas lisas que de longe pareciam cinza). Agora: cores de prédio de
+## praia, térreo de pastilha com portaria de vidro e marquise, muro baixo,
+## faixa entre os andares, varandas com vidro e corrimão alternando com
+## janelas de alumínio (algumas com ar-condicionado), coluna da escada com
+## outra cor, janelas dos lados e de trás, platibanda, casa de máquinas e
+## reservatório no topo. Tudo na mesma malha e no mesmo material.
+const PREDIOS := [
+	Color(0.93, 0.82, 0.62), Color(0.92, 0.62, 0.46), Color(0.95, 0.8, 0.42), Color(0.45, 0.62, 0.86),
+	Color(0.9, 0.66, 0.64), Color(0.5, 0.78, 0.68), Color(0.85, 0.5, 0.38), Color(0.96, 0.72, 0.5),
+]
+const ACENTOS := [Color(0.68, 0.38, 0.28), Color(0.3, 0.45, 0.62), Color(0.44, 0.44, 0.47), Color(0.35, 0.52, 0.46), Color(0.82, 0.62, 0.3)]
+const VIDRO_VARANDA := Color(0.3, 0.46, 0.55, 0.4)
+const ALUMINIO := Color(0.9, 0.9, 0.88, 0.5)
+
+
+func predio(base: Vector3, t: Vector3, frente: float, op := {}) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(roundi(base.x * 10.0), roundi(base.z * 10.0)))
+	var cor: Color = PREDIOS[rng.randi() % PREDIOS.size()]
+	var acento: Color = ACENTOS[rng.randi() % ACENTOS.size()]
+	var pastilha := Color(acento.lerp(Color(0.5, 0.48, 0.45), 0.4), 0.1)   # cerâmica (alfa 0,1)
+	var h := t.y
+	var andares: int = int(op.get("andares", maxi(4, roundi(h / 3.0))))
+	var pe := h / andares
+	var f := frente
+	var face_z := base.z + f * t.z * 0.5
+	st.set_uv(Vector2(base.y, base.y + h))
+	# corpo e térreo de pastilha
+	caixa(base + Vector3(0.0, h * 0.5, 0.0), t, cor)
+	caixa(base + Vector3(0.0, pe * 0.5, 0.0), Vector3(t.x + 0.06, pe, t.z + 0.06), pastilha)
+	caixas.append([base + Vector3(0.0, h * 0.5, 0.0), t + Vector3(0.3, 0.0, 0.3), 0.55])
+	# faixas entre os andares
+	var faixa := cor.darkened(0.14)
+	for a in range(1, andares):
+		caixa(base + Vector3(0.0, a * pe, 0.0), Vector3(t.x + 0.12, 0.22, t.z + 0.12), faixa)
+	# calçada, muro baixo com o portão no meio e a portaria
+	# (no mesmo espaço da calçada das casas: nada passa para a rua)
+	var zf := base.z + f * (t.z * 0.5 + 0.25)
+	caixa(Vector3(base.x, base.y + 0.05, base.z + f * (t.z * 0.5 + 0.9)), Vector3(t.x + 0.6, 0.1, 1.8), CALCADA)
+	var vao := 3.2
+	var meia := (t.x + 0.4 - vao) * 0.5
+	for lado: float in [-1.0, 1.0]:
+		var mx := base.x + lado * (vao * 0.5 + meia * 0.5)
+		caixa(Vector3(mx, base.y + 0.45, zf + f * 1.4), Vector3(meia, 0.9, 0.18), pastilha)
+		caixa(Vector3(mx, base.y + 0.93, zf + f * 1.4), Vector3(meia + 0.04, 0.06, 0.24), MOLDURA)
+		# grade em cima do muro (barras finas de alumínio)
+		var barras := int(meia / 0.35)
+		for k in barras:
+			caixa(Vector3(mx - meia * 0.5 + (k + 0.5) * meia / barras, base.y + 1.45, zf + f * 1.4), Vector3(0.035, 1.0, 0.035), ALUMINIO)
+		caixa(Vector3(mx, base.y + 1.95, zf + f * 1.4), Vector3(meia, 0.05, 0.05), ALUMINIO)
+	caixas.append([Vector3(base.x, base.y + 0.98, zf + f * 1.4), Vector3(t.x + 0.4, 1.96, 0.3), 0.5])
+	var porta_c := Vector3(base.x, base.y, face_z)
+	caixa(porta_c + Vector3(0.0, 1.25, f * 0.03), Vector3(2.7, 2.5, 0.06), ALUMINIO)
+	caixa(porta_c + Vector3(0.0, 1.2, f * 0.06), Vector3(2.5, 2.3, 0.05), VIDRO)
+	caixa(porta_c + Vector3(0.0, 1.2, f * 0.1), Vector3(0.05, 2.3, 0.03), ALUMINIO)
+	caixa(porta_c + Vector3(0.0, 2.75, f * 0.75), Vector3(3.6, 0.16, 1.5), CIMENTO.lightened(0.1))   # marquise
+	caixa(porta_c + Vector3(0.0, 0.06, f * 0.5), Vector3(3.0, 0.12, 1.0), CIMENTO)                   # degrau
+	# janelas do térreo (dos dois lados da portaria)
+	for lado: float in [-1.0, 1.0]:
+		var jx := base.x + lado * (t.x * 0.25 + 0.8)
+		if absf(jx - base.x) + 0.9 < t.x * 0.5:
+			_janela_apto(Vector3(jx, base.y + 1.0, face_z), f, 1.4, rng)
+	# andares de cima: vãos de ~2,6 m; varanda e janela alternando; a coluna
+	# do meio (escada) com a cor de destaque e janelinhas
+	var n := maxi(3, int(t.x / 2.6))
+	if n % 2 == 0:
+		n += 1
+	var bw := t.x / n
+	var meio := n / 2
+	var com_varanda := rng.randf() < 0.8
+	caixa(Vector3(base.x, base.y + (pe + h) * 0.5, face_z + f * 0.03), Vector3(bw * 0.8, h - pe, 0.08), Color(acento, 1.0))
+	for a in range(1, andares):
+		var y0 := base.y + a * pe
+		for i in n:
+			var x := base.x - t.x * 0.5 + (i + 0.5) * bw
+			if i == meio:
+				_janela_basculante(Vector3(x, y0 + 1.7, face_z + f * 0.07), f)
+				continue
+			var varanda := com_varanda and (i % 2 == (1 if meio % 2 == 0 else 0))
+			if varanda:
+				_varanda(Vector3(x, y0, face_z), f, bw * 0.92, cor)
+			else:
+				_janela_apto(Vector3(x, y0 + 0.95, face_z), f, minf(bw * 0.68, 1.7), rng)
+	if com_varanda:
+		caixas.append([Vector3(base.x, base.y + (pe + h) * 0.5, face_z + f * 0.6), Vector3(t.x, h - pe, 1.2), 0.5])
+	# lados e fundo: janelas simples em cada andar
+	for a in andares:
+		var y0 := base.y + a * pe
+		for sx: float in [-1.0, 1.0]:
+			var x := base.x + sx * t.x * 0.5
+			for zz: float in ([-0.22, 0.22] if t.z > 7.0 else [0.0]):
+				_janela_simples(Vector3(x + sx * 0.03, y0 + 1.5, base.z + zz * t.z), Vector3(0.06, 1.1, 1.1))
+		if a > 0:
+			var zt := base.z - f * (t.z * 0.5 + 0.03)
+			for i in n:
+				_janela_simples(Vector3(base.x - t.x * 0.5 + (i + 0.5) * bw, y0 + 1.5, zt), Vector3(minf(bw * 0.6, 1.4), 1.1, 0.06))
+	# topo: piso, platibanda, casa de máquinas, reservatório e antena
+	var topo := base + Vector3(0.0, h, 0.0)
+	caixa(topo + Vector3(0.0, -0.03, 0.0), Vector3(t.x + 0.24, 0.16, t.z + 0.24), faixa, false, piso_da_laje(topo))
+	for lado: float in [-1.0, 1.0]:
+		caixa(topo + Vector3(0.0, 0.55, lado * (t.z * 0.5 - 0.08)), Vector3(t.x, 1.0, 0.16), cor)
+		caixa(topo + Vector3(lado * (t.x * 0.5 - 0.08), 0.55, 0.0), Vector3(0.16, 1.0, t.z - 0.32), cor)
+		caixa(topo + Vector3(0.0, 1.08, lado * (t.z * 0.5 - 0.08)), Vector3(t.x + 0.06, 0.07, 0.24), faixa)
+	var cm := topo + Vector3(rng.randf_range(-0.2, 0.2) * t.x, 1.25, -f * t.z * 0.15)
+	caixa(cm, Vector3(minf(3.2, t.x * 0.4), 2.5, minf(3.0, t.z * 0.4)), cor.darkened(0.04))
+	caixa(cm + Vector3(0.0, 1.25 + 0.75, 0.0), Vector3(minf(2.8, t.x * 0.36), 1.5, minf(2.6, t.z * 0.36)), CIMENTO)
+	caixa(cm + Vector3(0.0, 2.0 + 0.85, 0.0), Vector3(minf(3.0, t.x * 0.38), 0.1, minf(2.8, t.z * 0.38)), CIMENTO.darkened(0.1))
+	caixa(topo + Vector3(t.x * 0.3, 2.2, t.z * 0.2), Vector3(0.05, 4.0, 0.05), ALUMINIO)   # antena
+	for lado: float in [-1.0, 1.0]:   # platibanda (a linha bate nela; o piso fica livre)
+		caixas.append([topo + Vector3(0.0, 0.55, lado * (t.z * 0.5 - 0.08)), Vector3(t.x + 0.2, 1.1, 0.4), 0.5])
+		caixas.append([topo + Vector3(lado * (t.x * 0.5 - 0.08), 0.55, 0.0), Vector3(0.4, 1.1, t.z), 0.5])
+	caixas.append([cm + Vector3(0.0, 0.75, 0.0), Vector3(minf(3.2, t.x * 0.4), 4.0, minf(3.0, t.z * 0.4)), 0.5])
+	st.set_uv(Vector2(SEM_BASE, 0.0))
+
+
+## Janela de alumínio de apartamento (duas folhas de correr, peitoril) e, às
+## vezes, o ar-condicionado embaixo.
+func _janela_apto(c: Vector3, f: float, larg: float, rng: RandomNumberGenerator) -> void:
+	var z := c.z + f * 0.02
+	caixa(Vector3(c.x, c.y + 0.6, z), Vector3(larg + 0.12, 1.3, 0.08), ALUMINIO)
+	caixa(Vector3(c.x, c.y + 0.6, z + f * 0.02), Vector3(larg, 1.18, 0.06), VIDRO)
+	caixa(Vector3(c.x, c.y + 0.6, z + f * 0.06), Vector3(0.05, 1.18, 0.03), ALUMINIO)
+	caixa(Vector3(c.x, c.y - 0.08, z + f * 0.08), Vector3(larg + 0.25, 0.07, 0.18), MOLDURA)
+	if rng.randf() < 0.35:
+		caixa(Vector3(c.x + larg * 0.25, c.y - 0.45, z + f * 0.28), Vector3(0.75, 0.45, 0.5), Color(0.9, 0.9, 0.88, 0.5))
+		caixa(Vector3(c.x + larg * 0.25, c.y - 0.45, z + f * 0.535), Vector3(0.6, 0.32, 0.01), Color(0.55, 0.56, 0.58, 0.5))
+
+
+## Varanda: a laje para fora, o guarda-corpo de vidro com corrimão e a
+## porta de vidro atrás.
+func _varanda(c: Vector3, f: float, larg: float, cor: Color) -> void:
+	var y0 := c.y
+	caixa(Vector3(c.x, y0 + 0.06, c.z + f * 0.6), Vector3(larg, 0.18, 1.2), cor.darkened(0.08))
+	# peitoril de alvenaria na cor do prédio (um pouco mais claro) e uma faixa
+	# de vidro com corrimão em cima: a fachada fica colorida (com vidro inteiro
+	# o prédio parecia cinza)
+	var peit := cor.lightened(0.08)
+	caixa(Vector3(c.x, y0 + 0.5, c.z + f * 1.13), Vector3(larg, 0.72, 0.12), peit)
+	caixa(Vector3(c.x, y0 + 0.98, c.z + f * 1.16), Vector3(larg, 0.24, 0.04), VIDRO_VARANDA)
+	caixa(Vector3(c.x, y0 + 1.12, c.z + f * 1.16), Vector3(larg + 0.02, 0.06, 0.08), ALUMINIO)
+	for sx: float in [-1.0, 1.0]:
+		caixa(Vector3(c.x + sx * larg * 0.5, y0 + 0.6, c.z + f * 0.6), Vector3(0.05, 1.08, 1.2), ALUMINIO)
+	caixa(Vector3(c.x, y0 + 1.15, c.z + f * 0.03), Vector3(larg * 0.72, 2.2, 0.06), ALUMINIO)
+	caixa(Vector3(c.x, y0 + 1.12, c.z + f * 0.06), Vector3(larg * 0.66, 2.08, 0.05), VIDRO)
+	caixa(Vector3(c.x, y0 + 1.12, c.z + f * 0.1), Vector3(0.05, 2.08, 0.03), ALUMINIO)
+
+
+## Janelinha da escada (basculante).
+func _janela_basculante(c: Vector3, f: float) -> void:
+	caixa(c, Vector3(0.9, 0.55, 0.06), ALUMINIO)
+	caixa(c + Vector3(0.0, 0.0, f * 0.02), Vector3(0.8, 0.45, 0.05), VIDRO)
+	caixa(c + Vector3(0.0, 0.0, f * 0.045), Vector3(0.8, 0.03, 0.02), ALUMINIO)
+
+
+## Janela sem detalhe (lados e fundo do prédio: de longe).
+func _janela_simples(c: Vector3, tam: Vector3) -> void:
+	caixa(c, tam + Vector3(0.08 if tam.x > 0.1 else 0.0, 0.08, 0.08 if tam.z > 0.1 else 0.0), ALUMINIO)
+	caixa(c, tam + Vector3(0.0 if tam.x > 0.1 else 0.02, 0.0, 0.0 if tam.z > 0.1 else 0.02), VIDRO)

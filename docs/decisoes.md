@@ -69,6 +69,39 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-267 — Prédios da Praia, mar com ondas, branco sem estourar e vida no fundo (2026-12-16)
+
+Pedido do Lucas: seguir as ideias da 0.99.13 (prédios da Praia, mar, lajes
+brancas, pássaros e vida no fundo) e adiantar o que der.
+
+Decidido (só visual; nada de física, controles ou pipas):
+- Prédios da Praia (`CasaEstilo.predio`, op "predio": Praia, 4 andares ou
+  mais, fora do Morro): cores de prédio de praia, térreo de pastilha,
+  portaria de vidro com marquise, muro baixo com grade, faixa entre os
+  andares, varandas (peitoril de alvenaria, vidro e corrimão) alternando com
+  janelas de alumínio (umas com ar-condicionado), coluna da escada com cor de
+  destaque e basculantes, janelas dos lados e de trás, platibanda, casa de
+  máquinas, reservatório e antena. Obstáculos novos: varandas, muro, topo e
+  casa de máquinas (a linha bate neles). A casa de antes é montada num
+  rascunho jogado fora só para o sorteio andar igual: o resto do mapa fica no
+  mesmo lugar.
+- Mar (`agua.gdshader`): a beira da malha do mar anda (sobe na areia depressa
+  e volta devagar, cada trecho no seu tempo, até 5 m), com franja de espuma
+  recortada na ponta e renda de espuma rala quando volta; cristas de onda
+  chegando (faixas mais claras) que viram espuma na arrebentação. Sem
+  transparência e sem "discard" (leve no celular); a malha ganhou 380
+  divisões ao longo da praia.
+- Branco de tinta (`casa_estilo.gdshader`, `parede.gdshader`): o que é quase
+  branco é limitado a ~75% (no topo de muretas e lajes um pouco mais), como
+  tinta de verdade; a laje branca das lajes de pipeiro virou gelo.
+- Vida no fundo (`game/vida/fundo_vivo.gd`): urubus rodando nas térmicas lá
+  no alto, bandos em V cruzando o céu, gaivotas na beira da Praia e barcos
+  (veleiro e de pesca) balançando no mar. Tudo animado no shader (nenhuma
+  conta por quadro no processador), um desenho por grupo, sem sombra; no Leve,
+  menos.
+
+Teste: `test_d267.gd`.
+
 ### D-266 — Sombras mais claras de dia, mato alto e florzinhas, morros com copas (2026-12-16)
 
 Pedido do Lucas: "o que se pode fazer além de matos e moitas? Faça". Fotos de

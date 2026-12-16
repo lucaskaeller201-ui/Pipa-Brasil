@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.99.14 — 2026-12-16
+
+- Prédios da Praia de apartamento de verdade (D-267): cores de praia, varandas, portaria de vidro com marquise, muro com grade, ar-condicionado, coluna da escada, casa de máquinas e caixa d'água no topo.
+- Mar com ondas chegando e quebrando, a água subindo na areia e voltando com espuma.
+- Branco das casas e das lajes não estoura mais no sol.
+- Urubus rodando lá no alto, bandos cruzando o céu, gaivotas na beira e barcos no mar.
+
 ## 0.99.13 — 2026-12-16
 
 - Sombras do sol mais claras de dia (D-266): dá para ver o chão na sombra das casas e das árvores; no pôr do sol continuam fortes.

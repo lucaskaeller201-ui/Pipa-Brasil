@@ -149,6 +149,10 @@ void fragment() {
 		}
 		cor *= 1.0 - sujo;
 	}
+	// D-267: branco de tinta não passa de ~75% (o branco puro estourava no sol,
+	// mais ainda no topo das muretas e das lajes, de frente para o sol)
+	float claro = max(cor.r, max(cor.g, cor.b));
+	cor *= 1.0 - (nmundo.y > 0.5 ? 0.32 * smoothstep(0.4, 0.9, claro) : 0.25 * smoothstep(0.45, 0.95, claro));
 	ALBEDO = cor;
 	ROUGHNESS = rough;
 	SPECULAR = spec;

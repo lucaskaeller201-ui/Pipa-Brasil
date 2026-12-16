@@ -143,6 +143,10 @@ void fragment() {
 		c *= mix(0.85, 1.0, pe) * (1.0 - umidade);
 		c = mix(c, c * vec3(0.92, 0.85, 0.75), umidade * 2.0);
 	}
+	// D-267: branco de tinta não passa de ~75% (estourava no sol, mais no topo)
+	float claro = max(c.r, max(c.g, c.b));
+	// (as cores claras, como bege e gelo, também: no sol pleno viravam branco)
+	c *= 1.0 - (n.y > 0.5 ? 0.32 * smoothstep(0.4, 0.9, claro) : 0.25 * smoothstep(0.45, 0.95, claro));
 	ALBEDO = c;
 	ROUGHNESS = rug;
 	// D-233: reboco, tijolo e concreto foscos; vidro continua brilhando

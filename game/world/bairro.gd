@@ -26,8 +26,8 @@ const LAJE_MEIA := 4.1
 ## D-152: as lajes do mapa atual (no morro cada uma fica na altura da encosta)
 static var LAJES: Array = LAJES_PLANO.duplicate()
 const CORES_LAJE := [Color(0.93, 0.78, 0.55), Color(0.55, 0.70, 0.80), Color(0.85, 0.45, 0.35),
-	Color(0.70, 0.80, 0.55), Color(0.95, 0.92, 0.85), Color(0.80, 0.62, 0.75),
-	Color(0.62, 0.58, 0.55), Color(0.93, 0.78, 0.55)]
+	Color(0.70, 0.80, 0.55), Color(0.86, 0.83, 0.76), Color(0.80, 0.62, 0.75),
+	Color(0.62, 0.58, 0.55), Color(0.93, 0.78, 0.55)]   # D-267: a laje branca virou gelo (estourava no sol)
 
 const CORES_PAREDE := [
 	Color(0.93, 0.78, 0.55), Color(0.85, 0.45, 0.35), Color(0.55, 0.70, 0.80),
@@ -368,6 +368,8 @@ static func _casa_nova(pai: Node3D, base: Vector3, t: Vector3, andares: int, rng
 	if no_morro:
 		com_telhado = rng.randf() < 0.3   # D-243: na comunidade quase tudo é laje
 	var op := {"andares": andares, "cor": cor, "telhado": com_telhado}
+	# D-267: os prédios da orla (Praia, 4 andares ou mais) viram prédio de apartamento
+	op["predio"] = andares >= 4 and not no_morro and _ruas == RUAS_PRAIA
 	# D-121: escada por fora em 2 de cada 3 casas (a mesma conta de antes).
 	if not no_morro and t.y <= 9.6 and int(absf(base.x * 3.1 + base.z * 1.7)) % 3 != 0:
 		# D-243: casa com escada de mão é de laje (subir num telhado de telha

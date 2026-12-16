@@ -264,12 +264,15 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 		agua.name = "Mar"
 		var plano := PlaneMesh.new()
 		plano.size = Vector2(3000.0, 1500.0)
+		# D-267: pontos a cada ~8 m na beira (a água sobe na areia trecho a trecho)
+		plano.subdivide_width = 380
 		agua.mesh = plano
 		agua.position = Vector3(0.0, 0.04, -95.0 - 750.0)
 		var mat_agua := ShaderMaterial.new()
 		mat_agua.shader = load("res://game/world/shaders/agua.gdshader")
 		agua.material_override = mat_agua
 		agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		agua.extra_cull_margin = 8.0   # D-267: a beira sobe na areia (fora da caixa da malha)
 		pai.add_child(agua)
 
 	if not com_marcos:

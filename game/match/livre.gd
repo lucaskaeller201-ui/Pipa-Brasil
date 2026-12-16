@@ -22,6 +22,7 @@ const Pessoa := preload("res://game/world/pessoa.gd")
 const Trafego := preload("res://game/vida/trafego.gd")
 const Cachorro := preload("res://game/vida/cachorro.gd")
 const Natureza := preload("res://game/vida/natureza.gd")
+const FundoVivo := preload("res://game/vida/fundo_vivo.gd")   ## D-267
 const Folhas := preload("res://game/vida/folhas.gd")
 const CicloDia := preload("res://game/world/ciclo_dia.gd")   ## D-235
 const Veiculo := preload("res://game/vida/veiculo.gd")
@@ -439,6 +440,11 @@ func _montar_cenario() -> void:
 	_natureza.name = "Natureza"
 	_cenario.add_child(_natureza)
 	_natureza.call("montar", vida)
+	# D-267: urubus, bandos, gaivotas e barcos ao fundo (tudo na placa de vídeo)
+	var fundo_vivo := FundoVivo.new()
+	fundo_vivo.name = "FundoVivo"
+	_cenario.add_child(fundo_vivo)
+	fundo_vivo.montar(vida, _mapa)
 	var b_no := _cenario.get_node_or_null("Bairro")
 	if b_no != null:
 		_otimizar_desenho(b_no)
