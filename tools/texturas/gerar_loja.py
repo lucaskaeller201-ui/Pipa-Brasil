@@ -117,11 +117,12 @@ def fachada(rng):
 	img = fundo_grafite(w, h, rng, (18, 170, 190), (90, 40, 170))
 	d = ImageDraw.Draw(img)
 	# faixa do letreiro (o alto: y de 2,7 a 4 m = 0 a 166 px)
-	faixa = Image.new("RGBA", (w, 150), (20, 16, 40, 235))
+	# letreiro amarelo com letra roxa de contorno branco: lê de longe
+	faixa = Image.new("RGBA", (w, 150), (255, 210, 20, 255))
 	img.alpha_composite(faixa, (0, 6))
 	for k in range(0, w, 64):
 		d.polygon([(k, 156), (k + 32, 156), (k + 16, 170)], fill=CORES[(k // 64) % len(CORES)] + (255,))
-	texto_grafite(img, "LOJA DE PIPA", w * 0.5, 82, 104, (255, 214, 0))
+	texto_grafite(img, "LOJA DE PIPA", w * 0.5, 82, 108, (70, 20, 140), contorno=(255, 255, 255), sombra=(120, 40, 0))
 	# logo grande no painel da direita (x de 0 a 4 m = 512 a 1024 px; y de 0,9 a 2,7 m)
 	logo = Image.open(LOGO).convert("RGBA")
 	lw = 470
