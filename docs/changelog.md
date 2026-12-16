@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.99.18 — 2026-12-16
+
+- Grafites coloridos nas paredes lisas das casas (D-271), bem mais no Morro.
+- Ferros de espera nos cantos de várias lajes (a laje de cima "um dia").
+- Carrinhos de picolé na areia da Praia e perto do Campo, e de pipoca perto da Loja de Pipa e do Campo.
+- Mural pintado nas costas das arquibancadas do Campo, com a logo, pipas e o pôr do sol.
+
 ## 0.99.17 — 2026-12-16
 
 - Dá para subir na arquibancada do Campo (D-270): escadaria com corrimão na ponta de cada uma, patamar e guarda-corpo lá em cima.

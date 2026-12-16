@@ -69,6 +69,36 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-271 — Grafites, ferros de espera, carrinhos e mural (2026-12-16)
+
+O Lucas pediu a próxima etapa depois da 0.99.17 (ideias sugeridas: grafites,
+coisas de laje, carrinhos de rua). Só cenário: física, controles, mecânica e
+o movimento das pipas não mudam.
+
+- **Grafites** nas paredes sem janela das casas (os fundos e os lados lisos):
+  12 peças de letra "bolha" com contorno, sombra 3D, degradê, brilho,
+  escorridos e estrelinhas (`assets/grafite/grafites.png`, 2048², feito por
+  `tools/texturas/gerar_grafite.py`, CC0 do projeto). A `CasaEstilo` passa a
+  anotar as paredes livres (`paredes_livres`) sem mexer no sorteio do mapa;
+  quais recebem grafite depende só do lugar (`_sorte`). Morro ~60% das
+  paredes livres, outros mapas ~26%. Um desenho só para o mapa (alpha
+  scissor, sem sombra).
+- **Ferros de espera**: em parte das lajes (Morro ~55%, outros ~30%),
+  pilarzinho de concreto nos cantos da mureta com quatro vergalhões
+  enferrujados para cima. Só enfeite (a mureta continua sendo o que segura).
+- **Carrinhos de picolé** (isopor branco e azul, guarda-sol listrado) na
+  areia da Praia e perto do Campo, e **de pipoca** (vermelho, vitrine cheia)
+  perto da Loja de Pipa e do Campo. São sólidos (caixa de obstáculo: o boneco
+  e a linha não atravessam), fora das ruas e dos lotes. No Morro não tem.
+- **Mural** nas costas das arquibancadas do Campo (a parede de concreto de
+  6 m): três painéis de 20 × 5 m de cada lado, o dia com a logo e "SOLTE,
+  COMBATA, APARE!" e o pôr do sol com o Pão de Açúcar e "VIVA ESSA EMOÇÃO!"
+  (`assets/grafite/mural.png`).
+- Desempenho: 4 desenhos a mais por mapa, poucos triângulos; as duas imagens
+  comprimidas (VRAM) com mipmaps. Nada disso usa recurso fora do
+  Compatibility.
+- `tests/unit/test_d271.gd`.
+
 ### D-270 — Subir na arquibancada, letreiro aceso e detalhes da rua (2026-12-16)
 
 Pedido do Lucas: o céu, as nuvens e o pôr do sol ele acha bons (ficam como

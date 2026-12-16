@@ -53,6 +53,10 @@ var st
 ## e telhados [topo, vão, altura, comprimento]
 var caixas: Array = []
 var telhados: Array = []
+## D-271: paredes sem janela (para os grafites): [meio da parede no chão, para fora, comprimento, pé-direito, altura]
+var paredes_livres: Array = []
+## D-271: as lajes feitas: [topo, tamanho, passagem da escada, piscina]
+var lajes_feitas: Array = []
 
 
 func _init(acumulador = null) -> void:
@@ -180,9 +184,14 @@ func casa(base: Vector3, t: Vector3, frente: float, rng: RandomNumberGenerator, 
 	# janela do lado
 	for sx: float in [-1.0, 1.0]:
 		var zj := base.z + rng.randf_range(-0.2, 0.2) * t.z
-		if rng.randf() < 0.6 and not (sx > 0.0 and bool(op.get("sem_janela_x", false))):
+		var escada_x := sx > 0.0 and bool(op.get("sem_janela_x", false))
+		if rng.randf() < 0.6 and not escada_x:
 			for a in andares:
 				_janela_lado(Vector3(base.x + sx * t.x * 0.5, base.y + a * pe + (1.0 if a == 0 else 0.95), zj), sx, veneziana)
+		elif not escada_x:
+			paredes_livres.append([Vector3(base.x + sx * t.x * 0.5, base.y, base.z), Vector3(sx, 0.0, 0.0), t.z, pe, h])   # D-271
+	# D-271: a parede de trás não tem janela (vai grafite nela)
+	paredes_livres.append([Vector3(base.x, base.y, base.z - frente * t.z * 0.5), Vector3(0.0, 0.0, -frente), t.x, pe, h])
 	var topo := base + Vector3(0.0, h, 0.0)
 	var com_telhado: bool = op["telhado"] if op.has("telhado") else rng.randf() < 0.65
 	if com_telhado:
@@ -310,6 +319,7 @@ func _laje(topo: Vector3, t: Vector3, cor: Color, rng: RandomNumberGenerator, op
 	caixa(topo + Vector3(0.0, -0.03, 0.0), Vector3(t.x + 0.2, 0.16, t.z + 0.2), CIMENTO.darkened(0.05), false, piso_da_laje(topo))
 	var mc := cor.darkened(0.05)
 	var vao: bool = op.get("vao_escada", false)
+	lajes_feitas.append([topo, t, vao, op.get("piscina", false)])   # D-271
 	for lado: float in [-1.0, 1.0]:
 		caixa(topo + Vector3(0.0, 0.45, lado * (t.z * 0.5 - 0.06)), Vector3(t.x, 0.8, 0.14), mc)
 		caixas.append([topo + Vector3(0.0, 0.45, lado * (t.z * 0.5 - 0.06)), Vector3(t.x + 0.2, 0.8, 0.4), 0.5])

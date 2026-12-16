@@ -331,6 +331,13 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 		_rua_detalhes(raiz)   # D-270: faixa de pedestre, lixeiras, orelhões, placas e bueiros
 	if not no_morro:
 		_escadas_das_casas(lajes)   # D-152: no morro as casas ficam na encosta (sem escada por fora)
+	# D-271: grafites nas paredes lisas, ferros de espera nas lajes, carrinhos
+	# de picolé e pipoca e o mural das arquibancadas
+	_grafites(raiz)
+	_ferros_de_espera(raiz)
+	_carrinhos(raiz, praia)
+	if no_campo:
+		_mural_arquibancadas(raiz)
 	_fechar_estilo(raiz)
 	_fechar_detalhes(raiz)
 	_simplificar_primitivas(raiz)   # D-227: cilindros e esferas com menos triângulos
@@ -3989,4 +3996,280 @@ static func _rua_detalhes(raiz: Node3D) -> void:
 	mi.name = "DetalhesDaRua"
 	mi.mesh = est.malha()
 	mi.material_override = CasaEstilo.material()
+	raiz.add_child(mi)
+
+
+# ---------------- D-271: grafites, ferros de espera, carrinhos e mural ----------------
+
+static var n_grafites := 0
+static var n_ferros := 0
+static var n_carrinhos := 0
+static var carrinhos: Array = []   ## onde ficou cada carrinho
+const GRAFITES := "res://assets/grafite/grafites.png"
+const MURAL := "res://assets/grafite/mural.png"
+const GRAFITE_PECAS := 12   ## 2 colunas × 6 linhas de 1024 × 341 em 2048 × 2048
+
+
+## Um número de 0 a 1 que só depende do lugar (o sorteio do mapa não muda).
+static func _sorte(a: float, b: float) -> float:
+	var k := absf(sin(a * 12.9898 + b * 78.233) * 43758.5453)
+	return k - floorf(k)
+
+
+## Um retângulo de imagem colado na parede (a, b, c, d: embaixo à esquerda,
+## embaixo à direita, em cima à direita, em cima à esquerda, vistos de fora).
+static func _placa_uv(st: SurfaceTool, c: Vector3, n: Vector3, w: float, h: float, uv0: Vector2, uv1: Vector2) -> void:
+	var dir := (-n).cross(Vector3.UP).normalized()   # a direita de quem olha a parede
+	var a := c - dir * w * 0.5
+	var b := c + dir * w * 0.5
+	var pts := [a, b, b + Vector3(0.0, h, 0.0), a + Vector3(0.0, h, 0.0)]
+	var uvs := [Vector2(uv0.x, uv1.y), Vector2(uv1.x, uv1.y), Vector2(uv1.x, uv0.y), Vector2(uv0.x, uv0.y)]
+	st.set_normal(n)
+	for i in [0, 2, 1, 0, 3, 2]:
+		st.set_uv(uvs[i])
+		st.add_vertex(pts[i])
+
+
+## Grafites nas paredes sem janela (os fundos e os lados lisos das casas):
+## letras de bolha coloridas (assets/grafite/grafites.png, um desenho só para o
+## mapa inteiro). No Morro tem bem mais.
+static func _grafites(raiz: Node3D) -> void:
+	n_grafites = 0
+	if _estilo == null or not ResourceLoader.exists(GRAFITES):
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var chance := 0.6 if no_morro else 0.26
+	for p: Array in _estilo.paredes_livres:
+		var base: Vector3 = p[0]
+		var n: Vector3 = p[1]
+		var comp: float = p[2]
+		var pe: float = p[3]
+		var hp: float = p[4]
+		if _sorte(base.x * 1.7 + n.x * 3.1, base.z * 1.3 + n.z * 2.3) > chance:
+			continue
+		var w := minf(comp - 0.6, 6.5)
+		var alto := minf(hp, pe * 2.0) - 0.55   # até um pouco abaixo da cinta (ou do 2º andar)
+		var h := w / 3.0
+		if h > alto - 0.3:
+			h = alto - 0.3
+			w = h * 3.0
+		if w < 1.8:
+			continue
+		var s2 := _sorte(base.z * 0.7 + n.x, base.x * 0.9 + n.z)
+		var folga := (comp - 0.6 - w) * 0.5
+		var dir := (-n).cross(Vector3.UP).normalized()
+		var c := base + n * 0.05 + dir * (s2 * 2.0 - 1.0) * folga + Vector3(0.0, 0.3 + s2 * maxf(0.0, alto - 0.3 - h) * 0.4, 0.0)
+		var k := int(_sorte(base.x * 0.37 + n.z, base.z * 0.53 + n.x) * GRAFITE_PECAS) % GRAFITE_PECAS
+		var u0 := float(k % 2) * 0.5
+		var v0 := float(k / 2) * 341.0 / 2048.0
+		_placa_uv(st, c, n, w, h, Vector2(u0, v0), Vector2(u0 + 0.5, v0 + 341.0 / 2048.0))
+		n_grafites += 1
+	if n_grafites == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Grafites"
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(GRAFITES)
+	m.albedo_color = Color(0.9, 0.9, 0.9)   # tinta na parede (sem brilhar mais que o reboco)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.roughness = 0.9
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(mi)
+
+
+## Ferros de espera: em parte das lajes, o pilarzinho de concreto nos cantos
+## com os vergalhões enferrujados para cima (a laje de cima "um dia"). Só
+## enfeite (a linha e o boneco ficam com a mureta como antes).
+static func _ferros_de_espera(raiz: Node3D) -> void:
+	n_ferros = 0
+	if _estilo == null:
+		return
+	var est = CasaEstilo.new()
+	var chance := 0.55 if no_morro else 0.3
+	var concreto := Color(0.6, 0.59, 0.56, 0.2)
+	var ferrugem := Color(0.42, 0.21, 0.11, 0.5)
+	for L: Array in _estilo.lajes_feitas:
+		var topo: Vector3 = L[0]
+		var t: Vector3 = L[1]
+		var vao: bool = L[2]
+		if _sorte(topo.x * 0.31, topo.z * 0.57) > chance:
+			continue
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				if vao and sx > 0.0 and sz > 0.0:
+					continue   # o canto da escada fica livre
+				var s := _sorte(topo.x + sx * 3.0, topo.z + sz * 5.0)
+				if s < 0.2:
+					continue
+				var cp := topo + Vector3(sx * (t.x * 0.5 - 0.1), 0.9, sz * (t.z * 0.5 - 0.1))
+				var hp := 0.2 + s * 0.3
+				est.caixa(cp + Vector3(0.0, hp * 0.5, 0.0), Vector3(0.26, hp, 0.26), concreto)
+				for ox: float in [-0.07, 0.07]:
+					for oz: float in [-0.07, 0.07]:
+						var hf := 0.45 + _sorte(cp.x + ox * 9.0, cp.z + oz * 7.0) * 0.35
+						est.caixa(cp + Vector3(ox, hp + hf * 0.5, oz), Vector3(0.03, hf, 0.03), ferrugem)
+				n_ferros += 1
+	if n_ferros == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "FerrosDeEspera"
+	mi.mesh = est.malha()
+	mi.material_override = CasaEstilo.material()
+	raiz.add_child(mi)
+
+
+## Roda (prisma de 8 lados deitado no eixo z), as duas faces desenhadas.
+static func _roda(est, c: Vector3, r: float, larg: float, cor: Color) -> void:
+	var lados := 8
+	for i in lados:
+		var a0 := TAU * i / lados
+		var a1 := TAU * (i + 1) / lados
+		var p0 := c + Vector3(cos(a0) * r, sin(a0) * r, 0.0)
+		var p1 := c + Vector3(cos(a1) * r, sin(a1) * r, 0.0)
+		var z := Vector3(0.0, 0.0, larg * 0.5)
+		est._quad(p0 + z, p1 + z, p1 - z, p0 - z, cor)
+		est._quad(p0 - z, p1 - z, p1 + z, p0 + z, cor)
+		for lado: float in [-1.0, 1.0]:
+			var cz := c + z * lado
+			est._quad(cz, p0 + z * lado, p1 + z * lado, cz, cor.lightened(0.25))
+			est._quad(cz, p1 + z * lado, p0 + z * lado, cz, cor.lightened(0.25))
+
+
+## Guarda-sol (cone de 8 gomos de duas cores), as duas faces desenhadas.
+static func _guarda_sol_est(est, topo: Vector3, raio: float, cor1: Color, cor2: Color) -> void:
+	var lados := 8
+	var ponta := topo + Vector3(0.0, 0.3, 0.0)
+	for i in lados:
+		var a0 := TAU * i / lados
+		var a1 := TAU * (i + 1) / lados
+		var p0 := topo + Vector3(cos(a0) * raio, 0.0, sin(a0) * raio)
+		var p1 := topo + Vector3(cos(a1) * raio, 0.0, sin(a1) * raio)
+		var cor := cor1 if i % 2 == 0 else cor2
+		est._quad(p0, p1, ponta, ponta, cor)
+		est._quad(p1, p0, ponta, ponta, cor.darkened(0.25))
+
+
+## Carrinho de picolé: caixa de isopor branca e azul em duas rodas, pé na
+## frente, puxador e guarda-sol listrado.
+static func _carrinho_picole(est, p: Vector3) -> void:
+	var branco := Color(0.94, 0.95, 0.96, 0.5)
+	var azul := Color(0.1, 0.38, 0.85, 0.5)
+	var metal := Color(0.62, 0.63, 0.66, 0.5)
+	est.caixa(p + Vector3(0.0, 0.78, 0.0), Vector3(1.1, 0.6, 0.72), branco, true)
+	est.caixa(p + Vector3(0.0, 0.74, 0.0), Vector3(1.12, 0.12, 0.74), azul)
+	est.caixa(p + Vector3(0.0, 1.1, 0.0), Vector3(1.14, 0.06, 0.76), azul)
+	est.caixa(p + Vector3(-0.18, 1.15, 0.0), Vector3(0.34, 0.04, 0.5), Color(0.98, 0.85, 0.2, 0.5))   # a tampinha
+	for sz: float in [-1.0, 1.0]:
+		_roda(est, p + Vector3(-0.35, 0.24, sz * 0.42), 0.24, 0.07, Color(0.12, 0.12, 0.13, 0.5))
+		est.caixa(p + Vector3(0.45, 0.24, sz * 0.28), Vector3(0.04, 0.48, 0.04), metal)   # pé
+		est.caixa(p + Vector3(0.7, 1.0, sz * 0.3), Vector3(0.3, 0.035, 0.035), metal)    # puxador
+	est.caixa(p + Vector3(0.86, 1.0, 0.0), Vector3(0.04, 0.04, 0.64), Color(0.15, 0.15, 0.16, 0.5))
+	est.caixa(p + Vector3(-0.42, 1.8, 0.3), Vector3(0.04, 1.4, 0.04), metal)
+	_guarda_sol_est(est, p + Vector3(-0.42, 2.45, 0.3), 1.0, Color(0.96, 0.96, 0.94, 0.5), Color(0.95, 0.25, 0.2, 0.5))
+
+
+## Carrinho de pipoca: carroceria vermelha, a vitrine aberta cheia de pipoca,
+## telhadinho, quatro rodinhas e o puxador.
+static func _carrinho_pipoca(est, p: Vector3) -> void:
+	var verm := Color(0.86, 0.12, 0.12, 0.5)
+	var metal := Color(0.7, 0.71, 0.74, 0.5)
+	est.caixa(p + Vector3(0.0, 0.62, 0.0), Vector3(1.2, 0.62, 0.76), verm, true)
+	est.caixa(p + Vector3(0.0, 0.55, 0.385), Vector3(1.0, 0.08, 0.02), Color(0.98, 0.85, 0.2, 0.5))   # friso
+	est.caixa(p + Vector3(0.0, 0.55, -0.385), Vector3(1.0, 0.08, 0.02), Color(0.98, 0.85, 0.2, 0.5))
+	est.caixa(p + Vector3(0.0, 0.95, 0.0), Vector3(1.24, 0.05, 0.8), Color(0.9, 0.9, 0.92, 0.5))
+	est.caixa(p + Vector3(0.0, 1.09, 0.0), Vector3(1.0, 0.22, 0.62), Color(1.0, 0.93, 0.68, 0.1))   # a pipoca
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			est.caixa(p + Vector3(sx * 0.53, 1.27, sz * 0.34), Vector3(0.035, 0.6, 0.035), metal)   # cantos da vitrine
+			_roda(est, p + Vector3(sx * 0.42, 0.16, sz * 0.4), 0.16, 0.06, Color(0.12, 0.12, 0.13, 0.5))
+	est.caixa(p + Vector3(0.0, 1.6, 0.0), Vector3(1.34, 0.07, 0.9), verm)
+	est.caixa(p + Vector3(0.0, 1.71, 0.0), Vector3(0.9, 0.16, 0.5), Color(0.97, 0.97, 0.95, 0.5))
+	est.caixa(p + Vector3(0.0, 1.83, 0.0), Vector3(0.5, 0.08, 0.28), verm)
+	for sz: float in [-1.0, 1.0]:
+		est.caixa(p + Vector3(0.78, 0.95, sz * 0.3), Vector3(0.36, 0.035, 0.035), metal)
+	est.caixa(p + Vector3(0.96, 0.95, 0.0), Vector3(0.04, 0.04, 0.64), Color(0.15, 0.15, 0.16, 0.5))
+
+
+## Carrinhos de picolé e de pipoca: na areia da Praia, perto do Campo e da
+## Loja de Pipa. Sólidos (a linha e o boneco não atravessam).
+static func _carrinhos(raiz: Node3D, praia: bool) -> void:
+	n_carrinhos = 0
+	carrinhos.clear()
+	if no_morro:
+		return
+	var lugares: Array = []   # [lugar, "picole" ou "pipoca"]
+	if praia:
+		lugares = [[Vector3(-26.0, 0.0, -41.0), "picole"], [Vector3(47.0, 0.0, -44.0), "picole"], [Vector3(-88.0, 0.0, -43.0), "picole"],
+			[Vector3(6.0, 0.0, -16.0), "pipoca"]]
+	elif no_campo:
+		lugares = [[Vector3(-12.0, 0.0, -70.0), "pipoca"], [Vector3(-36.0, 0.0, -72.0), "picole"]]
+	else:
+		lugares = [[Vector3(8.0, 0.0, -66.0), "pipoca"], [Vector3(-22.0, 0.0, -50.5), "picole"]]
+	var est = CasaEstilo.new()
+	for item: Array in lugares:
+		var p: Vector3 = item[0]
+		var ok := false
+		for tentativa in 6:
+			var q := p + Vector3(tentativa * 1.7 * (1.0 if tentativa % 2 == 0 else -1.0), 0.0, 0.0)
+			if not _lote_livre(q.x, q.z, 1.6, 1.2, 0.3) or _na_rua(q.x, q.z, 1.6, 1.2):
+				continue
+			if no_campo and _no_campo(q.x, q.z, 1.0, 1.0):
+				continue
+			var perto := false
+			for hh in obstaculos.hastes:
+				var a: Vector3 = hh[0]
+				if Vector2(a.x - q.x, a.z - q.z).length() < 1.8:
+					perto = true
+			if perto:
+				continue
+			p = q
+			ok = true
+			break
+		if not ok:
+			continue
+		p.y = chao_y(p.x, p.z)
+		if String(item[1]) == "picole":
+			_carrinho_picole(est, p)
+		else:
+			_carrinho_pipoca(est, p)
+		obstaculos.add_caixa(p + Vector3(0.05, 0.6, 0.0), Vector3(1.5, 1.2, 0.85), 0.5)
+		n_carrinhos += 1
+		carrinhos.append(p)
+	if n_carrinhos == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Carrinhos"
+	mi.mesh = est.malha()
+	mi.material_override = CasaEstilo.material()
+	raiz.add_child(mi)
+
+
+## Mural pintado nas costas das arquibancadas do Campo (a parede de concreto
+## de 6 m): três painéis de 20 × 5 m de cada lado (assets/grafite/mural.png).
+static func _mural_arquibancadas(raiz: Node3D) -> void:
+	if not ResourceLoader.exists(MURAL):
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := CAMPO_CENTRO
+	for lado: float in [-1.0, 1.0]:
+		var xo: float = c.x + lado * (CAMPO_TAM.x * 0.5 + 4.0 + ARQUIBANCADA.x + 0.03)
+		for k in 3:
+			var zc: float = c.z + (k - 1) * 25.0
+			var painel := (k + (1 if lado > 0.0 else 0)) % 2
+			_placa_uv(st, Vector3(xo, 0.6, zc), Vector3(lado, 0.0, 0.0), 20.0, 5.0,
+				Vector2(0.0, 0.5 * painel), Vector2(1.0, 0.5 * painel + 0.5))
+	var mi := MeshInstance3D.new()
+	mi.name = "MuralArquibancada"
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(MURAL)
+	m.albedo_color = Color(0.92, 0.92, 0.92)
+	m.roughness = 0.9
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(mi)
