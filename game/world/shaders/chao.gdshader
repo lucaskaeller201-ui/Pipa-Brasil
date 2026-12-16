@@ -23,12 +23,20 @@ uniform float areia_z = -37.0;    // começa a areia
 uniform sampler2D areia_foto : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D areia_relevo : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float areia_com_foto = 0.0;
+// D-263: o grão das fotos CC0 do chão em duas imagens só (para o celular):
+// t_grao = claro/escuro da grama (R), terra (G), concreto (B) e asfalto (A);
+// relevo_chao = inclinação do relevo da grama (RG) e da terra (BA).
+// tools/texturas/empacotar_chao.py
+uniform sampler2D t_grao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D relevo_chao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float com_grao = 0.0;
+uniform float relevo_on = 1.0;
 
 // Paleta (cores lisas)
 const vec3 TERRA_A = vec3(0.40, 0.31, 0.22);
 const vec3 TERRA_B = vec3(0.46, 0.36, 0.26);
-const vec3 MATO_A = vec3(0.2, 0.28, 0.1);
-const vec3 MATO_B = vec3(0.27, 0.35, 0.12);
+const vec3 MATO_A = vec3(0.18, 0.25, 0.1);   // D-263: verde um pouco mais fundo
+const vec3 MATO_B = vec3(0.25, 0.31, 0.12);
 const vec3 GRAMA_SECA = vec3(0.45, 0.44, 0.2);
 const vec3 PEDRINHA = vec3(0.50, 0.44, 0.36);
 const vec3 ASFALTO = vec3(0.205, 0.205, 0.215);
@@ -117,12 +125,29 @@ void fragment() {
 	float macro = ruido(p * 0.025);            // manchas largas (40 m): de longe não vira chuvisco
 	float meso = ruido(p * 0.11 + vec2(5.0, 1.0));
 
+	// D-263: o grão das fotos, em duas escalas giradas (não aparece a
+	// repetição), sumindo com a distância
+	vec4 gr = vec4(0.5);
+	vec4 rl = vec4(0.5);
+	float perto = visivel(3.0, px);
+	if (com_grao > 0.5) {
+		vec2 u1 = p / 1.9;
+		vec2 u2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 5.3;
+		gr = mix(texture(t_grao, u1), texture(t_grao, u2), 0.4);
+		if (relevo_on > 0.5) rl = texture(relevo_chao, u1);
+	}
 	// D-249: quase tudo gramado (como os terrenos do Manda Busca), com
 	// manchas e trilhas de terra batida; a mesma conta decide onde nascem as
-	// graminhas 3D (grama_viva.gdshader: gramado())
-	float mato = 1.0 - smoothstep(0.6, 0.66, ruido(p * 0.045 + vec2(7.0, 3.0)));
+	// graminhas 3D (grama_viva.gdshader: gramado()). D-263: a beira do
+	// gramado fica recortada (folhas avançando na terra), não uma linha lisa
+	float borda_mato = (ruido(p * 1.7) - 0.5) * 0.05 + (gr.r - 0.5) * 0.04 * perto;
+	float mato = 1.0 - smoothstep(0.61, 0.64, ruido(p * 0.045 + vec2(7.0, 3.0)) + borda_mato);
 	vec3 terra = mix(TERRA_A, TERRA_B, macro);
 	terra = mix(terra, terra * 0.88, smoothstep(0.5, 0.62, meso) * 0.8);
+	terra *= 1.0 + (gr.g - 0.5) * 0.9 * perto;
+	// barro: manchas úmidas mais escuras, com um brilho leve
+	float umido = smoothstep(0.62, 0.74, ruido(p * 0.13 + vec2(3.0, 11.0))) * (0.6 + 0.4 * ruido(p * 0.9));
+	terra = mix(terra, terra * vec3(0.6, 0.52, 0.45), umido * 0.85);
 	terra = mix(terra, PEDRINHA, pedrinhas(p, 1.6, 0.18, px) * (1.0 - mato) * 0.6);
 	// grama: verde-oliva com manchas amareladas (capim seco) e tufos mais
 	// escuros, e um granulado fino perto (some de longe)
@@ -134,8 +159,16 @@ void fragment() {
 	grama *= 1.0 + (tufos - 0.5) * 0.35 * visivel(1.6, px);
 	float fino = ruido(p * 6.1) * 0.6 + ruido(p * 13.3) * 0.4;
 	grama *= 1.0 + (fino - 0.5) * 0.25 * visivel(0.35, px);
+	// D-263: o grão da foto (folhinhas, sombra entre elas); onde escurece,
+	// verde mais fundo e frio; onde clareia, a ponta amarelada
+	float gg = (gr.r - 0.5) * perto;
+	grama *= 1.0 + gg * 0.85;
+	grama = mix(grama, grama * vec3(1.12, 1.08, 0.8), clamp(gg * 2.0, 0.0, 1.0) * 0.5);
 	vec3 cor = mix(terra, grama, mato);
-	float rug = 0.95;
+	float rug = mix(mix(0.95, 0.7, umido), 0.95, mato);
+	// relevo da grama e da terra (o resto do chão é liso)
+	vec2 inc = mix(rl.ba, rl.rg, mato);
+	float fundo = 0.65 * perto * com_grao * relevo_on;
 
 	// D-133: no cruzamento o asfalto ganha da calçada
 	vec4 r = na_rua(rua_x1, p, true);
@@ -147,6 +180,7 @@ void fragment() {
 	if (prioridade(r4.x) > prioridade(r.x)) { r = r4; }
 
 	if (praia > 0.5 && p.y < calcadao_z) {
+		fundo = 0.0;
 		if (p.y > areia_z) {
 			// calçadão de pedra portuguesa: as ondas pretas e brancas, de borda limpa
 			float ondinha = sin(p.x * 0.55) * 1.1;
@@ -173,6 +207,12 @@ void fragment() {
 				NORMAL_MAP = nm;
 				NORMAL_MAP_DEPTH = 0.8 * visivel(1.5, px) * (1.0 - molhada * 0.6);
 			}
+			// D-263: marolas do vento na areia seca (sombra e luz bem leves) e
+			// marcas de pisada mais escuras perto do calçadão
+			float marola = sin(dot(p, vec2(0.35, 1.0)) * 5.5 + ruido(p * 0.4) * 7.0);
+			seca *= 1.0 + 0.05 * marola * visivel(0.4, px) * (1.0 - molhada);
+			float pisada = pedrinhas(p + vec2(0.3, 0.0), 0.9, 0.35, px) * smoothstep(-60.0, -42.0, p.y);
+			seca *= 1.0 - 0.06 * pisada;
 			cor = mix(seca, AREIA_MOLHADA, molhada);
 			// a marca da maré: uma faixa um pouco mais clara onde a areia molha
 			float mare = abs(p.y + 80.0 + sin(p.x * 0.07) * 1.5) - 0.35;
@@ -184,13 +224,30 @@ void fragment() {
 		// meio-fio claro com a sarjeta escura encostada no asfalto
 		vec2 lj = floor(p);
 		cor = CALCADA * (0.96 + 0.08 * hash(lj)) * (0.97 + 0.06 * macro);
-		cor = mix(cor, JUNTA, grade(p, 1.0, 0.012, px));
+		// D-263: grão do concreto, manchas de chuva e de uso, e uma trinca
+		// fina em algumas lajotas; sujeira acumulando na junta
+		cor *= 1.0 + (gr.b - 0.5) * 0.55 * perto;
+		float mancha = ruido(p * 0.55) * ruido(p * 1.9 + 4.0);
+		cor *= 1.0 - 0.2 * smoothstep(0.25, 0.6, mancha);
+		float trinca = 1.0 - smoothstep(0.0, 0.012 + px * 0.5, abs(ruido(p * 1.1 + lj * 3.7) - 0.5));
+		cor *= 1.0 - 0.45 * trinca * step(hash(lj + 9.0), 0.3) * visivel(0.2, px);
+		cor = mix(cor, JUNTA * 0.8, grade(p, 1.0, 0.012, px));
+		fundo = 0.0;
 		float borda = r.z - r.w;   // m depois do asfalto
 		cor = mix(cor, MEIO_FIO, dentro(borda - 0.16, px));
 		cor = mix(cor, SARJETA, dentro(borda - 0.03, px) * 0.8);
 		rug = 0.9;
 	} else if (r.x > 0.5) {
 		cor = ASFALTO * (0.95 + 0.1 * macro);
+		// D-263: grão do asfalto, manchas de óleo no meio de cada mão (onde o
+		// carro pinga) e a trilha dos pneus um pouco mais clara e lisa
+		cor *= 1.0 + (gr.a - 0.5) * 0.6 * perto;
+		float mao = abs(r.z - r.w * 0.5);    // distância ao meio da mão
+		float oleo = exp(-mao * mao * 4.0) * smoothstep(0.45, 0.75, ruido(p * 0.35 + 2.0));
+		cor *= 1.0 - 0.35 * oleo;
+		float pneu = exp(-pow(abs(mao - 0.85) * 3.0, 2.0));
+		cor *= 1.0 + 0.07 * pneu;
+		fundo = 0.0;
 		// remendos: retângulos mais escuros, de borda limpa
 		vec2 cel = floor(p / 7.0);
 		if (hash(cel + 11.0) < 0.22) {
@@ -209,9 +266,14 @@ void fragment() {
 		// D-152: na comunidade quase tudo é cimento batido em placas, com terra
 		float barro = smoothstep(0.5, 0.56, ruido(p * 0.08 + vec2(2.0, 9.0)));
 		vec3 cimento = CIMENTO * (0.95 + 0.1 * macro) * (0.97 + 0.06 * hash(floor(p / 2.5)));
+		cimento *= 1.0 + (gr.b - 0.5) * 0.5 * perto;   // D-263
 		cimento = mix(cimento, cimento * 0.78, grade(p, 2.5, 0.02, px));
 		cor = mix(cimento, terra, barro * 0.85);
 		cor = mix(cor, grama, (1.0 - smoothstep(0.35, 0.42, ruido(p * 0.045 + vec2(7.0, 3.0)))) * 0.3);
+	}
+	if (fundo > 0.001) {
+		NORMAL_MAP = vec3(inc, 1.0);
+		NORMAL_MAP_DEPTH = fundo;
 	}
 	ALBEDO = cor;
 	ROUGHNESS = rug;

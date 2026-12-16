@@ -69,6 +69,36 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-263 — Chão com o grão das fotos (2 imagens), barro, trincas, óleo, areia; telha de barro (2026-12-15)
+
+Pedido do Lucas: "mais melhorias nas gramas, nos matos, nas folhas, na areia,
+no barro, na terra, nos concretos". O chão era só cor lisa com ruído desde o
+D-245 (as 10 fotos do chão saíram pela memória do celular).
+
+Decidido:
+- O grão das fotos CC0 do chão volta em DUAS imagens só
+  (`tools/texturas/empacotar_chao.py`): `chao_grao.png` com o claro e escuro
+  (sem cor e sem manchas grandes) da grama, terra, concreto e asfalto, um em
+  cada canal; `chao_relevo.png` com a inclinação do relevo da grama e da terra.
+  Comprimidas na placa de vídeo, com mipmaps. Duas leituras em escalas giradas
+  (não aparece a repetição), sumindo com a distância.
+- Grama: grão com sombra entre as folhas e ponta amarelada, verde um pouco mais
+  fundo, beira do gramado recortada (folhas avançando na terra), relevo.
+- Terra e barro: grão, relevo e manchas úmidas mais escuras com brilho leve.
+- Calçada e cimento da comunidade: grão do concreto, manchas de chuva e uso,
+  trinca fina em 3 de cada 10 lajotas, sujeira na junta.
+- Asfalto: grão (com as trincas da foto), mancha de óleo no meio de cada mão e
+  a trilha dos pneus um pouco mais clara.
+- Areia: marolas do vento e marcas de pisada perto do calçadão.
+- Telha (casas do estilo novo): cor de barro de verdade (era 0,95/0,52/0,3,
+  que no sol virava amarelo-claro).
+- No celular, sem o relevo (uma leitura a menos), como no D-227.
+- Telas: no lobby os botões da partida (PUXAR, ARREBENTAR) não aparecem mais
+  (o PUXAR ficava apagado atrás do JOGAR) e o valor das pílulas diminui a
+  letra quando não cabe ("DIA E NOITE" saía cortado).
+
+Teste: `test_chao_d263.gd`.
+
 ### D-262 — Materiais: casas de tijolo, sujeira de verdade, piso e grama (2026-12-15)
 
 Pedido do Lucas, antes de pensar na App Store: melhorar materiais e texturas

@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.99.10 — 2026-12-15
+
+- Chão de verdade (D-263): grama com folhinhas e relevo, beira recortada na terra; terra com grão e barro úmido; calçada com grão, manchas e trincas; asfalto com grão, trincas, óleo e marca de pneu; areia com marolas do vento. Tudo em duas imagens leves, pensando no celular.
+- Telhas com cor de barro de verdade.
+- Lobby: o botão PUXAR não aparece mais atrás do JOGAR, e "Dia e noite" não sai mais cortado.
+
 ## 0.99.9 — 2026-12-15
 
 - Materiais mais de verdade (D-262): casas de tijolo sem reboco no bairro, com pilar e viga de concreto à mostra; paredes com respingo de barro embaixo, escorrido de chuva e manchas de umidade; telhado com limo; piso das lajes em placas de cerâmica com rejunte (saiu o xadrez); grama em touceiras de folhas finas (saíram os "cones").

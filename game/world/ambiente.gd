@@ -216,6 +216,13 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 	material.shader = load("res://game/world/shaders/chao.gdshader")
 	# D-245 (etapa 4): o chão não usa mais as fotos (cores lisas e detalhe
 	# desenhado no shader): 10 texturas a menos na memória do celular
+	# D-263: o grão das fotos do chão volta, em 2 imagens (antes eram 10)
+	var grao: Variant = load("res://assets/texturas/chao_grao.png") if ResourceLoader.exists("res://assets/texturas/chao_grao.png") else null
+	if grao != null:
+		material.set_shader_parameter("t_grao", grao)
+		material.set_shader_parameter("relevo_chao", load("res://assets/texturas/chao_relevo.png"))
+		material.set_shader_parameter("com_grao", 1.0)
+		material.set_shader_parameter("relevo_on", 0.0 if celular_leve else 1.0)
 	if mapa == "praia":
 		material.set_shader_parameter("praia", 1.0)
 		# D-257: o grão e o relevo da foto de areia (só a areia usa)

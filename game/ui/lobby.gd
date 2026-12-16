@@ -820,7 +820,12 @@ class _Pilula extends Button:
 		Visual.icone(self, icone, Vector2(22.0, size.y * 0.5), 10.0, Color(1.0, 0.82, 0.18))
 		var f := Visual.fonte_rotulo()
 		draw_string(f, Vector2(38.0, 22.0), nome, HORIZONTAL_ALIGNMENT_LEFT, size.x - 42.0, 12, Color(0.74, 0.8, 0.92))
-		draw_string(f, Vector2(38.0, 42.0), valor, HORIZONTAL_ALIGNMENT_LEFT, size.x - 42.0, 16, Color.WHITE)
+		# D-263: texto comprido ("DIA E NOITE") diminui a letra em vez de sair cortado
+		var cabe := size.x - 44.0
+		var tam := 16
+		while tam > 10 and f.get_string_size(valor, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > cabe:
+			tam -= 1
+		draw_string(f, Vector2(38.0, 42.0), valor, HORIZONTAL_ALIGNMENT_LEFT, size.x - 42.0, tam, Color.WHITE)
 
 
 ## O botão JOGAR: degradê do amarelo ao laranja, brilho por cima e um halo

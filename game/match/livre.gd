@@ -2588,7 +2588,8 @@ func _atualizar_arrebentar(delta: float) -> void:
 	if _botao_arrebentar == null:
 		return
 	var eu := modo.you()
-	var pode := eu != null and not eu.cut and _lanc_fase == 0 and not modo.you_on_hand and _no_t < 0.0 and not _guardar_ativo()
+	# D-263: no lobby os botões da partida não aparecem (o PUXAR ficava atrás do JOGAR)
+	var pode := eu != null and not eu.cut and _lanc_fase == 0 and not modo.you_on_hand and _no_t < 0.0 and not _guardar_ativo() and not _no_lobby
 	_botao_arrebentar.visible = pode and (_botao_pular == null or not _botao_pular.visible)
 	if _botao_puxar != null:
 		_botao_puxar.visible = puxar_com_botao and pode

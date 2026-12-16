@@ -13,8 +13,8 @@ const PAREDES := [
 ]
 ## D-243: o alfa da cor diz o material (casa_estilo.gdshader): 1 parede,
 ## 0,8 telha, 0,6 madeira, 0,5 plástico/metal, 0,4 vidro, 0,2 cimento
-const TELHA := Color(0.95, 0.52, 0.3, 0.8)
-const TELHA_ESCURA := Color(0.78, 0.38, 0.22, 0.8)
+const TELHA := Color(0.6, 0.27, 0.14, 0.8)   # D-263: barro de verdade (0,95/0,52/0,3 ficava amarelo-claro no sol)
+const TELHA_ESCURA := Color(0.46, 0.19, 0.1, 0.8)
 const MADEIRA := Color(0.45, 0.28, 0.17, 0.6)
 const MOLDURA := Color(0.96, 0.95, 0.92)
 const VIDRO := Color(0.16, 0.22, 0.28, 0.4)
