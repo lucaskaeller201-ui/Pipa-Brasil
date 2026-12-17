@@ -1056,6 +1056,9 @@ func _carregar_preferencias() -> void:
 		var nome_salvo: Variant = (dados as Dictionary).get("nome", null)
 		if nome_salvo is String and String(nome_salvo).strip_edges() != "":
 			nome_pipeiro = String(nome_salvo).strip_edges().left(NOME_MAX)
+		var rp: Variant = (dados as Dictionary).get("roupa", null)
+		if rp is String and (rp == "time" or rp == "agasalho"):
+			minha_roupa = rp
 		var tt: Variant = (dados as Dictionary).get("titulo", null)
 		if tt is float or tt is int:
 			meu_titulo = int(tt)
@@ -1098,7 +1101,7 @@ func _salvar_preferencias() -> void:
 			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha, "toque_solta_d237": true,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2,
 			"nome": nome_pipeiro, "dicas": mostrar_dicas, "olhos": _primeira_pessoa,   # D-276
-			"boneco": _meu_boneco, "icone": meu_icone, "cor_icone": minha_cor_icone, "titulo": meu_titulo}))   # D-277
+			"boneco": _meu_boneco, "roupa": minha_roupa, "icone": meu_icone, "cor_icone": minha_cor_icone, "titulo": meu_titulo}))   # D-277
 
 
 # ---------------- D-276: perfil e ajustes do lobby ----------------
@@ -1134,6 +1137,7 @@ const ICONES := ["pipa", "carretel", "camisa", "trofeu", "coroa", "sol"]
 const CORES_ICONE := [Color(1.0, 0.8, 0.2), Color(0.93, 0.2, 0.55), Color(0.2, 0.62, 0.98),
 	Color(0.25, 0.82, 0.5), Color(1.0, 0.52, 0.16), Color(0.95, 0.96, 1.0)]
 var _meu_boneco := 0
+var minha_roupa := "time"   ## D-280: "time" (camisa de time) ou "agasalho"
 var meu_icone := 0
 var minha_cor_icone := 2
 var meu_titulo := -1
@@ -5711,6 +5715,8 @@ func _criar_corpo(i: int) -> void:
 		else:
 			corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
 		corpo.call("vestir", _time_de(i))   # D-224: camisa de time, short preto e chinelo
+		if i > 0 and i % 4 == 3:
+			corpo.call("vestir_agasalho")   # D-280: um em cada 4 bots de agasalho preto
 		if i == 0:
 			_vestir_meu(corpo)   # D-226: boné, cordão e pele escolhidos no lobby
 		elif i % 3 == 1:
@@ -6510,18 +6516,29 @@ func _time_de(i: int) -> int:
 func _vestir_meu(corpo: Node) -> void:
 	if corpo == null or not corpo.has_method("usar_bone"):
 		return
+	# D-280: agasalho preto (sempre nas pipeiras; nos pipeiros, se escolhido)
+	if corpo.has_method("vestir_agasalho"):
+		if _de_agasalho():
+			corpo.call("vestir_agasalho")
+		elif String(corpo.get("roupa")) == "agasalho" or int(corpo.get("time")) != _meu_time:
+			corpo.call("vestir", _meu_time)
 	corpo.call("usar_bone", _meu_bone)
 	corpo.call("usar_cordao", _meu_cordao)
 	corpo.call("tom_de_pele", _minha_pele)
+
+
+## D-280: o seu boneco está de agasalho preto?
+func _de_agasalho() -> bool:
+	return minha_roupa == "agasalho" or not Pessoa.veste_time(Pessoa.arquivo_do_boneco(_meu_boneco))
 
 
 func _tom_nos_bracos() -> void:
 	if _maos != null and _maos.has_method("usar_tom"):
 		# D-246: a pele do boneco dos braços (antes sempre a do 1º boneco)
 		var arq := Pessoa.arquivo_do_boneco(_meu_boneco)
-		if not Pessoa.veste_time(arq):
-			_maos.call("usar_tom", Color(1, 1, 1), Color(1, 1, 1))   # D-277: a pipeira fica com a pele dela
-			return
+		# D-280: a manga do agasalho nos braços da 1ª pessoa
+		if _maos.has_method("usar_manga"):
+			_maos.call("usar_manga", Color(0.055, 0.058, 0.066) if _de_agasalho() else Color(0, 0, 0, 0))
 		var orig: Color = Camisas.PELES.get(arq, Color(0.73, 0.52, 0.42))
 		_maos.call("usar_tom", Pessoa.TONS[_minha_pele][1], orig)
 
@@ -6544,10 +6561,13 @@ func _trocar_visual(qual: String) -> void:
 ## D-279: escolhe direto (a página PIPEIRO): "time", "bone", "cordao", "pele".
 func _definir_visual(qual: String, i: int) -> void:
 	match qual:
+		"roupa":
+			minha_roupa = "agasalho" if i == 1 else "time"   # D-280
+			_tom_nos_bracos()
 		"time":
 			_meu_time = posmod(i, Camisas.TIMES.size())
-			if not _corpos.is_empty() and _corpos[0].has_method("vestir"):
-				_corpos[0].call("vestir", _meu_time)
+			minha_roupa = "time"
+			_tom_nos_bracos()
 		"bone":
 			_meu_bone = posmod(i, Pessoa.BONES.size())
 		"cordao":

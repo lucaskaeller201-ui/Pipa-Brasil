@@ -5,6 +5,7 @@ extends RefCounted
 ## registradas). Com short preto liso e chinelo preto (shader roupa_time).
 
 const SHADER := preload("res://game/world/shaders/roupa_time.gdshader")
+const SHADER_AGASALHO := preload("res://game/world/shaders/roupa_agasalho.gdshader")   ## D-280
 
 const LISA := 0
 const LISTRAS_EM_PE := 1
@@ -49,6 +50,11 @@ const PELES := {
 	"Male_Adult_01": Color(0.729, 0.518, 0.416), "Male_Adult_09": Color(0.812, 0.624, 0.494),
 	"Male_Adult_11": Color(0.878, 0.624, 0.498), "Male_Adult_16": Color(0.816, 0.624, 0.494),
 	"Male_Adult_20": Color(0.639, 0.431, 0.341),
+	# D-280: as pipeiras (medido nas mãos: tools/_medir_peles.gd). Só para o
+	# tom de pele e o agasalho: a camisa de time não serve no mapa delas.
+	"Female_Adult_01": Color(0.859, 0.647, 0.569), "Female_Adult_02": Color(0.882, 0.647, 0.506),
+	"Female_Adult_03": Color(0.839, 0.604, 0.518), "Female_Adult_04": Color(0.808, 0.604, 0.482),
+	"Female_Adult_05": Color(0.808, 0.580, 0.549),
 }
 
 
@@ -82,4 +88,41 @@ static func material(base: Material, i: int, modelo: String, pe_y := -79.36, cab
 	m.set_shader_parameter("sola_ate", pe_y - 0.075 * u)
 	m.set_shader_parameter("tira", Vector2(pe_y - 0.055 * u, pe_y - 0.04 * u))
 	m.set_shader_parameter("tronco_de", pe_y + 0.6 * u)
+	return m
+
+
+## D-280: a parte do corpo de cada osso (pelo nome): 0 tronco, 1 braço,
+## 2 mão, 3 quadril e perna, 4 pé, 5 cabeça, pescoço, cabelo e o resto.
+static func parte_do_osso(nome: String) -> int:
+	var n := nome.to_lower()
+	if n.contains("finger") or n.ends_with("hand"):
+		return 2
+	if n.contains("upperarm") or n.contains("forearm"):
+		return 1
+	if n.contains("foot") or n.contains("toe"):
+		return 4
+	if n.contains("thigh") or n.contains("calf") or n.contains("pelvis") or n == "bip01" or n.ends_with("bip01"):
+		return 3
+	if n.contains("spine") or n.contains("clavicle"):
+		return 0
+	return 5
+
+
+## D-280: o agasalho preto (casaco e calça de moletom, tênis) num corpo.
+static func material_agasalho(base: Material, modelo: String, partes: PackedInt32Array, pe_y := -79.36, cabeca_y := 69.19) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SHADER_AGASALHO
+	if base is StandardMaterial3D:
+		m.set_shader_parameter("corpo", (base as StandardMaterial3D).albedo_texture)
+	m.set_shader_parameter("pele", PELES.get(modelo, Color(0.8, 0.6, 0.48)))
+	m.set_shader_parameter("alvo", PELES.get(modelo, Color(0.8, 0.6, 0.48)))
+	var u := absf(cabeca_y - pe_y) / 1.49
+	m.set_shader_parameter("u", u)
+	m.set_shader_parameter("sola_ate", pe_y - 0.06 * u)
+	var arr := PackedInt32Array()
+	arr.resize(128)
+	arr.fill(5)
+	for i in mini(partes.size(), 128):
+		arr[i] = partes[i]
+	m.set_shader_parameter("partes", arr)
 	return m

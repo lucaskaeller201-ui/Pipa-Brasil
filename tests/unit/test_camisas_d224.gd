@@ -65,9 +65,9 @@ func test_lobby_escolhe_e_salva_e_bots_vestem() -> void:
 		assert_eq(int(corpos[0].get("time")), depois, "o seu pipeiro veste")
 		var vestidos := 0
 		for c in corpos:
-			if int(c.get("time")) >= 0:
+			if int(c.get("time")) >= 0 or String(c.get("roupa")) == "agasalho":   # D-280
 				vestidos += 1
-		assert_eq(vestidos, corpos.size(), "os bots também vestem camisa")
+		assert_eq(vestidos, corpos.size(), "os bots também vestem camisa (ou agasalho)")
 	raiz.call("_definir_visual", "time", antes)
 	assert_eq(int(raiz.get("_meu_time")), antes, "volta")
 	raiz.free()

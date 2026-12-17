@@ -11,7 +11,20 @@ uniform bool tem_relevo = false;
 uniform float recorte = 0.0;       // > 0: recorte pela transparência
 uniform float escala_vm = 1.0;
 
+// D-280: a manga do agasalho (manga.a > 0): o que é tronco e braço (pelos
+// ossos, partes[] como no roupa_agasalho) fica da cor da manga
+uniform vec4 manga : source_color = vec4(0.0);
+uniform int partes[128];
+varying float w_manga;
+
+float _e_manga(int k) {
+	int g = partes[clamp(k, 0, 127)];
+	return (g == 0 || g == 1) ? 1.0 : 0.0;
+}
+
 void vertex() {
+	w_manga = _e_manga(int(BONE_INDICES.x)) * BONE_WEIGHTS.x + _e_manga(int(BONE_INDICES.y)) * BONE_WEIGHTS.y
+		+ _e_manga(int(BONE_INDICES.z)) * BONE_WEIGHTS.z + _e_manga(int(BONE_INDICES.w)) * BONE_WEIGHTS.w;
 	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX.xy *= escala_vm;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -64,6 +77,11 @@ void fragment() {
 		base = mix(base, base * vec3(0.82, 0.85, 0.96), veia * 0.2);
 	}
 	base = mix(base, base * tom_mul, pele);
+	if (manga.a > 0.5 && w_manga > 0.5) {
+		float dob = clamp(dot(liso, vec3(0.333)) / max(dot(textureLod(foto, UV, 4.0).rgb, vec3(0.333)), 0.05), 0.85, 1.15);
+		base = manga.rgb * dob / 0.74;   // (o ALBEDO multiplica por 0,74 embaixo)
+		pele = 0.0;
+	}
 	ALBEDO = base * (estilizado > 0.5 ? 0.74 : 0.86);   // a pele saía alaranjada demais contra o céu claro; D-246: mais escura (estava clara/branca)
 	if (recorte > 0.0) {
 		ALPHA = c.a;

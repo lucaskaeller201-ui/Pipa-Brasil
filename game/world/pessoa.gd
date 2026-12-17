@@ -306,7 +306,8 @@ static func _afinar_lado(v: PackedVector3Array, ossos: Variant, pesos: Variant, 
 ## D-224: veste a camisa do time i (com short preto e chinelo) trocando o
 ## material da superfície do corpo. Só nos personagens de MODELOS.
 func vestir(i: int) -> bool:
-	if _modelo == null or not Camisas.PELES.has(_nome_modelo):
+	# D-280: a camisa de time só nos pipeiros (o mapa de roupa das mulheres é outro)
+	if _modelo == null or not Camisas.PELES.has(_nome_modelo) or not veste_time(_nome_modelo):
 		return false
 	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
 		var mi := no as MeshInstance3D
@@ -323,7 +324,57 @@ func vestir(i: int) -> bool:
 					cab_y = _esq.get_bone_global_rest(int(_ossos["cabeca"])).origin.y
 				mi.set_surface_override_material(s, Camisas.material(base, i, _nome_modelo, pe_y, cab_y))
 				time = i
+				roupa = ""
 				return true
+	return false
+
+
+## D-280: o agasalho preto (casaco com zíper e faixa nas mangas, calça de
+## moletom com a faixa do lado, tênis). Serve em todos os bonecos: a parte
+## do corpo vem dos ossos (Camisas.parte_do_osso), não do mapa de roupa.
+var roupa := ""   ## "agasalho" quando vestido
+
+
+func vestir_agasalho() -> bool:
+	if _modelo == null or not Camisas.PELES.has(_nome_modelo):
+		return false
+	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		if mi.mesh == null or mi.skin == null or mi.name.begins_with("bone_cap"):
+			continue
+		var base := mi.mesh.surface_get_material(0)
+		if not (base is StandardMaterial3D and (base as StandardMaterial3D).albedo_texture != null \
+				and (base as StandardMaterial3D).albedo_texture.resource_path.get_file().begins_with(_nome_modelo + "_Map")):
+			continue
+		var partes := PackedInt32Array()
+		for b in mi.skin.get_bind_count():
+			var nome := String(mi.skin.get_bind_name(b))
+			if nome == "" and _esq != null and mi.skin.get_bind_bone(b) >= 0:
+				nome = _esq.get_bone_name(mi.skin.get_bind_bone(b))
+			partes.append(Camisas.parte_do_osso(nome))
+		var pe_y := -79.36
+		var cab_y := 69.19
+		if _esq != null and int(_ossos.get("pe_d", -1)) >= 0 and int(_ossos.get("cabeca", -1)) >= 0:
+			pe_y = _esq.get_bone_global_rest(int(_ossos["pe_d"])).origin.y
+			cab_y = _esq.get_bone_global_rest(int(_ossos["cabeca"])).origin.y
+		mi.set_surface_override_material(0, Camisas.material_agasalho(base, _nome_modelo, partes, pe_y, cab_y))
+		# a 3ª parte (cabelo, cílios, enfeites): o que está no corpo some
+		if mi.mesh.get_surface_count() > 2 and mi.mesh.surface_get_material(2) is StandardMaterial3D:
+			var op := ShaderMaterial.new()
+			op.shader = SHADER_OPACIDADE
+			op.set_shader_parameter("foto", (mi.mesh.surface_get_material(2) as StandardMaterial3D).albedo_texture)
+			var arr := PackedInt32Array()
+			arr.resize(128)
+			arr.fill(5)
+			for b in mini(partes.size(), 128):
+				arr[b] = partes[b]
+			op.set_shader_parameter("partes", arr)
+			mi.set_surface_override_material(2, op)
+		roupa = "agasalho"
+		time = -1
+		if tom >= 0:
+			tom_de_pele(tom)
+		return true
 	return false
 
 
@@ -339,6 +390,7 @@ const BONES := [
 ]
 const CORDOES := [["Sem cordão", Color(0, 0, 0, 0)], ["Prata", Color(0.86, 0.87, 0.9)], ["Dourado", Color(1.0, 0.77, 0.28)]]
 const SHADER_PELE := preload("res://game/world/shaders/pele_tom.gdshader")
+const SHADER_OPACIDADE := preload("res://game/world/shaders/roupa_opacidade.gdshader")   ## D-280
 
 var tom := -1
 var cordao := 0

@@ -69,6 +69,34 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-280 — Agasalho preto de esporte para pipeiros e pipeiras (2026-12-17)
+
+O Lucas pediu "uma roupa básica de casaco preto e calça preta mais esporte"
+(junto com a etapa das pipeiras).
+
+- **Agasalho preto** (`roupa_agasalho.gdshader`, `Pessoa.vestir_agasalho`):
+  casaco preto com zíper na frente, calça preta de moletom com uma faixa
+  branca do lado e tênis branco de sola escura. Mãos e pescoço com o tom
+  de pele escolhido; rosto e cabelo como são.
+- **Serve em qualquer boneco**: a parte do corpo vem do osso que mais puxa
+  cada vértice (`Camisas.parte_do_osso`: tronco, braço, mão, quadril e
+  perna, pé, cabeça), e não do desenho do mapa de roupa (o das mulheres é
+  outro: a camisa de time pintava as mãos de preto). A divisa entre as
+  partes sai lisa (o peso de cada grupo de ossos é interpolado).
+  Esqueleto Rocketbox: Y para cima, Z de lado, X para a frente (faixa da
+  calça pela normal de lado, zíper pela normal da frente).
+- Enfeites da 3ª parte da malha (cinto, barra, colar da roupa original) que
+  ficam no corpo somem (`roupa_opacidade.gdshader`); cabelo e cílios ficam.
+- **Pipeiras**: sempre de agasalho, agora com o **tom de pele** (as cores de
+  pele delas foram medidas nas mãos). **Pipeiros**: escolhem na página
+  PIPEIRO entre "Camisa de time" e "Agasalho preto" (salvo em `roupa`).
+  Um em cada 4 bots também anda de agasalho.
+- **1ª pessoa**: os braços ganham a manga preta do agasalho
+  (`braco_vm.gdshader`, também pelos ossos), com a mão no tom de pele.
+- A D-208 (o Lucas não gostou do casaco nos braços) era de um casaco feito
+  à parte por cima dos braços; aqui é a própria roupa do boneco, pedida
+  por ele.
+
 ### D-279 — Desafio da semana, Conquistas, Títulos e Pipeiro no estilo novo (2026-12-17)
 
 O Lucas pediu para a etapa não ser só as Conquistas: engatar o resto do

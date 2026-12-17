@@ -2,8 +2,8 @@ extends Control
 ## D-279: a página PIPEIRO no estilo liso. À esquerda o seu pipeiro de
 ## verdade, de frente (a mesma câmera do Perfil: livre.gd _camera_perfil),
 ## com "‹ boneco ›" embaixo; à direita as escolhas à vista: camisa de time,
-## boné, cordão e tom de pele (toque e já veste). As pipeiras usam a roupa e
-## a pele delas (D-277): ali só boné e cordão.
+## boné, cordão e tom de pele (toque e já veste). D-280: a roupa é a camisa
+## de time ou o agasalho preto (as pipeiras sempre de agasalho).
 
 const E := preload("res://game/ui/estilo_liso.gd")
 const Visual := preload("res://game/ui/visual.gd")
@@ -120,9 +120,19 @@ func atualizar() -> void:
 		_lista.remove_child(f)
 		f.queue_free()
 	var homem := Pessoa.veste_time(Pessoa.arquivo_do_boneco(b))
-	# camisa de time
-	_grupo("Camisa de time", "" if homem else "A pipeira usa a roupa dela.")
-	if homem:
+	# D-280: a roupa: camisa de time (short e chinelo) ou o agasalho preto
+	var agasalho := not homem or String(host.get("minha_roupa")) == "agasalho"
+	_grupo("Roupa", "" if homem else "A camisa de time ainda não serve nas pipeiras.")
+	var opcoes: Array = [[0, "CAMISA DE TIME"], [1, "AGASALHO PRETO"]] if homem else [[1, "AGASALHO PRETO"]]
+	var roupa := E.escolhas("Roupa", opcoes, 1 if agasalho else 0, func(v: Variant) -> void:
+		host.call("_definir_visual", "roupa", int(v))
+		atualizar(), 18)
+	_lista.add_child(roupa)
+	var esp0 := Control.new()
+	esp0.custom_minimum_size = Vector2(0, 6)
+	_lista.add_child(esp0)
+	if homem and not agasalho:
+		_grupo("Camisa de time", "")
 		var g := GridContainer.new()
 		g.name = "Times"
 		g.columns = clampi(int(maxf(_rol.size.x, 600.0) / 190.0), 2, 4)
@@ -145,7 +155,7 @@ func atualizar() -> void:
 	for i in Pessoa.CORDOES.size():
 		cordoes.append([String(Pessoa.CORDOES[i][0]), Pessoa.CORDOES[i][1]])
 	_bolinhas("Cordão", "Cordoes", cordoes, int(host.get("_meu_cordao")), "cordao")
-	if homem:
+	if true:   # D-280: o tom de pele vale para todos
 		var tons: Array = []
 		for i in Pessoa.TONS.size():
 			tons.append([String(Pessoa.TONS[i][0]), Pessoa.TONS[i][1]])

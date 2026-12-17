@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.107.0 — 2026-12-17
+
+- Agasalho preto de esporte (D-280): casaco com zíper, calça de moletom com faixa branca e tênis. Os pipeiros escolhem entre camisa de time e agasalho; as pipeiras usam o agasalho.
+- Pipeiras com tom de pele. Na 1ª pessoa, os braços com a manga do agasalho.
+
 ## 0.106.0 — 2026-12-17
 
 - DESAFIO DA SEMANA (D-279): 8 metas por semana com Kcoins, e 2.000 Kcoins + 400 XP por cumprir todas.

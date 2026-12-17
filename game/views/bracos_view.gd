@@ -9,6 +9,7 @@ extends "res://game/views/maos_view.gd"
 
 const Pessoa := preload("res://game/world/pessoa.gd")
 const SHADER_VM := preload("res://game/views/shaders/braco_vm.gdshader")
+const Camisas := preload("res://game/world/camisas.gd")
 ## quanto cada pose fecha os dedos (rad por junta)
 ## (D-117: mão aberta nunca fica espalmada — dedos sempre um pouco dobrados,
 ## como na mão relaxada de verdade)
@@ -31,6 +32,16 @@ func preparar(tom := 0.45) -> void:
 	for lado in ["d", "e"]:
 		(_mao[lado]["raiz"] as Node3D).visible = false   # só calculam o movimento
 	usar_personagem(modelo)
+
+
+## D-280: a cor da manga do agasalho (alfa 0: a roupa do próprio boneco).
+var _manga := Color(0, 0, 0, 0)
+
+
+func usar_manga(c: Color) -> void:
+	_manga = c
+	for sm in _mats_vm:
+		(sm as ShaderMaterial).set_shader_parameter("manga", c)
 
 
 ## D-226: a pele dos braços no tom escolhido (orig: a pele do personagem).
@@ -128,6 +139,15 @@ func usar_modelo(arq: String) -> void:
 					t = so.get_shader_parameter("foto")
 				sm.set_shader_parameter("foto", t)
 			sm.set_shader_parameter("tom_mul", _tom_mul)
+			# D-280: as partes do corpo pelos ossos (a manga do agasalho)
+			if mi.skin != null:
+				var arr := PackedInt32Array()
+				arr.resize(128)
+				arr.fill(5)
+				for b in mini(mi.skin.get_bind_count(), 128):
+					arr[b] = Camisas.parte_do_osso(String(mi.skin.get_bind_name(b)))
+				sm.set_shader_parameter("partes", arr)
+			sm.set_shader_parameter("manga", _manga)
 			mi.set_surface_override_material(s, sm)
 			_mats_vm.append(sm)
 	_preparar_maos()
