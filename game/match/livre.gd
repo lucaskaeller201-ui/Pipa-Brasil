@@ -4372,6 +4372,7 @@ func _desenhar_sobreposicao_tudo() -> void:
 		_desenhar_mini_mapa(c)
 	_desenhar_resto_sobreposicao(c, tela, fonte)
 	_desenhar_hud(c, tela)
+	_desenhar_placar_relo(c, tela)   # D-281: por cima de tudo
 
 
 ## D-121: mini mapa (tipo GTA): gira com a câmera (para cima = para onde você
@@ -5148,6 +5149,16 @@ func _animar_bonecos(delta: float) -> void:
 				if vb.length() > 0.3 and (fl == null or fl.cut or fl.line == null):
 					corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4), base + vb.normalized() * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt_b)
 					continue
+		if i == 0:
+			corpo.set("posando", perfil_aberto and not is_inf(_giro_antes_perfil))
+		if i == 0 and perfil_aberto and not is_inf(_giro_antes_perfil):
+			# D-281: no Perfil e no "Seu pipeiro" ele posa para a câmera, braços
+			# soltos do lado do corpo. Antes o corpo continuava virando para o
+			# céu (contra o giro da câmera) e a mão ia para o ponto de antes do
+			# giro: o braço ficava torto, atravessado nas costas.
+			var fr_p := -corpo.global_basis.z
+			corpo.call("atualizar", corpo.global_transform * Vector3(0.2, 0.86, -0.02), corpo.global_position + fr_p * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt_b)
+			continue
 		if fl == null or fl.cut or fl.line == null:
 			var olha := base + Vector3(0.0, 10.0, -20.0)
 			if i == 0 and _andador != null and _andador.rapidez() > 0.2:
@@ -5217,6 +5228,13 @@ func _tratar_acontecimentos() -> void:
 	for e in modo.take_screen_events():
 		match e["type"]:
 			"corte":
+				if e.has("relo_t") and (int(e["autor"]) == 0 or int(e["vitima"]) == 0):
+					var cortei := int(e["autor"]) == 0
+					_placar_relo = {"cortei": cortei, "t": float(e["relo_t"]),
+						"sua": float(e["ren_autor"]) if cortei else float(e["ren_vitima"]),
+						"dele": float(e["ren_vitima"]) if cortei else float(e["ren_autor"]),
+						"texto": FreeMode.placar_relo(cortei, float(e["relo_t"]), float(e["ren_autor"]), float(e["ren_vitima"])),
+						"desde": Time.get_ticks_msec() / 1000.0, "ate": Time.get_ticks_msec() / 1000.0 + PLACAR_RELO_S}
 				if int(e["autor"]) == 0:
 					missoes.notar("corte")   # D-181
 					_premio(20, 15)   # D-195/D-273
@@ -5300,6 +5318,44 @@ func _desenhar_relo_e_vento(_c: Control, _tela: Vector2) -> void:
 
 ## Pílulas e mensagens desenhadas: placar compacto, vento, linha e altura,
 ## aviso, dica e as mensagens de combate (LARGADA!, CORTE!…).
+## D-281: o placar do relô (como o do Manda Busca): quem cortou, em quanto
+## tempo e a linha renovada de cada um, com a barra de cada linha e o porquê.
+const PLACAR_RELO_S := 5.0
+var _placar_relo := {}
+
+
+func _desenhar_placar_relo(c: Control, tela: Vector2) -> void:
+	if _placar_relo.is_empty():
+		return
+	var agora := Time.get_ticks_msec() / 1000.0
+	var falta := float(_placar_relo["ate"]) - agora
+	if falta <= 0.0:
+		_placar_relo = {}
+		return
+	var alfa := clampf(falta / 0.4, 0.0, 1.0) * clampf((agora - float(_placar_relo.get("desde", agora - 1.0))) / 0.2, 0.0, 1.0)
+	var cortei := bool(_placar_relo["cortei"])
+	var w := 430.0
+	var r := Rect2(Vector2((tela.x - w) * 0.5, 198.0), Vector2(w, 118.0))   # abaixo do medidor da carretilha
+	Visual.cartao(c, r, Color(0.031, 0.125, 0.133, 0.9 * alfa), 16)
+	var cor_t := Color(1.0, 0.45, 0.18, alfa) if cortei else Color(1.0, 0.36, 0.36, alfa)
+	var titulo := ("VOCÊ CORTOU" if cortei else "VOCÊ FOI CORTADO") + " · " + String.num(float(_placar_relo["t"]), 1).replace(".", ",") + " s"
+	Visual.rotulo(c, r.position + Vector2(18.0, 34.0), titulo, 24, cor_t)
+	Visual.texto_c(c, r.position + Vector2(18.0, 54.0), "LINHA RENOVADA NO CRUZAMENTO", 13, Color(0.75, 0.9, 0.9, alfa), 600)
+	var topo := maxf(8.0, maxf(float(_placar_relo["sua"]), float(_placar_relo["dele"])))
+	var barras := [["SUA", float(_placar_relo["sua"]), Color(0.24, 0.84, 0.78, alfa)], ["DELE", float(_placar_relo["dele"]), Color(1.0, 0.45, 0.18, alfa)]]
+	for k in 2:
+		var b: Array = barras[k]
+		var y := r.position.y + 64.0 + k * 20.0
+		Visual.texto_c(c, Vector2(r.position.x + 18.0, y + 13.0), String(b[0]), 14, Color(1, 1, 1, alfa), 700)
+		var fundo := Rect2(Vector2(r.position.x + 70.0, y + 3.0), Vector2(w - 170.0, 11.0))
+		c.draw_rect(fundo, Color(1, 1, 1, 0.12 * alfa))
+		c.draw_rect(Rect2(fundo.position, Vector2(fundo.size.x * clampf(float(b[1]) / topo, 0.02, 1.0), fundo.size.y)), b[2])
+		Visual.texto_c(c, Vector2(fundo.end.x + 10.0, y + 13.0), String.num(float(b[1]), 1).replace(".", ",") + " m/s", 14, Color(1, 1, 1, alfa), 600)
+	var txt := String(_placar_relo["texto"])
+	var por := txt.substr(txt.rfind("·") + 1).strip_edges()
+	Visual.texto_c(c, r.position + Vector2(18.0, 112.0), por, 14, Color(1.0, 0.84, 0.3, alfa), 600)
+
+
 func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	var m := 20.0
 	var eu := modo.you()

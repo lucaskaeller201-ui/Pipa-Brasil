@@ -77,6 +77,8 @@ const GIRO_ESTICA := 6.0      ## D-258: m/s² para fora, segurando a linha estic
 const GIRO_VENTO_REF := 10.0  ## D-258: m/s de vento em que o giro tem a velocidade cheia
 const GIRO_FORCA_MAX := 16.0  ## D-258: N, teto do empurrão (mais que isso dava um "V" na linha perto do cabresto)
 const GIRO_PRESSAO := 10.0    ## D-258: N; puxando, a pipa nunca puxa a linha menos que isso (perto da beira da janela o vento não puxa mais e a linha afrouxava)
+const TETO_SEN0 := 0.87       ## D-281: seno de 60°: daqui para cima o teto da janela começa a segurar
+const TETO_SEN1 := 0.97       ## D-281: seno de 76°: segura inteiro
 const GIRO_SOLTA_S := 4.0     ## D-258: s em que a sustentação some depois de soltar
 const PULL_HOLD_K := 6.0  ## D-257: 1/s, quão firme o bico guarda o ângulo puxando
 const PULL_HOLD_MAX_DEG := 90.0  ## D-257: o mais rápido que o bico gira para guardar o ângulo (°/s)
@@ -723,19 +725,39 @@ func _giro_livre(f: Vector3, m: float) -> Vector3:
 		var tg := bico - ld * bico.dot(ld)
 		if tg.length_squared() > 0.01:
 			tg = tg.normalized()
+			# D-281: lá no alto (a linha quase em pé), com o bico para cima, o
+			# empurrão não leva a pipa por cima da cabeça: o teto da janela de
+			# vento a segura como de verdade (ela fica "em pé" e vem descendo
+			# com a linha). Antes ela passava por cima da cabeça, a linha
+			# afrouxava e a pipa ficava "travada" e dando volta até desbicar.
+			var teto := _teto_da_janela(ld, tg, vh)
 			# o vento de frente (perto da beira da janela e contra o vento)
 			# não freia a pipa puxada
 			var freio := f.dot(tg)
 			if freio < 0.0:
-				extra -= tg * freio
+				extra -= tg * (freio * (1.0 - teto))
 			# vento fraco, giro mais calmo (o vento do jogo é ~10 m/s)
-			var alvo := (GIRO_V + GIRO_V_PUXADA * pull_speed) * clampf(last_wind.length() / GIRO_VENTO_REF, 0.4, 1.0)
+			var alvo := (GIRO_V + GIRO_V_PUXADA * pull_speed) * clampf(last_wind.length() / GIRO_VENTO_REF, 0.4, 1.0) * (1.0 - teto)
 			var vt := velocity.dot(tg)
 			if vt < alvo:
 				extra += tg * minf(m * GIRO_ACEL * minf(alvo - vt, alvo), GIRO_FORCA_MAX)
 	elif fora > 0.0:
 		extra += ld * (m * GIRO_ESTICA * fora)
 	return extra
+
+
+## D-281: quanto (0 a 1) o teto da janela de vento segura a pipa puxada indo
+## por cima da cabeça: 0 abaixo de TETO_SEN0 ou indo de lado/para baixo; 1 com
+## a linha quase em pé e o bico apontando para o lado de onde vem o vento.
+func _teto_da_janela(ld: Vector3, tg: Vector3, vento_h: Vector3) -> float:
+	var alto := clampf((ld.y - TETO_SEN0) / (TETO_SEN1 - TETO_SEN0), 0.0, 1.0)
+	if alto <= 0.0:
+		return 0.0
+	# indo para "cima" no céu: subindo, ou já no topo andando contra o vento
+	var sobe := tg.y
+	if vento_h.length() > 0.5:
+		sobe = maxf(sobe, -tg.dot(vento_h.normalized()))
+	return alto * clampf(sobe / 0.35, 0.0, 1.0)
 
 
 ## Inclinação de lado (rad): quanto a face da pipa virou em torno do eixo do

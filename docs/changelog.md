@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.108.0 — 2026-12-17
+
+- Relô como no Manda Busca (D-281): arrebenta a linha que leva o atrito sempre no mesmo ponto. Puxar reto contra quem está parado corta; puxar para a mão dele te serra; contra quem descarrega, puxe para a pipa dele. No fim do relô aparece o placar: tempo e "linha renovada" sua e dele.
+- Bots olham o cruzamento e mudam o lado da puxada quando estão se serrando.
+- Segurar PUXAR não trava mais a pipa: lá no alto ela fica em pé e vem descendo com a linha esticada, sem passar por cima da cabeça.
+- Boné de verdade, de aba curva, na medida de cada pipeiro.
+- No Perfil e no Seu Pipeiro, o boneco posa com os braços soltos (sem o braço torto).
+
 ## 0.107.0 — 2026-12-17
 
 - Agasalho preto de esporte (D-280): casaco com zíper, calça de moletom com faixa branca e tênis. Os pipeiros escolhem entre camisa de time e agasalho; as pipeiras usam o agasalho.

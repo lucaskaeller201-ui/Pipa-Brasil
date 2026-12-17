@@ -32,7 +32,7 @@ func _mundo() -> SimWorld:
 	return w
 
 
-func test_cruzadas_quem_descarrega_corta_a_parada() -> void:
+func test_cruzadas_quem_descarrega_leva_o_atrito() -> void:
 	var w := _cruzadas()
 	var a: Flyer = w.flyers[0]
 	var b: Flyer = w.flyers[1]
@@ -40,15 +40,23 @@ func test_cruzadas_quem_descarrega_corta_a_parada() -> void:
 		w.step(DT)
 	assert_false(w.combat.engagements.is_empty(), "laçaram sozinhas, pelo contato")
 	assert_false(a.cut or b.cut, "ninguém corta só com as linhas paradas")
-	b.input.haul_speed = -1.5   # B descarrega (sem largada); A fica parada
+	b.input.haul_speed = -1.5   # B descarrega devagar; A fica parada
 	var t := 0.0
+	var wa := 0.0
+	var wb := 0.0
 	while not a.cut and not b.cut and t < 20.0:
 		w.step(DT)
 		t += DT
+		for e in w.combat.engagements:
+			wa = maxf(wa, float(e.get("wa", 0.0)))
+			wb = maxf(wb, float(e.get("wb", 0.0)))
 	var quem := "A" if a.cut else ("B" if b.cut else "ninguém")
-	print("      [laço] %.1f s até o corte; cortada: %s" % [t, quem])
-	assert_true(a.cut, "quem descarrega (B) corta a linha parada (A)")
-	assert_true(t > 0.5, "o relô leva um tempo até cortar (%.1f s)" % t)
+	print("      [laço] %.1f s; cortada: %s; desgaste A %.2f, B %.2f" % [t, quem, wa, wb])
+	# D-281 (Manda Busca): descarregando, a linha de B leva o cruzamento junto
+	# (o toque fica num ponto só da linha dele e corre pela de A): quem gasta
+	# é B, não a linha parada. Antes (D-027) quem descarregava cortava.
+	assert_false(a.cut, "a linha parada não é cortada por quem só descarrega")
+	assert_true(wb > wa, "quem descarrega leva o atrito no mesmo ponto (%.2f × %.2f)" % [wb, wa])
 	assert_true(w.is_finite_state())
 
 

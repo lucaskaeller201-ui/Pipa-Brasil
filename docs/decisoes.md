@@ -69,6 +69,73 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-281 — Relô do Manda Busca (linha renovada), PUXAR sem travar, boné de verdade e braço solto no Pipeiro (2026-12-17)
+
+Pedido do Lucas (0.108.0), tudo junto: estudar os dois vídeos, os prints e as
+descrições do Manda Busca sobre o relô e "fazer igual a eles"; corrigir a pipa
+que fica "travada" segurando PUXAR; o braço torto no "Seu pipeiro"; um boné de
+verdade de aba torta. Os dois áudios (12,6 s, o mesmo arquivo duas vezes) não
+puderam ser escutados: a sessão não tem programa para transcrever fala. Tudo
+veio dos quadros e das legendas dos vídeos e dos prints.
+
+**Relô (KiteCombatSystem).** A regra do Manda Busca, escrita nos vídeos:
+"ARREBENTA A LINHA QUE LEVA O ATRITO SEMPRE NO MESMO PONTO". Atravessar (a sua
+linha corre pelo cruzamento e o ponto fica parado na linha dele) corta; só
+raspar (o ponto anda pela linha dele e fica parado na sua) te serra. O placar
+deles mostra "linha renovada: sua X, dele Y m/s".
+- Linha renovada = quanto a coordenada material do ponto de encontro anda em
+  cada linha por segundo (média com sinal de 0,2 s, porque o ponto achado a
+  cada passo treme; `_medir_renovada`).
+- Calor do atrito = √(aperto) × velocidade de esfrega (√(ren_a² + ren_b²) +
+  0,3 m/s do vento). Quem renova menos leva quase tudo: parte de A =
+  (ren_b + 0,6)² / ((ren_a + 0,6)² + (ren_b + 0,6)²). Continua: linha frouxa
+  perde (D-259) e o "corte" de cada linha (D-181). `RELO_CALOR` 0,22.
+- Saíram as regras antigas que o renovado substitui: espalha (D-259), serrada
+  (D-162, ainda medida), iniciativa (D-256), posição e por baixo (D-259).
+  `RELO_AQUECE` 2,5 → 0,35 s (o Manda Busca corta em 0,7 a 1,2 s).
+- Medido (`test_d281_relo`, vento do jogo, pipa do Rio): ele parado e eu puxo
+  reto → corto em 0,7 s (a minha renova 2,8 m/s, a dele 0,9); puxo para a mão
+  dele → sou cortado em 0,3 s (sua 2,1, dele 6,5: o cruzamento anda ~5 m pela
+  linha dele); puxo para a pipa dele → ninguém; os dois parados → ninguém em
+  3 s; ele descarrega e eu puxo → a linha dele leva o atrito (sua 4,3, dele
+  0,6; em outra montagem corta em 0,4 s, Relo 4 do vídeo). Ele puxando e eu
+  parado depende de para onde a puxada dele leva o cruzamento.
+- Placar do relô na tela de quem jogou (5 s, cartão no alto): "VOCÊ CORTOU ·
+  0,7 s", as barras da linha renovada SUA e DELE em m/s e o porquê ("a sua
+  linha correu e a dele gastou num ponto só") (`FreeMode.placar_relo`,
+  `_desenhar_placar_relo`). Nada aparece durante o relô (D-172).
+- Bots: puxam no relô e olham o cruzamento (o que todo mundo vê). Se o toque
+  está parado na linha deles, dão um toque para o bico ir para o outro lado.
+  O fraco erra mais (descarrega, demora a ver). Mesmos comandos do jogador.
+- Testes revistos, com o motivo escrito em cada um: `test_laco` (quem só
+  descarrega leva o atrito no mesmo ponto: não corta a parada), `test_serrada`
+  (linha no mesmo ponto gasta), `test_tempo_de_corte` (linhas cruzadas de
+  verdade, puxando), `test_d259` (largada sozinha não ganha; parado perde),
+  `test_d256` (reagir puxando reto ganha), `test_d251` (jogar como gente =
+  puxar e puxar/soltar), `test_bots_d185` (os dois puxando é disputado).
+
+**PUXAR travando.** Segurando PUXAR com a pipa alta, o empurrão do giro de
+360° (D-258) levava a pipa para o bico, e com o bico para cima ela passava
+por cima da cabeça: a linha afrouxava, a pipa capotava e ficava dando volta
+"travada" até desbicar ou mandar linha. Agora, lá no alto (linha acima de
+60°, inteiro a 76°) indo para cima ou contra o vento, o teto da janela de
+vento segura: sem o empurrão e com o vento de frente freando
+(`_teto_da_janela`). Ela fica em pé e vem descendo com a linha esticada. De
+lado e para baixo o giro de 360° continua igual. Medido (12 voos de 66 m
+segurando PUXAR 22 s): linha frouxa 7,4 s no total e 1,8 s seguida → 0 s;
+todas chegam na mão (`test_d281_puxar`).
+
+**Boné.** O do arquivo era uma tigela com uma tábua. Agora é feito por código
+na medida da cabeça de cada pipeiro (`Pessoa.CABECAS`, medidas nos vértices da
+cabeça): copa de 6 gomos com costuras, botão no topo, faixa mais baixa atrás
+e aba curva ("aba torta": as pontas descem), com o forro de baixo mais
+escuro. Uma malha por personagem, um material por cor.
+
+**Braço torto no Perfil e no "Seu pipeiro".** O corpo continuava virando
+para o céu contra o giro da câmera e a mão ia para o ponto de antes do giro;
+a outra mão segurava a "barriga" da linha. Posando, os dois braços ficam
+soltos ao lado do corpo (`Pessoa.posando`).
+
 ### D-280 — Agasalho preto de esporte para pipeiros e pipeiras (2026-12-17)
 
 O Lucas pediu "uma roupa básica de casaco preto e calça preta mais esporte"

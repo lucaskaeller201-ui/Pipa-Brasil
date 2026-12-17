@@ -76,9 +76,12 @@ func _placar(hab: float, jeito: String, n := 8) -> Dictionary:
 
 
 func test_titulo_baixo_perde_de_quem_joga_como_gente() -> void:
+	# D-281: "jogar como gente" agora é a regra do Manda Busca: puxar reto e
+	# puxar/soltar. Só descarregar ("manda") deixa o toque num ponto só da
+	# sua linha e perde até do fraco (a regra nova; antes a largada ganhava).
 	var total_j := 0
 	var total_b := 0
-	for jeito in ["manda", "alterna"]:
+	for jeito in ["puxa", "alterna"]:
 		var r := _placar(0.0, jeito)
 		total_j += int(r["jogador"])
 		total_b += int(r["bot"])

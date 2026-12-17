@@ -929,6 +929,7 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 		p["relo_reage"] = reage
 		p["relo_fase"] = 1   # D-185: o ciclo começa puxando (abraçando)
 		p["relo_fim"] = 0.0
+		p["relo_aval"] = -10.0   # D-281: decide logo ao reagir
 		t = 0.0
 	t += dt
 	p["relo_t"] = t
@@ -936,49 +937,53 @@ func _relo_do_bot(p: Dictionary, f: Flyer, perfil: String, dt: float) -> void:
 		return
 	var e := f.input
 	e.reel_in = false
-	# D-259: o bot sente quando o outro está puxando forte (a linha dele
-	# recolhendo rápido, que dá para ver) e, com mão, responde abraçando
-	# (puxando também) em vez de largar, porque largada perde para puxada forte
-	var outro_puxa := _outro_puxando_forte(p, f, dt)
-	if outro_puxa and int(p["relo_fase"]) == 1 and not bool(p.get("relo_respondeu", false)):
-		p["relo_respondeu"] = true
-		if _rng.randf() < RELO_RESPONDE * hab:
-			p["relo_fase"] = 0
-			p["relo_fim"] = t + RELO_PUXA * lerpf(1.7, 1.0, hab)
-	if not outro_puxa:
-		p["relo_respondeu"] = false
-	if t >= float(p["relo_fim"]):
-		# próxima fase do ciclo: puxa (pressão) → descarrega (largada)
-		var fase := 1 - int(p["relo_fase"])
-		p["relo_fase"] = fase
-		if fase == 0:
-			p["relo_fim"] = t + RELO_PUXA * (1.5 if perfil == "tecnico" else 1.0) * lerpf(1.7, 1.0, hab)
-		else:
-			p["relo_fim"] = t + _rng.randf_range(RELO_SOLTA.x, RELO_SOLTA.y) * lerpf(0.7, 1.0, hab)
-		# erro de vez em quando: troca a fase (puxa quando devia soltar)
-		if _rng.randf() < (0.03 if perfil == "tecnico" else 0.06) * lerpf(6.0, 1.0, hab):
-			p["relo_fase"] = 1 - fase
+	# D-281 (Manda Busca: "arrebenta a linha que leva o atrito sempre no mesmo
+	# ponto"; "ele puxa → vai pra mão dele; ele descarrega → vai pra pipa
+	# dele; ele parado → reto, nunca pra mão"). O bot puxa no relô e olha o
+	# cruzamento (o que todo mundo vê: o ponto andando pela linha de cada um).
+	# Se o toque está parado na linha dele e correndo na do outro, ele está se
+	# serrando: dá um toque para o bico (e a puxada) ir para o outro lado.
+	# Bot fraco erra mais (descarrega, ou demora a ver). Mesmos comandos do
+	# jogador; nenhuma informação escondida.
+	_outro_puxando_forte(p, f, dt)   # (atualiza o que ele vê da linha do outro)
+	var ren := _renovadas(f)
+	if t - float(p.get("relo_aval", -10.0)) > lerpf(0.7, 0.25, hab) * (0.8 if perfil == "tecnico" else 1.0):
+		p["relo_aval"] = t
+		var erra := _rng.randf() < lerpf(0.45, 0.04, hab) * (1.4 if perfil == "doido" else 1.0)
+		p["relo_jeito"] = "solta" if erra else "puxa"
+		if not erra and ren.x >= 0.0 and ren.x < 0.8 * ren.y and ren.y > 1.0 and _rng.randf() < lerpf(0.35, 0.9, hab):
+			var lado_n := -float(p.get("ultimo_lado", 1.0))
+			p["ultimo_lado"] = lado_n
+			e.kick_side = lado_n
+			e.kick_spin = 0.0
+			e.kick_scale = 1.0
+			e.kick_base_shift = 0.0
+			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
 	# o difícil um pouco menos de mão que o profissional; D-251: e o título
 	var mao := lerpf(0.55, 1.0, hab)
 	var bot_p: BotPilot = p.get("bot")
 	if bot_p != null and bot_p.difficulty.level == BotDifficulty.Level.DIFICIL:
 		mao *= 0.85
-	if int(p["relo_fase"]) == 0:
+	if String(p.get("relo_jeito", "puxa")) == "puxa" and (f.line == null or f.line_length() >= 12.0):
 		e.haul_speed = RELO_PUXA_V * mao
-		if f.line != null and f.line_length() < 12.0:
-			e.haul_speed = -RELO_SOLTA_V * mao   # pouca linha: não dá para puxar mais
 	else:
+		# descarregando (o erro do fraco, ou pouca linha para puxar)
 		e.haul_speed = -RELO_SOLTA_V * mao
-		# tenteia enquanto a linha corre
-		if world.time - float(p.get("relo_toque", -10.0)) > RELO_TENTEIO * (0.8 if perfil == "doido" else 1.0) * lerpf(2.2, 1.0, hab):
-			p["relo_toque"] = world.time
-			var lado := -float(p.get("ultimo_lado", 1.0))
-			p["ultimo_lado"] = lado
-			e.kick_side = lado
-			e.kick_spin = 0.0
-			e.kick_scale = 1.0
-			e.kick_base_shift = 0.0
-			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
+
+
+## D-281: linha renovada no cruzamento (m/s): x = a deste pipeiro, y = a
+## do outro; x < 0 sem laço.
+func _renovadas(f: Flyer) -> Vector2:
+	if world == null or world.combat == null:
+		return Vector2(-1.0, -1.0)
+	for en in world.combat.engagements:
+		if float(en.get("solto", 0.0)) > 0.0:
+			continue
+		if world.combat.piloto(en, "a") == f:
+			return Vector2(float(en.get("ren_a", 0.0)), float(en.get("ren_b", 0.0)))
+		if world.combat.piloto(en, "b") == f:
+			return Vector2(float(en.get("ren_b", 0.0)), float(en.get("ren_a", 0.0)))
+	return Vector2(-1.0, -1.0)
 
 
 ## D-259: o outro do laço está recolhendo linha rápido? Mede pelo
@@ -1520,6 +1525,20 @@ func _dono(id: int) -> int:
 	return (world.flyers[id] as Flyer).tag
 
 
+## D-281: o placar do relô para quem jogou (como no Manda Busca): quanto
+## durou, a linha renovada de cada um e o porquê, numa linha.
+static func placar_relo(cortei: bool, t: float, ren_autor: float, ren_vitima: float) -> String:
+	var sua := ren_autor if cortei else ren_vitima
+	var dele := ren_vitima if cortei else ren_autor
+	var por := ""
+	if cortei:
+		por = "a sua linha correu e a dele gastou num ponto só" if dele < 0.6 * sua else "a sua linha renovou mais"
+	else:
+		por = "o toque ficou num ponto só da sua linha" if sua < 0.6 * dele else "a linha dele renovou mais"
+	return "%s em %s s · linha renovada: sua %s, dele %s m/s · %s" % ["Você cortou" if cortei else "Você foi cortado",
+		String.num(t, 1).replace(".", ","), String.num(sua, 1).replace(".", ","), String.num(dele, 1).replace(".", ","), por]
+
+
 func _evento(e: Dictionary) -> void:
 	match e["type"]:
 		"ruptura":
@@ -1530,7 +1549,13 @@ func _evento(e: Dictionary) -> void:
 			players[vitima]["losses"] = int(players[vitima]["losses"]) + 1
 			players[vitima]["respawn"] = PIPA_NOVA_APOS
 			players[vitima]["streak"] = 0
-			screen_events.append({"type": "corte", "autor": autor, "vitima": vitima})
+			var ev := {"type": "corte", "autor": autor, "vitima": vitima}
+			if e.has("relo_t"):
+				# D-281: o placar do relô (cartão na tela de quem jogou)
+				ev["relo_t"] = e["relo_t"]
+				ev["ren_autor"] = e["ren_autor"]
+				ev["ren_vitima"] = e["ren_vitima"]
+			screen_events.append(ev)
 			if autor >= 0 and autor != vitima:
 				players[autor]["cuts"] = int(players[autor]["cuts"]) + 1
 				players[autor]["streak"] = int(players[autor]["streak"]) + 1

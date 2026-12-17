@@ -6,38 +6,39 @@ extends "res://tests/test_case.gd"
 
 
 func _corte(passo: float, sub: int, leve: bool, extras_a: int, extras_b: int, largada: bool) -> float:
+	# D-281: linhas cruzadas de verdade (o laço pelo contato) e A puxando
+	# reto (ou com largada); antes, laço posto à mão em linhas quase
+	# paralelas e B descarregando, que pela regra nova não corta ninguém
 	var w := SimWorld.new()
 	w.wind = WindField.new(5.0)
 	w.substeps = sub
 	w.leve = leve
 	var a := w.add_flyer(KiteDefinition.pipa_rio(), Vector3.ZERO, 30.0, 50.0, 0.0, true, 3.0)
-	var b := w.add_flyer(KiteDefinition.pipa_rio(), Vector3(1.5, 0.0, 0.0), 30.0, 44.0, 0.0, true, 3.0)
+	var meio := a.kite.position * 0.5
+	var b := w.add_flyer(KiteDefinition.pipa_rio(), Vector3(12.0, 0.0, meio.z), 35.0, 56.0, -65.0, true, 3.0)
 	a.extra_sweeps = extras_a
 	b.extra_sweeps = extras_b
-	for i in roundi(6.0 / passo):
-		w.step(passo)
-	w.combat.engagements.append({"a": a, "b": b, "ma": a.line.rest_total() * 0.5, "mb": b.line.rest_total() * 0.5})
-	for i in roundi(1.5 / passo):
-		w.step(passo)
 	var t := 0.0
-	if largada:
-		b.input.haul_speed = 3.0
-		while t < 0.4:
-			w.step(passo)
-			t += passo
-		b.input.haul_speed = -3.0
-	else:
-		b.input.haul_speed = -1.5
-	while not a.cut and not b.cut and t < 30.0:
+	var t0 := -1.0
+	while not a.cut and not b.cut and t < 20.0:
+		if t0 < 0.0 and not w.combat.engagements.is_empty():
+			t0 = t
+		var dt := t - t0
+		if t0 < 0.0:
+			a.input.haul_speed = 0.0
+		elif largada:
+			a.input.haul_speed = 3.0 if dt < 0.4 else -3.0
+		else:
+			a.input.haul_speed = 6.0
 		w.step(passo)
 		t += passo
-	return t if a.cut or b.cut else 99.0
+	return t - t0 if (a.cut or b.cut) and t0 >= 0.0 else 99.0
 
 
 func _linha(nome: String, cfg: Array) -> Array:
 	var r := [_corte(cfg[0], cfg[1], cfg[2], cfg[3], cfg[4], false),
 		_corte(cfg[0], cfg[1], cfg[2], cfg[3], cfg[4], true)]
-	print("      [corte] %-34s descarregando %5.1f s · largada %5.1f s" % [nome, r[0], r[1]])
+	print("      [corte] %-34s puxando %5.1f s · largada %5.1f s" % [nome, r[0], r[1]])
 	return r
 
 

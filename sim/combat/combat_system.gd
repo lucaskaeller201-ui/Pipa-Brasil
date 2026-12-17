@@ -30,7 +30,12 @@ const LACO_SOLTA := 0.15        ## D-174: m além do contato em que as linhas do
 const LACO_ESQUECE := 1.0       ## D-174: s separadas até o laço (e o desgaste dele) ser esquecido
 const LACO_ENCOSTA := 0.03      ## D-174: m — até aqui além do raio as linhas estão encostadas (apertando)
 const LACO_APERTO := 0.15        ## D-174: força no cruzamento encostado, em tensões (Ta + Tb)
-const RELO_AQUECE := 2.5        ## D-192: s de linhas encostadas até o desgaste do relô chegar ao normal
+const RELO_AQUECE := 0.35       ## D-192: s de linhas encostadas até o desgaste do relô chegar ao normal (D-281: era 2,5)
+const RELO_CALOR := 0.22        ## D-281: desgaste por (√N de aperto · m/s de esfrega · s)
+const RENOVA_REF := 0.6         ## D-281: m/s; abaixo disso a linha conta como "no mesmo ponto"
+const RENOVA_BASE := 0.3        ## D-281: m/s de esfrega mesmo parados (o vento mexe as linhas)
+const RENOVA_TAU := 0.2         ## D-281: s, média da linha renovada (o ponto treme)
+const RENOVA_PULO := 40.0       ## D-281: m/s acima disso foi pulo do ponto, não renovação
 
 var enabled := true
 var wear_rate := 1.0           ## desgaste por (N · m/s · s), no ponto de contato
@@ -962,7 +967,14 @@ func check_breaks(flyers: Array, loose: Array) -> void:
 		# D-251: os dois pedaços passam livres pela linha de quem cortou
 		# (antes um pedaço ficava em cima dela e a avoada saía arrastando)
 		_livres_por(perde.line, perde.trailing_line, SEM_GRUDAR_CORTE)
-		events.append({"type": "ruptura", "flyer": perde.id, "segment": seg, "position": onde, "by": autor.id})
+		# D-281: o placar do relô (como no Manda Busca): quanto durou e a
+		# linha renovada de cada um, em média
+		var tr := maxf(float(e.get("t_relo", 0.0)), 0.01)
+		var ren_a := float(e.get("soma_ren_a", 0.0)) / tr
+		var ren_b := float(e.get("soma_ren_b", 0.0)) / tr
+		var perdeu_a: bool = perde == e["a"]
+		events.append({"type": "ruptura", "flyer": perde.id, "segment": seg, "position": onde, "by": autor.id,
+			"relo_t": float(e.get("idade", tr)), "ren_vitima": ren_a if perdeu_a else ren_b, "ren_autor": ren_b if perdeu_a else ren_a})
 	for f in flyers:
 		var fl: Flyer = f
 		if fl.cut or fl.line == null:
@@ -1129,64 +1141,61 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 		e["idade"] = float(e.get("idade", 0.0)) + h
 		var aquece := clampf(float(e["idade"]) / RELO_AQUECE, 0.0, 1.0)
 		if wear_k > 0.0:
-			wear_k *= aquece * aquece
-			# Relo (D-027): a linha que corre (quem está dando ou puxando linha)
-			# gasta a outra; um pouco para as duas sempre.
-			# Cada tenteio no relô também serra (D-035).
-			# D-259 (Manda Busca): a largada só vale contra linha segurada ou
-			# puxada devagar (falha contra puxada forte ou desbicada do outro),
-			# e a serrada curta do tenteio só vence linha parada.
-			var corre_a := fa.line_rate * _largada_contra(fa, fb) + (2.0 if fa.tenteio_age < 0.3 and fb.line_rate < RELO_LINHA_PARADA else 0.0)
-			var corre_b := fb.line_rate * _largada_contra(fb, fa) + (2.0 if fb.tenteio_age < 0.3 and fa.line_rate < RELO_LINHA_PARADA else 0.0)
-			# D-162: serrada de cada lado (ponto correndo para a mão do outro)
-			corre_a += SERRA_PESO * float(e.get("serra_a", 0.0))
-			corre_b += SERRA_PESO * float(e.get("serra_b", 0.0))
-			# D-256: iniciativa. Quem já entrou no cruzamento com a linha
-			# correndo (puxando ou mandando rápido) leva vantagem no começo do
-			# relô, enquanto o outro ainda está reagindo. Antes o "aquecimento"
-			# (D-192) apagava esse começo e o bot, reagindo em 0,1 s, empatava.
-			if float(e["idade"]) < INICIATIVA_S:
-				if bool(e.get("ini_a", false)):
-					corre_a *= INICIATIVA_K
-				if bool(e.get("ini_b", false)):
-					corre_b *= INICIATIVA_K
-			# D-259: por baixo, puxando: quem passa por baixo da linha do outro
-			# e puxa para si tem a alavanca (a linha de cima segura o vento todo
-			# no ponto do atrito)
-			var pa_pt := a.pos[bi].lerp(a.pos[bi + 1], bst.x)
-			var pb_pt := b.pos[bj].lerp(b.pos[bj + 1], bst.y)
-			var a_por_baixo := pb_pt.y > pa_pt.y
-			if a_por_baixo and fa.input.haul_speed > 0.5:
-				corre_a *= 1.0 + RELO_POR_BAIXO
-			elif not a_por_baixo and fb.input.haul_speed > 0.5:
-				corre_b *= 1.0 + RELO_POR_BAIXO
-			var base := 0.15 * (corre_a + corre_b) + 0.05
-			# Integridade de cada linha neste laço (não espalha pelo comprimento).
-			# D-181: a linha que corre gasta a outra conforme o "corte" dela
-			var gasta_a := corre_b * b.corte + base
-			var gasta_b := corre_a * a.corte + base
-			# D-259 (como no Manda Busca): (1) a linha que corre espalha o
-			# atrito pelo comprimento, a parada leva tudo num ponto só; (2) a
-			# linha com menos pressão (frouxa, com barriga) perde: corta a
-			# mais esticada; (3) cruzar perto da pipa do outro com a sua longe
-			# (muita linha sua do cruzamento até a sua pipa) é mais linha para
-			# correr no mesmo ponto dele.
-			gasta_a /= 1.0 + RELO_ESPALHA * corre_a
-			gasta_b /= 1.0 + RELO_ESPALHA * corre_b
-			gasta_a *= 1.0 + RELO_PRESSAO * _frouxa(fa)
-			gasta_b *= 1.0 + RELO_PRESSAO * _frouxa(fb)
-			var fr_a := clampf(ma / maxf(a.rest_total(), 1.0), 0.0, 1.0)
-			var fr_b := clampf(mb / maxf(b.rest_total(), 1.0), 0.0, 1.0)
-			var vant_a := fr_a - fr_b
-			gasta_b *= 1.0 + RELO_POSICAO * maxf(0.0, vant_a)
-			gasta_a *= 1.0 + RELO_POSICAO * maxf(0.0, -vant_a)
-			e["wa"] = float(e.get("wa", 0.0)) + wear_k * f * gasta_a * h
-			e["wb"] = float(e.get("wb", 0.0)) + wear_k * f * gasta_b * h
+			# D-281 (como no Manda Busca, "a regra de tudo"): ARREBENTA A LINHA
+			# QUE LEVA O ATRITO SEMPRE NO MESMO PONTO. Linha renovada = quantos
+			# metros da linha de cada um passam pelo cruzamento por segundo
+			# (a coordenada material do ponto de encontro em cada linha). Quem
+			# atravessa (a sua linha corre pelo ponto e o ponto fica parado na
+			# linha dele) corta; quem só raspa (o ponto anda pela linha dele e
+			# fica parado na sua) se serra. Puxar para a mão de quem está parado
+			# arrasta o cruzamento pela linha dele: você se serra.
+			_medir_renovada(e, ma, mb, h)
+			var ren_a := float(e.get("ren_a", 0.0))
+			var ren_b := float(e.get("ren_b", 0.0))
+			# o atrito: força de aperto × velocidade de esfrega no cruzamento
+			var esfrega := sqrt(ren_a * ren_a + ren_b * ren_b) + RENOVA_BASE
+			# quem renova menos leva quase todo o calor no mesmo ponto
+			var qa := (ren_a + RENOVA_REF) * (ren_a + RENOVA_REF)
+			var qb := (ren_b + RENOVA_REF) * (ren_b + RENOVA_REF)
+			var parte_a := qb / (qa + qb)
+			var parte_b := qa / (qa + qb)
+			# D-181: a linha que esfrega corta conforme o "corte" dela; D-259:
+			# linha frouxa (com barriga) não aperta a outra: perde
+			var gasta_a := parte_a * b.corte * (1.0 + RELO_PRESSAO * _frouxa(fa))
+			var gasta_b := parte_b * a.corte * (1.0 + RELO_PRESSAO * _frouxa(fb))
+			# o aperto entra pela raiz: apertando mais, o encosto alarga e o
+			# calor se espalha nele (vento fraco não deixa o relô eterno)
+			var k := wear_k * aquece * RELO_CALOR * sqrt(f) * esfrega * h
+			e["wa"] = float(e.get("wa", 0.0)) + k * gasta_a
+			e["wb"] = float(e.get("wb", 0.0)) + k * gasta_b
+			# o placar do relô (para a mensagem do fim, como no Manda Busca)
+			e["t_relo"] = float(e.get("t_relo", 0.0)) + h
+			e["soma_ren_a"] = float(e.get("soma_ren_a", 0.0)) + ren_a * h
+			e["soma_ren_b"] = float(e.get("soma_ren_b", 0.0)) + ren_b * h
 		e["ia"] = bi
 		e["ib"] = bj
 		var cp := a.pos[bi].lerp(a.pos[bi + 1], bst.x)
 		_medir_serrada(e, a, bi, b, bj, cp, h)
 		contact_points.append(cp)
+
+
+## D-281: linha renovada de cada lado (m/s): quanto a coordenada material do
+## ponto de encontro anda em cada linha. Pulo grande (o ponto foi achado em
+## outro lugar) não conta.
+func _medir_renovada(e: Dictionary, ma: float, mb: float, h: float) -> void:
+	if e.has("ma_ant") and h > 0.0:
+		# com sinal: o ponto achado de novo a cada passo treme para lá e para
+		# cá; só o que anda de verdade (na média) é linha renovada
+		var da := (ma - float(e["ma_ant"])) / h
+		var db := (mb - float(e["mb_ant"])) / h
+		if absf(da) < RENOVA_PULO and absf(db) < RENOVA_PULO:
+			var k := 1.0 - exp(-h / RENOVA_TAU)
+			e["vm_a"] = lerpf(float(e.get("vm_a", 0.0)), da, k)
+			e["vm_b"] = lerpf(float(e.get("vm_b", 0.0)), db, k)
+			e["ren_a"] = absf(float(e["vm_a"]))
+			e["ren_b"] = absf(float(e["vm_b"]))
+	e["ma_ant"] = ma
+	e["mb_ant"] = mb
 
 
 ## D-162: quanto o ponto de encontro está correndo pela linha de cada um, na

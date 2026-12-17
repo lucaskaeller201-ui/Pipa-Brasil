@@ -87,6 +87,8 @@ func test_puxada_mais_lenta_tambem_leva_vantagem() -> void:
 
 func test_quem_reage_tarde_disputa_com_o_mestre() -> void:
 	# D-259: antes (D-256) reagir em 0,35 s perdia sempre do Mestre, que
-	# reagia em 0,08 s. Agora é disputado: ganha quem puxa mais rápido.
+	# reagia em 0,08 s. D-281 (Manda Busca, "ele parado → reto"): puxar reto
+	# enquanto o outro ainda está reagindo corta — a sua linha corre pelo
+	# cruzamento e a dele gasta num ponto só. Reagir é o que vale.
 	var r := _placar(1.0, "puxa")
-	assert_true(int(r["bot"]) >= 1 and int(r["jogador"]) >= 1, "entrar parado e reagir em 0,35 s contra o Mestre do céu é disputado (%d × %d)" % [int(r["jogador"]), int(r["bot"])])
+	assert_true(int(r["jogador"]) >= 4, "reagir puxando reto contra o Mestre do céu ganha a maioria (%d × %d)" % [int(r["jogador"]), int(r["bot"])])

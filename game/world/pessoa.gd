@@ -50,6 +50,7 @@ var mao_alvo_local := Vector3.INF
 var _braco_len := -1.0   ## D-154: comprimento do braço da linha (do ombro à mão)
 var _mao_s := Vector3.INF   ## D-154: a mão da física alisada (ela anda aos passos da física)
 var _abraco := 0.0
+var posando := false   ## D-281: braços soltos ao lado do corpo (Perfil e "Seu pipeiro")
 var _olhar := Vector3.ZERO
 var _bone_no: Node3D
 var _nome_modelo := ""
@@ -104,12 +105,14 @@ func construir_modelo(nome: String, bone: bool, cor := Color(0.2, 0.2, 0.25)) ->
 	var bones := _modelo.find_children("bone_cap*", "MeshInstance3D", true, false)
 	for no in bones:
 		var mi := no as MeshInstance3D
+		# D-281: boné de verdade, de aba curva ("aba torta"), feito na medida
+		# da cabeça de cada personagem (o do arquivo era uma tigela com uma
+		# tábua na frente)
+		if CABECAS.has(nome):
+			mi.mesh = malha_bone(nome)
 		mi.visible = bone
 		if bone:
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = cor
-			mat.roughness = 0.85
-			mi.material_override = mat
+			mi.material_override = _material_bone(cor)
 	_preparar_dedos()
 
 
@@ -406,10 +409,161 @@ func usar_bone(i: int) -> void:
 		var mi := no as MeshInstance3D
 		mi.visible = cor.a > 0.0
 		if cor.a > 0.0:
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = cor
-			mat.roughness = 0.85
-			mi.material_override = mat
+			mi.material_override = _material_bone(cor)
+
+
+static var _mats_bone := {}
+
+
+## D-281: tecido do boné (a cor das costuras, do botão e de baixo da aba vem
+## da cor do vértice). Um material por cor (pouca troca de estado).
+static func _material_bone(cor: Color) -> StandardMaterial3D:
+	var chave := cor.to_html()
+	if _mats_bone.has(chave):
+		return _mats_bone[chave]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = cor
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.9
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats_bone[chave] = mat
+	return mat
+
+
+## D-281: medidas da cabeça (espaço do modelo, metros; +Z é a frente):
+## [topo do cabelo, meia largura, meio comprimento, centro em z], medidas
+## nos vértices da cabeça entre 6 e 9 cm abaixo do topo (tools: _dbg_cabeca).
+const CABECAS := {
+	"Male_Adult_01": [1.823, 0.092, 0.106, 0.012],
+	"Male_Adult_20": [1.805, 0.085, 0.098, 0.018],
+	"Male_Adult_16": [1.809, 0.082, 0.096, 0.026],
+	"Male_Adult_09": [1.821, 0.086, 0.094, 0.022],
+	"Male_Adult_11": [1.802, 0.081, 0.096, 0.027],
+}
+const BONE_FOLGA := 0.015     ## m de folga do tecido sobre o cabelo
+const BONE_ALTURA := 0.096    ## m do topo até a faixa (testa)
+const BONE_ABA := 0.076       ## m da aba para a frente, no meio
+const BONE_ABA_ANG := 64.0    ## graus de cada lado em que a aba vai até a ponta
+const BONE_CURVA := 0.046     ## m que as pontas da aba descem (a aba curva)
+const BONE_GOMOS := 6
+static var _malhas_bone := {}
+
+
+## D-281: o boné: copa de 6 gomos com costuras, botão no topo, faixa mais
+## baixa atrás, e a aba curva (descendo nas pontas), com o lado de baixo mais
+## escuro e a borda grossa.
+static func malha_bone(nome: String) -> ArrayMesh:
+	if _malhas_bone.has(nome):
+		return _malhas_bone[nome]
+	var c: Array = CABECAS[nome]
+	var topo := float(c[0]) + BONE_FOLGA * 0.6
+	var rx := float(c[1]) + BONE_FOLGA
+	var rz := float(c[2]) + BONE_FOLGA
+	var zc := float(c[3])
+	var faixa := float(c[0]) - BONE_ALTURA
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const NU := 48
+	const NV := 10
+	# copa: a faixa cai 1,8 cm atrás (o boné senta inclinado na cabeça)
+	var anel: Array = []
+	for j in NV + 1:
+		var v := float(j) / NV
+		var linha := PackedVector3Array()
+		var cores := PackedColorArray()
+		for i in NU + 1:
+			var fi := TAU * float(i) / NU
+			var frente := cos(fi)   # fi = 0: frente (+z)
+			var base := faixa - 0.02 * maxf(0.0, -frente) + 0.024 * maxf(0.0, frente)
+			var th := v * PI * 0.5
+			# perfil: lados quase retos embaixo, topo achatado (copa de boné)
+			var raio := pow(cos(th), 0.85)
+			var y := base + (topo - base) * sin(th)
+			# a frente da copa é mais alta e reta (o painel da frente)
+			var r_z := rz * (1.04 if frente > 0.0 else 1.07)
+			var p := Vector3(rx * raio * sin(fi), y, zc + r_z * raio * cos(fi))
+			linha.append(p)
+			var gomo := fposmod(fi / (TAU / BONE_GOMOS) + 0.5, 1.0)
+			var costura := 1.0 - 0.16 * clampf(1.0 - absf(gomo - 0.5) * 2.0 * 12.0, 0.0, 1.0)
+			var furo := 1.0
+			cores.append(Color(costura * furo, costura * furo, costura * furo))
+		anel.append([linha, cores])
+	for j in NV:
+		var l0: Array = anel[j]
+		var l1: Array = anel[j + 1]
+		for i in NU:
+			var a0: Vector3 = (l0[0] as PackedVector3Array)[i]
+			var a1: Vector3 = (l0[0] as PackedVector3Array)[i + 1]
+			var b0: Vector3 = (l1[0] as PackedVector3Array)[i]
+			var b1: Vector3 = (l1[0] as PackedVector3Array)[i + 1]
+			var ca0: Color = (l0[1] as PackedColorArray)[i]
+			var ca1: Color = (l0[1] as PackedColorArray)[i + 1]
+			var cb0: Color = (l1[1] as PackedColorArray)[i]
+			var cb1: Color = (l1[1] as PackedColorArray)[i + 1]
+			_tri(st, a0, b0, a1, ca0, cb0, ca1)
+			_tri(st, a1, b0, b1, ca1, cb0, cb1)
+	# botão no topo
+	var bt := Vector3(0.0, topo + 0.002, zc)
+	for i in 12:
+		var f0 := TAU * i / 12.0
+		var f1 := TAU * (i + 1) / 12.0
+		var p0 := bt + Vector3(sin(f0) * 0.009, -0.003, cos(f0) * 0.009)
+		var p1 := bt + Vector3(sin(f1) * 0.009, -0.003, cos(f1) * 0.009)
+		_tri(st, bt + Vector3(0, 0.004, 0), p1, p0, Color(0.8, 0.8, 0.8), Color(0.8, 0.8, 0.8), Color(0.8, 0.8, 0.8))
+	# aba curva: da frente da faixa para fora; mais comprida no meio,
+	# arredondada vista de cima, e as pontas descem (a "aba torta")
+	const NA := 24
+	const NR := 5
+	var esp := 0.005
+	var claro := Color(1, 1, 1)
+	var escuro := Color(0.42, 0.42, 0.42)
+	var cima: Array = []
+	for r in NR + 1:
+		var t := float(r) / NR
+		var lin := PackedVector3Array()
+		for k in NA + 1:
+			var u := float(k) / NA * 2.0 - 1.0   # -1 a 1 de um lado ao outro
+			var fi := deg_to_rad(BONE_ABA_ANG) * u
+			var borda := Vector3(rx * sin(fi), faixa + 0.024 * cos(fi), zc + rz * 1.04 * cos(fi))
+			var fora := Vector3(sin(fi) * 0.55, 0.0, cos(fi) * 1.2).normalized()
+			var comp := BONE_ABA * pow(maxf(0.0, 1.0 - u * u), 0.6) * t
+			var p := borda + fora * comp
+			# desce para a frente um pouco e muito nas pontas (curva)
+			p.y -= 0.03 * t + BONE_CURVA * u * u * (0.2 + 0.8 * t)
+			lin.append(p)
+		cima.append(lin)
+	for r in NR:
+		var l0: PackedVector3Array = cima[r]
+		var l1: PackedVector3Array = cima[r + 1]
+		for k in NA:
+			var d := Vector3(0.0, -esp, 0.0)
+			# em cima (cor do boné)
+			_tri(st, l0[k], l0[k + 1], l1[k], claro, claro, claro)
+			_tri(st, l0[k + 1], l1[k + 1], l1[k], claro, claro, claro)
+			# embaixo (mais escuro, como o forro da aba)
+			_tri(st, l0[k] + d, l1[k] + d, l0[k + 1] + d, escuro, escuro, escuro)
+			_tri(st, l0[k + 1] + d, l1[k] + d, l1[k + 1] + d, escuro, escuro, escuro)
+	# borda da aba (grossura)
+	var ult: PackedVector3Array = cima[NR]
+	var d2 := Vector3(0.0, -esp, 0.0)
+	for k in NA:
+		var cb := Color(0.85, 0.85, 0.85)
+		_tri(st, ult[k], ult[k] + d2, ult[k + 1], cb, cb, cb)
+		_tri(st, ult[k + 1], ult[k] + d2, ult[k + 1] + d2, cb, cb, cb)
+	st.index()
+	st.generate_normals()
+	var m := st.commit()
+	_malhas_bone[nome] = m
+	return m
+
+
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	st.set_color(ca)
+	st.add_vertex(a)
+	st.set_color(cb)
+	st.add_vertex(b)
+	st.set_color(cc)
+	st.add_vertex(c)
 
 
 ## Tom de pele: rosto, braços, mãos, pescoço e canelas (o shader só mexe no
@@ -911,6 +1065,11 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		var falando_d := global_transform * Vector3(0.22 + 0.06 * g1, 1.1 + 0.1 * g2, -0.3 - 0.08 * absf(g1))
 		var ouvindo_d := global_transform * Vector3(0.2, 0.9 + 0.02 * sin(_t * 0.8), -0.08)
 		mao = ouvindo_d.lerp(falando_d, _fala_s)
+	if posando:
+		# D-281: posando para a foto (Perfil, "Seu pipeiro"): braços soltos ao
+		# lado do corpo, cotovelos um pouco para trás
+		mao = global_transform * Vector3(0.2, 0.86, -0.02)
+		polo_d = global_transform * Vector3(0.3, 1.05, 0.35)
 	if _ossos["ombro_d"] >= 0:
 		falta = _ik(_ossos["ombro_d"], _ossos["cot_d"], _ossos["mao_d"], inv * mao, inv * polo_d)
 	# D-154: debruçar suave. Antes, liga-desliga a cada quadro pelo que o IK
@@ -941,6 +1100,9 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		var ouvindo_e := global_transform * Vector3(-0.2, 0.9 + 0.02 * sin(_t * 0.9 + 1.0), -0.08)
 		barriga = ouvindo_e.lerp(falando_e, _fala_s * 0.8)
 	var polo_e := global_transform * Vector3(-0.6, 0.7, 0.1)
+	if posando:
+		barriga = global_transform * Vector3(-0.2, 0.86, -0.02)
+		polo_e = global_transform * Vector3(-0.3, 1.05, 0.35)
 	if _ossos["ombro_e"] >= 0:
 		_ik(_ossos["ombro_e"], _ossos["cot_e"], _ossos["mao_e"], inv * barriga, inv * polo_e)
 	# cabeça olha para a pipa (limitada)

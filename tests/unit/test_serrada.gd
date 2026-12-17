@@ -40,9 +40,12 @@ func test_linhas_paralelas_ninguem_serra() -> void:
 	assert_true(float(e["serra_a"]) < 0.05 and float(e["serra_b"]) < 0.05, "paralelas: correm juntas, ninguém serra")
 
 
-## Com as linhas correndo igual, quem serra gasta a linha do outro bem mais
-## rápido: para segurar, o outro tem que correr muito mais linha.
-func test_serrada_vence_quem_so_corre_um_pouco_mais() -> void:
+## D-281 (Manda Busca): arrebenta a linha que leva o atrito sempre no mesmo
+## ponto. A linha de A parada no cruzamento (0,2 m/s renovada) e a de B
+## correndo por ele (4 m/s): a de A gasta muito mais. (Antes, D-162, era a
+## "serrada" medida pelo ponto correndo para a mão; a linha renovada é a
+## mesma ideia, medida nas duas linhas.)
+func test_linha_no_mesmo_ponto_gasta() -> void:
 	var w := SimWorld.new()
 	w.wind = WindField.new(5.0)
 	var a := w.add_flyer(KiteDefinition.pipa_rio(), Vector3.ZERO, 30.0, 50.0, 0.0, true, 3.0)
@@ -52,10 +55,8 @@ func test_serrada_vence_quem_so_corre_um_pouco_mais() -> void:
 	var e := {"a": a, "b": b, "ma": a.line.rest_total() * 0.5, "mb": b.line.rest_total() * 0.5}
 	w.combat.engagements.append(e)
 	w.step(1.0 / 60.0)
-	# B corre linha um pouco mais (1,5×), A está serrando a 2 m/s
-	a.line_rate = 1.0
-	b.line_rate = 1.5
-	e["serra_a"] = 2.0
+	e["ren_a"] = 0.2
+	e["ren_b"] = 4.0
 	e["wa"] = 0.0
 	e["wb"] = 0.0
 	# D-174: o laço só gasta com as linhas encostadas (não puxa uma para a
@@ -69,8 +70,9 @@ func test_serrada_vence_quem_so_corre_um_pouco_mais() -> void:
 	e["f"] = 5.0
 	e["idade"] = KiteCombatSystem.RELO_AQUECE   # D-192: relô já "esquentado"
 	w.combat._solve_engagements(1.0 / 60.0, 1.0)
-	print("      [serrada] desgaste na linha de A %.4f · na de B %.4f" % [e["wa"], e["wb"]])
-	assert_true(float(e["wb"]) > 2.0 * float(e["wa"]), "a linha de B gasta bem mais (serrada)")
+	print("      [D-281 mesmo ponto] desgaste na linha de A %.4f · na de B %.4f" % [e["wa"], e["wb"]])
+	assert_true(float(e["wa"]) > 5.0 * float(e["wb"]), "a linha de A (o toque parado nela) gasta bem mais")
+	assert_true(float(e["wa"]) > 0.0, "o relô gasta")
 
 
 ## D-174: o laço não é um ímã. Se as linhas se afastam (uma pipa sobe), o

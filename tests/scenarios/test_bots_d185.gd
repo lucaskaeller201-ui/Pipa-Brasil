@@ -56,8 +56,12 @@ func test_bot_profissional_no_relo() -> void:
 		solta[_duelo(s, -4.0)] += 1
 	print("      [bot pro] 8 relôs puxando a 6 m/s: bot %d · jogador %d · nada %d" % [puxa["bot"], puxa["jogador"], puxa["ninguém"]])
 	print("      [bot pro] 8 relôs só dando linha a 4 m/s: bot %d · jogador %d · nada %d" % [solta["bot"], solta["jogador"], solta["ninguém"]])
-	assert_true(puxa["jogador"] >= 4, "puxando forte por baixo dá para cortar o profissional")
-	assert_true(solta["jogador"] == 0, "só dando linha nunca corta o profissional (ele puxa forte)")
+	# D-281: com os dois puxando, ganha quem deixa o toque parado na linha do
+	# outro (a direção da puxada), não mais o "por baixo" da D-259: é disputado
+	assert_true(puxa["jogador"] >= 1 and puxa["bot"] >= 1, "puxando forte contra o profissional é disputado (%d × %d)" % [puxa["jogador"], puxa["bot"]])
+	# D-281: dando linha, o toque fica num ponto só da sua linha: quase nunca
+	# corta (o vento às vezes ajuda)
+	assert_true(solta["jogador"] <= 1, "só dando linha quase nunca corta o profissional (%d)" % solta["jogador"])
 
 
 func test_bot_usa_os_limites_do_jogador() -> void:

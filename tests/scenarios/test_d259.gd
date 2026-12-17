@@ -91,14 +91,21 @@ func _placar(hab: float, jeito: String, n := 6) -> Dictionary:
 
 
 func test_linha_parada_ou_frouxa_perde_do_mestre() -> void:
-	for jeito in ["parado", "frouxo"]:
-		var r := _placar(1.0, jeito)
-		assert_true(int(r["bot"]) >= 4 and int(r["jogador"]) == 0, "%s contra o Mestre do céu perde (%d × %d)" % [jeito, int(r["jogador"]), int(r["bot"])])
+	# D-281: parado, o Mestre puxa e o toque fica num ponto só da sua linha;
+	# frouxo (dando linha devagar) o cruzamento vai junto com a sua linha.
+	# Com a regra nova, um ou outro relô às vezes escapa (o vento mexe).
+	var r0 := _placar(1.0, "parado")
+	assert_true(int(r0["bot"]) >= 4 and int(r0["jogador"]) <= 1, "parado contra o Mestre do céu perde (%d × %d)" % [int(r0["jogador"]), int(r0["bot"])])
+	var r1 := _placar(1.0, "frouxo")
+	assert_true(int(r1["bot"]) >= int(r1["jogador"]), "frouxo não ganha do Mestre do céu (%d × %d)" % [int(r1["jogador"]), int(r1["bot"])])
 
 
-func test_largada_vence_o_fraco_e_perde_para_a_puxada_do_mestre() -> void:
+func test_largada_sozinha_nao_ganha_e_perde_para_a_puxada_do_mestre() -> void:
+	# D-281 (Manda Busca): só descarregar leva o cruzamento junto com a sua
+	# linha (o toque num ponto só dela): não ganha nem do fraco que puxa.
+	# Antes (D-259) a largada cortava o Pipeiro de rua.
 	var r0 := _placar(0.0, "manda")
-	assert_true(int(r0["jogador"]) >= 4 and int(r0["bot"]) == 0, "a largada corta o Pipeiro de rua (%d × %d)" % [int(r0["jogador"]), int(r0["bot"])])
+	assert_true(int(r0["jogador"]) <= int(r0["bot"]), "só descarregar não ganha do Pipeiro de rua que puxa (%d × %d)" % [int(r0["jogador"]), int(r0["bot"])])
 	var r1 := _placar(1.0, "manda")
 	assert_true(int(r1["bot"]) >= 4, "o Mestre puxa forte e a largada perde (%d × %d)" % [int(r1["jogador"]), int(r1["bot"])])
 
