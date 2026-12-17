@@ -51,7 +51,7 @@ func test_lobby_novo_com_abas() -> void:
 	tree.root.add_child(raiz)
 	var lobby: Control = raiz.get("_lobby")
 	assert_true(lobby.visible, "abre no lobby")
-	for aba in ["Jogar", "Pipeiro", "Missoes", "Titulos"]:
+	for aba in ["Jogar", "Pipeiro", "Missoes", "Conquistas"]:   # D-279: Títulos dentro de Conquistas
 		assert_eq(lobby.find_children("Aba" + aba, "Button", true, false).size(), 1, "aba %s" % aba)
 	lobby.call("mostrar", "missoes")
 	assert_true((lobby.find_child("Missoes", false, false) as Control).visible, "a aba Missões mostra a página")

@@ -1103,6 +1103,31 @@ func _salvar_preferencias() -> void:
 
 # ---------------- D-276: perfil e ajustes do lobby ----------------
 
+## D-279: o que as conquistas medem fora das missões.
+func ctx_conquistas() -> Dictionary:
+	var pipas := 0
+	if economia != null:
+		for i in Estilos.ESTILOS.size():
+			if economia.tem_pipa(i):
+				pipas += 1
+	return {"nivel": Economia.nivel_de(economia.xp) if economia != null else 1, "pipas": pipas,
+		"ganhos": economia.ganhos_total if economia != null else 0}
+
+
+## D-279: resgata o prêmio de uma conquista pronta (true = deu).
+func _resgatar_conquista(id: String) -> bool:
+	if missoes == null or economia == null:
+		return false
+	var p: Array = missoes.resgatar(id, ctx_conquistas())
+	if p.is_empty():
+		return false
+	_premio(int(p[0]), int(p[1]))
+	economia.missoes = missoes.para_salvar()
+	economia.salvar()
+	_atualizar_lobby()
+	return true
+
+
 ## D-277: o boneco (Pessoa.BONECOS), o ícone e a cor do avatar, o título
 ## escolhido (-1: o do seu nível).
 const ICONES := ["pipa", "carretel", "camisa", "trofeu", "coroa", "sol"]
@@ -3532,6 +3557,9 @@ var camera_consertada := 0
 
 
 func _posicionar_camera(imediato: bool) -> void:
+	if not _no_lobby and _luz_perfil != null and _luz_perfil.visible:
+		_luz_perfil.visible = false   # D-279: a luz do Perfil/Pipeiro é só do lobby
+		perfil_aberto = false
 	if _fov_sem_zoom > 0.0:
 		_camera.fov = _fov_sem_zoom
 	if _cam_carinho_aplicado:
@@ -6513,6 +6541,26 @@ func _trocar_visual(qual: String) -> void:
 	_atualizar_lobby()
 
 
+## D-279: escolhe direto (a página PIPEIRO): "time", "bone", "cordao", "pele".
+func _definir_visual(qual: String, i: int) -> void:
+	match qual:
+		"time":
+			_meu_time = posmod(i, Camisas.TIMES.size())
+			if not _corpos.is_empty() and _corpos[0].has_method("vestir"):
+				_corpos[0].call("vestir", _meu_time)
+		"bone":
+			_meu_bone = posmod(i, Pessoa.BONES.size())
+		"cordao":
+			_meu_cordao = posmod(i, Pessoa.CORDOES.size())
+		"pele":
+			_minha_pele = posmod(i, Pessoa.TONS.size())
+			_tom_nos_bracos()
+	if not _corpos.is_empty():
+		_vestir_meu(_corpos[0])
+	_salvar_preferencias()
+	_atualizar_lobby()
+
+
 func _trocar_time() -> void:
 	_meu_time = (_meu_time + 1) % Camisas.TIMES.size()
 	if not _corpos.is_empty() and _corpos[0].has_method("vestir"):
@@ -6720,6 +6768,7 @@ func _iniciar_economia() -> void:
 		economia.salvar()
 	missoes.carregar(economia.missoes)
 	missoes.atualizar_dia(Economia.hoje())
+	missoes.atualizar_semana(Economia.hoje())   # D-279
 	_bonus_do_dia = economia.bonus_do_dia(Economia.hoje())
 	if not economia.tem_pipa(modo.you_style):
 		modo.you_style = int(Economia.kit_pipas()[0])
@@ -6816,6 +6865,7 @@ func _economia_por_quadro(delta: float) -> void:
 	if _dia_t <= 0.0:
 		_dia_t = 30.0
 		missoes.atualizar_dia(Economia.hoje())
+		missoes.atualizar_semana(Economia.hoje())   # D-279
 		missoes.medir("nivel", float(Economia.nivel_de(economia.xp)))
 	if _no_alto_contou:
 		_kc_alto_acc += delta
@@ -6827,7 +6877,14 @@ func _economia_por_quadro(delta: float) -> void:
 		economia.missoes = missoes.para_salvar()
 		# D-273: XP e Kcoins (as diárias também)
 		var kc_m := int(c[3]) if c.size() > 3 else 0
-		_mostrar_banner("%s +%d XP · +%d KCOINS" % ["DIÁRIA CUMPRIDA!" if c.size() > 4 and bool(c[4]) else "MISSÃO CUMPRIDA!", int(c[2]), kc_m])
+		var tipo_m := "MISSÃO CUMPRIDA!"
+		if String(c[0]).begins_with("semanal_"):
+			tipo_m = "DESAFIO DA SEMANA!"   # D-279
+		elif String(c[0]) == "semana_toda":
+			tipo_m = "SEMANA COMPLETA!"
+		elif c.size() > 4 and bool(c[4]):
+			tipo_m = "DIÁRIA CUMPRIDA!"
+		_mostrar_banner(("%s +%d KCOINS" % [tipo_m, kc_m]) if int(c[2]) <= 0 else ("%s +%d XP · +%d KCOINS" % [tipo_m, int(c[2]), kc_m]))
 		_avisar("%s ✔" % String(c[1]))
 		if _som_plim != null:
 			_som_plim.play()

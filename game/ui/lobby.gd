@@ -28,6 +28,9 @@ const JanelaPerfil := preload("res://game/ui/janela_perfil.gd")   ## D-277
 const PaginaAjustes := preload("res://game/ui/pagina_ajustes.gd")
 const Ambiente := preload("res://game/world/ambiente.gd")
 const Vitrine := preload("res://game/ui/vitrine.gd")   ## D-273
+const PaginaMetas := preload("res://game/ui/pagina_metas.gd")   ## D-279
+const PaginaPipeiro := preload("res://game/ui/pagina_pipeiro.gd")   ## D-279
+var _pag_pipeiro: Control
 
 # D-277: painéis lisos (azul-marinho chapado, cantos pequenos), como os Ajustes e o Perfil
 const VIDRO := Color(0.043, 0.165, 0.173, 0.86)
@@ -39,7 +42,7 @@ const CINZA := Color(0.72, 0.84, 0.82)
 const VERDE := Color(0.42, 0.95, 0.55)
 const AZUL_VIVO := Color(0.35, 0.72, 1.0)
 const MARINHO := Color(0.027, 0.106, 0.11)
-const ABAS := [["jogar", "JOGAR", "casa"], ["loja", "LOJA", "loja"], ["mochila", "MOCHILA", "mochila"], ["pipeiro", "PIPEIRO", "camisa"], ["missoes", "MISSÕES", "missao"], ["titulos", "TÍTULOS", "trofeu"]]   # D-273: LOJA e MOCHILA
+const ABAS := [["jogar", "JOGAR", "casa"], ["loja", "LOJA", "loja"], ["mochila", "MOCHILA", "mochila"], ["pipeiro", "PIPEIRO", "camisa"], ["missoes", "MISSÕES", "missao"], ["conquistas", "CONQUISTAS", "trofeu"]]   # D-279: TÍTULOS fica dentro de CONQUISTAS   # D-273: LOJA e MOCHILA
 
 var host: Node
 var aba := "jogar"
@@ -64,8 +67,6 @@ var _jogar: _BotaoJogar
 var _sel := {}
 var _numeros := {}
 # MISSÕES / TÍTULOS
-var _lista_missoes: VBoxContainer
-var _lista_titulos: VBoxContainer
 # D-273: LOJA, MOCHILA, saldo e o aviso do bônus do dia
 var _vitrines := {}
 var _saldo: Label
@@ -88,9 +89,11 @@ func _ready() -> void:
 	_paginas["jogar"] = _pagina_jogar()
 	_paginas["loja"] = _pagina_vitrine(true)
 	_paginas["mochila"] = _pagina_vitrine(false)
-	_paginas["pipeiro"] = _pagina_pipeiro()
-	_paginas["missoes"] = _pagina_missoes()
-	_paginas["titulos"] = _pagina_titulos()
+	_pag_pipeiro = PaginaPipeiro.new(host)   # D-279: o pipeiro de verdade e as escolhas à vista
+	add_child(_pag_pipeiro)
+	_paginas["pipeiro"] = _pag_pipeiro
+	_paginas["missoes"] = _pagina_metas("missoes")      # D-279
+	_paginas["conquistas"] = _pagina_metas("conquistas")
 	mostrar("jogar")
 	atualizar()
 	_toast = _rotulo("", 30, AMARELO)
@@ -373,6 +376,10 @@ func mostrar(qual: String) -> void:
 		_pag_perfil.call("fechar")
 	if _pag_ajustes != null:
 		_pag_ajustes.visible = false
+	if qual == "titulos":
+		qual = "conquistas"
+		if _metas.has("conquistas"):
+			(_metas["conquistas"] as Control).set("parte", "titulos")
 	aba = qual
 	for k in _paginas:
 		(_paginas[k] as Control).visible = k == qual
@@ -380,7 +387,7 @@ func mostrar(qual: String) -> void:
 		var b: _BotaoTrilho = _botoes_aba[k]
 		b.ativo = k == qual
 		b.queue_redraw()
-	if qual == "missoes" or qual == "titulos" or qual == "pipeiro":
+	if qual == "missoes" or qual == "conquistas" or qual == "pipeiro":
 		atualizar()
 	if _vitrines.has(qual):
 		(_vitrines[qual] as Control).call("recarregar")
@@ -496,7 +503,7 @@ func _pagina_jogar() -> Control:
 	_recorde.name = "Recorde"
 	_recorde.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	ancorar(_recorde, "ie", Vector2(128, 22), Vector2(380, 56))
-	_recorde.pressed.connect(func() -> void: mostrar("pipeiro"))
+	_recorde.pressed.connect(func() -> void: abrir_perfil())   # D-279: os números estão no Perfil
 	pg.add_child(_recorde)
 	return pg
 
@@ -529,149 +536,25 @@ func _pagina_vitrine(loja: bool) -> Control:
 
 # ---------------------------------------------------------------- PIPEIRO
 
-func _pagina_pipeiro() -> Control:
+# ---------------------------------------------------------------- D-279: MISSÕES e CONQUISTAS
+
+var _metas := {}
+
+
+func _pagina_metas(modo: String) -> Control:
 	var pg := _pagina()
-	pg.name = "Pipeiro"
-	var f := _folha(pg, "SEU PIPEIRO", "Toque num cartão para trocar. Fica salvo.")
-	var cores := {"Camisa": Color(0.3, 0.65, 1.0), "Bone": Color(1.0, 0.5, 0.3), "Cordao": AMARELO, "Pele": Color(0.9, 0.66, 0.5)}
-	var nomes := {"Camisa": "CAMISA", "Bone": "BONÉ", "Cordao": "CORDÃO", "Pele": "PELE"}
-	var icones := {"Camisa": "camisa", "Bone": "bone", "Cordao": "cordao", "Pele": "pele"}
-	var grade := GridContainer.new()
-	grade.columns = 2
-	grade.position = Vector2(30, 112)
-	grade.add_theme_constant_override("h_separation", 14)
-	grade.add_theme_constant_override("v_separation", 14)
-	f.add_child(grade)
-	for chave in ["Camisa", "Bone", "Cordao", "Pele"]:
-		var b := _botao("", 22, vidro(Color(1, 1, 1, 0.06), 16, Color(cores[chave], 0.45)), Color.WHITE)
-		b.name = chave
-		b.custom_minimum_size = Vector2(290, 124)
-		if chave == "Camisa":
-			b.pressed.connect(func() -> void:
-				host.call("_trocar_time")
-				atualizar())
-		else:
-			b.pressed.connect(func() -> void:
-				host.call("_trocar_visual", chave.to_lower())
-				atualizar())
-		grade.add_child(b)
-		var ic := _Icone.new(String(icones[chave]), 20.0, cores[chave])
-		ic.position = Vector2(16, 14)
-		ic.size = Vector2(44, 44)
-		b.add_child(ic)
-		var r := _rotulo(nomes[chave], 20, cores[chave])
-		r.position = Vector2(70, 18)
-		b.add_child(r)
-		var v := _rotulo("", 30)
-		v.position = Vector2(18, 60)
-		v.size = Vector2(250, 40)
-		v.clip_text = true
-		b.add_child(v)
-		var seta := _rotulo("›", 34, CINZA)
-		seta.position = Vector2(258, 40)
-		b.add_child(seta)
-		_sel[chave] = v
-	var nt := _rotulo("SEUS NÚMEROS", 26)
-	nt.position = Vector2(660, 108)
-	f.add_child(nt)
-	var g2 := GridContainer.new()
-	g2.columns = 2
-	g2.position = Vector2(660, 150)
-	g2.add_theme_constant_override("h_separation", 12)
-	g2.add_theme_constant_override("v_separation", 12)
-	f.add_child(g2)
-	for par in [["cortes", "CORTES"], ["aparadas", "APARADAS"], ["melhor_sequencia", "MELHOR SEQUÊNCIA"], ["perdidas", "PIPAS PERDIDAS"]]:
-		var pc := PanelContainer.new()
-		pc.add_theme_stylebox_override("panel", vidro(Color(1, 1, 1, 0.06), 16))
-		pc.custom_minimum_size = Vector2(200, 112)
-		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		g2.add_child(pc)
-		var vb := VBoxContainer.new()
-		vb.add_theme_constant_override("separation", -4)
-		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pc.add_child(vb)
-		var n := _rotulo("0", 52, AMARELO)
-		vb.add_child(n)
-		vb.add_child(_rotulo(String(par[1]), 17, CINZA))
-		_numeros[String(par[0])] = n
-	return pg
-
-
-# ---------------------------------------------------------------- MISSÕES
-
-func _pagina_missoes() -> Control:
-	var pg := _pagina()
-	pg.name = "Missoes"
-	var f := _folha(pg, "MISSÕES", "Todo dia 3 diárias novas. Cada missão dá XP e Kcoins.")
-	_lista_missoes = VBoxContainer.new()
-	_lista_missoes.position = Vector2(30, 112)
-	_lista_missoes.anchor_right = 1.0
-	_lista_missoes.offset_right = -30.0
-	_lista_missoes.add_theme_constant_override("separation", 8)
-	var rol := ScrollContainer.new()
-	rol.position = Vector2(30, 108)
-	rol.anchor_right = 1.0
-	rol.anchor_bottom = 1.0
-	rol.offset_left = 30.0
-	rol.offset_top = 108.0
-	rol.offset_right = -30.0
-	rol.offset_bottom = -16.0
-	rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	f.add_child(rol)
-	_lista_missoes.position = Vector2.ZERO
-	_lista_missoes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rol.add_child(_lista_missoes)
-	return pg
-
-
-func _linha_missao(texto: String, prog: float, txt_prog: String, xp: int, feita: bool, kc := 0) -> Control:
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", vidro(Color(0.1, 0.4, 0.22, 0.55) if feita else Color(1, 1, 1, 0.06), 16))
-	pc.custom_minimum_size = Vector2(0, 74)
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 18)
-	pc.add_child(h)
-	var ic := _Icone.new("missao", 16.0, VERDE if feita else AMARELO)
-	ic.custom_minimum_size = Vector2(44, 44)
-	h.add_child(ic)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(v)
-	v.add_child(_rotulo(texto, 23, VERDE if feita else Color.WHITE))
-	var b := _barra(VERDE if feita else AMARELO, 10)
-	b.value = prog * 100.0
-	v.add_child(b)
-	var p := _rotulo(txt_prog, 24, CINZA)
-	p.custom_minimum_size = Vector2(110, 0)
-	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	p.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.add_child(p)
-	var r := _rotulo("+%d XP" % xp, 22, AMARELO)
-	r.custom_minimum_size = Vector2(96, 0)
-	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.add_child(r)
-	if kc > 0:
-		var vk := Vitrine.valor_kcoin(kc, 22)
-		vk.custom_minimum_size = Vector2(96, 0)
-		vk.alignment = BoxContainer.ALIGNMENT_END
-		h.add_child(vk)
-	return pc
-
-
-# ---------------------------------------------------------------- TÍTULOS
-
-func _pagina_titulos() -> Control:
-	var pg := _pagina()
-	pg.name = "Titulos"
-	var f := _folha(pg, "ESCADA DE TÍTULOS", "Cada nível te leva um degrau acima. Ganhe XP cortando, aparando e nas missões.")
-	_lista_titulos = VBoxContainer.new()
-	_lista_titulos.position = Vector2(30, 108)
-	_lista_titulos.anchor_right = 1.0
-	_lista_titulos.offset_right = -30.0
-	_lista_titulos.add_theme_constant_override("separation", 4)
-	f.add_child(_lista_titulos)
+	pg.name = "Missoes" if modo == "missoes" else "Conquistas"
+	var f := _folha(pg, "MISSÕES" if modo == "missoes" else "CONQUISTAS",
+		"Desafio da semana, diárias e a sequência. Tudo dá Kcoins." if modo == "missoes" else "Metas grandes: chegou, resgate o prêmio.")
+	var m: Control = PaginaMetas.new(host, modo)
+	m.anchor_right = 1.0
+	m.anchor_bottom = 1.0
+	m.offset_left = 30.0
+	m.offset_top = 108.0
+	m.offset_right = -30.0
+	m.offset_bottom = -16.0
+	f.add_child(m)
+	_metas[modo] = m
 	return pg
 
 
@@ -746,51 +629,18 @@ func atualizar() -> void:
 		_sel["Pele"].text = String(Pessoa.TONS[int(host.get("_minha_pele"))][0])
 		for k in _numeros:
 			(_numeros[k] as Label).text = str(int(est.get(k, 0)))
-	# missões
-	if _lista_missoes != null and ms != null and aba == "missoes":
-		for c in _lista_missoes.get_children():
-			c.queue_free()
-		# D-273: as diárias primeiro, depois as da sequência
-		_lista_missoes.add_child(_rotulo("DIÁRIAS DE HOJE  ·  faça as 3: +%d KCOINS de bônus" % Missoes.BONUS_DIARIAS[1], 20, VERDE))
-		var pd: Dictionary = ms.get("prog_d")
-		var fd: Dictionary = ms.get("feitas_d")
-		for k in ms.get("diarias"):
-			var dd: Array = Missoes.DIARIAS[int(k)]
-			var fe := float(pd.get(int(k), 0.0))
-			_lista_missoes.add_child(_linha_missao(Missoes.texto_diaria(int(k)), clampf(fe / maxf(float(dd[1]), 1.0), 0.0, 1.0),
-				ms.call("texto_progresso_d", int(k)), int(dd[3]), fd.has(int(k)), int(dd[4])))
-		var n_feitas := (ms.get("feitas") as Dictionary).size()
-		_lista_missoes.add_child(_rotulo("MISSÕES  ·  %d de %d feitas" % [n_feitas, Missoes.LISTA.size()], 20, AMARELO))
-		var prog2: Dictionary = ms.get("progresso")
-		for mi in ms.call("abertas"):
-			var feito := float(prog2.get(mi[0], 0.0))
-			_lista_missoes.add_child(_linha_missao(String(mi[1]), clampf(feito / maxf(float(mi[3]), 1.0), 0.0, 1.0),
-				ms.call("texto_progresso", mi), int(mi[4]), false, int(mi[5])))
-	# títulos
-	if _lista_titulos != null and aba == "titulos":
-		for c in _lista_titulos.get_children():
-			c.queue_free()
-		for i in Economia.TITULOS.size():
-			var atual := nv == i + 1 or (i == Economia.TITULOS.size() - 1 and nv > i + 1)
-			var passou := nv > i + 1 and not atual
-			var pc := PanelContainer.new()
-			var sbt := vidro(Color(0.95, 0.7, 0.1, 0.9) if atual else (Color(0.1, 0.4, 0.22, 0.45) if passou else Color(1, 1, 1, 0.05)), 12)
-			sbt.content_margin_top = 1
-			sbt.content_margin_bottom = 1
-			sbt.shadow_size = 0
-			pc.add_theme_stylebox_override("panel", sbt)
-			pc.custom_minimum_size = Vector2(0, 42)
-			pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var h := HBoxContainer.new()
-			pc.add_child(h)
-			var nl := _rotulo("NÍVEL %d" % (i + 1), 20, MARINHO if atual else AMARELO)
-			nl.custom_minimum_size = Vector2(120, 0)
-			h.add_child(nl)
-			var tl := _rotulo(String(Economia.TITULOS[i]).to_upper(), 22, MARINHO if atual else Color.WHITE)
-			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			h.add_child(tl)
-			h.add_child(_rotulo("VOCÊ ESTÁ AQUI" if atual else ("✓" if passou else ""), 20, MARINHO if atual else VERDE))
-			_lista_titulos.add_child(pc)
+	if aba == "pipeiro" and _pag_pipeiro != null:
+		_pag_pipeiro.call("atualizar")
+	# D-279: missões e conquistas (páginas novas)
+	if _metas.has(aba):
+		(_metas[aba] as Control).call("atualizar")
+	# o aviso de conquista pronta no trilho
+	if ms != null and _botoes_aba.has("conquistas") and host.has_method("ctx_conquistas"):
+		var prontas: int = (ms.call("para_resgatar", host.call("ctx_conquistas")) as Array).size()
+		var bt: _BotaoTrilho = _botoes_aba["conquistas"]
+		if bt.alerta != prontas:
+			bt.alerta = prontas
+			bt.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -893,6 +743,7 @@ class _BotaoTrilho extends Button:
 	var rotulo := ""
 	var icone := ""
 	var ativo := false
+	var alerta := 0   ## D-279: quantas conquistas prontas (bolinha com o número)
 
 	func _init(p_rotulo: String, p_icone: String) -> void:
 		rotulo = p_rotulo
@@ -960,6 +811,12 @@ class _BotaoTrilho extends Button:
 		var p := Vector2(size.x * 0.5 - w * 0.5, 84.0)
 		draw_string_outline(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0, 0.02, 0.08, 0.6))
 		draw_string(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.45, 0.18) if ativo else Color.WHITE)
+		if alerta > 0:
+			var cb := c + Vector2(22.0, -22.0)
+			draw_circle(cb, 12.0, Color(0.93, 0.2, 0.25))
+			var sa := str(mini(alerta, 9))
+			var wa := f.get_string_size(sa, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			draw_string(f, cb + Vector2(-wa * 0.5, 6.0), sa, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 
 ## Perfil no canto de cima: o nível num disco amarelo com o anel de XP em

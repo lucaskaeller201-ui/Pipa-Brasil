@@ -318,7 +318,7 @@ static func hoje() -> String:
 # ---------------- XP, níveis e títulos (D-195; D-273: mais fácil) ----------------
 
 const TITULOS := ["Moleque da laje", "Aprendiz de pipa", "Pipeiro de rua", "Tenteador", "Puxador",
-	"Relozeiro", "Aparador", "Caçador de avoada", "Cortador do bairro", "Terror da laje",
+	"Relozeiro", "Aparador", "Pega-avoada", "Cortador do bairro", "Brabo da laje",
 	"Rei da laje", "Rei do bairro", "Mestre do relô", "Mestre do céu", "Fera do céu",
 	"Lenda da comunidade", "Lenda do Rio", "Lenda do Brasil", "Lenda do céu", "Rei das pipas"]
 var xp := 0

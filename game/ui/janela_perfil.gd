@@ -280,6 +280,10 @@ func fechar() -> void:
 	if host != null:
 		host.set("perfil_aberto", false)
 		host.set("rect_boneco", Rect2())
+	# D-279: se a página PIPEIRO está aberta atrás, ela volta a mostrar o boneco
+	var lb: Node = get_parent()
+	if lb != null and String(lb.get("aba")) == "pipeiro" and lb.get("_pag_pipeiro") != null:
+		(lb.get("_pag_pipeiro") as Node).call("_avisar_camera")
 
 
 func cancelar() -> void:

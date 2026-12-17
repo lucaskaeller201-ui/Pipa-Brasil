@@ -69,6 +69,33 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-279 — Desafio da semana, Conquistas, Títulos e Pipeiro no estilo novo (2026-12-17)
+
+O Lucas pediu para a etapa não ser só as Conquistas: engatar o resto do
+que ele tinha pedido (lobby completo, personagens, perfil) no mesmo pacote.
+
+- **DESAFIO DA SEMANA** (`Missoes.SEMANAIS`): toda semana (segunda a
+  domingo) 8 metas maiores sorteadas pela semana (as mesmas a semana toda),
+  cada uma com Kcoins (120 a 250); cumprindo as 8, o prêmio final de
+  **2.000 Kcoins + 400 XP**. Mostra quantos dias faltam. Fica no alto da
+  página MISSÕES, com as DIÁRIAS e a sequência embaixo, tudo em cartões.
+- **CONQUISTAS** (`Missoes.CONQUISTAS`, 26): metas de toda a carreira
+  (cortes 1 a 1.000, aparadas, avoadas, linhas fatiadas, amarrações, horas
+  no alto, maior linha, tenteios, carinhos, pipas na mochila, missões,
+  semanas completas, nível e Kcoins ganhos). Chegou: o cartão fica laranja
+  com **RESGATAR · prêmio** (Kcoins e XP); a bolinha vermelha no trilho
+  mostra quantas estão prontas. Nomes nossos.
+- O trilho troca TÍTULOS por **CONQUISTAS**; a escada de títulos fica
+  dentro dela (pílula "Escada de títulos"), com o prêmio de cada nível.
+- Títulos: "Caçador de avoada" vira "Pega-avoada" e "Terror da laje" vira
+  "Brabo da laje" (eram nomes parecidos com os de outro jogo).
+- **PIPEIRO**: a página mostra o seu pipeiro de verdade, de frente (a
+  mesma câmera do Perfil), com "‹ boneco ›"; à direita as escolhas à vista:
+  os 21 times em pílulas com as cores da camisa, boné, cordão e tom de pele
+  em bolinhas (toque e já veste: `livre.gd _definir_visual`). Pipeira: só
+  boné e cordão. Os números foram para o Perfil (o "Recorde" do JOGAR abre
+  o Perfil).
+
 ### D-278 — Paleta e desenho próprios; Mochila e Loja com EQUIPADO e cartões (2026-12-17)
 
 O Lucas achou que as cores da 0.104.0 (azul-marinho com amarelo) ficaram

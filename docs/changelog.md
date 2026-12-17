@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.106.0 — 2026-12-17
+
+- DESAFIO DA SEMANA (D-279): 8 metas por semana com Kcoins, e 2.000 Kcoins + 400 XP por cumprir todas.
+- CONQUISTAS: 26 metas grandes com prêmio para resgatar; aviso no trilho quando tem uma pronta. A escada de títulos fica dentro.
+- PIPEIRO: o seu boneco de frente e as escolhas à vista (21 camisas, boné, cordão, pele).
+- Missões em cartões no estilo novo.
+
 ## 0.105.0 — 2026-12-17
 
 - Cores e formas nossas (D-278): verde-petróleo, laranja-pipa e turquesa, botões em pílula. O amarelo fica só na logo.

@@ -87,6 +87,59 @@ const DIARIAS := [
 const N_DIARIAS := 3
 const BONUS_DIARIAS := [60, 150]   ## XP e Kcoins por fazer as 3 do dia
 
+## D-279: DESAFIO DA SEMANA: 8 metas maiores sorteadas pela semana (de
+## segunda a domingo), cada uma com Kcoins; fazendo as 8, o prêmio final.
+## [tipo, meta, texto (com %d), Kcoins]
+const SEMANAIS := [
+	["corte", 20, "Corte %d pipas", 250],
+	["aparar", 8, "Apare %d avoadas", 220],
+	["pegar", 8, "Pegue %d pipas avoadas", 200],
+	["tempo_no_alto", 1800, "Fique %d minutos com a pipa no alto", 220],
+	["tenteio", 300, "Dê %d tenteios", 150],
+	["puxao", 150, "Dê %d puxões", 150],
+	["no_alto", 15, "Coloque a pipa no alto %d vezes", 150],
+	["linha_m", 400, "Mande %d m de linha", 180],
+	["fatia", 5, "Fatie %d linhas soltas", 200],
+	["amarrar", 4, "Amarre %d avoadas na sua linha", 200],
+	["carinho", 10, "Faça %d carinhos em cachorros", 120],
+	["comprar_pipa", 2, "Compre %d pipas na loja", 150],
+]
+const N_SEMANAIS := 8
+const PREMIO_SEMANA := [400, 2000]   ## XP e Kcoins por fazer as 8
+
+## D-279: CONQUISTAS: metas grandes de toda a carreira, com prêmio para
+## resgatar. [id, nome, descrição, fonte, meta, Kcoins, XP]
+## fonte: "t:x" = total do acontecimento x; "m:linha_m" = maior linha (m);
+## "nivel", "pipas" (na mochila), "missoes" (feitas), "ganhos" (Kcoins ganhos)
+const CONQUISTAS := [
+	["c_alto1", "Primeira no céu", "Coloque a pipa no alto", "t:no_alto", 1, 50, 30],
+	["c_corte1", "Batismo de corte", "Corte 1 pipa", "t:corte", 1, 100, 50],
+	["c_corte25", "Cortador de primeira", "Corte 25 pipas", "t:corte", 25, 300, 100],
+	["c_corte100", "Cem no céu", "Corte 100 pipas", "t:corte", 100, 800, 200],
+	["c_corte500", "Tesoura do bairro", "Corte 500 pipas", "t:corte", 500, 2000, 400],
+	["c_corte1000", "Dono do relô", "Corte 1.000 pipas", "t:corte", 1000, 4000, 800],
+	["c_aparo10", "Mão boa", "Apare 10 avoadas", "t:aparar", 10, 300, 100],
+	["c_aparo100", "Rede de aparador", "Apare 100 avoadas", "t:aparar", 100, 1500, 300],
+	["c_pega10", "Corredor de avoada", "Pegue 10 pipas avoadas", "t:pegar", 10, 300, 100],
+	["c_pega50", "Pé na rua", "Pegue 50 pipas avoadas", "t:pegar", 50, 1000, 250],
+	["c_fatia10", "Faxina no céu", "Fatie 10 linhas soltas", "t:fatia", 10, 300, 100],
+	["c_no10", "Nó de marinheiro", "Amarre 10 avoadas na sua linha", "t:amarrar", 10, 400, 120],
+	["c_ar1h", "Uma hora de céu", "Fique 1 hora com a pipa no alto (somando)", "t:tempo_no_alto", 3600, 500, 150],
+	["c_ar5h", "Morador do céu", "Fique 5 horas com a pipa no alto (somando)", "t:tempo_no_alto", 18000, 1500, 300],
+	["c_linha500", "Linha comprida", "Mande 500 jardas de linha", "m:linha_m", 457, 300, 100],
+	["c_linha1000", "Mil jardas no ar", "Mande 1.000 jardas de linha", "m:linha_m", 914, 800, 200],
+	["c_tenteio1000", "Pulso firme", "Dê 1.000 tenteios", "t:tenteio", 1000, 500, 150],
+	["c_carinho10", "Patinha amiga", "Faça 10 carinhos em cachorros", "t:carinho", 10, 150, 50],
+	["c_pipas30", "Coleção de pipas", "Tenha 30 pipas na mochila", "pipas", 30, 500, 150],
+	["c_pipas80", "Museu da pipa", "Tenha 80 pipas na mochila", "pipas", 80, 1500, 300],
+	["c_missoes20", "Missão dada", "Faça 20 missões", "missoes", 20, 400, 120],
+	["c_missoes_todas", "Tudo cumprido", "Faça todas as missões", "missoes", 58, 2000, 400],
+	["c_semana1", "Semana completa", "Complete um desafio da semana", "t:semana", 1, 500, 150],
+	["c_nivel10", "Subindo a escada", "Chegue ao nível 10", "nivel", 10, 500, 150],
+	["c_nivel20", "Topo da escada", "Chegue ao nível 20", "nivel", 20, 3000, 0],
+	["c_ganhos10k", "Cofrinho cheio", "Ganhe 10.000 Kcoins", "ganhos", 10000, 1000, 200],
+]
+
 var feitas: Dictionary = {}       ## id -> true
 var progresso: Dictionary = {}    ## id -> valor
 ## [id, texto, XP, Kcoins, diária?] para a tela avisar
@@ -100,6 +153,101 @@ var bonus_d := false
 ## maior valor medido (linha mandada)
 var totais: Dictionary = {}
 var maximos: Dictionary = {}
+## D-279: semana (número da semana) e as 8 metas dela; conquistas resgatadas
+var semana := -1
+var semanais: Array = []
+var prog_s: Dictionary = {}
+var feitas_s: Dictionary = {}
+var premio_s := false
+var resgatadas: Dictionary = {}
+
+
+## O número da semana (segunda a domingo) de uma data "aaaa-mm-dd".
+static func semana_de(data: String) -> int:
+	var dias := int(Time.get_unix_time_from_datetime_string(data + "T12:00:00") / 86400.0)
+	return int(floor((dias + 3) / 7.0))   # 1º/1/1970 foi quinta: +3 põe a segunda no começo
+
+
+## Quantos dias faltam para a semana virar (1 = acaba hoje).
+static func dias_para_acabar(data: String) -> int:
+	var dias := int(Time.get_unix_time_from_datetime_string(data + "T12:00:00") / 86400.0)
+	return 7 - posmod(dias + 3, 7)
+
+
+## Troca o desafio quando muda a semana (sorteio pela semana: iguais a semana toda).
+func atualizar_semana(hoje: String) -> void:
+	var s := semana_de(hoje)
+	if s == semana and semanais.size() == N_SEMANAIS:
+		return
+	semana = s
+	semanais.clear()
+	prog_s.clear()
+	feitas_s.clear()
+	premio_s = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("semana%d" % s)
+	var ordem: Array = range(SEMANAIS.size())
+	for i in range(ordem.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var t: int = ordem[i]
+		ordem[i] = ordem[j]
+		ordem[j] = t
+	for k in ordem.slice(0, N_SEMANAIS):
+		semanais.append(int(k))
+
+
+static func texto_semanal(k: int) -> String:
+	var d: Array = SEMANAIS[k]
+	var meta := int(d[1])
+	if String(d[0]) == "tempo_no_alto":
+		meta = meta / 60
+	return String(d[2]) % meta
+
+
+func texto_progresso_s(k: int) -> String:
+	var d: Array = SEMANAIS[k]
+	return _texto(String(d[0]), minf(float(prog_s.get(k, 0.0)), float(d[1])), float(d[1]))
+
+
+func _conferir_s(k: int) -> void:
+	var d: Array = SEMANAIS[k]
+	if float(prog_s.get(k, 0.0)) >= float(d[1]) and not feitas_s.has(k):
+		feitas_s[k] = true
+		concluidas_agora.append(["semanal_%d" % k, "Semana: " + texto_semanal(k), 0, int(d[3]), true])
+		if feitas_s.size() >= N_SEMANAIS and not premio_s:
+			premio_s = true
+			totais["semana"] = float(totais.get("semana", 0.0)) + 1.0
+			concluidas_agora.append(["semana_toda", "Desafio da semana completo!", PREMIO_SEMANA[0], PREMIO_SEMANA[1], true])
+
+
+## Quanto da conquista já tem (ctx: nivel, pipas, ganhos, que vêm de fora).
+func valor_conquista(c: Array, ctx: Dictionary) -> float:
+	var fonte := String(c[3])
+	if fonte.begins_with("t:"):
+		return float(totais.get(fonte.substr(2), 0.0))
+	if fonte.begins_with("m:"):
+		return float(maximos.get(fonte.substr(2), 0.0))
+	if fonte == "missoes":
+		return float(feitas.size())
+	return float(ctx.get(fonte, 0.0))
+
+
+## As conquistas prontas para resgatar.
+func para_resgatar(ctx: Dictionary) -> Array:
+	var out: Array = []
+	for c in CONQUISTAS:
+		if not resgatadas.has(c[0]) and valor_conquista(c, ctx) >= float(c[4]):
+			out.append(c)
+	return out
+
+
+## Marca como resgatada; devolve [XP, Kcoins] (ou [] se ainda não dá).
+func resgatar(id: String, ctx: Dictionary) -> Array:
+	for c in CONQUISTAS:
+		if String(c[0]) == id and not resgatadas.has(id) and valor_conquista(c, ctx) >= float(c[4]):
+			resgatadas[id] = true
+			return [int(c[6]), int(c[5])]
+	return []
 
 
 ## As missões abertas agora (as primeiras ainda não feitas).
@@ -155,6 +303,10 @@ func notar(tipo: String, quanto := 1.0) -> void:
 		if String(DIARIAS[k][0]) == tipo and not feitas_d.has(k):
 			prog_d[k] = float(prog_d.get(k, 0.0)) + quanto
 			_conferir_d(k)
+	for k in semanais:
+		if String(SEMANAIS[k][0]) == tipo and not feitas_s.has(k):
+			prog_s[k] = float(prog_s.get(k, 0.0)) + quanto
+			_conferir_s(k)
 
 
 ## Valor atual (linha mandada, nível): guarda o maior.
@@ -169,6 +321,10 @@ func medir(tipo: String, valor: float) -> void:
 		if String(DIARIAS[k][0]) == tipo and not feitas_d.has(k) and valor > float(prog_d.get(k, 0.0)):
 			prog_d[k] = valor
 			_conferir_d(k)
+	for k in semanais:
+		if String(SEMANAIS[k][0]) == tipo and not feitas_s.has(k) and valor > float(prog_s.get(k, 0.0)):
+			prog_s[k] = valor
+			_conferir_s(k)
 
 
 func _conferir(m: Array) -> void:
@@ -207,7 +363,9 @@ static func _texto(tipo: String, v: float, meta: float) -> String:
 
 func para_salvar() -> Dictionary:
 	return {"feitas": feitas.keys(), "progresso": progresso, "dia": dia, "diarias": diarias,
-		"prog_d": prog_d, "feitas_d": feitas_d.keys(), "bonus_d": bonus_d, "totais": totais, "maximos": maximos}
+		"prog_d": prog_d, "feitas_d": feitas_d.keys(), "bonus_d": bonus_d, "totais": totais, "maximos": maximos,
+		"semana": semana, "semanais": semanais, "prog_s": prog_s, "feitas_s": feitas_s.keys(), "premio_s": premio_s,
+		"resgatadas": resgatadas.keys()}
 
 
 func carregar(d: Dictionary) -> void:
@@ -232,3 +390,15 @@ func carregar(d: Dictionary) -> void:
 	if d.get("maximos") is Dictionary:
 		for k in d["maximos"]:
 			maximos[String(k)] = float(d["maximos"][k])
+	semana = int(d.get("semana", -1))
+	semanais.clear()
+	for k in d.get("semanais", []):
+		semanais.append(int(k))
+	if d.get("prog_s") is Dictionary:
+		for k in d["prog_s"]:
+			prog_s[int(k)] = float(d["prog_s"][k])
+	for k in d.get("feitas_s", []):
+		feitas_s[int(k)] = true
+	premio_s = bool(d.get("premio_s", false))
+	for k in d.get("resgatadas", []):
+		resgatadas[String(k)] = true
