@@ -93,11 +93,11 @@ O Lucas pediu "uma roupa básica de casaco preto e calça preta mais esporte"
   Um em cada 4 bots também anda de agasalho.
 - **1ª pessoa**: os braços ganham a manga preta do agasalho
   (`braco_vm.gdshader`, também pelos ossos), com a mão no tom de pele.
-- **Testes**: o executor (`tests/run_tests.gd`) passa um quadro entre os
-  arquivos (solta as cenas descartadas e esvazia a fila de mensagens); com
-  tudo num quadro só, a fila estourava no fim e o Godot caía ao sair (o CI
-  dava erro mesmo com os 507 testes aprovados). Fila de mensagens do
-  projeto: 128 MB.
+- **Testes**: todos rodam num quadro só e a fila de mensagens (as cenas
+  descartadas, os contêineres arrumando os filhos) estourava no fim: o
+  Godot caía ao sair e o CI dava erro mesmo com os 507 testes aprovados.
+  A fila do projeto passa a 128 MB. (Um quadro entre os arquivos também
+  resolvia, mas mudava o tempo de um teste da largada; ficou como era.)
 - A D-208 (o Lucas não gostou do casaco nos braços) era de um casaco feito
   à parte por cima dos braços; aqui é a própria roupa do boneco, pedida
   por ele.

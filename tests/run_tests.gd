@@ -51,10 +51,6 @@ func _rodar_tudo() -> void:
 
 	for caminho in arquivos:
 		_executar_arquivo(caminho)
-		# D-280: um quadro entre os arquivos: solta as cenas já descartadas
-		# (queue_free) e esvazia a fila de mensagens. Sem isto, tudo rodava num
-		# quadro só e a fila estourava no fim ("Message queue out of memory").
-		await process_frame
 
 	print("")
 	for mensagem in _mensagens:
