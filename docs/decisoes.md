@@ -86,10 +86,15 @@ parecidas demais com as do Manda Busca e que podiam dizer que foi cópia.
   explicação à esquerda, escolhas à direita). No Perfil, o boneco troca por
   "‹ Dudu ›" embaixo dele, o cartão tem borda turquesa arredondada e o
   painel da direita fica separado.
-- **Perfil de frente sem a mureta**: no Perfil o pipeiro vira para dentro
-  da laje (do lado da câmera do lobby) e a câmera abre mais (50°); de
-  frente para a rua a mureta da beira escondia as pernas. Ao fechar ele
-  volta a olhar o céu.
+- **Perfil de frente, inteiro**: ao abrir, a câmera procura um lado livre
+  (8 direções, começando por onde ele olha) sem parede, casa, mureta ou a
+  roupa do varal entre ela e o pipeiro, da cabeça aos pés
+  (`_lado_livre`, `MundoSolido.dentro_de_algo` e `Bairro.varais`); ele vira
+  para lá. A câmera fica um pouco acima (passa por cima de vaso e moita),
+  abre 50° e põe o pipeiro no cartão girando, sem `h_offset` (que a
+  deslocava metros para o lado, às vezes para dentro de uma parede). Uma
+  luz fraca de frente só enquanto o Perfil está aberto (de noite ele sumia
+  no escuro). Ao fechar ele volta a olhar o céu.
 - **Mochila e Loja** (`vitrine.gd`): à esquerda **EQUIPADO** (pipa,
   carretilha com as jardas, linha com as jardas na mochila, rabiola; tocar
   abre a aba) e o RECARREGAR; à direita as abas, o saldo, os filtros com o
