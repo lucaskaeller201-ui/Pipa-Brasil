@@ -120,7 +120,7 @@ func test_ajustes_com_escolhas() -> void:
 	assert_eq(aj.get_index(), lobby.get_child_count() - 1, "por cima de tudo")
 	for p in ["jogo", "som", "graficos", "controles", "conta"]:
 		aj.call("trocar_parte", p)
-		assert_true(aj.find_child("Linhas", true, false).get_child_count() >= 4, p)
+		assert_true(aj.find_child("Linhas", true, false).get_child_count() >= 3, p)
 	# escolher: amarelo no escolhido e o valor muda
 	aj.call("trocar_parte", "som")
 	var ef: HBoxContainer = aj.find_child("Efeitos", true, false)

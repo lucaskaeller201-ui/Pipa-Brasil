@@ -69,6 +69,36 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-278 — Paleta e desenho próprios; Mochila e Loja com EQUIPADO e cartões (2026-12-17)
+
+O Lucas achou que as cores da 0.104.0 (azul-marinho com amarelo) ficaram
+parecidas demais com as do Manda Busca e que podiam dizer que foi cópia.
+
+- **Paleta nossa** em todo o lobby, Loja, Mochila, Perfil, Ajustes e telas
+  do jogo (escolha de pipa/linha, botões de ação): **verde-petróleo** nos
+  painéis (#0B2A2C, cartões #12393A), **laranja-pipa** (#FF732E) no que está
+  escolhido e nos botões principais (JOGAR em degradê laranja, texto
+  branco), **turquesa** (#3DD6C6) nas barras e bordas. O amarelo fica só na
+  logo (a bandeira) e o dourado só no Kcoin.
+- **Formas nossas**: botões e escolhas em **pílula**; cartões com cantos de
+  14 a 18 px. Os Ajustes deixam a coluna de partes da esquerda: as partes
+  viram pílulas com ícone em cima, e cada ajuste é um cartão (nome e
+  explicação à esquerda, escolhas à direita). No Perfil, o boneco troca por
+  "‹ Dudu ›" embaixo dele, o cartão tem borda turquesa arredondada e o
+  painel da direita fica separado.
+- **Perfil de frente sem a mureta**: no Perfil o pipeiro vira para dentro
+  da laje (do lado da câmera do lobby) e a câmera abre mais (50°); de
+  frente para a rua a mureta da beira escondia as pernas. Ao fechar ele
+  volta a olhar o céu.
+- **Mochila e Loja** (`vitrine.gd`): à esquerda **EQUIPADO** (pipa,
+  carretilha com as jardas, linha com as jardas na mochila, rabiola; tocar
+  abre a aba) e o RECARREGAR; à direita as abas, o saldo, os filtros com o
+  preço (Básicas · 70, Estampa · 90, Grandes · 200) e a grade de cartões,
+  cada um com desenho, nome, tipo, números em barras e o próprio botão
+  (COMPRAR · preço, COMPRAR ROLO, EQUIPAR, EQUIPADA ✓, FALTAM X). Sai a
+  vitrine grande do item escolhido: um toque a menos para comprar ou
+  equipar.
+
 ### D-277 — Perfil com boneco 3D e Ajustes com botões de escolha (2026-12-17)
 
 O Lucas mandou telas do Manda Busca (Perfil, Opções, Mochila, Conquistas)

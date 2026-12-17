@@ -1,21 +1,26 @@
 extends RefCounted
-## D-277: o estilo liso do lobby (Perfil e Ajustes): azul-marinho chapado,
-## cantos pouco arredondados, amarelo só no que está escolhido, letras
-## condensadas. Medidas iguais em todas as telas (múltiplos de 4 px).
+## D-277/D-278: o estilo liso do lobby (Perfil, Ajustes, Loja, Mochila).
+## Paleta nossa (D-278): verde-petróleo escuro nos painéis, laranja-pipa no
+## que está escolhido e nos botões principais, turquesa nas barras e
+## bordas; botões em pílula e cartões bem arredondados. Medidas em
+## múltiplos de 4 px.
 
 const Visual := preload("res://game/ui/visual.gd")
 
-const FUNDO := Color(0.059, 0.125, 0.212)          ## #0F2036: a janela
-const COLUNA := Color(0.071, 0.141, 0.235)         ## #12243C: a coluna das partes
-const CARTAO := Color(0.102, 0.192, 0.31)          ## #1A314F: cartões e botões
-const CARTAO_CLARO := Color(0.133, 0.231, 0.357)   ## #223B5B: botão apertado
-const AMARELO := Color(1.0, 0.824, 0.251)          ## #FFD240
-const MARINHO := Color(0.043, 0.09, 0.161)         ## texto em cima do amarelo
+const FUNDO := Color(0.043, 0.165, 0.173)         ## #0B2A2C: a janela (verde-petróleo)
+const COLUNA := Color(0.031, 0.125, 0.133)        ## #082022: a coluna das partes
+const CARTAO := Color(0.071, 0.224, 0.227)        ## #12393A: cartões e botões
+const CARTAO_CLARO := Color(0.094, 0.29, 0.29)    ## #184A4A: botão apertado
+const ACENTO := Color(1.0, 0.45, 0.18)           ## #FF732E: laranja-pipa
+const AMARELO := ACENTO
+const MARINHO := Color(0.027, 0.106, 0.11)        ## texto escuro
 const BRANCO := Color(0.97, 0.98, 1.0)
-const CINZA := Color(0.72, 0.79, 0.88)
+const CINZA := Color(0.72, 0.84, 0.82)
 const VERDE := Color(0.3, 0.88, 0.55)
 const VERMELHO := Color(0.95, 0.36, 0.33)
-const RAIO := 6
+const RAIO := 14
+const TURQUESA := Color(0.24, 0.84, 0.78)
+const OURO := Color(1.0, 0.84, 0.3)   ## só o Kcoin
 const ALTO_BOTAO := 52.0
 
 
@@ -60,13 +65,14 @@ static func botao(texto: String, amarelo := false, tam := 24, alto := ALTO_BOTAO
 
 ## Pinta um botão como escolhido (amarelo) ou não (marinho).
 static func pintar(b: Button, escolhido: bool, perigo := false) -> void:
-	var cor := AMARELO if escolhido else (Color(0.42, 0.13, 0.15) if perigo else CARTAO)
-	var cor2 := cor.lightened(0.08) if escolhido else (Color(0.5, 0.16, 0.18) if perigo else CARTAO_CLARO)
+	var cor := ACENTO if escolhido else (Color(0.42, 0.13, 0.15) if perigo else CARTAO_CLARO)
+	var cor2 := cor.lightened(0.08) if escolhido else (Color(0.5, 0.16, 0.18) if perigo else CARTAO_CLARO.lightened(0.08))
+	var raio := 40   # D-278: pílula
 	for st in ["normal", "focus", "disabled"]:
-		b.add_theme_stylebox_override(st, caixa(cor))
+		b.add_theme_stylebox_override(st, caixa(cor, raio))
 	for st in ["hover", "pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(st, caixa(cor2))
-	var tc := MARINHO if escolhido else (Color(1, 0.86, 0.85) if perigo else CINZA.lightened(0.15))
+		b.add_theme_stylebox_override(st, caixa(cor2, raio))
+	var tc := BRANCO if escolhido else (Color(1, 0.86, 0.85) if perigo else CINZA.lightened(0.15))
 	for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(fc, tc)
 	b.add_theme_color_override("font_disabled_color", tc.darkened(0.3))

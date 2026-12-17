@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.105.0 — 2026-12-17
+
+- Cores e formas nossas (D-278): verde-petróleo, laranja-pipa e turquesa, botões em pílula. O amarelo fica só na logo.
+- Mochila e Loja novas: o que está EQUIPADO à esquerda e cartões com o próprio botão (comprar, equipar) à direita.
+- Ajustes com as partes em pílulas no alto e cada ajuste num cartão; Perfil com o boneco de frente inteiro.
+
 ## 0.104.0 — 2026-12-17
 
 - PERFIL novo (D-277): o seu pipeiro de frente, setas para trocar o boneco (5 pipeiros e 5 pipeiras), apelido, título, ícone e cor do avatar, seus números, SALVAR e CANCELAR.

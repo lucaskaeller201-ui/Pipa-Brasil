@@ -1,8 +1,9 @@
 extends Control
-## D-277: os AJUSTES do lobby, em tela inteira. À esquerda a coluna com as
-## partes (JOGO, SOM E CÂMERA, GRÁFICOS, CONTROLES, CONTA) e o VOLTAR; à
-## direita cada ajuste com o nome, os botões de escolha (o escolhido fica
-## amarelo) e uma linha explicando. Tudo fica salvo na hora.
+## D-277/D-278: os AJUSTES do lobby, em tela inteira. Em cima as partes em
+## pílulas com ícone (JOGO, SOM E CÂMERA, GRÁFICOS, CONTROLES, CONTA) e o
+## VOLTAR; embaixo um cartão por ajuste: à esquerda o nome e uma linha
+## explicando, à direita as escolhas em pílulas (a escolhida em laranja).
+## Tudo fica salvo na hora.
 ## Os controles finos (giro, puxada, tenteio) são iguais para todos (D-163).
 ## Na partida continua o painel de Ajustes da D-264.
 ##
@@ -17,7 +18,7 @@ const Bairro := preload("res://game/world/bairro.gd")
 const Ambiente := preload("res://game/world/ambiente.gd")
 const Musica := preload("res://game/audio/musica.gd")
 
-const PARTES := [["jogo", "JOGO"], ["som", "SOM E CÂMERA"], ["graficos", "GRÁFICOS"], ["controles", "CONTROLES"], ["conta", "CONTA"]]
+const PARTES := [["jogo", "JOGO", "mapa"], ["som", "SOM E CÂMERA", "som"], ["graficos", "GRÁFICOS", "graficos"], ["controles", "CONTROLES", "pipa"], ["conta", "CONTA", "trofeu"]]
 const CREDITOS := "Personagens: Microsoft Rocketbox (MIT) · árvores e texturas: Poly Haven (CC0) · coqueiros: Yughues (CC0), hamzaunity3d e 00amza (CC BY) · casas: iagoDev e alexferrart3D · mãos: nikita887H · fontes: Baloo 2, Luckiest Guy, Anton e Roboto (OFL) · motor: Godot (MIT)"
 const DESC_GRAFICOS := {
 	"ultra": "O mais bonito, a 30 quadros por segundo: gasta menos bateria e esquenta menos.",
@@ -50,38 +51,39 @@ func _init(p_host: Object = null) -> void:
 
 func _ready() -> void:
 	_direita = Panel.new()
-	_direita.name = "Direita"
+	_direita.name = "Fundo"
 	_direita.add_theme_stylebox_override("panel", E.caixa(Color(E.FUNDO, 0.97), 0))
+	_direita.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_direita)
-	_coluna = Panel.new()
-	_coluna.name = "Coluna"
+	_coluna = Panel.new()   # a faixa de cima (título, partes e VOLTAR)
+	_coluna.name = "Topo"
 	_coluna.add_theme_stylebox_override("panel", E.caixa(E.COLUNA, 0))
 	add_child(_coluna)
-	var t := E.rotulo("AJUSTES", 60, E.BRANCO, true)
-	t.position = Vector2(36, 26)
+	var t := E.rotulo("AJUSTES", 44, E.BRANCO, true)
+	t.name = "TituloAjustes"
+	t.position = Vector2(40, 14)
 	_coluna.add_child(t)
-	var v := VBoxContainer.new()
+	var v := HBoxContainer.new()
 	v.name = "Partes"
-	v.position = Vector2(0, 138)
-	v.add_theme_constant_override("separation", 4)
+	v.add_theme_constant_override("separation", 10)
 	_coluna.add_child(v)
 	for p in PARTES:
-		var b := _BotaoParte.new(String(p[1]))
+		var b := _BotaoParte.new(String(p[1]), String(p[2]))
 		b.name = "Parte" + String(p[0]).capitalize()
 		b.pressed.connect(trocar_parte.bind(String(p[0])))
 		v.add_child(b)
 		_botoes[String(p[0])] = b
-	_voltar = E.botao("VOLTAR", true, 28, 56.0)
+	_voltar = E.botao("VOLTAR", true, 24, 48.0)
 	_voltar.name = "Voltar"
 	_voltar.pressed.connect(fechar)
 	_coluna.add_child(_voltar)
 	_rol = ScrollContainer.new()
 	_rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_direita.add_child(_rol)
+	add_child(_rol)
 	_lista = VBoxContainer.new()
 	_lista.name = "Linhas"
 	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lista.add_theme_constant_override("separation", 6)
+	_lista.add_theme_constant_override("separation", 12)
 	_rol.add_child(_lista)
 	resized.connect(_posicionar)
 	_posicionar()
@@ -90,19 +92,16 @@ func _ready() -> void:
 
 func _posicionar() -> void:
 	var t := size if size.x > 10.0 else get_viewport_rect().size
-	var cw := clampf(roundf(t.x * 0.3), 300.0, 440.0)
+	var alto_topo := 150.0
 	_coluna.position = Vector2.ZERO
-	_coluna.size = Vector2(cw, t.y)
-	_direita.position = Vector2(cw, 0)
-	_direita.size = Vector2(t.x - cw, t.y)
+	_coluna.size = Vector2(t.x, alto_topo)
 	var partes: Control = _coluna.get_node("Partes")
-	partes.size = Vector2(cw, 0)
-	for b in partes.get_children():
-		(b as Control).custom_minimum_size = Vector2(cw, 64)
-	_voltar.size = Vector2(cw * 0.72, 56)
-	_voltar.position = Vector2(cw - _voltar.size.x - 28.0, t.y - 56.0 - 36.0)
-	_rol.position = Vector2(56, 40)
-	_rol.size = Vector2(minf(t.x - cw - 112.0, 980.0), t.y - 72.0)
+	partes.position = Vector2(40, 82)
+	_voltar.size = Vector2(170, 48)
+	_voltar.position = Vector2(t.x - 170.0 - 40.0, 18)
+	var w := minf(t.x - 80.0, 1160.0)
+	_rol.position = Vector2((t.x - w) * 0.5, alto_topo + 20.0)
+	_rol.size = Vector2(w, t.y - alto_topo - 32.0)
 
 
 func abrir(qual := "") -> void:
@@ -125,7 +124,7 @@ func _process(delta: float) -> void:
 	if _apagar_t > 0.0:
 		_apagar_t -= delta
 		if _apagar_t <= 0.0 and _botao_apagar != null:
-			_botao_apagar.text = "APAGAR TODO O PROGRESSO"
+			_botao_apagar.text = "APAGAR TUDO"
 
 
 func trocar_parte(qual: String) -> void:
@@ -144,7 +143,6 @@ func trocar_parte(qual: String) -> void:
 	_desc_graficos = null
 	match parte:
 		"jogo":
-			_titulo("Seu nome")
 			var nome := LineEdit.new()
 			nome.name = "Nome"
 			nome.text = String(host.get("nome_pipeiro"))
@@ -163,8 +161,7 @@ func trocar_parte(qual: String) -> void:
 			nome.add_theme_stylebox_override("focus", sbf)
 			nome.text_changed.connect(func(t: String) -> void: host.call("_definir_nome", t))
 			nome.text_submitted.connect(func(_t: String) -> void: nome.release_focus())
-			_lista.add_child(nome)
-			_desc("Aparece no seu perfil. Até 16 letras.")
+			_cartao("Seu nome", "Aparece no seu perfil. Até 16 letras.", nome, 0.5)
 			var mapas: Array = []
 			for m in Bairro.MAPAS:
 				mapas.append([String(m), String(Bairro.NOMES_MAPAS.get(m, m)).to_upper()])
@@ -197,7 +194,6 @@ func trocar_parte(qual: String) -> void:
 		"graficos":
 			_escolha("Qualidade", "Qualidade gráfica", [["ultra", "ULTRA"], ["classico", "CLÁSSICO"], ["alto", "ALTO"], ["leve", "LEVE"]],
 				func() -> Variant: return String(host.get("_graficos")), "graficos", " ")
-			_desc_graficos = _lista.get_child(_lista.get_child_count() - 1) as Label
 			var fps: Array = []
 			for f in [30, 60, 120, 144, 0]:
 				fps.append([f, "∞" if f == 0 else str(f)])
@@ -216,34 +212,30 @@ func trocar_parte(qual: String) -> void:
 			_escolha("ToqueSolta", "Toque solta linha", [[true, "LIGADO"], [false, "DESLIGADO"]],
 				func() -> Variant: return bool(host.get("toque_solta_linha")), "toque_solta",
 				"Ligado: cada toque do tenteio também solta um pouco de linha.")
-			_titulo("Força da puxada, giro e tenteio")
-			_desc("São iguais para todo mundo: ninguém ganha vantagem mexendo nisso.")
+			_cartao("Força da puxada, giro e tenteio", "São iguais para todo mundo: ninguém ganha vantagem mexendo nisso.")
 		"conta":
-			_titulo("Seu progresso")
 			var eco: Object = host.get("economia")
 			var ms: Object = host.get("missoes")
+			var linhas: Array = []
 			if eco != null:
 				var nv := Economia.nivel_de(int(eco.get("xp")))
 				var pipas := 0
 				for i in Estilos.ESTILOS.size():
 					if bool(eco.call("tem_pipa", i)):
 						pipas += 1
-				_texto("Nível %d · %s · %s XP" % [nv, Economia.titulo(nv), Economia.kc(int(eco.get("xp")))])
-				_texto("%s Kcoins · %d de %d pipas · carretilha %s" % [Economia.kc(int(eco.get("kcoins"))), pipas, Estilos.ESTILOS.size(), String(Economia.CARRETILHAS[int(eco.get("carretilha"))]["nome"])])
+				linhas.append("Nível %d · %s · %s XP" % [nv, Economia.titulo(nv), Economia.kc(int(eco.get("xp")))])
+				linhas.append("%s Kcoins · %d de %d pipas · carretilha %s" % [Economia.kc(int(eco.get("kcoins"))), pipas, Estilos.ESTILOS.size(), String(Economia.CARRETILHAS[int(eco.get("carretilha"))]["nome"])])
 			if ms != null:
-				_texto("Missões feitas: %d de %d" % [(ms.get("feitas") as Dictionary).size(), Missoes.LISTA.size()])
-			_desc("Fica salvo neste aparelho (no iPhone, no Safari).")
-			_titulo("Começar de novo")
-			var b := E.botao("APAGAR TODO O PROGRESSO", false, 24)
+				linhas.append("Missões feitas: %d de %d" % [(ms.get("feitas") as Dictionary).size(), Missoes.LISTA.size()])
+			linhas.append("Fica salvo neste aparelho (no iPhone, no Safari).")
+			_cartao("Seu progresso", "\n".join(linhas))
+			var b := E.botao("APAGAR TUDO", false, 22, 48.0)
 			b.name = "Apagar"
 			E.pintar(b, false, true)
 			b.pressed.connect(_apertou_apagar)
-			_lista.add_child(b)
 			_botao_apagar = b
-			_desc("Apaga Kcoins, mochila, XP, missões e recordes. Os ajustes ficam. Pede dois toques.")
-			_titulo("Sobre")
-			_texto("PIPA BRASIL %s" % ProjectSettings.get_setting("application/config/version", "?"))
-			_desc(CREDITOS)
+			_cartao("Começar de novo", "Apaga Kcoins, mochila, XP, missões e recordes. Os ajustes ficam. Pede dois toques.", b, 0.4)
+			_cartao("PIPA BRASIL %s" % ProjectSettings.get_setting("application/config/version", "?"), CREDITOS)
 
 
 func _apertou_apagar() -> void:
@@ -252,22 +244,51 @@ func _apertou_apagar() -> void:
 		host.call("_apagar_progresso")
 		trocar_parte("conta")
 		if _botao_apagar != null:
-			_botao_apagar.text = "PROGRESSO APAGADO: COMEÇOU DO ZERO"
+			_botao_apagar.text = "APAGADO"
 		return
 	_apagar_t = 4.0
-	_botao_apagar.text = "TOQUE DE NOVO PARA APAGAR TUDO"
+	_botao_apagar.text = "TOQUE DE NOVO"
+
+
+## Um cartão: à esquerda o nome e a explicação; à direita o controle.
+func _cartao(titulo: String, desc: String, controle: Control = null, largura_controle := 0.5) -> Label:
+	var pc := PanelContainer.new()
+	var sb := E.caixa(E.CARTAO, E.RAIO)
+	sb.content_margin_left = 22
+	sb.content_margin_right = 18
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	pc.add_theme_stylebox_override("panel", sb)
+	_lista.add_child(pc)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 20)
+	pc.add_child(h)
+	var esq := VBoxContainer.new()
+	esq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	esq.size_flags_stretch_ratio = 1.0 - largura_controle
+	esq.alignment = BoxContainer.ALIGNMENT_CENTER
+	esq.add_theme_constant_override("separation", 2)
+	h.add_child(esq)
+	esq.add_child(E.rotulo(titulo, 23, E.BRANCO, false, 700))
+	var l := E.rotulo(desc, 16, E.CINZA, false, 500)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(160, 0)
+	l.visible = desc != ""
+	esq.add_child(l)
+	if controle != null:
+		controle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		controle.size_flags_stretch_ratio = largura_controle
+		controle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(controle)
+	return l
 
 
 func _titulo(t: String) -> void:
-	if _lista.get_child_count() > 0:
-		var esp := Control.new()
-		esp.custom_minimum_size = Vector2(0, 18)
-		_lista.add_child(esp)
-	_lista.add_child(E.rotulo(t, 26, E.BRANCO, false, 700))
+	_cartao(t, "")
 
 
 func _desc(t: String) -> Label:
-	var l := E.rotulo(t, 19, E.CINZA, false, 500)
+	var l := E.rotulo(t, 17, E.CINZA, false, 500)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.custom_minimum_size = Vector2(200, 0)
@@ -281,17 +302,17 @@ func _texto(t: String) -> void:
 	_lista.add_child(l)
 
 
-## Um ajuste: o nome, a fileira de escolhas e a explicação.
+## Um ajuste: o cartão com o nome, a explicação e as escolhas em pílulas.
 func _escolha(nome: String, titulo: String, opcoes: Array, ler: Callable, chave: String, desc: String) -> void:
-	_titulo(titulo)
 	var h := E.escolhas(nome, opcoes, ler.call(), func(v: Variant) -> void:
 		host.call("_definir", chave, v)
 		if chave == "graficos":
-			_atualizar_desc_graficos(), 20 if opcoes.size() <= 5 else 18)
-	_lista.add_child(h)
+			_atualizar_desc_graficos(), 18 if opcoes.size() <= 4 else 16)
+	var l := _cartao(titulo, desc, h, 0.58 if opcoes.size() >= 4 else 0.46)
 	_escolhas.append([h, ler])
-	if desc != "":
-		_desc(desc)
+	if chave == "graficos":
+		_desc_graficos = l
+		l.visible = true
 
 
 func _atualizar_desc_graficos() -> void:
@@ -314,25 +335,29 @@ func _nivel_musica(partida: bool) -> int:
 	return int(mu.get("nivel_partida" if partida else "nivel"))
 
 
-## Uma parte na coluna: texto grande à esquerda; a escolhida, faixa amarela.
+## Uma parte: pílula com ícone; a escolhida em laranja.
 class _BotaoParte extends Button:
 	var rotulo := ""
+	var icone := ""
 	var ativo := false
 
-	func _init(t: String) -> void:
+	func _init(t: String, ic := "") -> void:
 		rotulo = t
+		icone = ic
 		flat = true
 		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size = Vector2(300, 64)
+		var f := Visual.fonte_rotulo()
+		custom_minimum_size = Vector2(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 80.0, 48)
 		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		add_to_group("botao_livre")
 
 	func _draw() -> void:
-		if ativo:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.824, 0.251))
-		elif is_hovered():
-			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.05))
-		var f := Visual.fonte_rotulo()
-		draw_string(f, Vector2(36.0, size.y * 0.5 + 14.0), rotulo, HORIZONTAL_ALIGNMENT_LEFT, size.x - 40.0, 36,
-			Color(0.043, 0.09, 0.161) if ativo else Color(0.97, 0.98, 1.0))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1.0, 0.45, 0.18) if ativo else (Color(0.12, 0.34, 0.34) if is_hovered() else Color(0.094, 0.29, 0.29))
+		sb.set_corner_radius_all(24)
+		sb.anti_aliasing = true
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var cor := Color(1, 1, 1) if ativo else Color(0.85, 0.93, 0.92)
+		Visual.icone(self, icone, Vector2(30.0, size.y * 0.5), 9.0, cor)
+		draw_string(Visual.fonte_rotulo(), Vector2(50.0, size.y * 0.5 + 9.0), rotulo, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56.0, 22, cor)

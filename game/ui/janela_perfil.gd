@@ -19,6 +19,7 @@ const RODAPE := 150.0   ## no cartão: nome, título e nível embaixo do boneco
 var host: Node
 var painel := Rect2()
 var cartao := Rect2()
+var direita := Rect2()   ## D-278: o painel da direita (separado do cartão)
 # rascunho (só vale ao SALVAR)
 var boneco := 0
 var _boneco_antes := 0
@@ -61,19 +62,21 @@ func _ready() -> void:
 	_titulo_janela = E.rotulo("PERFIL", 44, E.BRANCO, true)
 	add_child(_titulo_janela)
 	# o cartão do boneco: setas e os textos de baixo
-	_seta_e = E.botao("<", false, 30, 64.0)
+	_seta_e = E.botao("<", false, 28, 48.0)
 	_seta_e.name = "BonecoAnterior"
-	_seta_e.custom_minimum_size = Vector2(56, 64)
+	_seta_e.custom_minimum_size = Vector2(48, 48)
 	_seta_e.pressed.connect(func() -> void: _mudar_boneco(-1))
 	add_child(_seta_e)
-	_seta_d = E.botao(">", false, 30, 64.0)
+	_seta_d = E.botao(">", false, 28, 48.0)
 	_seta_d.name = "BonecoProximo"
-	_seta_d.custom_minimum_size = Vector2(56, 64)
+	_seta_d.custom_minimum_size = Vector2(48, 48)
 	_seta_d.pressed.connect(func() -> void: _mudar_boneco(1))
 	add_child(_seta_d)
-	_nome_boneco = E.rotulo("", 18, E.CINZA)
+	_nome_boneco = E.rotulo("", 20, E.BRANCO, false, 700)
 	_nome_boneco.name = "NomeBoneco"
 	_nome_boneco.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nome_boneco.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_nome_boneco.add_theme_stylebox_override("normal", E.caixa(Color(E.FUNDO, 0.85), 24))
 	add_child(_nome_boneco)
 	_nome = E.rotulo("", 36, E.BRANCO, true)
 	_nome.name = "NomePipeiro"
@@ -83,10 +86,10 @@ func _ready() -> void:
 	_titulo_txt = E.rotulo("", 22, E.AMARELO, false, 700)
 	_titulo_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_titulo_txt)
-	_nivel = E.rotulo("", 22, E.MARINHO, true)
+	_nivel = E.rotulo("", 22, E.BRANCO, true)
 	_nivel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_nivel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_nivel.add_theme_stylebox_override("normal", E.caixa(E.AMARELO, 4))
+	_nivel.add_theme_stylebox_override("normal", E.caixa(E.ACENTO, 18))
 	add_child(_nivel)
 	_visual = E.botao("CAMISA, BONÉ E CORDÃO", false, 22)
 	_visual.name = "IrAoVisual"
@@ -214,39 +217,41 @@ func _posicionar() -> void:
 	var w := minf(t.x - 80.0, 1260.0)
 	var h := minf(t.y - 40.0, 668.0)
 	painel = Rect2((t - Vector2(w, h)) * 0.5, Vector2(w, h))
-	var cw := roundf(w * 0.34)
-	cartao = Rect2(painel.position + Vector2(PAD, TOPO), Vector2(cw, h - TOPO - PAD - E.ALTO_BOTAO - 14.0))
+	var cw := roundf(w * 0.33)
+	cartao = Rect2(painel.position, Vector2(cw, h - E.ALTO_BOTAO - 14.0))
+	direita = Rect2(Vector2(cartao.end.x + 20.0, painel.position.y), Vector2(painel.end.x - cartao.end.x - 20.0, h))
 	if _titulo_janela == null:
 		return
-	_titulo_janela.position = painel.position + Vector2(PAD, 10.0)
-	var meio_y := cartao.position.y + (cartao.size.y - RODAPE) * 0.5 - 32.0
-	_seta_e.position = Vector2(cartao.position.x + 14.0, meio_y)
-	_seta_e.size = Vector2(56, 64)
-	_seta_d.position = Vector2(cartao.end.x - 70.0, meio_y)
-	_seta_d.size = Vector2(56, 64)
+	_titulo_janela.position = direita.position + Vector2(PAD, 12.0)
 	var yb := cartao.end.y - RODAPE
-	_nome_boneco.position = Vector2(cartao.position.x, yb + 6.0)
-	_nome_boneco.size = Vector2(cartao.size.x, 24)
-	_nome.position = Vector2(cartao.position.x + 12.0, yb + 28.0)
+	# o boneco: "< Dudu >" numa pílula embaixo dele
+	var ys := yb - 62.0
+	_seta_e.position = Vector2(cartao.get_center().x - 130.0, ys)
+	_seta_e.size = Vector2(48, 48)
+	_seta_d.position = Vector2(cartao.get_center().x + 82.0, ys)
+	_seta_d.size = Vector2(48, 48)
+	_nome_boneco.position = Vector2(cartao.get_center().x - 76.0, ys + 2.0)
+	_nome_boneco.size = Vector2(152, 44)
+	_nome.position = Vector2(cartao.position.x + 12.0, yb + 14.0)
 	_nome.size = Vector2(cartao.size.x - 24.0, 48)
-	_titulo_txt.position = Vector2(cartao.position.x, yb + 76.0)
+	_titulo_txt.position = Vector2(cartao.position.x, yb + 62.0)
 	_titulo_txt.size = Vector2(cartao.size.x, 28)
-	_nivel.size = Vector2(150, 36)
-	_nivel.position = Vector2(cartao.get_center().x - 75.0, yb + 106.0)
+	_nivel.size = Vector2(140, 36)
+	_nivel.position = Vector2(cartao.get_center().x - 70.0, yb + 96.0)
 	_visual.position = Vector2(cartao.position.x, cartao.end.y + 14.0)
 	_visual.size = Vector2(cartao.size.x, E.ALTO_BOTAO)
-	var x := cartao.end.x + 32.0
-	var largura := painel.end.x - PAD - x
-	_caixa_dir.position = Vector2(x, cartao.position.y - 4.0)
+	var x := direita.position.x + PAD
+	var largura := direita.size.x - PAD * 2.0
+	_caixa_dir.position = Vector2(x, direita.position.y + 70.0)
 	_caixa_dir.size = Vector2(largura, 0)
 	_caixa_dir.custom_minimum_size = Vector2(largura, 0)
-	var bw := minf(240.0, (largura - 14.0) * 0.5)
+	var bw := minf(220.0, (largura - 14.0) * 0.5)
 	_salvar.size = Vector2(bw, E.ALTO_BOTAO)
-	_salvar.position = Vector2(painel.end.x - PAD - bw, painel.end.y - PAD - E.ALTO_BOTAO)
+	_salvar.position = Vector2(direita.end.x - PAD - bw, direita.end.y - PAD * 0.8 - E.ALTO_BOTAO)
 	_cancelar.size = Vector2(bw, E.ALTO_BOTAO)
 	_cancelar.position = _salvar.position - Vector2(bw + 14.0, 0)
 	if visible and host != null:
-		host.set("rect_boneco", Rect2(cartao.position + Vector2(0, 8), Vector2(cartao.size.x, cartao.size.y - RODAPE - 8.0)))
+		host.set("rect_boneco", Rect2(cartao.position + Vector2(0, 12), Vector2(cartao.size.x, cartao.size.y - RODAPE - 78.0)))
 	queue_redraw()
 
 
@@ -384,33 +389,58 @@ func _process(_d: float) -> void:
 
 func _gui_input(ev: InputEvent) -> void:
 	# tocar fora da janela fecha (como CANCELAR)
-	if ev is InputEventMouseButton and ev.pressed and not painel.has_point(ev.position):
+	if ev is InputEventMouseButton and ev.pressed and not cartao.grow(2).has_point(ev.position) and not direita.has_point(ev.position) \
+			and not Rect2(cartao.position.x, cartao.end.y, cartao.size.x, E.ALTO_BOTAO + 14.0).has_point(ev.position):
 		cancelar()
 		accept_event()
 
 
 func _draw() -> void:
 	var t := size
-	# o fundo escurecido e a janela, com o cartão do boneco aberto (o 3D aparece)
-	var escuro := Color(0.0, 0.02, 0.06, 0.6)
-	_moldura(Rect2(Vector2.ZERO, t), painel, escuro)
-	_moldura(painel, cartao, Color(E.FUNDO, 0.97))
-	# o cartão: borda fina, a faixa amarela em cima e o rodapé escuro dos textos
-	draw_rect(cartao, Color(1, 1, 1, 0.08), false, 2.0)
-	draw_rect(Rect2(cartao.position, Vector2(cartao.size.x, 4)), E.AMARELO)
+	# D-278: o fundo escurecido com o cartão do boneco aberto (o 3D aparece);
+	# o painel da direita separado, bem arredondado
+	_moldura(Rect2(Vector2.ZERO, t), cartao, Color(0.0, 0.04, 0.04, 0.62))
+	draw_style_box(E.caixa(Color(E.FUNDO, 0.97), 18), direita)
 	var yb := cartao.end.y - RODAPE
-	var grad := 70.0
-	for k in 14:
-		var a := float(k) / 14.0
-		draw_rect(Rect2(cartao.position.x, yb - grad + grad * a, cartao.size.x, grad / 14.0 + 1.0), Color(E.FUNDO, 0.92 * a))
-	draw_rect(Rect2(cartao.position.x, yb, cartao.size.x, RODAPE), Color(E.FUNDO, 0.92))
+	var grad := 90.0
+	for k in 18:
+		var a := float(k) / 18.0
+		draw_rect(Rect2(cartao.position.x, yb - grad + grad * a, cartao.size.x, grad / 18.0 + 1.0), Color(E.FUNDO, 0.9 * a * a))
+	var rod := E.caixa(Color(E.FUNDO, 0.94), 0)
+	rod.corner_radius_bottom_left = 18
+	rod.corner_radius_bottom_right = 18
+	draw_style_box(rod, Rect2(cartao.position.x, yb, cartao.size.x, RODAPE))
+	# os cantos de cima do cartão arredondados (tinta do fundo nos cantos)
+	_cantos(cartao, 18.0, Color(0.0, 0.04, 0.04, 0.62))
+	var borda := StyleBoxFlat.new()
+	borda.draw_center = false
+	borda.set_corner_radius_all(18)
+	borda.set_border_width_all(2)
+	borda.border_color = Color(E.TURQUESA, 0.55)
+	borda.anti_aliasing = true
+	draw_style_box(borda, cartao)
 	# o avatar no canto do cartão
-	var cores: Array = host.get("CORES_ICONE") if host != null else [E.AMARELO]
+	var cores: Array = host.get("CORES_ICONE") if host != null else [E.ACENTO]
 	var icones: Array = host.get("ICONES") if host != null else ["pipa"]
-	var ca := Vector2(cartao.end.x - 52.0, yb - 44.0)
-	draw_circle(ca, 38.0, E.FUNDO)
-	draw_circle(ca, 33.0, cores[cor])
-	Visual.icone(self, String(icones[icone]), ca, 15.0, E.MARINHO)
+	var ca := Vector2(cartao.end.x - 46.0, cartao.position.y + 46.0)
+	draw_circle(ca, 34.0, Color(E.FUNDO, 0.9))
+	draw_circle(ca, 29.0, cores[cor])
+	Visual.icone(self, String(icones[icone]), ca, 13.0, E.MARINHO)
+
+
+## Pinta os 4 cantos de fora de um retângulo arredondado (o resto fica livre).
+func _cantos(r: Rect2, raio: float, c: Color) -> void:
+	for k in 4:
+		var canto := [r.position, Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Vector2(r.position.x, r.end.y)][k] as Vector2
+		var dentro := canto + Vector2(raio if k == 0 or k == 3 else -raio, raio if k < 2 else -raio)
+		var pts := PackedVector2Array([canto])
+		var a0 := [PI, PI * 1.5, 0.0, PI * 0.5][k] as float
+		for j in 9:
+			var a := a0 + PI * 0.5 * float(j) / 8.0
+			pts.append(dentro + Vector2(cos(a), sin(a)) * raio)
+		if k >= 2:
+			continue   # embaixo fica o rodapé (já arredondado)
+		draw_colored_polygon(pts, c)
 
 
 ## Pinta o retângulo de fora menos o de dentro (o buraco fica sem tinta).
@@ -444,5 +474,5 @@ class _Bolinha extends Button:
 			if escolhida:
 				draw_arc(c, r + 1.0, 0.0, TAU, 48, Color(1, 1, 1), 4.0, true)
 		else:
-			draw_circle(c, r, cor if escolhida else Color(0.102, 0.192, 0.31))
-			Visual.icone(self, icone, c, r * 0.45, Color(0.043, 0.09, 0.161) if escolhida else Color(0.85, 0.9, 0.96))
+			draw_circle(c, r, cor if escolhida else Color(0.071, 0.224, 0.227))
+			Visual.icone(self, icone, c, r * 0.45, Color(0.027, 0.106, 0.11) if escolhida else Color(0.85, 0.9, 0.96))

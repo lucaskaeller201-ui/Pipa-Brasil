@@ -1,23 +1,23 @@
 extends RefCounted
 ## D-264: peças das telas do jogo (Configurações, Pausa, escolha de pipa e
-## linha) no mesmo estilo do lobby (D-250): vidro azul-marinho escuro, letra
-## condensada grossa (Anton) nos títulos, Roboto condensada nos textos,
-## amarelo nos destaques. Tudo desenhado (sem imagem): nítido em qualquer
+## linha) no mesmo estilo do lobby (D-250): letra condensada grossa (Anton)
+## nos títulos, Roboto condensada nos textos. D-278: verde-petróleo nos
+## painéis e laranja-pipa nos destaques. Tudo desenhado (sem imagem): nítido em qualquer
 ## tela e leve no celular.
 
 const Visual := preload("res://game/ui/visual.gd")
 
-const VIDRO := Color(0.035, 0.06, 0.13, 0.72)
-const VIDRO_FORTE := Color(0.03, 0.05, 0.11, 0.9)
+const VIDRO := Color(0.043, 0.165, 0.173, 0.72)
+const VIDRO_FORTE := Color(0.035, 0.145, 0.153, 0.9)
 const LINHA := Color(1, 1, 1, 0.06)
 const BORDA := Color(1, 1, 1, 0.13)
-const AMARELO := Color(1.0, 0.82, 0.18)
+const AMARELO := Color(1.0, 0.45, 0.18)
 const LARANJA := Color(1.0, 0.56, 0.1)
-const CINZA := Color(0.74, 0.8, 0.92)
+const CINZA := Color(0.72, 0.84, 0.82)
 const VERDE := Color(0.42, 0.95, 0.55)
 const AZUL_VIVO := Color(0.35, 0.72, 1.0)
 const VERMELHO := Color(1.0, 0.42, 0.38)
-const MARINHO := Color(0.05, 0.08, 0.18)
+const MARINHO := Color(0.027, 0.106, 0.11)
 const ESCURECE := Color(0.0, 0.015, 0.06, 0.74)
 
 
@@ -84,11 +84,11 @@ static func botao(texto: String, tamanho: int, fundo: Color, cor_texto := Color.
 ## leem e trocam o texto como antes); só o desenho é que separa os dois.
 class LinhaAjuste extends Button:
 	var icone := ""
-	var cor := Color(1.0, 0.82, 0.18)
+	var cor := Color(1.0, 0.45, 0.18)
 	var perigo := false   ## "Voltar ao lobby": vermelho
 	var _apertado := 0.0
 
-	func _init(p_icone := "", p_cor := Color(1.0, 0.82, 0.18)) -> void:
+	func _init(p_icone := "", p_cor := Color(1.0, 0.45, 0.18)) -> void:
 		icone = p_icone
 		cor = p_cor
 		focus_mode = Control.FOCUS_NONE
@@ -154,7 +154,7 @@ class LinhaAjuste extends Button:
 		sp.set_corner_radius_all(16)
 		sp.anti_aliasing = true
 		draw_style_box(sp, pr)
-		var cor_valor := MARINHO_C if liga else (Color(0.74, 0.8, 0.92) if desl else Color.WHITE)
+		var cor_valor := MARINHO_C if liga else (Color(0.72, 0.84, 0.82) if desl else Color.WHITE)
 		draw_string(fc, Vector2(pr.position.x + 14.0, size.y * 0.5 + tv * 0.36), valor, HORIZONTAL_ALIGNMENT_LEFT, -1, tv, cor_valor)
 		# nome (diminui se encostar na pílula)
 		var tn2 := 20
@@ -163,19 +163,19 @@ class LinhaAjuste extends Button:
 			tn2 -= 1
 		draw_string(f, Vector2(x, size.y * 0.5 + tn2 * 0.36), nome, HORIZONTAL_ALIGNMENT_LEFT, cabe, tn2, cor_nome)
 
-	const MARINHO_C := Color(0.05, 0.08, 0.18)
+	const MARINHO_C := Color(0.027, 0.106, 0.11)
 
 
 ## Botão grande de ação, no estilo do JOGAR do lobby: degradê do amarelo ao
 ## laranja com a borda de baixo mais escura (ou outra cor), ícone à esquerda.
 class BotaoAcao extends Button:
-	var cor_cima := Color(1.0, 0.86, 0.22)
-	var cor_baixo := Color(1.0, 0.56, 0.1)
-	var cor_texto := Color(0.06, 0.08, 0.18)
+	var cor_cima := Color(1.0, 0.62, 0.28)   # D-278: laranja-pipa
+	var cor_baixo := Color(0.93, 0.33, 0.1)
+	var cor_texto := Color(1, 1, 1)
 	var icone := ""
 	var tamanho := 30
 
-	func _init(p_texto := "", p_icone := "", p_cima := Color(1.0, 0.86, 0.22), p_baixo := Color(1.0, 0.56, 0.1), p_texto_cor := Color(0.06, 0.08, 0.18)) -> void:
+	func _init(p_texto := "", p_icone := "", p_cima := Color(1.0, 0.62, 0.28), p_baixo := Color(0.93, 0.33, 0.1), p_texto_cor := Color(1, 1, 1)) -> void:
 		text = p_texto
 		icone = p_icone
 		cor_cima = p_cima
@@ -264,7 +264,7 @@ class BotaoFechar extends Button:
 
 
 ## Cartão de número (a sua partida na pausa): valor grande e o nome embaixo.
-static func cartao_numero(valor: String, nome: String, cor := Color(1.0, 0.82, 0.18)) -> PanelContainer:
+static func cartao_numero(valor: String, nome: String, cor := Color(1.0, 0.45, 0.18)) -> PanelContainer:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", vidro(Color(1, 1, 1, 0.06), 16, Color(1, 1, 1, 0.08), false))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE

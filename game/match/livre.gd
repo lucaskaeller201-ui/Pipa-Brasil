@@ -1106,7 +1106,7 @@ func _salvar_preferencias() -> void:
 ## D-277: o boneco (Pessoa.BONECOS), o ícone e a cor do avatar, o título
 ## escolhido (-1: o do seu nível).
 const ICONES := ["pipa", "carretel", "camisa", "trofeu", "coroa", "sol"]
-const CORES_ICONE := [Color(1.0, 0.82, 0.18), Color(0.93, 0.2, 0.55), Color(0.2, 0.62, 0.98),
+const CORES_ICONE := [Color(1.0, 0.8, 0.2), Color(0.93, 0.2, 0.55), Color(0.2, 0.62, 0.98),
 	Color(0.25, 0.82, 0.5), Color(1.0, 0.52, 0.16), Color(0.95, 0.96, 1.0)]
 var _meu_boneco := 0
 var meu_icone := 0
@@ -3382,27 +3382,100 @@ var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro 
 
 
 ## D-122: o corpo do jogador inteiro (1), só a sombra (2).
+var _giro_antes_perfil := INF   ## D-278: para onde ele olhava antes do Perfil
+var _frente_perfil := Vector3.BACK
+var _luz_perfil: OmniLight3D
+
+
+## D-278: o lado (de 8) com a vista livre até o pipeiro, a d metros.
+## Começa por onde ele olha e pelo lado da câmera do lobby.
+func _lado_livre(pe: Vector3, d: float) -> Vector3:
+	var olhando := -(_corpos[0] as Node3D).global_basis.z
+	olhando.y = 0.0
+	var base_ang := atan2(olhando.x, olhando.z) if olhando.length() > 0.01 else PI
+	var candidatos: Array[Vector3] = [Vector3.BACK]
+	for k in 8:
+		var a := base_ang + PI * 0.25 * k
+		candidatos.append(Vector3(sin(a), 0.0, cos(a)))
+	var melhor := Vector3.BACK
+	var melhor_livre := -1.0
+	for f in candidatos:
+		var cam := pe + Vector3.UP * 1.43 + f * d
+		var livre := minf(_vista_livre(cam, pe + Vector3.UP * 0.92), _vista_livre(cam, pe + Vector3.UP * 0.25))
+		if livre >= 1.0:
+			return f
+		if livre > melhor_livre:
+			melhor_livre = livre
+			melhor = f
+	return melhor
+
+
+## Quanto do caminho de a até b está livre (1 = todo).
+func _vista_livre(a: Vector3, b: Vector3) -> float:
+	if Bairro.solidos == null:
+		return 1.0
+	var n := 24
+	for i in range(0, n):
+		var t := float(i) / n
+		var p := a.lerp(b, t)
+		if Bairro.solidos.dentro_de_algo(p, 0.12, 0.05) or _no_varal(p):
+			return t
+	return 1.0
+
+
+## A roupa pendurada nos varais (não é parede, mas tapa a vista).
+func _no_varal(p: Vector3) -> bool:
+	for v in Bairro.varais:
+		var a: Vector3 = v[0]
+		var b: Vector3 = v[1]
+		if p.y < a.y - 0.9 or p.y > a.y + 0.1 or absf(p.z - a.z) > 0.25:
+			continue
+		if p.x >= minf(a.x, b.x) - 0.2 and p.x <= maxf(a.x, b.x) + 0.2:
+			return true
+	return false
+
+
 ## D-277: no Perfil, a câmera olha o seu pipeiro de frente e o põe dentro
 ## do cartão da esquerda da janela (rect_boneco, em pixels da tela).
 func _camera_perfil(imediato: bool) -> void:
 	var c: Node3D = _corpos[0]
 	var tela := get_viewport().get_visible_rect().size
-	var frente := -c.global_basis.z
-	frente.y = 0.0
-	frente = frente.normalized() if frente.length() > 0.01 else Vector3.FORWARD
-	var fov := 30.0
+	var fov := 50.0
 	var tv := tan(deg_to_rad(fov) * 0.5)
 	var th := tv * tela.x / maxf(tela.y, 1.0)
-	var alto := 1.95   # o pipeiro com folga em cima e embaixo
+	var alto := 2.5   # o pipeiro com folga em cima e embaixo
 	var d := alto / maxf(2.0 * tv * rect_boneco.size.y / maxf(tela.y, 1.0), 0.05)
-	var centro := c.global_position + Vector3.UP * 0.9
-	var olho := centro + frente * d
-	var xf := Transform3D(Basis.looking_at(centro - olho, Vector3.UP), olho)
+	# D-278: na primeira vez, escolhe um lado livre (sem parede, casa ou
+	# mureta entre a câmera e ele, da cabeça aos pés) e ele vira para lá
+	if is_inf(_giro_antes_perfil):
+		_giro_antes_perfil = c.rotation.y
+		_frente_perfil = _lado_livre(c.global_position, d)
+	var frente := _frente_perfil
+	c.rotation.y = atan2(-frente.x, -frente.z)
+	var centro := c.global_position + Vector3.UP * 0.88
+	var olho := centro + frente * d + Vector3.UP * 0.55   # um pouco de cima: passa por cima de vaso e moita
+	# uma luz de frente, fraca, só enquanto o Perfil está aberto (de noite ele sumia no escuro)
+	if _luz_perfil == null:
+		_luz_perfil = OmniLight3D.new()
+		_luz_perfil.name = "LuzPerfil"
+		_luz_perfil.omni_range = 7.0
+		_luz_perfil.light_energy = 1.1
+		_luz_perfil.light_color = Color(1.0, 0.95, 0.88)
+		_luz_perfil.shadow_enabled = false
+		add_child(_luz_perfil)
+	_luz_perfil.visible = true
+	_luz_perfil.global_position = centro + frente * 2.2 + Vector3.UP * 0.9
+	# D-278: o pipeiro vai para o cartão girando a câmera (sem h_offset, que
+	# a deslocava metros para o lado, às vezes para dentro de uma parede)
 	var fx := rect_boneco.get_center().x / maxf(tela.x, 1.0)
 	var fy := rect_boneco.get_center().y / maxf(tela.y, 1.0)
+	var b := Basis.looking_at(centro - olho, Vector3.UP)
+	b = Basis(Vector3.UP, atan((fx - 0.5) * 2.0 * th)) * b
+	b = b * Basis(Vector3.RIGHT, -atan((0.5 - fy) * 2.0 * tv))
+	var xf := Transform3D(b.orthonormalized(), olho)
 	_camera.fov = fov
-	_camera.h_offset = (0.5 - fx) * 2.0 * d * th
-	_camera.v_offset = (fy - 0.5) * 2.0 * d * tv
+	_camera.h_offset = 0.0
+	_camera.v_offset = 0.0
 	_camera.global_transform = xf if imediato else _camera.global_transform.interpolate_with(xf, 0.25)
 
 
@@ -3510,6 +3583,11 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 		if perfil_aberto and rect_boneco.size.x > 1.0 and not _corpos.is_empty():
 			_camera_perfil(imediato)
 			return
+		if _luz_perfil != null:
+			_luz_perfil.visible = false
+		if not is_inf(_giro_antes_perfil) and not _corpos.is_empty():
+			(_corpos[0] as Node3D).rotation.y = _giro_antes_perfil   # volta a olhar o céu
+			_giro_antes_perfil = INF
 		var olho2 := base_l + Vector3(1.6 + sin(t * 0.13) * 0.5, 2.1 + sin(t * 0.21) * 0.15, 3.9)
 		var alvo_l := base_l + Vector3(-3.0 + sin(t * 0.09) * 2.0, 9.0, -60.0)
 		_camera.global_transform = Transform3D(Basis.looking_at(alvo_l - olho2, Vector3.UP), olho2)
@@ -5722,11 +5800,12 @@ func _rolar_lista(evento: InputEvent) -> bool:
 ## a grade à direita. Tocar um cartão só marca; EQUIPAR confirma (chama as
 ## mesmas funções de antes: _escolheu_pipa / _escolheu_linha).
 ## D-264: nas cores do lobby (azul-marinho, amarelo no destaque).
-const SEL_FUNDO := Color(0.018, 0.032, 0.075, 0.97)
-const SEL_PAINEL := Color(0.045, 0.075, 0.15)
-const SEL_CARTAO := Color(0.07, 0.105, 0.19)
-const SEL_CIANO := Color(1.0, 0.82, 0.18)
-const SEL_AMARELO := Color(1.0, 0.82, 0.18)
+## D-278: verde-petróleo com laranja-pipa (a paleta do lobby).
+const SEL_FUNDO := Color(0.027, 0.11, 0.118, 0.97)
+const SEL_PAINEL := Color(0.043, 0.165, 0.173)
+const SEL_CARTAO := Color(0.071, 0.224, 0.227)
+const SEL_CIANO := Color(1.0, 0.45, 0.18)
+const SEL_AMARELO := Color(1.0, 0.45, 0.18)
 var _sel_modo := ""            ## "pipa" ou "linha"
 var _sel_marcada := 0
 var _sel_previa: Control
@@ -6987,7 +7066,7 @@ func _abrir_loja() -> void:
 ## D-273: fundo quase opaco atrás da loja e da mochila (o HUD não aparece).
 func _fundo_vitrine() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.035, 0.09, 0.97)
+	sb.bg_color = Color(0.035, 0.145, 0.153, 0.97)   # D-278: verde-petróleo
 	return sb
 
 
