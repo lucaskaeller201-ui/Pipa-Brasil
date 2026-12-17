@@ -69,6 +69,43 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-277 — Perfil com boneco 3D e Ajustes com botões de escolha (2026-12-17)
+
+O Lucas mandou telas do Manda Busca (Perfil, Opções, Mochila, Conquistas)
+como exemplo de acabamento: tudo alinhado, bonito, moderno e fácil. Ele
+escolheu manter o trilho redondo do lado (a barra de abas em cima tinha
+ficado parecida demais, D-253) e ter pipeiros e pipeiras para escolher.
+Pegamos as qualidades (organização, painéis lisos, escolhas à vista), com
+desenho e nomes nossos.
+
+- **Estilo liso** (`game/ui/estilo_liso.gd`): azul-marinho chapado, cantos
+  de 6 a 8 px, amarelo só no escolhido, letras condensadas (Anton e Roboto),
+  medidas em múltiplos de 4. Os painéis do lobby passam a ser lisos (sem o
+  vidro com borda).
+- **PERFIL em janela** (`janela_perfil.gd`, tocar no cartão do alto): à
+  esquerda o seu pipeiro de verdade, de frente — a câmera do lobby o
+  enquadra no cartão (`livre.gd _camera_perfil`, sem cena extra, sem custo a
+  mais) — com as setas < > para trocar o boneco, o nome, o título e o nível;
+  à direita o apelido, o título (só os que você já tem), o ícone e a cor do
+  avatar e 8 números. SALVAR guarda; CANCELAR (ou tocar fora) volta o
+  boneco. O botão "Camisa, boné e cordão" leva à aba PIPEIRO.
+- **10 bonecos** (`Pessoa.BONECOS`): Dudu, Biel, Tiago, Juninho e Leléu
+  (os 5 pipeiros de antes) e Bia, Rose, Dandara, Jéssica e Carla (Rocketbox,
+  já no jogo como pedestres). O seu corpo e os braços da 1ª pessoa trocam
+  na hora; nenhum bot fica com o mesmo boneco que o seu. As pipeiras usam a
+  roupa e a pele delas: o mapa de roupa delas é outro e a camisa de time
+  pintava as mãos de preto e as calças de jeans (testado em
+  `tools/_vitrine_bonecos.gd`). Camisa de time e tom de pele ficam para os
+  pipeiros até o mapa delas ser feito.
+- **Avatar**: o cartão do lobby mostra o ícone na cor escolhida dentro do
+  anel de XP, o nível embaixo, o nome e o título.
+- **AJUSTES em tela inteira** (`pagina_ajustes.gd`, a engrenagem): coluna
+  com JOGO, SOM E CÂMERA, GRÁFICOS, CONTROLES e CONTA; cada ajuste com o
+  nome, os botões de escolha lado a lado (o atual em amarelo) e uma linha
+  explicando. `livre.gd _definir(chave, valor)` aplica direto (mapa, hora e
+  gráficos montam o cenário uma vez só). Sem sensibilidade (D-163).
+- Salvo nas preferências: boneco, ícone, cor do ícone e título.
+
 ### D-276 — Lobby com PERFIL e AJUSTES em página inteira (2026-12-17)
 
 4ª etapa do plano da D-273 (o Lucas pediu "lobby, configurações, opções,

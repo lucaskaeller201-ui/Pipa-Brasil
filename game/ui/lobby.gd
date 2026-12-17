@@ -24,14 +24,15 @@ const Economia := preload("res://game/loja/economia.gd")
 const Bairro := preload("res://game/world/bairro.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
 const Camisas := preload("res://game/world/camisas.gd")
-const PaginaPerfil := preload("res://game/ui/pagina_perfil.gd")
+const JanelaPerfil := preload("res://game/ui/janela_perfil.gd")   ## D-277
 const PaginaAjustes := preload("res://game/ui/pagina_ajustes.gd")
 const Ambiente := preload("res://game/world/ambiente.gd")
 const Vitrine := preload("res://game/ui/vitrine.gd")   ## D-273
 
-const VIDRO := Color(0.035, 0.06, 0.13, 0.66)
-const VIDRO_FORTE := Color(0.03, 0.05, 0.11, 0.82)
-const BORDA := Color(1, 1, 1, 0.13)
+# D-277: painéis lisos (azul-marinho chapado, cantos pequenos), como os Ajustes e o Perfil
+const VIDRO := Color(0.059, 0.125, 0.212, 0.86)
+const VIDRO_FORTE := Color(0.059, 0.125, 0.212, 0.95)
+const BORDA := Color(1, 1, 1, 0.06)
 const AMARELO := Color(1.0, 0.82, 0.18)
 const LARANJA := Color(1.0, 0.52, 0.1)
 const CINZA := Color(0.74, 0.8, 0.92)
@@ -90,8 +91,6 @@ func _ready() -> void:
 	_paginas["pipeiro"] = _pagina_pipeiro()
 	_paginas["missoes"] = _pagina_missoes()
 	_paginas["titulos"] = _pagina_titulos()
-	_paginas["perfil"] = _pagina_perfil()       # D-276
-	_paginas["ajustes"] = _pagina_ajustes()     # D-276
 	mostrar("jogar")
 	atualizar()
 	_toast = _rotulo("", 30, AMARELO)
@@ -107,6 +106,11 @@ func _ready() -> void:
 	_toast.add_theme_color_override("font_outline_color", Color(0, 0.02, 0.1, 0.8))
 	_toast.modulate.a = 0.0
 	add_child(_toast)
+	# D-277: PERFIL (janela) e AJUSTES (tela inteira), por cima de tudo
+	_pag_perfil = JanelaPerfil.new(host)
+	add_child(_pag_perfil)
+	_pag_ajustes = PaginaAjustes.new(host)
+	add_child(_pag_ajustes)
 	var bonus := int(host.get("_bonus_do_dia")) if host != null and host.get("_bonus_do_dia") != null else 0
 	if bonus > 0:
 		avisar("BÔNUS DO DIA: +%d KCOINS" % bonus)
@@ -249,7 +253,7 @@ func _topo() -> void:
 	_perfil.add_to_group("botao_livre")
 	_perfil.gui_input.connect(func(ev: InputEvent) -> void:
 		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
-			mostrar("jogar" if aba == "perfil" else "perfil"))
+			abrir_perfil())
 	ancorar(_perfil, "se", Vector2(20, 14), Vector2(360, 84))
 	add_child(_perfil)
 	# D-273: o saldo de Kcoins do lado do perfil (tocar abre a LOJA)
@@ -316,7 +320,7 @@ func _topo() -> void:
 	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	aj.add_child(ic)
 	# D-276: a engrenagem abre a página AJUSTES do lobby (tocar de novo volta)
-	aj.pressed.connect(func() -> void: mostrar("jogar" if aba == "ajustes" else "ajustes"))
+	aj.pressed.connect(func() -> void: abrir_ajustes())
 	add_child(aj)
 	var chip := PanelContainer.new()
 	chip.name = "Vento"
@@ -358,6 +362,17 @@ func _trilho() -> void:
 
 
 func mostrar(qual: String) -> void:
+	# D-277: PERFIL e AJUSTES abrem por cima da página que está aberta
+	if qual == "perfil":
+		abrir_perfil()
+		return
+	if qual == "ajustes":
+		abrir_ajustes()
+		return
+	if _pag_perfil != null and _pag_perfil.visible:
+		_pag_perfil.call("fechar")
+	if _pag_ajustes != null:
+		_pag_ajustes.visible = false
 	aba = qual
 	for k in _paginas:
 		(_paginas[k] as Control).visible = k == qual
@@ -365,7 +380,7 @@ func mostrar(qual: String) -> void:
 		var b: _BotaoTrilho = _botoes_aba[k]
 		b.ativo = k == qual
 		b.queue_redraw()
-	if qual == "missoes" or qual == "titulos" or qual == "pipeiro" or qual == "perfil" or qual == "ajustes":
+	if qual == "missoes" or qual == "titulos" or qual == "pipeiro":
 		atualizar()
 	if _vitrines.has(qual):
 		(_vitrines[qual] as Control).call("recarregar")
@@ -373,43 +388,20 @@ func mostrar(qual: String) -> void:
 
 # ---------------------------------------------------------------- D-276: PERFIL e AJUSTES
 
-func _pagina_perfil() -> Control:
-	var pg := _pagina()
-	pg.name = "PaginaPerfil"
-	var f := _folha(pg, "PERFIL", "Seu pipeiro e os seus números desde o começo.")
-	var conteudo := PaginaPerfil.new(host)
-	conteudo.name = "Conteudo"
-	_encaixar(f, conteudo)
-	_pag_perfil = conteudo
-	return pg
-
-
-func _pagina_ajustes() -> Control:
-	var pg := _pagina()
-	pg.name = "PaginaAjustes"
-	var f := _folha(pg, "AJUSTES", "Toque numa linha para trocar. Fica salvo.")
-	var conteudo := PaginaAjustes.new(host)
-	conteudo.name = "Conteudo"
-	_encaixar(f, conteudo)
-	_pag_ajustes = conteudo
-	return pg
-
-
-func _encaixar(f: Control, c: Control) -> void:
-	c.anchor_right = 1.0
-	c.anchor_bottom = 1.0
-	c.offset_left = 30.0
-	c.offset_top = 112.0
-	c.offset_right = -30.0
-	c.offset_bottom = -18.0
-	f.add_child(c)
-
-
-## Abre os AJUSTES já numa parte (o PERFIL usa para "Trocar nome").
-func abrir_ajustes(parte := "som") -> void:
-	mostrar("ajustes")
+## Abre os AJUSTES já numa parte.
+func abrir_ajustes(parte := "") -> void:
+	if _pag_perfil != null and _pag_perfil.visible:
+		_pag_perfil.call("fechar")
 	if _pag_ajustes != null:
-		_pag_ajustes.call("trocar_parte", parte)
+		_pag_ajustes.call("abrir", parte)
+
+
+func abrir_perfil() -> void:
+	if _pag_ajustes != null:
+		_pag_ajustes.visible = false
+	atualizar()
+	if _pag_perfil != null:
+		_pag_perfil.call("abrir")
 
 
 # ---------------------------------------------------------------- JOGAR
@@ -699,12 +691,14 @@ func atualizar() -> void:
 	var precisa := Economia.xp_do_nivel(nv)
 	_perfil.nivel = nv
 	_perfil.fracao = clampf(float(no_nivel) / maxf(float(precisa), 1.0), 0.0, 1.0)
-	_perfil.titulo = Economia.titulo(nv).to_upper()
-	_perfil.xp_txt = "%d / %d XP  ·  nível %d" % [no_nivel, precisa, nv]
+	_perfil.titulo = (String(host.call("titulo_atual")) if host.has_method("titulo_atual") else Economia.titulo(nv)).to_upper()
+	_perfil.xp_txt = "%d / %d XP" % [no_nivel, precisa]
+	_perfil.nome = String(host.get("nome_pipeiro")) if host.get("nome_pipeiro") != null else ""
+	if host.get("ICONES") != null:
+		_perfil.icone = String(host.get("ICONES")[int(host.get("meu_icone"))])
+		_perfil.cor = host.get("CORES_ICONE")[int(host.get("minha_cor_icone"))]
 	_perfil.queue_redraw()
-	if _pag_perfil != null and aba == "perfil":
-		_pag_perfil.call("atualizar")
-	if _pag_ajustes != null and aba == "ajustes":
+	if _pag_ajustes != null and _pag_ajustes.visible:
 		_pag_ajustes.call("atualizar")
 	if _saldo != null and eco != null:
 		_saldo.text = Economia.kc(int(eco.get("kcoins")))
@@ -830,15 +824,16 @@ func _process(delta: float) -> void:
 
 ## O vidro escuro dos painéis (as classes de dentro também usam).
 class _Estilo:
-	static func vidro(cor := Color(0.035, 0.06, 0.13, 0.66), raio := 18, borda := Color(1, 1, 1, 0.13)) -> StyleBoxFlat:
+	static func vidro(cor := Color(0.059, 0.125, 0.212, 0.86), raio := 18, borda := Color(1, 1, 1, 0.06)) -> StyleBoxFlat:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = cor
-		sb.set_corner_radius_all(raio)
+		# D-277: cantos pequenos nos painéis; pílulas e círculos continuam redondos
+		sb.set_corner_radius_all(raio if raio >= 30 else mini(raio, 8))
 		sb.anti_aliasing = true
 		sb.border_color = borda
 		sb.set_border_width_all(1)
-		sb.shadow_color = Color(0, 0, 0, 0.22)
-		sb.shadow_size = 10
+		sb.shadow_color = Color(0, 0, 0, 0.14)
+		sb.shadow_size = 6
 		sb.shadow_offset = Vector2(0, 4)
 		sb.content_margin_left = 16
 		sb.content_margin_right = 16
@@ -974,27 +969,38 @@ class _Perfil extends Control:
 	var fracao := 0.0
 	var titulo := ""
 	var xp_txt := ""
+	var nome := ""
+	var icone := "pipa"
+	var cor := Color(0.2, 0.62, 0.98)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		draw_style_box(_Estilo.vidro(Color(0.035, 0.06, 0.13, 0.66), 42), Rect2(Vector2.ZERO, size))
-		var c := Vector2(size.y * 0.5, size.y * 0.5)
+		# D-277: o avatar (ícone e cor escolhidos no Perfil) com o anel de XP e
+		# o nível; ao lado o nome, o título e o XP
+		draw_style_box(_Estilo.vidro(Color(0.059, 0.125, 0.212, 0.86), 42), Rect2(Vector2.ZERO, size))
+		var c := Vector2(size.y * 0.5, size.y * 0.5 - 2.0)
 		var r := size.y * 0.5 - 8.0
-		draw_arc(c, r, 0.0, TAU, 64, Color(1, 1, 1, 0.14), 6.0, true)
+		draw_arc(c, r, 0.0, TAU, 64, Color(1, 1, 1, 0.14), 5.0, true)
 		if fracao > 0.0:
-			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * fracao, 64, Color(1.0, 0.82, 0.18), 6.0, true)
-		draw_circle(c, r - 7.0, Color(1.0, 0.82, 0.18))
+			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * fracao, 64, Color(1.0, 0.82, 0.18), 5.0, true)
+		draw_circle(c, r - 6.0, cor)
+		Visual.icone(self, icone, c, (r - 6.0) * 0.42, Color(0.043, 0.09, 0.161))
 		var f := Visual.fonte_rotulo()
 		var s := str(nivel)
-		var tam := 30
-		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
-		draw_string(f, c + Vector2(-w * 0.5, tam * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0.05, 0.08, 0.18))
-		var x := size.y + 4.0
-		draw_string(f, Vector2(x, 38.0), titulo, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 12.0, 26, Color.WHITE)
-		var fc := Visual.fonte_condensada(500)
-		draw_string(fc, Vector2(x, 64.0), xp_txt, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 12.0, 17, Color(0.74, 0.8, 0.92))
+		var w := maxf(f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 12.0, 26.0)
+		var nb := Rect2(c.x - w * 0.5, size.y - 22.0, w, 20.0)
+		draw_style_box(_Estilo.vidro(Color(1.0, 0.82, 0.18), 6, Color(0, 0, 0, 0)), nb)
+		draw_string(f, Vector2(nb.position.x + (w - f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) * 0.5, nb.end.y - 3.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.08, 0.18))
+		var x := size.y + 6.0
+		var mostra := nome.to_upper() if nome != "" else titulo
+		draw_string(f, Vector2(x, 36.0), mostra, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 12.0, 26, Color.WHITE)
+		var fc := Visual.fonte_condensada(600)
+		var linha2 := titulo if nome != "" else ""
+		var lw := fc.get_string_size(linha2, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		draw_string(fc, Vector2(x, 62.0), linha2, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 12.0, 17, Color(1.0, 0.82, 0.18))
+		draw_string(fc, Vector2(x + (lw + 10.0 if linha2 != "" else 0.0), 62.0), xp_txt, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - lw - 22.0, 16, Color(0.74, 0.8, 0.92))
 
 
 ## Escolha do modo numa pílula de vidro: ícone, nome pequeno e o valor.
@@ -1006,7 +1012,7 @@ class _Pilula extends Button:
 	func _init(p_icone: String) -> void:
 		icone = p_icone
 		focus_mode = Control.FOCUS_NONE
-		var sb := _Estilo.vidro(Color(0.035, 0.06, 0.13, 0.72), 16)
+		var sb := _Estilo.vidro(Color(0.059, 0.125, 0.212, 0.9), 16)
 		var sb2 := _Estilo.vidro(Color(0.15, 0.22, 0.4, 0.82), 16)
 		for st in ["normal", "focus"]:
 			add_theme_stylebox_override(st, sb)

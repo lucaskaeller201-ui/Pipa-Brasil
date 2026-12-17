@@ -13,6 +13,28 @@ extends Node3D
 ## jaqueta (17, 04) continuam andando na rua (OUTROS).
 const MODELOS := ["Male_Adult_01", "Male_Adult_20", "Male_Adult_16", "Male_Adult_09", "Male_Adult_11"]
 const OUTROS := ["Male_Adult_17", "Male_Adult_04"]
+## D-277: os bonecos para escolher no Perfil: [arquivo, nome]. Os pipeiros
+## vestem a camisa de time e trocam a pele; as pipeiras usam a roupa e a
+## pele delas (o mapa de roupa delas é outro: a camisa de time não encaixa).
+const BONECOS := [
+	["Male_Adult_01", "Dudu"], ["Male_Adult_20", "Biel"], ["Male_Adult_16", "Tiago"],
+	["Male_Adult_09", "Juninho"], ["Male_Adult_11", "Leléu"],
+	["Female_Adult_01", "Bia"], ["Female_Adult_02", "Rose"], ["Female_Adult_03", "Dandara"],
+	["Female_Adult_04", "Jéssica"], ["Female_Adult_05", "Carla"],
+]
+
+
+static func arquivo_do_boneco(n: int) -> String:
+	return String(BONECOS[posmod(n, BONECOS.size())][0])
+
+
+static func nome_do_boneco(n: int) -> String:
+	return String(BONECOS[posmod(n, BONECOS.size())][1])
+
+
+## O boneco veste camisa de time e troca o tom de pele (só os pipeiros).
+static func veste_time(arquivo: String) -> bool:
+	return MODELOS.has(arquivo)
 const Camisas := preload("res://game/world/camisas.gd")
 const PASTA := "res://assets/personagens/"
 

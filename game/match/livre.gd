@@ -361,6 +361,8 @@ func _ready() -> void:
 	# --maos-xr volta às mãos antigas
 	_maos = BracosView.new() if Pessoa.disponivel() and not _maos_xr_arg and not _boneco_antigo else MaosView.new()
 	_maos.name = "Maos"
+	if _maos.get("arquivo") != null:
+		_maos.set("arquivo", Pessoa.arquivo_do_boneco(_meu_boneco))   # D-277
 	_camera.add_child(_maos)
 	_maos.call("preparar", 0.45)
 	_tom_nos_bracos()
@@ -1026,7 +1028,8 @@ func _carregar_preferencias() -> void:
 		var ns: Variant = (dados as Dictionary).get("som", null)
 		if (ns is float or ns is int) and int(ns) >= 0 and int(ns) < NIVEIS_SOM.size():
 			_nivel_som = int(ns)
-		for chave in [["bone", "_meu_bone", Pessoa.BONES.size()], ["cordao", "_meu_cordao", Pessoa.CORDOES.size()], ["pele", "_minha_pele", Pessoa.TONS.size()]]:
+		for chave in [["bone", "_meu_bone", Pessoa.BONES.size()], ["cordao", "_meu_cordao", Pessoa.CORDOES.size()], ["pele", "_minha_pele", Pessoa.TONS.size()],
+				["boneco", "_meu_boneco", Pessoa.BONECOS.size()], ["icone", "meu_icone", ICONES.size()], ["cor_icone", "minha_cor_icone", CORES_ICONE.size()]]:
 			var v: Variant = (dados as Dictionary).get(chave[0], null)
 			if (v is float or v is int) and int(v) >= 0 and int(v) < int(chave[2]):
 				set(chave[1], int(v))
@@ -1053,6 +1056,9 @@ func _carregar_preferencias() -> void:
 		var nome_salvo: Variant = (dados as Dictionary).get("nome", null)
 		if nome_salvo is String and String(nome_salvo).strip_edges() != "":
 			nome_pipeiro = String(nome_salvo).strip_edges().left(NOME_MAX)
+		var tt: Variant = (dados as Dictionary).get("titulo", null)
+		if tt is float or tt is int:
+			meu_titulo = int(tt)
 		var dc: Variant = (dados as Dictionary).get("dicas", null)
 		if dc is bool:
 			mostrar_dicas = dc
@@ -1091,10 +1097,102 @@ func _salvar_preferencias() -> void:
 			"diagnostico": _diag != null and _diag.ligado, "fps": _limite_fps,
 			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha, "toque_solta_d237": true,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2,
-			"nome": nome_pipeiro, "dicas": mostrar_dicas, "olhos": _primeira_pessoa}))   # D-276
+			"nome": nome_pipeiro, "dicas": mostrar_dicas, "olhos": _primeira_pessoa,   # D-276
+			"boneco": _meu_boneco, "icone": meu_icone, "cor_icone": minha_cor_icone, "titulo": meu_titulo}))   # D-277
 
 
 # ---------------- D-276: perfil e ajustes do lobby ----------------
+
+## D-277: o boneco (Pessoa.BONECOS), o ícone e a cor do avatar, o título
+## escolhido (-1: o do seu nível).
+const ICONES := ["pipa", "carretel", "camisa", "trofeu", "coroa", "sol"]
+const CORES_ICONE := [Color(1.0, 0.82, 0.18), Color(0.93, 0.2, 0.55), Color(0.2, 0.62, 0.98),
+	Color(0.25, 0.82, 0.5), Color(1.0, 0.52, 0.16), Color(0.95, 0.96, 1.0)]
+var _meu_boneco := 0
+var meu_icone := 0
+var minha_cor_icone := 2
+var meu_titulo := -1
+var perfil_aberto := false   ## a janela do Perfil: a câmera do lobby olha o pipeiro de frente
+var rect_boneco := Rect2()   ## onde o pipeiro aparece (em pixels da tela)
+
+
+## O título que aparece no perfil: o escolhido, se você já chegou nele.
+func titulo_atual() -> String:
+	var nv := Economia.nivel_de(economia.xp) if economia != null else 1
+	if meu_titulo >= 1 and meu_titulo <= nv:
+		return Economia.titulo(meu_titulo)
+	return Economia.titulo(nv)
+
+
+func _trocar_boneco(n: int) -> void:
+	n = posmod(n, Pessoa.BONECOS.size())
+	if n == _meu_boneco and not _corpos.is_empty():
+		return
+	_meu_boneco = n
+	if not _corpos.is_empty():
+		var velho: Node3D = _corpos[0]
+		var xf := velho.global_transform
+		_corpos.remove_at(0)
+		velho.queue_free()
+		_criar_corpo(0)
+		var novo: Node3D = _corpos.pop_back()
+		_corpos.insert(0, novo)
+		novo.global_transform = xf
+	if _maos != null and _maos.has_method("usar_modelo"):
+		_maos.call("usar_modelo", Pessoa.arquivo_do_boneco(n))
+	_tom_nos_bracos()
+
+
+## D-277: um ajuste direto (os botões de escolha dos AJUSTES).
+func _definir(chave: String, v: Variant) -> void:
+	var guarda := 0
+	match chave:
+		"som":
+			_nivel_som = clampi(int(v), 0, NIVEIS_SOM.size() - 1)
+			if _sons != null:
+				_sons.volume_geral = NIVEIS_SOM[_nivel_som]
+		"musica", "musica_partida":
+			if _musica != null:
+				var campo := "nivel" if chave == "musica" else "nivel_partida"
+				while int(_musica.get(campo)) != int(v) and guarda < 8:
+					_trocar_musica(chave == "musica_partida")
+					guarda += 1
+		"vibrar":
+			if vibrar != bool(v):
+				_alternar_vibrar()
+		"puxar":
+			if puxar_com_botao != bool(v):
+				_alternar_puxar()
+		"toque_solta":
+			if toque_solta_linha != bool(v):
+				_alternar_toque_solta()
+		"camera":
+			_primeira_pessoa = bool(v)
+		"dicas":
+			mostrar_dicas = bool(v)
+		"diag":
+			if _diag != null and _diag.ligado != bool(v):
+				_alternar_diag()
+		"fps":
+			while _limite_fps != int(v) and guarda < 8:
+				_ciclar_fps()
+				guarda += 1
+		"graficos":
+			if GRAFICOS.has(String(v)) and _graficos != String(v):
+				_graficos = String(v)
+				_aplicar_graficos()
+				_montar_cenario()
+		"mapa":
+			if Bairro.MAPAS.has(String(v)) and _mapa != String(v):
+				_mapa = String(v)
+				_montar_cenario()
+		"hora":
+			if String(v) != _hora and (String(v) == "ciclo" or Ambiente.HORAS.has(String(v))):
+				_hora = String(v)
+				_montar_cenario()
+	_salvar_preferencias()
+	_atualizar_lobby()
+
 
 const NOME_MAX := 16
 var nome_pipeiro := "Pipeiro"   ## o nome no perfil (fica salvo)
@@ -1105,6 +1203,9 @@ func _definir_nome(t: String) -> void:
 	var n := t.strip_edges().left(NOME_MAX)
 	nome_pipeiro = n if n != "" else "Pipeiro"
 	_salvar_preferencias()
+	if _lobby != null and _lobby.get("_perfil") != null:
+		(_lobby.get("_perfil") as Control).set("nome", nome_pipeiro)   # D-277: o cartão do lobby
+		(_lobby.get("_perfil") as Control).queue_redraw()
 
 
 func _ciclar_fps() -> void:
@@ -3281,6 +3382,30 @@ var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro 
 
 
 ## D-122: o corpo do jogador inteiro (1), só a sombra (2).
+## D-277: no Perfil, a câmera olha o seu pipeiro de frente e o põe dentro
+## do cartão da esquerda da janela (rect_boneco, em pixels da tela).
+func _camera_perfil(imediato: bool) -> void:
+	var c: Node3D = _corpos[0]
+	var tela := get_viewport().get_visible_rect().size
+	var frente := -c.global_basis.z
+	frente.y = 0.0
+	frente = frente.normalized() if frente.length() > 0.01 else Vector3.FORWARD
+	var fov := 30.0
+	var tv := tan(deg_to_rad(fov) * 0.5)
+	var th := tv * tela.x / maxf(tela.y, 1.0)
+	var alto := 1.95   # o pipeiro com folga em cima e embaixo
+	var d := alto / maxf(2.0 * tv * rect_boneco.size.y / maxf(tela.y, 1.0), 0.05)
+	var centro := c.global_position + Vector3.UP * 0.9
+	var olho := centro + frente * d
+	var xf := Transform3D(Basis.looking_at(centro - olho, Vector3.UP), olho)
+	var fx := rect_boneco.get_center().x / maxf(tela.x, 1.0)
+	var fy := rect_boneco.get_center().y / maxf(tela.y, 1.0)
+	_camera.fov = fov
+	_camera.h_offset = (0.5 - fx) * 2.0 * d * th
+	_camera.v_offset = (fy - 0.5) * 2.0 * d * tv
+	_camera.global_transform = xf if imediato else _camera.global_transform.interpolate_with(xf, 0.25)
+
+
 func _corpo_jogador(como: int) -> void:
 	if _corpos.is_empty():
 		return
@@ -3382,6 +3507,9 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 		var t := Time.get_ticks_msec() / 1000.0
 		var base_l: Vector3 = modo.players[0]["base"]
 		_corpo_jogador(1)
+		if perfil_aberto and rect_boneco.size.x > 1.0 and not _corpos.is_empty():
+			_camera_perfil(imediato)
+			return
 		var olho2 := base_l + Vector3(1.6 + sin(t * 0.13) * 0.5, 2.1 + sin(t * 0.21) * 0.15, 3.9)
 		var alvo_l := base_l + Vector3(-3.0 + sin(t * 0.09) * 2.0, 9.0, -60.0)
 		_camera.global_transform = Transform3D(Basis.looking_at(alvo_l - olho2, Vector3.UP), olho2)
@@ -5469,7 +5597,13 @@ func _criar_corpo(i: int) -> void:
 	add_child(corpo)
 	if corpo.has_method("construir_pessoa"):
 		# D-112: boné medido na cabeça (no GLB) em 2 de cada 3 pipeiros
-		corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
+		if i == 0:
+			# D-277: o boneco escolhido no Perfil
+			corpo.call("construir_modelo", Pessoa.arquivo_do_boneco(_meu_boneco), true, CORES[2].darkened(0.2))
+		elif Pessoa.MODELOS[i % Pessoa.MODELOS.size()] == Pessoa.arquivo_do_boneco(_meu_boneco):
+			corpo.call("construir_pessoa", i + 1, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))   # sem gêmeo do seu
+		else:
+			corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
 		corpo.call("vestir", _time_de(i))   # D-224: camisa de time, short preto e chinelo
 		if i == 0:
 			_vestir_meu(corpo)   # D-226: boné, cordão e pele escolhidos no lobby
@@ -6277,8 +6411,11 @@ func _vestir_meu(corpo: Node) -> void:
 func _tom_nos_bracos() -> void:
 	if _maos != null and _maos.has_method("usar_tom"):
 		# D-246: a pele do boneco dos braços (antes sempre a do 1º boneco)
-		var mi := int(_maos.get("modelo")) if _maos.get("modelo") != null else 0
-		var orig: Color = Camisas.PELES.get(Pessoa.MODELOS[posmod(mi, Pessoa.MODELOS.size())], Color(0.73, 0.52, 0.42))
+		var arq := Pessoa.arquivo_do_boneco(_meu_boneco)
+		if not Pessoa.veste_time(arq):
+			_maos.call("usar_tom", Color(1, 1, 1), Color(1, 1, 1))   # D-277: a pipeira fica com a pele dela
+			return
+		var orig: Color = Camisas.PELES.get(arq, Color(0.73, 0.52, 0.42))
 		_maos.call("usar_tom", Pessoa.TONS[_minha_pele][1], orig)
 
 

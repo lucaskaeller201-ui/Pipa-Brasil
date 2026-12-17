@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.104.0 — 2026-12-17
+
+- PERFIL novo (D-277): o seu pipeiro de frente, setas para trocar o boneco (5 pipeiros e 5 pipeiras), apelido, título, ícone e cor do avatar, seus números, SALVAR e CANCELAR.
+- AJUSTES em tela inteira: Jogo, Som e câmera, Gráficos, Controles e Conta, com botões de escolha e uma explicação em cada.
+- Lobby com painéis lisos e o avatar no cartão do alto.
+
 ## 0.103.0 — 2026-12-17
 
 - PERFIL no lobby (D-276): toque no cartão do nível. Seu nome, nível, título e os seus números desde o começo (cortes, aparadas, avoadas, tempo no alto, maior linha, Kcoins ganhos...).

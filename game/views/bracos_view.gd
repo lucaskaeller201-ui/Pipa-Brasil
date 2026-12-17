@@ -51,6 +51,15 @@ func usar_tom(alvo: Color, orig: Color) -> void:
 ## Troca o personagem (o mesmo do corpo do jogador).
 func usar_personagem(i: int) -> void:
 	modelo = i
+	usar_modelo(Pessoa.MODELOS[i % Pessoa.MODELOS.size()] if arquivo == "" else arquivo)
+
+
+## D-277: o boneco escolhido no Perfil (pelo nome do arquivo).
+var arquivo := ""
+
+
+func usar_modelo(arq: String) -> void:
+	arquivo = arq
 	if _corpo != null:
 		_corpo.queue_free()
 		_corpo = null
@@ -59,7 +68,7 @@ func usar_personagem(i: int) -> void:
 		for lado in ["d", "e"]:
 			(_mao[lado]["raiz"] as Node3D).visible = true   # sem o personagem: as mãos antigas
 		return
-	var cena := load(Pessoa.PASTA + Pessoa.MODELOS[i % Pessoa.MODELOS.size()] + ".glb") as PackedScene
+	var cena := load(Pessoa.PASTA + arq + ".glb") as PackedScene
 	_corpo = cena.instantiate() as Node3D
 	_corpo.rotation.y = PI   # o glTF olha para +Z; a câmera olha para -Z
 	add_child(_corpo)
