@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.102.0 — 2026-12-17
+
+- Colocar no alto novo (D-275): o pipeiro vai tentando — dá linha e a pipa murcha, puxa e ela sobe, tenteia de um lado e do outro — até ela ficar alta. Um toque assume o controle.
+- Medidor da carretilha mais claro: o total que é seu, e quanto está na carretilha e no ar.
+- RECARREGAR sempre à vista, apagado com o motivo quando não dá.
+
 ## 0.101.0 — 2026-12-16
 
 - Carretilha com jardas (D-274): Compacta 1000, Manivela 1500, Catraca 2000, Raiada 2500 e Titanium 3000 jardas, na loja.

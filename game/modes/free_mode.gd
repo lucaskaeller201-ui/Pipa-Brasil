@@ -1083,6 +1083,8 @@ func _lancar_da_mao(i: int) -> void:
 	p["sub"] = true
 	p["sub_t"] = 0.0
 	p["sub_toque"] = 0.3
+	p["sub_ciclos"] = 0
+	p["sub_fase"] = "tentear"
 
 
 ## Os bots descem para a laje e cada um coloca a sua no alto, um de cada vez.
@@ -1097,6 +1099,101 @@ func bots_para_a_mao() -> void:
 		p["espera"] = 1.0 + 2.5 * i + _rng.randf_range(0.0, 1.5)
 
 
+## D-275: a subida "tentando" (a sua, pelo COLOCAR NO ALTO), como no Manda
+## Busca e na laje: o pipeiro dá linha e a pipa recua e murcha (cai um pouco,
+## de bico baixo); dá o puxão e ela sobe; tenteia para um lado; dá linha de
+## novo, puxa, tenteia para o outro... até ela ficar alta de verdade. Tudo
+## pelos comandos de sempre (a física é a mesma; os bots continuam com a
+## subida rápida da D-196).
+var subida_tentando := false
+const TENTANDO_RAPIDA_ATE := 9.0   ## m de linha da subida rápida antes de começar a tentar
+const TENTANDO_CICLOS_MIN := 4      ## puxão-linha-toque no mínimo (vento forte: não acaba antes de ver)
+const TENTANDO_ALTURA := 17.0    ## m acima da mão para terminar
+const TENTANDO_LINHA_MAX := 36.0 ## m: com isso de linha, alta o bastante, termina
+const TENTANDO_TEMPO_MAX := 20.0 ## s: no máximo (o controle volta)
+const TENTANDO_DAR := 0.65       ## s dando linha (a pipa recua e murcha)
+const TENTANDO_PUXAR := 0.3      ## s do puxão (ela sobe e puxa)
+const TENTANDO_TENTEIO := 0.4    ## s do toque de lado (ela vai para o lado)
+
+
+func _subir_tentando(i: int, dt: float) -> int:
+	var p: Dictionary = players[i]
+	var f: Flyer = p["flyer"]
+	p["sub_t"] = float(p.get("sub_t", 0.0)) + dt
+	p["sub_toque"] = float(p.get("sub_toque", 0.0)) - dt
+	var e := f.input
+	var elev := f.elevation_deg()
+	var bico := f.nose_angle_deg()
+	var altura := f.kite.position.y - (p["base"] as Vector3).y
+	e.kick_base_shift = 0.0
+	# os primeiros metros: a subida rápida de sempre (desbica até ela pegar vento)
+	if f.line_length() < TENTANDO_RAPIDA_ATE:
+		var r0 := _subir_rapido(i, dt, p, f, TENTANDO_RAPIDA_ATE)
+		if r0 == 1:
+			p["sub"] = true
+			return 0
+		return r0
+	var ciclos_ok := int(p.get("sub_ciclos", 0)) >= TENTANDO_CICLOS_MIN
+	if ciclos_ok and (altura >= TENTANDO_ALTURA and elev >= 30.0 or f.line_length() >= TENTANDO_LINHA_MAX and elev >= 30.0) or float(p["sub_t"]) > TENTANDO_TEMPO_MAX:
+		e.haul_speed = 0.0
+		e.kick_spin = 0.0
+		p["sub"] = false
+		return 1
+	if f.kite.position.y < (p["base"] as Vector3).y - 1.0:
+		e.haul_speed = 0.0
+		subir_motivo = "caiu (y %.1f)" % f.kite.position.y
+		p["sub"] = false
+		return -1
+	# bico de lado: segura e desbica para cima (como a subida rápida)
+	if absf(bico) > 35.0:
+		e.haul_speed = 0.0
+		if float(p["sub_toque"]) <= 0.0:
+			p["sub_toque"] = 0.35
+			e.kick_side = signf(bico)
+			e.kick_spin = signf(bico)
+			e.kick_scale = 0.3
+			e.kick_base_shift = minf(30.0, absf(bico))
+			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
+			p["sub_fase"] = "dar"
+		return 0
+	# baixa demais: tranquinhos para cima até ela subir
+	if elev < 24.0:
+		e.haul_speed = 0.6
+		if float(p["sub_toque"]) <= 0.0:
+			p["sub_toque"] = 0.45
+			f.pilot.trigger(Pilot.Impulse.DESBICAR, world.time)
+			p["sub_fase"] = "dar"
+		return 0
+	var fase := String(p.get("sub_fase", "tentear"))
+	if float(p["sub_toque"]) > 0.0:
+		# no meio de um passo: na fase de dar, a linha corre (ela recua e murcha)
+		e.haul_speed = -6.0 if fase == "dar" else 0.0
+		return 0
+	# acabou o passo: o próximo. puxão (ela sobe e puxa) -> dá linha com
+	# ela puxando (ela recua e murcha) -> toque de lado -> puxão...
+	match fase:
+		"dar":
+			# deu linha: um toque de lado (um lado de cada vez)
+			e.haul_speed = 0.0
+			var lado := -float(p.get("sub_lado", -1.0))
+			p["sub_lado"] = lado
+			e.kick_side = lado
+			e.kick_spin = lado
+			e.kick_scale = 1.0
+			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
+			p["sub_fase"] = "tentear"
+			p["sub_toque"] = TENTANDO_TENTEIO
+		"tentear":
+			p["sub_ciclos"] = int(p.get("sub_ciclos", 0)) + 1
+			f.pilot.trigger(Pilot.Impulse.PUXAO, world.time)
+			p["sub_fase"] = "puxar"
+			p["sub_toque"] = TENTANDO_PUXAR
+		_:
+			p["sub_fase"] = "dar"
+			p["sub_toque"] = TENTANDO_DAR
+	return 0
+
+
 func _subir(i: int, dt: float) -> int:
 	var p: Dictionary = players[i]
 	var f: Flyer = p["flyer"]
@@ -1104,8 +1201,16 @@ func _subir(i: int, dt: float) -> int:
 		subir_motivo = "sem pipa" if f == null else ("cortada" if f.cut else "sem linha")
 		p["sub"] = false
 		return -1
-	p["sub_t"] = float(p.get("sub_t", 0.0)) + dt
-	p["sub_toque"] = float(p.get("sub_toque", 0.0)) - dt
+	if i == 0 and subida_tentando:
+		return _subir_tentando(i, dt)
+	return _subir_rapido(i, dt, p, f)
+
+
+## D-196/D-201: a subida rápida (os bots; e os primeiros metros da sua).
+func _subir_rapido(i: int, dt: float, p: Dictionary, f: Flyer, linha_fim := SUBIDA_LINHA) -> int:
+	if not (i == 0 and subida_tentando):   # (a tentando já contou o tempo)
+		p["sub_t"] = float(p.get("sub_t", 0.0)) + dt
+		p["sub_toque"] = float(p.get("sub_toque", 0.0)) - dt
 	var e := f.input
 	var elev := f.elevation_deg()
 	var bico := f.nose_angle_deg()
@@ -1144,7 +1249,7 @@ func _subir(i: int, dt: float) -> int:
 			e.kick_base_shift = 0.0
 			f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, world.time)
 	var altura := f.kite.position.y - (p["base"] as Vector3).y
-	if (f.line_length() >= SUBIDA_LINHA and elev >= minf(28.0, SUBIDA_ELEV) and altura >= SUBIDA_ALTURA) or float(p["sub_t"]) > 30.0:
+	if (f.line_length() >= linha_fim and elev >= minf(28.0, SUBIDA_ELEV) and altura >= SUBIDA_ALTURA) or float(p["sub_t"]) > 30.0:
 		e.haul_speed = 0.0
 		e.kick_spin = 0.0
 		p["sub"] = false

@@ -3746,6 +3746,9 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 		_pintar_puxar()
 		return
 	if apertou:
+		# D-275: na subida tentando, um toque (ou o PUXAR) e o controle é seu
+		if _lanc_fase == 4 and modo.subindo and modo.you() != null and modo.you().line_length() >= FreeMode.SUBIDA_LINHA:
+			_assumir_subida()
 		if _no_botao_puxar(posicao):
 			_dedo_puxar = indice   # D-235: segurando o PUXAR
 			_pintar_puxar()
@@ -4528,7 +4531,7 @@ func _criar_interface() -> void:
 	# D-274: RECARREGAR a carretilha (aparece embaixo do medidor de jardas)
 	_botao_recarregar = Telas.BotaoAcao.new("RECARREGAR", "")
 	_botao_recarregar.name = "Recarregar"
-	(_botao_recarregar as Telas.BotaoAcao).tamanho = 20
+	(_botao_recarregar as Telas.BotaoAcao).tamanho = 16
 	_botao_recarregar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_botao_recarregar.visible = false
 	_botao_recarregar.pressed.connect(_recarregar)
@@ -6068,11 +6071,12 @@ func _largada_passo(delta: float) -> void:
 					_saida_t = 0.0
 					_pipa_mao.queue_free()
 					_pipa_mao = null
+				modo.subida_tentando = not _automatico   # D-275: a subida tentando (a captura e os testes antigos: a rápida)
 				modo.launch_you(modo.you_style, modo.you_line, true)
 				_embalo = 0.0
 				_lanc_fase = 4
 				_lanc_t = 0.0
-				_avisar("Largou! Dando linha e tenteando…")
+				_avisar("Largou! Tentando colocar no alto… (toque para assumir)")
 		4:
 			var r := modo.subir(delta)
 			if r == 1:
@@ -6781,8 +6785,10 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 	if eu != null and not eu.cut and eu.line != null and not modo.you_on_hand:
 		no_ar = minf(eu.line.rest_total() / Economia.M_POR_JARDA, tem)
 	var resta := maxf(tem - no_ar, 0.0)
-	var t1 := "%d / %d jd" % [roundi(resta), roundi(cap)]
-	var t2 := "NO AR %d jd" % roundi(no_ar)
+	# D-275: em cima o total que é seu (o que está no ar também conta);
+	# embaixo quanto está na carretilha e quanto está no ar
+	var t1 := "%d / %d jd" % [roundi(tem), roundi(cap)]
+	var t2 := "NA CARRETILHA %d · NO AR %d" % [roundi(resta), roundi(no_ar)]
 	var w := 64.0 + maxf(Visual.largura_rotulo(t1, 22), Visual.largura_rotulo(t2, 15)) + 14.0
 	var r := Rect2(pos, Vector2(maxf(w, 190.0), 50.0))
 	Visual.cartao(c, r)
@@ -6803,11 +6809,36 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 	c.draw_rect(Rect2(rb.position, Vector2(rb.size.x * f_tem, rb.size.y)), Color(1, 1, 1, 0.7))
 	c.draw_rect(Rect2(rb.position, Vector2(rb.size.x * f_ar, rb.size.y)), Visual.AMARELO_HUD)
 	if _botao_recarregar != null:
-		var mostra := modo.you_on_hand and _lanc_fase == 0 and economia.pode_recarregar()
-		_botao_recarregar.visible = mostra
-		if mostra:
-			_botao_recarregar.position = Vector2(r.position.x, r.end.y + 8.0)
-			_botao_recarregar.size = Vector2(r.size.x, 46.0)
+		# D-275: sempre à vista; apagado com o motivo quando não dá
+		var motivo := ""
+		if _pipa_voando() or _lanc_fase != 0:
+			motivo = "RECOLHA PARA RECARREGAR"
+		elif tem >= cap - 0.5:
+			motivo = "CARRETILHA CHEIA"
+		elif not economia.pode_recarregar():
+			motivo = "SEM ROLO DESTA LINHA"
+		var b := _botao_recarregar as Telas.BotaoAcao
+		var txt := "RECARREGAR +%d jd" % mini(int(cap - tem), int(economia.estoque.get(economia.carretel_tipo, 0))) if motivo == "" else motivo
+		if b.text != txt:
+			b.text = txt
+			b.disabled = motivo != ""
+			b.cor_cima = Color(1.0, 0.86, 0.22) if motivo == "" else Color(0.42, 0.45, 0.52, 0.85)
+			b.cor_baixo = Color(1.0, 0.56, 0.1) if motivo == "" else Color(0.28, 0.3, 0.36, 0.85)
+			b.cor_texto = Color(0.06, 0.08, 0.18) if motivo == "" else Color(0.9, 0.92, 0.96)
+			b.queue_redraw()
+		_botao_recarregar.visible = true
+		_botao_recarregar.position = Vector2(r.position.x, r.end.y + 8.0)
+		_botao_recarregar.size = Vector2(maxf(r.size.x, 230.0), 40.0)
+
+
+## D-275: o jogador tocou durante a subida automática: ela para e o controle é dele.
+func _assumir_subida() -> void:
+	_lanc_fase = 0
+	modo.players[0]["sub"] = false
+	var eu := modo.you()
+	if eu != null:
+		eu.input.clear()
+	_avisar("Agora é com você!")
 
 
 ## D-274: a sua pipa está no ar (com linha fora da carretilha)?

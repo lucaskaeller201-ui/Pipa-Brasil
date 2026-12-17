@@ -69,6 +69,31 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-275 — Subida "tentando" no COLOCAR NO ALTO e o RECARREGAR mais claro (2026-12-17)
+
+3ª etapa do plano da D-273. O Lucas achou feia a subida (a pipa ia direto
+a ~10 m em 3 s) e pediu como no Manda Busca: o pipeiro vai tentando, a pipa
+murcha e vai de um lado para o outro. O botão continua "Colocar no Alto"
+(pedido dele).
+
+- **Subida tentando** (`FreeMode._subir_tentando`, só a sua; os bots
+  continuam com a rápida da D-196): até 14 m de linha a rápida de sempre;
+  depois, em ciclos, o puxão (ela sobe e puxa), dar linha com ela puxando (ela
+  recua e murcha), um toque de lado (um lado de cada vez). Bico de lado:
+  segura e desbica para cima; baixa demais: tranquinhos para cima. Termina
+  com 17 m de altura acima da mão (ou 36 m de linha, ou 20 s). Tudo pelos
+  comandos de sempre: a física não muda. Nos testes: 16 a 20 s, 15 a 17 m de
+  altura, sem cair.
+- **Assumir**: durante a subida, um toque (ou o PUXAR) depois dos 10 m de
+  linha para a subida automática e o controle é seu.
+- **Medidor**: em cima o total que é seu ("1000 / 1000 jd", o que está no ar
+  também conta); embaixo "NA CARRETILHA x · NO AR y". O Lucas viu "989" com a
+  pipa no alto e achou que faltava linha.
+- **RECARREGAR** sempre à vista embaixo do medidor; apagado com o motivo
+  quando não dá: "CARRETILHA CHEIA", "SEM ROLO DESTA LINHA", "RECOLHA PARA
+  RECARREGAR"; quando dá, mostra quanto entra ("RECARREGAR +300 jd").
+- `tests/unit/test_d275.gd`.
+
 ### D-274 — Carretilha com jardas, rolos de linha e recarregar (2026-12-16)
 
 2ª etapa do plano da D-273 ("próxima etapa então completa"). O Lucas pediu a
