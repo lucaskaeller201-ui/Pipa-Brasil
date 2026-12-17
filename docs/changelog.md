@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.100.0 — 2026-12-16
+
+- Kcoins, a moeda do jogo (D-273): ganha cortando, aparando, pegando avoada, com a pipa no alto, nas missões, nas diárias, subindo de nível e no bônus do dia.
+- LOJA no lobby (e no balcão da Loja de Pipa): pipas básicas 70, com estampa 90, grandes 200; linhas mais fortes mais caras; rabiolas.
+- MOCHILA: o que é seu, para equipar; no lobby e na partida (botão com o ícone de mochila). Quem começa ganha 15 pipas variadas e duas linhas simples.
+- Missões: 57 em sequência e 3 diárias por dia (com bônus por fazer as 3). Subir de nível ficou mais fácil; 20 títulos.
+
 ## 0.99.19 — 2026-12-16
 
 - Lojinhas de bairro (D-272): bar, padaria e borracharia no Bairro; bar e borracharia no Campo; açaí, bar e mercadinho na Praia. Dá para entrar; letreiro acende à noite.

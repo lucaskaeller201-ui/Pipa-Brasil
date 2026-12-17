@@ -13,44 +13,42 @@ func _economia_limpa() -> Economia:
 	return Economia.new(arq)
 
 
-## D-195: sem dinheiro: tudo liberado.
-func test_tudo_liberado() -> void:
+## D-273: Kcoins de volta: o kit do começo é seu; o resto tem preço.
+func test_kit_inicial_e_precos() -> void:
 	var e := _economia_limpa()
+	var kit := Economia.kit_pipas()
 	for i in Estilos.ESTILOS.size():
-		assert_true(e.tem_pipa(i), "pipa %d liberada" % i)
-		assert_eq(e.preco("pipa", i), 0)
-	for k in Estilos.LINHAS.size():
-		assert_true(e.tem_linha(k), "linha %d liberada" % k)
-		assert_eq(e.preco("linha", k), 0)
-	for k in Estilos.RABIOLAS.size():
-		assert_true(e.tem_rabiola(k))
-		assert_eq(e.preco("rabiola", k), 0)
+		assert_eq(e.tem_pipa(i), kit.has(i), "pipa %d" % i)
+		if not kit.has(i):
+			assert_eq(e.preco("pipa", i), Economia.preco_pipa(i))
+	assert_eq(e.kcoins, Economia.INICIAL)
 
 
-## D-195: XP, níveis e títulos.
+## D-195/D-273: XP, níveis e títulos (mais fácil de subir).
 func test_xp_niveis_e_titulos() -> void:
 	assert_eq(Economia.nivel_de(0), 1)
-	assert_eq(Economia.nivel_de(99), 1)
-	assert_eq(Economia.nivel_de(100), 2, "100 XP: nível 2")
-	assert_eq(Economia.nivel_de(250), 3, "+150: nível 3")
-	assert_eq(Economia.xp_no_nivel(260), 10)
+	assert_eq(Economia.nivel_de(59), 1)
+	assert_eq(Economia.nivel_de(60), 2, "60 XP: nível 2")
+	assert_eq(Economia.nivel_de(160), 3, "+100: nível 3")
+	assert_eq(Economia.xp_no_nivel(170), 10)
 	assert_eq(Economia.titulo(1), "Moleque da laje")
-	assert_eq(Economia.titulo(10), "Lenda do céu")
-	assert_eq(Economia.titulo(99), "Lenda do céu", "depois do 10 continua Lenda")
+	assert_eq(Economia.titulo(20), "Rei das pipas")
+	assert_eq(Economia.titulo(99), "Rei das pipas", "depois do 20 continua")
 	var e := _economia_limpa()
-	assert_false(e.ganhar_xp(60))
-	assert_true(e.ganhar_xp(50), "passou de 100: subiu")
+	assert_false(e.ganhar_xp(40))
+	assert_true(e.ganhar_xp(30), "passou de 60: subiu")
+	assert_eq(e.kcoins, Economia.INICIAL + Economia.premio_do_nivel(2), "o prêmio do nível em Kcoins")
 	var e2 := Economia.new("user://teste_carteira.json")
 	e2.carregar()
-	assert_eq(e2.xp, 110, "o XP fica guardado")
+	assert_eq(e2.xp, 70, "o XP fica guardado")
 
 
 func test_linhas_mais_cortantes_e_protegidas_custam_mais() -> void:
-	var gratis := 0
+	var baratas := 0
 	for k in Estilos.LINHAS.size():
-		if Economia.preco_linha(k) == 0:
-			gratis += 1
-	assert_true(gratis >= 6, "as linhas normais são de graça")
+		if Economia.preco_linha(k) == 40:
+			baratas += 1
+	assert_true(baratas >= 3, "as linhas simples são as mais baratas")
 	var navalha := -1
 	var linha10 := 2
 	for k in Estilos.LINHAS.size():
@@ -59,6 +57,7 @@ func test_linhas_mais_cortantes_e_protegidas_custam_mais() -> void:
 	assert_true(navalha >= 0)
 	assert_true(float(Estilos.LINHAS[navalha]["corte"]) > 1.2, "navalha corta mais")
 	assert_true(Economia.preco_linha(navalha) > Economia.preco_linha(linha10))
+	assert_true(Economia.preco_linha(linha10) > Economia.preco_linha(0), "linha 10 custa mais que a linha 4")
 
 
 func test_corte_da_linha_gasta_mais_a_outra() -> void:
@@ -93,7 +92,8 @@ func test_missoes_em_sequencia_dao_xp() -> void:
 	assert_eq(String(abertas[0][0]), "alto1")
 	m.notar("no_alto")
 	assert_eq(m.concluidas_agora.size(), 1, "concluiu")
-	assert_eq(int(m.concluidas_agora[0][2]), 50, "+50 XP")
+	assert_eq(int(m.concluidas_agora[0][2]), 40, "+40 XP")
+	assert_eq(int(m.concluidas_agora[0][3]), 50, "+50 Kcoins")
 	assert_false(String(m.abertas()[0][0]) == "alto1", "a próxima abre")
 	m.medir("linha_m", 30.0)
 	m.medir("linha_m", 20.0)
@@ -103,7 +103,7 @@ func test_missoes_em_sequencia_dao_xp() -> void:
 	var m2 := Missoes.new()
 	m2.carregar(m.para_salvar())
 	assert_true(m2.feitas.has("alto1") and m2.feitas.has("linha50"), "fica guardado")
-	assert_true(Missoes.LISTA.size() >= 20, "muitas missões")
+	assert_true(Missoes.LISTA.size() >= 50, "muitas missões")
 
 
 func test_som_da_missao_existe() -> void:
@@ -141,26 +141,34 @@ func test_na_tela_nivel_missoes_e_ranking() -> void:
 	var botao: Button = raiz.get("_dinheiro")
 	raiz.call("_economia_por_quadro", 0.016)
 	assert_true(botao.text.begins_with("Nv 1"), "o botão mostra o nível (%s)" % botao.text)
-	assert_false(botao.text.contains("R$"), "sem dinheiro na tela")
-	# qualquer pipa: escolhe e já é a sua
-	var ultima := Estilos.ESTILOS.size() - 1
+	assert_true(botao.text.contains("Kcoins"), "e os Kcoins (%s)" % botao.text)
+	# D-273: na escolha só as pipas da mochila (e o cartão da loja)
+	var kit := Economia.kit_pipas()
 	raiz.call("_abrir_pipas")
-	raiz.call("_marcar_sem_toque", ultima)
-	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR PIPA", "nada de comprar")
+	var grade: GridContainer = raiz.get("_sel_grade")
+	assert_eq(grade.get_child_count(), kit.size() + 1, "as 15 do kit e a loja")
+	var uma: int = kit[3]
+	var estilo_antes := modo.you_style
+	raiz.call("_marcar_sem_toque", uma)
+	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR PIPA", "é sua: equipar")
 	raiz.call("_equipar")
-	assert_eq(modo.you_style, ultima, "equipou")
-	# missão concluída: dá XP
+	assert_eq(modo.you_style, uma, "equipou")
+	# missão concluída: dá XP e Kcoins
 	var m: Missoes = raiz.get("missoes")
 	m.feitas.clear()
+	var antes := eco.kcoins
 	m.notar("no_alto")
 	raiz.call("_economia_por_quadro", 0.016)
-	assert_eq(eco.xp, 50, "+50 XP da missão")
+	assert_eq(eco.xp, 40, "+40 XP da missão")
+	assert_eq(eco.kcoins, antes + 50, "+50 Kcoins da missão")
 	# cortar dá XP e sobe de nível
-	raiz.call("_xp", 60)
+	raiz.call("_xp", 30)
 	assert_eq(Economia.nivel_de(eco.xp), 2, "subiu para o nível 2")
 	raiz.call("_economia_por_quadro", 0.016)
 	assert_true(botao.text.begins_with("Nv 2"), botao.text)
 	var rk := String(raiz.call("_texto_ranking"))
 	assert_true(rk.contains("Você"), "ranking com você")
 	assert_true(rk.contains("RANKING"), rk)
+	modo.you_style = estilo_antes   # não deixa a escolha do teste guardada
+	raiz.call("_salvar_preferencias")
 	raiz.queue_free()

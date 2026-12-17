@@ -207,6 +207,16 @@ func test_pagina_inicial_mapa_e_hora() -> void:
 
 
 ## D-064: COLOCAR NO ALTO abre a escolha da pipa e depois da linha.
+## D-273: a escolha mostra só o que está na mochila; aqui tudo é seu.
+func _tudo_na_mochila(raiz: Node) -> void:
+	var eco := Economia.new("user://teste_cena_mochila.json")
+	for i in Estilos.ESTILOS.size():
+		eco.pipas[i] = true
+	for k in Estilos.LINHAS.size():
+		eco.linhas[k] = true
+	raiz.set("economia", eco)
+
+
 func test_escolher_pipa_e_linha() -> void:
 	var cena: PackedScene = load("res://scenes/main/main.tscn")
 	var raiz := cena.instantiate()
@@ -214,9 +224,10 @@ func test_escolher_pipa_e_linha() -> void:
 	raiz.call("_jogar")
 	var modo: FreeMode = raiz.get("modo")
 	assert_true(modo.you_on_hand)
+	_tudo_na_mochila(raiz)
 	raiz.call("_abrir_pipas")
 	var grade: GridContainer = raiz.get("_sel_grade")
-	assert_eq(grade.get_child_count(), Estilos.ESTILOS.size(), "um cartão por pipa")
+	assert_eq(grade.get_child_count(), Estilos.ESTILOS.size() + 1, "um cartão por pipa (D-273: + o da loja)")
 	raiz.call("_escolheu_pipa", 13)
 	assert_eq(grade.get_child_count() > 0, true)
 	raiz.call("_process", 1.0 / 60.0)
@@ -353,6 +364,7 @@ func test_tela_de_escolha_marca_e_equipa() -> void:
 	tree.root.add_child(raiz)
 	raiz.call("_jogar")
 	var modo: FreeMode = raiz.get("modo")
+	_tudo_na_mochila(raiz)
 	raiz.call("_abrir_pipas")
 	var antes := modo.you_style
 	for i in Estilos.ESTILOS.size():
@@ -365,7 +377,7 @@ func test_tela_de_escolha_marca_e_equipa() -> void:
 	raiz.call("_equipar")
 	assert_eq(modo.you_style, 9, "EQUIPAR PIPA equipa a marcada")
 	assert_eq((raiz.get("_sel_equipar") as Button).text, "EQUIPAR LINHA")
-	assert_eq((raiz.get("_sel_grade") as GridContainer).get_child_count(), Estilos.LINHAS.size(), "um cartão por linha")
+	assert_eq((raiz.get("_sel_grade") as GridContainer).get_child_count(), Estilos.LINHAS.size() + 1, "um cartão por linha (D-273: + o da loja)")
 	for i in Estilos.LINHAS.size():
 		raiz.call("_marcar", i)
 	# voltar da linha volta para a pipa

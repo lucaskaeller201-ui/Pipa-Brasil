@@ -69,6 +69,45 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-273 — Kcoins, loja, mochila, missões diárias e XP mais fácil (2026-12-16)
+
+O Lucas pediu de volta o dinheiro (que tinha saído na D-195), como em
+qualquer outro jogo, e escolheu o nome **Kcoins**. É a 1ª etapa de um plano
+maior (a ordem combinada: loja, moeda e mochila; depois carretilha com
+jardas, com o limite de linha maior; botão SUBIR com a subida nova; lobby,
+perfil e configurações). Física, controles e mecânica não mudam aqui.
+
+- **Moeda**: `Economia.kcoins`. Começa com 250. Ganha-se jogando: corte +15,
+  aparada +12, avoada pega +10, amarrar +10, fatiar +6, 3 a cada 30 s com a
+  pipa no alto; missões e diárias; prêmio de nível (50 + 10 × nível); bônus
+  do dia (+50 na 1ª vez no dia).
+- **Preços** (pedido do Lucas): pipa básica 70, com estampa 90, grande (1,2 m
+  ou mais, rabiola grande) 200. Linha pela força: 40 (linha 4) até 320
+  (Escudo), `40 + 400 × (máx(proteção, corte) − 0,9)`. Rabiolas 0 a 100.
+- **Kit do começo**: 15 pipas variadas (8 básicas, 5 com estampa, 2 grandes,
+  espalhadas pela lista), Linha 4 Branca e Linha 10 Amarela (não começa com
+  a melhor linha) e as rabiolas grátis.
+- **Carteira antiga** (tudo liberado): vira Kcoins sem perder nada que
+  importa: o kit, a pipa e a linha que estava usando, o XP e 250 + 30 por
+  nível já feito.
+- **XP mais fácil**: nível n → n+1 com 60 + 40 × (n − 1) XP (era 100 + 50 ×
+  (n − 1)); 20 títulos (eram 10), de "Moleque da laje" a "Rei das pipas".
+- **Missões**: 57 em sequência (4 abertas), cada uma com XP e Kcoins, com as
+  de comprar e as de chegar a um nível. **Diárias**: 3 por dia, sorteadas
+  pela data (o dia todo as mesmas), de tipos diferentes; fazer as 3 dá +150
+  Kcoins e +60 XP.
+- **LOJA e MOCHILA** (`game/ui/vitrine.gd`): a mesma tela de dois jeitos. Loja:
+  tudo, com o preço, filtro das pipas (básicas, estampa, grandes) e COMPRAR
+  (comprou, já equipa). Mochila: só o que é seu, para equipar. Abas novas no
+  lobby; o saldo fica do lado do perfil (tocar abre a loja) e no HUD; o
+  balcão da Loja de Pipa abre a mesma loja. A escolha antes de colocar no
+  alto mostra só o que está na mochila e um cartão LOJA. Na partida tem o
+  botão da mochila (ícone de mochila, lá em cima com câmera, ajustes e
+  pausa), como o Lucas pediu: equipa sem sair do jogo.
+- Moeda desenhada por `tools/texturas/gerar_kcoin.py` (`assets/ui/kcoin.png`).
+- `tests/unit/test_d273.gd`; `test_loja_missoes.gd` atualizado (a D-195
+  saiu).
+
 ### D-272 — Lojinhas de bairro, gente parada, cachorros dormindo e bicicletas (2026-12-16)
 
 O Lucas pediu ("Faça") as ideias sugeridas depois da 0.99.18. Só cenário e

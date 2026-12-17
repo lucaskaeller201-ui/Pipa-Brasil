@@ -1,74 +1,223 @@
 class_name Economia
 extends RefCounted
-## D-181: dinheiro do jogo (de mentira), o que você já tem e os preços da
-## lojinha do Campo. Pipa R$ 0,70; linha mais cara quanto mais corta ou
-## protege (números do jogo, como no Manda Busca). Fica guardado no aparelho.
+## D-181: dinheiro do jogo (de mentira), o que você já tem e os preços.
+## D-195: o dinheiro tinha saído (tudo liberado), só XP e níveis.
+## D-273: o Lucas pediu o dinheiro de volta, como nos outros jogos: a moeda é
+## o **Kcoin**. Quem começa ganha 15 pipas variadas (básicas, bonitas e
+## grandes), duas linhas simples e as rabiolas de sempre, e vai comprando o
+## resto com o que ganha jogando, nas missões e nas diárias (fácil de ganhar).
+## Preços: pipa básica 70, pipa com estampa 90, pipa grande (com rabiola
+## grande) 200; linha mais forte é mais cara. Fica guardado no aparelho.
 
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 const ARQUIVO := "user://carteira.json"
-const INICIAL := 200            ## centavos para começar (R$ 2,00)
-const PRECO_PIPA := 70          ## centavos: cada pipa R$ 0,70
-const PIPAS_GRATIS := 12        ## as primeiras pipas da lista já são suas
+const VERSAO := 273              ## carteira no formato dos Kcoins (D-273)
+const INICIAL := 250             ## Kcoins para começar
+const BONUS_DO_DIA := 50         ## primeira vez que joga no dia
+const PRECO_BASICA := 70
+const PRECO_BONITA := 90
+const PRECO_GRANDE := 200
+## pipas do kit inicial (15): de cada tipo, espalhadas pela lista
+const KIT_BASICAS := 8
+const KIT_BONITAS := 5
+const KIT_GRANDES := 2
+const LINHAS_INICIAIS := ["Linha 4 Branca", "Linha 10 Amarela"]
 
-var centavos := INICIAL
-var pipas: Dictionary = {}      ## índice do estilo -> true (comprada)
+var kcoins := INICIAL
+var pipas: Dictionary = {}      ## índice do estilo -> true (é sua)
 var linhas: Dictionary = {}     ## índice da linha -> true
 var rabiolas: Dictionary = {0: true, 1: true}
 var rabiola := 0                ## a rabiola que você usa (0 = a da pipa)
 var missoes: Dictionary = {}    ## guardado pelas Missões
+var ultimo_dia := ""            ## "aaaa-mm-dd" do último bônus do dia
+var migrou := false             ## a carteira antiga (tudo liberado) virou Kcoins agora
 var _arquivo := ARQUIVO
 
 
 func _init(arquivo := ARQUIVO) -> void:
 	_arquivo = arquivo
+	dar_kit_inicial()
 
 
-static func reais(c: int) -> String:
-	return "R$ %d,%02d" % [c / 100, c % 100]
+## "1.250" (o número com ponto de milhar).
+static func kc(v: int) -> String:
+	var s := str(absi(v))
+	var out := ""
+	while s.length() > 3:
+		out = "." + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return ("-" if v < 0 else "") + s + out
 
 
-## Preço de uma linha (centavos): grátis as normais; sobe com o corte e a
-## proteção (resistência).
+## Compatível com o código antigo: o preço já em texto ("90 Kcoins").
+static func reais(v: int) -> String:
+	return "%s Kcoins" % kc(v)
+
+
+# ---------------- catálogo e preços ----------------
+
+## "basica", "bonita" (com estampa ilustrada) ou "grande" (1,2 m ou mais,
+## rabiola grande).
+static func categoria_pipa(i: int) -> String:
+	var e: Dictionary = Estilos.ESTILOS[i]
+	if bool(e.get("gigante", false)):
+		return "grande"
+	if e.has("estampa"):
+		return "bonita"
+	return "basica"
+
+
+static func preco_pipa(i: int) -> int:
+	match categoria_pipa(i):
+		"grande":
+			return PRECO_GRANDE
+		"bonita":
+			return PRECO_BONITA
+	return PRECO_BASICA
+
+
+## Linha: quanto mais corta ou protege, mais cara (a mais simples 40).
 static func preco_linha(k: int) -> int:
 	var l: Dictionary = Estilos.LINHAS[k]
-	var res := float(l["resistencia"])
-	var corte := float(l.get("corte", 1.0))
-	if res <= 1.0 and corte <= 1.0:
-		return 0
-	return int(round((maxf(res, 1.0) + maxf(corte, 1.0) - 2.0) * 1500.0 / 5.0) * 5.0) + 200
+	var m := maxf(float(l["resistencia"]), float(l.get("corte", 1.0)))
+	return maxi(40, roundi((40.0 + 400.0 * (m - 0.9)) / 10.0) * 10)
 
 
 static func preco_rabiola(k: int) -> int:
 	return int((Estilos.RABIOLAS[k] as Dictionary).get("preco", 0))
 
 
-## D-195: o Lucas tirou o dinheiro: tudo liberado (pipas, linhas,
-## rabiolas). No lugar, XP e níveis com título (abaixo).
-const GRATIS := true
+## Os índices das 15 pipas do começo (sempre as mesmas).
+static func kit_pipas() -> Array:
+	var por := {"basica": [], "bonita": [], "grande": []}
+	for i in Estilos.ESTILOS.size():
+		(por[categoria_pipa(i)] as Array).append(i)
+	var kit: Array = []
+	for par in [["basica", KIT_BASICAS], ["bonita", KIT_BONITAS], ["grande", KIT_GRANDES]]:
+		var lista: Array = por[par[0]]
+		var n: int = mini(int(par[1]), lista.size())
+		for k in n:
+			kit.append(lista[int(float(k) * lista.size() / n)])
+	return kit
+
+
+static func kit_linhas() -> Array:
+	var out: Array = []
+	for k in Estilos.LINHAS.size():
+		if String(Estilos.LINHAS[k]["nome"]) in LINHAS_INICIAIS:
+			out.append(k)
+	return out
+
+
+func dar_kit_inicial() -> void:
+	for i in kit_pipas():
+		pipas[int(i)] = true
+	for k in kit_linhas():
+		linhas[int(k)] = true
+	for k in Estilos.RABIOLAS.size():
+		if preco_rabiola(k) == 0:
+			rabiolas[k] = true
 
 
 func tem_pipa(i: int) -> bool:
-	return GRATIS or i < PIPAS_GRATIS or pipas.has(i)
+	return pipas.has(i)
 
 
 func tem_linha(k: int) -> bool:
-	return GRATIS or preco_linha(k) == 0 or linhas.has(k)
+	return linhas.has(k)
 
 
 func tem_rabiola(k: int) -> bool:
-	return GRATIS or preco_rabiola(k) == 0 or rabiolas.has(k)
+	return rabiolas.has(k)
 
 
-# ---------------- D-195: XP, níveis e títulos ----------------
+func tem(tipo: String, i: int) -> bool:
+	match tipo:
+		"pipa":
+			return tem_pipa(i)
+		"linha":
+			return tem_linha(i)
+		"rabiola":
+			return tem_rabiola(i)
+	return false
 
-const TITULOS := ["Moleque da laje", "Aprendiz de pipa", "Pipeiro de rua", "Tenteador",
-	"Relozeiro", "Aparador", "Cortador do bairro", "Rei da laje", "Mestre do céu", "Lenda do céu"]
+
+## Preço do item (0 se já é seu).
+func preco(tipo: String, i: int) -> int:
+	if tem(tipo, i):
+		return 0
+	return preco_cheio(tipo, i)
+
+
+static func preco_cheio(tipo: String, i: int) -> int:
+	match tipo:
+		"pipa":
+			return preco_pipa(i)
+		"linha":
+			return preco_linha(i)
+		"rabiola":
+			return preco_rabiola(i)
+	return 0
+
+
+## Compra (ou já tem). Retorna "" se deu certo, ou o motivo.
+func comprar(tipo: String, i: int) -> String:
+	var p := preco(tipo, i)
+	if p == 0:
+		if not tem(tipo, i):
+			_marcar(tipo, i)   # de graça
+			salvar()
+		return ""
+	if kcoins < p:
+		return "Faltam %s Kcoins" % kc(p - kcoins)
+	kcoins -= p
+	_marcar(tipo, i)
+	salvar()
+	return ""
+
+
+func _marcar(tipo: String, i: int) -> void:
+	match tipo:
+		"pipa":
+			pipas[i] = true
+		"linha":
+			linhas[i] = true
+		"rabiola":
+			rabiolas[i] = true
+
+
+func ganhar(q: int) -> void:
+	kcoins += maxi(q, 0)
+	salvar()
+
+
+## Primeira vez no dia: o bônus. Devolve quanto ganhou (0 se já tinha ganhado).
+func bonus_do_dia(hoje: String) -> int:
+	if hoje == ultimo_dia:
+		return 0
+	ultimo_dia = hoje
+	kcoins += BONUS_DO_DIA
+	salvar()
+	return BONUS_DO_DIA
+
+
+static func hoje() -> String:
+	var d := Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [int(d["year"]), int(d["month"]), int(d["day"])]
+
+
+# ---------------- XP, níveis e títulos (D-195; D-273: mais fácil) ----------------
+
+const TITULOS := ["Moleque da laje", "Aprendiz de pipa", "Pipeiro de rua", "Tenteador", "Puxador",
+	"Relozeiro", "Aparador", "Caçador de avoada", "Cortador do bairro", "Terror da laje",
+	"Rei da laje", "Rei do bairro", "Mestre do relô", "Mestre do céu", "Fera do céu",
+	"Lenda da comunidade", "Lenda do Rio", "Lenda do Brasil", "Lenda do céu", "Rei das pipas"]
 var xp := 0
 
 
-## XP para passar do nível n para o n+1 (n começa em 1): 100, 150, 200...
+## XP para passar do nível n para o n+1 (n começa em 1): 60, 100, 140...
 static func xp_do_nivel(n: int) -> int:
-	return 100 + 50 * (n - 1)
+	return 60 + 40 * (n - 1)
 
 
 static func nivel_de(total: int) -> int:
@@ -94,55 +243,28 @@ static func titulo(n: int) -> String:
 	return TITULOS[clampi(n - 1, 0, TITULOS.size() - 1)]
 
 
-## Ganha XP; devolve true se subiu de nível.
+## Kcoins de presente ao chegar no nível n.
+static func premio_do_nivel(n: int) -> int:
+	return 50 + 10 * n
+
+
+## Ganha XP; devolve true se subiu de nível (e já soma o prêmio do nível).
 func ganhar_xp(q: int) -> bool:
 	var antes := nivel_de(xp)
 	xp += maxi(q, 0)
+	var agora := nivel_de(xp)
+	for n in range(antes + 1, agora + 1):
+		kcoins += premio_do_nivel(n)
 	salvar()
-	return nivel_de(xp) > antes
-
-
-func preco(tipo: String, i: int) -> int:
-	match tipo:
-		"pipa":
-			return 0 if tem_pipa(i) else PRECO_PIPA
-		"linha":
-			return 0 if tem_linha(i) else preco_linha(i)
-		"rabiola":
-			return 0 if tem_rabiola(i) else preco_rabiola(i)
-	return 0
-
-
-## Compra (ou já tem). Retorna "" se deu certo, ou o motivo.
-func comprar(tipo: String, i: int) -> String:
-	var p := preco(tipo, i)
-	if p == 0:
-		return ""
-	if centavos < p:
-		return "Falta %s" % reais(p - centavos)
-	centavos -= p
-	match tipo:
-		"pipa":
-			pipas[i] = true
-		"linha":
-			linhas[i] = true
-		"rabiola":
-			rabiolas[i] = true
-	salvar()
-	return ""
-
-
-func ganhar(c: int) -> void:
-	centavos += c
-	salvar()
+	return agora > antes
 
 
 func salvar() -> void:
 	var f := FileAccess.open(_arquivo, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"xp": xp, "centavos": centavos, "pipas": pipas.keys(), "linhas": linhas.keys(),
-		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes}))
+	f.store_string(JSON.stringify({"versao": VERSAO, "xp": xp, "kcoins": kcoins, "pipas": pipas.keys(), "linhas": linhas.keys(),
+		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes, "ultimo_dia": ultimo_dia}))
 
 
 func carregar() -> void:
@@ -154,17 +276,29 @@ func carregar() -> void:
 	var d = JSON.parse_string(f.get_as_text())
 	if not (d is Dictionary):
 		return
-	centavos = int(d.get("centavos", INICIAL))
+	xp = int(d.get("xp", 0))
+	rabiola = int(d.get("rabiola", 0))
+	if d.get("missoes") is Dictionary:
+		missoes = d["missoes"]
+	ultimo_dia = String(d.get("ultimo_dia", ""))
+	if int(d.get("versao", 0)) < VERSAO:
+		# carteira antiga (D-181/D-195: tudo liberado): começa com o kit, o
+		# saldo inicial e um agrado por nível já feito
+		kcoins = INICIAL + 30 * (nivel_de(xp) - 1)
+		migrou = true
+		for k in d.get("pipas", []):
+			pipas[int(k)] = true   # a pipa e a linha que já usava ficam
+		for k in d.get("linhas", []):
+			linhas[int(k)] = true
+		salvar()
+		return
+	kcoins = int(d.get("kcoins", INICIAL))
 	for k in d.get("pipas", []):
 		pipas[int(k)] = true
 	for k in d.get("linhas", []):
 		linhas[int(k)] = true
 	for k in d.get("rabiolas", []):
 		rabiolas[int(k)] = true
-	rabiola = int(d.get("rabiola", 0))
-	xp = int(d.get("xp", 0))
-	if d.get("missoes") is Dictionary:
-		missoes = d["missoes"]
 
 
 ## Som curtinho (gerado aqui, sem arquivo): duas notas subindo.

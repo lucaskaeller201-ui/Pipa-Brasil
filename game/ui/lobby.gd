@@ -25,6 +25,7 @@ const Bairro := preload("res://game/world/bairro.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
 const Camisas := preload("res://game/world/camisas.gd")
 const Ambiente := preload("res://game/world/ambiente.gd")
+const Vitrine := preload("res://game/ui/vitrine.gd")   ## D-273
 
 const VIDRO := Color(0.035, 0.06, 0.13, 0.66)
 const VIDRO_FORTE := Color(0.03, 0.05, 0.11, 0.82)
@@ -35,7 +36,7 @@ const CINZA := Color(0.74, 0.8, 0.92)
 const VERDE := Color(0.42, 0.95, 0.55)
 const AZUL_VIVO := Color(0.35, 0.72, 1.0)
 const MARINHO := Color(0.05, 0.08, 0.18)
-const ABAS := [["jogar", "JOGAR", "casa"], ["pipeiro", "PIPEIRO", "camisa"], ["missoes", "MISSÕES", "missao"], ["titulos", "TÍTULOS", "trofeu"]]
+const ABAS := [["jogar", "JOGAR", "casa"], ["loja", "LOJA", "loja"], ["mochila", "MOCHILA", "mochila"], ["pipeiro", "PIPEIRO", "camisa"], ["missoes", "MISSÕES", "missao"], ["titulos", "TÍTULOS", "trofeu"]]   # D-273: LOJA e MOCHILA
 
 var host: Node
 var aba := "jogar"
@@ -60,6 +61,11 @@ var _numeros := {}
 # MISSÕES / TÍTULOS
 var _lista_missoes: VBoxContainer
 var _lista_titulos: VBoxContainer
+# D-273: LOJA, MOCHILA, saldo e o aviso do bônus do dia
+var _vitrines := {}
+var _saldo: Label
+var _toast: Label
+var _toast_t := 0.0
 
 
 func _init(p_host: Node) -> void:
@@ -75,11 +81,38 @@ func _ready() -> void:
 	_topo()
 	_trilho()
 	_paginas["jogar"] = _pagina_jogar()
+	_paginas["loja"] = _pagina_vitrine(true)
+	_paginas["mochila"] = _pagina_vitrine(false)
 	_paginas["pipeiro"] = _pagina_pipeiro()
 	_paginas["missoes"] = _pagina_missoes()
 	_paginas["titulos"] = _pagina_titulos()
 	mostrar("jogar")
 	atualizar()
+	_toast = _rotulo("", 30, AMARELO)
+	_toast.name = "Aviso"
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.anchor_left = 0.5
+	_toast.anchor_right = 0.5
+	_toast.offset_left = -360.0
+	_toast.offset_right = 360.0
+	_toast.offset_top = 84.0
+	_toast.offset_bottom = 124.0
+	_toast.add_theme_constant_override("outline_size", 10)
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0.02, 0.1, 0.8))
+	_toast.modulate.a = 0.0
+	add_child(_toast)
+	var bonus := int(host.get("_bonus_do_dia")) if host != null and host.get("_bonus_do_dia") != null else 0
+	if bonus > 0:
+		avisar("BÔNUS DO DIA: +%d KCOINS" % bonus)
+		host.set("_bonus_do_dia", 0)
+
+
+## D-273: um aviso que aparece no alto e some.
+func avisar(texto: String) -> void:
+	if _toast == null:
+		return
+	_toast.text = texto
+	_toast_t = 3.5
 
 
 # ---------------------------------------------------------------- peças
@@ -207,6 +240,33 @@ func _topo() -> void:
 	_perfil.name = "Perfil"
 	ancorar(_perfil, "se", Vector2(20, 14), Vector2(360, 84))
 	add_child(_perfil)
+	# D-273: o saldo de Kcoins do lado do perfil (tocar abre a LOJA)
+	var chip_k := Button.new()
+	chip_k.name = "Kcoins"
+	chip_k.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		chip_k.add_theme_stylebox_override(st, vidro(VIDRO if st == "normal" else Color(0.15, 0.22, 0.4, 0.8), 30, Color(1.0, 0.8, 0.2, 0.4)))
+	chip_k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	ancorar(chip_k, "se", Vector2(392, 26), Vector2(210, 60))
+	chip_k.add_to_group("botao_livre")
+	chip_k.pressed.connect(mostrar.bind("loja"))
+	add_child(chip_k)
+	var hk := HBoxContainer.new()
+	hk.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hk.offset_left = 12
+	hk.add_theme_constant_override("separation", 8)
+	hk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip_k.add_child(hk)
+	hk.add_child(Vitrine.icone_kcoin(40))
+	_saldo = _rotulo("0", 28, AMARELO)
+	_saldo.name = "SaldoKcoins"
+	_saldo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_saldo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hk.add_child(_saldo)
+	var mais := _rotulo("+", 30, VERDE)
+	mais.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mais.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hk.add_child(mais)
 	# logo no meio, pequeno
 	var logo := HBoxContainer.new()
 	logo.name = "Logo"
@@ -276,8 +336,8 @@ func _topo() -> void:
 func _trilho() -> void:
 	var tr := VBoxContainer.new()
 	tr.name = "Trilho"
-	ancorar(tr, "se", Vector2(20, 116), Vector2(92, 4 * 96))
-	tr.add_theme_constant_override("separation", 8)
+	ancorar(tr, "se", Vector2(20, 112), Vector2(92, ABAS.size() * 90))
+	tr.add_theme_constant_override("separation", 2)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tr)
 	for a in ABAS:
@@ -299,6 +359,8 @@ func mostrar(qual: String) -> void:
 		b.queue_redraw()
 	if qual == "missoes" or qual == "titulos" or qual == "pipeiro":
 		atualizar()
+	if _vitrines.has(qual):
+		(_vitrines[qual] as Control).call("recarregar")
 
 
 # ---------------------------------------------------------------- JOGAR
@@ -395,6 +457,32 @@ func _pagina_jogar() -> Control:
 	return pg
 
 
+# ---------------------------------------------------------------- LOJA e MOCHILA (D-273)
+
+func _pagina_vitrine(loja: bool) -> Control:
+	var pg := _pagina()
+	pg.name = "PaginaLoja" if loja else "PaginaMochila"
+	var f := Panel.new()
+	f.name = "Folha"
+	f.anchor_right = 1.0
+	f.anchor_bottom = 1.0
+	f.offset_left = 128.0
+	f.offset_top = 104.0
+	f.offset_right = -24.0
+	f.offset_bottom = -18.0
+	f.add_theme_stylebox_override("panel", vidro(VIDRO_FORTE, 22))
+	pg.add_child(f)
+	var v: Control = Vitrine.new(host, loja)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 22.0
+	v.offset_top = 14.0
+	v.offset_right = -22.0
+	v.offset_bottom = -14.0
+	f.add_child(v)
+	_vitrines["loja" if loja else "mochila"] = v
+	return pg
+
+
 # ---------------------------------------------------------------- PIPEIRO
 
 func _pagina_pipeiro() -> Control:
@@ -470,20 +558,32 @@ func _pagina_pipeiro() -> Control:
 func _pagina_missoes() -> Control:
 	var pg := _pagina()
 	pg.name = "Missoes"
-	var f := _folha(pg, "MISSÕES", "Três de cada vez. Cada uma dá XP; terminou, abre a próxima.")
+	var f := _folha(pg, "MISSÕES", "Todo dia 3 diárias novas. Cada missão dá XP e Kcoins.")
 	_lista_missoes = VBoxContainer.new()
 	_lista_missoes.position = Vector2(30, 112)
 	_lista_missoes.anchor_right = 1.0
 	_lista_missoes.offset_right = -30.0
-	_lista_missoes.add_theme_constant_override("separation", 12)
-	f.add_child(_lista_missoes)
+	_lista_missoes.add_theme_constant_override("separation", 8)
+	var rol := ScrollContainer.new()
+	rol.position = Vector2(30, 108)
+	rol.anchor_right = 1.0
+	rol.anchor_bottom = 1.0
+	rol.offset_left = 30.0
+	rol.offset_top = 108.0
+	rol.offset_right = -30.0
+	rol.offset_bottom = -16.0
+	rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	f.add_child(rol)
+	_lista_missoes.position = Vector2.ZERO
+	_lista_missoes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rol.add_child(_lista_missoes)
 	return pg
 
 
-func _linha_missao(texto: String, prog: float, txt_prog: String, xp: int, feita: bool) -> Control:
+func _linha_missao(texto: String, prog: float, txt_prog: String, xp: int, feita: bool, kc := 0) -> Control:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", vidro(Color(0.1, 0.4, 0.22, 0.55) if feita else Color(1, 1, 1, 0.06), 16))
-	pc.custom_minimum_size = Vector2(0, 86)
+	pc.custom_minimum_size = Vector2(0, 74)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 18)
@@ -494,7 +594,7 @@ func _linha_missao(texto: String, prog: float, txt_prog: String, xp: int, feita:
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(_rotulo(texto, 26, VERDE if feita else Color.WHITE))
+	v.add_child(_rotulo(texto, 23, VERDE if feita else Color.WHITE))
 	var b := _barra(VERDE if feita else AMARELO, 10)
 	b.value = prog * 100.0
 	v.add_child(b)
@@ -503,11 +603,16 @@ func _linha_missao(texto: String, prog: float, txt_prog: String, xp: int, feita:
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	p.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(p)
-	var r := _rotulo("+%d XP" % xp, 26, AMARELO)
-	r.custom_minimum_size = Vector2(110, 0)
+	var r := _rotulo("+%d XP" % xp, 22, AMARELO)
+	r.custom_minimum_size = Vector2(96, 0)
 	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(r)
+	if kc > 0:
+		var vk := Vitrine.valor_kcoin(kc, 22)
+		vk.custom_minimum_size = Vector2(96, 0)
+		vk.alignment = BoxContainer.ALIGNMENT_END
+		h.add_child(vk)
 	return pc
 
 
@@ -545,6 +650,8 @@ func atualizar() -> void:
 	_perfil.titulo = Economia.titulo(nv).to_upper()
 	_perfil.xp_txt = "%d / %d XP  ·  nível %d" % [no_nivel, precisa, nv]
 	_perfil.queue_redraw()
+	if _saldo != null and eco != null:
+		_saldo.text = Economia.kc(int(eco.get("kcoins")))
 	# modo
 	var mapa := String(host.get("_mapa"))
 	var hora := String(host.get("_hora"))
@@ -593,13 +700,22 @@ func atualizar() -> void:
 	if _lista_missoes != null and ms != null and aba == "missoes":
 		for c in _lista_missoes.get_children():
 			c.queue_free()
+		# D-273: as diárias primeiro, depois as da sequência
+		_lista_missoes.add_child(_rotulo("DIÁRIAS DE HOJE  ·  faça as 3: +%d KCOINS de bônus" % Missoes.BONUS_DIARIAS[1], 20, VERDE))
+		var pd: Dictionary = ms.get("prog_d")
+		var fd: Dictionary = ms.get("feitas_d")
+		for k in ms.get("diarias"):
+			var dd: Array = Missoes.DIARIAS[int(k)]
+			var fe := float(pd.get(int(k), 0.0))
+			_lista_missoes.add_child(_linha_missao(Missoes.texto_diaria(int(k)), clampf(fe / maxf(float(dd[1]), 1.0), 0.0, 1.0),
+				ms.call("texto_progresso_d", int(k)), int(dd[3]), fd.has(int(k)), int(dd[4])))
+		var n_feitas := (ms.get("feitas") as Dictionary).size()
+		_lista_missoes.add_child(_rotulo("MISSÕES  ·  %d de %d feitas" % [n_feitas, Missoes.LISTA.size()], 20, AMARELO))
 		var prog2: Dictionary = ms.get("progresso")
 		for mi in ms.call("abertas"):
 			var feito := float(prog2.get(mi[0], 0.0))
 			_lista_missoes.add_child(_linha_missao(String(mi[1]), clampf(feito / maxf(float(mi[3]), 1.0), 0.0, 1.0),
-				"%d / %d" % [int(minf(feito, float(mi[3]))), int(mi[3])], int(mi[4]), false))
-		var n_feitas := (ms.get("feitas") as Dictionary).size()
-		_lista_missoes.add_child(_rotulo("Feitas: %d de %d" % [n_feitas, Missoes.LISTA.size()], 22, CINZA))
+				ms.call("texto_progresso", mi), int(mi[4]), false, int(mi[5])))
 	# títulos
 	if _lista_titulos != null and aba == "titulos":
 		for c in _lista_titulos.get_children():
@@ -631,6 +747,13 @@ func _process(delta: float) -> void:
 	if not visible or _vento == null:
 		return
 	_tempo += delta
+	if _toast != null:
+		_toast_t = maxf(_toast_t - delta, 0.0)
+		_toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
+	if _saldo != null and int(_tempo * 4.0) != int((_tempo - delta) * 4.0):
+		var eco: Object = _economia()
+		if eco != null:
+			_saldo.text = Economia.kc(int(eco.get("kcoins")))
 	if _jogar != null:
 		_jogar.brilho = 0.5 + 0.5 * sin(_tempo * 2.6)
 		_jogar.queue_redraw()
@@ -754,6 +877,31 @@ class _BotaoTrilho extends Button:
 					var y := -r * 0.45 + k * r * 0.5
 					draw_polyline(PackedVector2Array([c + Vector2(-r * 0.5, y), c + Vector2(-r * 0.32, y + r * 0.16), c + Vector2(-r * 0.05, y - r * 0.14)]), fundo, 2.0, true)
 					draw_line(c + Vector2(r * 0.08, y), c + Vector2(r * 0.55, y), fundo, 2.0, true)
+			"loja":
+				# D-273: a lojinha (toldo listrado e a vitrine)
+				var r := 15.0
+				var fundo2 := Color(1.0, 0.82, 0.18) if ativo else Color(0.035, 0.06, 0.13)
+				draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.1), Vector2(r * 1.6, r)), cor_i)
+				for k in 4:
+					var x0 := -r + k * r * 0.5
+					draw_colored_polygon(PackedVector2Array([c + Vector2(x0, -r * 0.75), c + Vector2(x0 + r * 0.5, -r * 0.75), c + Vector2(x0 + r * 0.5, -r * 0.2), c + Vector2(x0, -r * 0.2)]), cor_i if k % 2 == 0 else Color(1.0, 0.45, 0.35))
+				draw_rect(Rect2(c + Vector2(-r * 0.5, r * 0.15), Vector2(r * 0.45, r * 0.7)), fundo2)
+				draw_rect(Rect2(c + Vector2(r * 0.15, r * 0.15), Vector2(r * 0.45, r * 0.4)), fundo2)
+			"mochila":
+				# D-273: mochila com bolso e alça
+				var r := 15.0
+				var fundo3 := Color(1.0, 0.82, 0.18) if ativo else Color(0.035, 0.06, 0.13)
+				draw_arc(c + Vector2(0, -r * 0.75), r * 0.35, PI, TAU, 16, cor_i, 3.0, true)
+				var sb2 := StyleBoxFlat.new()
+				sb2.bg_color = cor_i
+				sb2.set_corner_radius_all(6)
+				sb2.anti_aliasing = true
+				draw_style_box(sb2, Rect2(c + Vector2(-r * 0.75, -r * 0.75), Vector2(r * 1.5, r * 1.7)))
+				var sb3 := StyleBoxFlat.new()
+				sb3.bg_color = fundo3
+				sb3.set_corner_radius_all(3)
+				draw_style_box(sb3, Rect2(c + Vector2(-r * 0.45, r * 0.1), Vector2(r * 0.9, r * 0.6)))
+				draw_line(c + Vector2(-r * 0.75, -r * 0.2), c + Vector2(r * 0.75, -r * 0.2), fundo3, 2.0)
 			_:
 				Visual.icone(self, icone, c, 15.0, cor_i)
 		var f := Visual.fonte_rotulo()

@@ -47,6 +47,7 @@ const Logo := preload("res://game/ui/logo.gd")
 const Diagnostico := preload("res://game/ui/diagnostico.gd")   ## D-233
 const LobbyNovo := preload("res://game/ui/lobby.gd")   ## D-250
 const Telas := preload("res://game/ui/telas.gd")   ## D-264: Configurações, Pausa e escolha no estilo do lobby
+const Vitrine := preload("res://game/ui/vitrine.gd")   ## D-273: loja e mochila
 
 ## Ajustes finos (também na tela, no botão "Ajustes"):
 ## velocidade do giro mandando linha (graus/s) e força da puxada (m/s de linha
@@ -80,9 +81,13 @@ var _painel_missoes: PanelContainer
 var _lista_missoes: VBoxContainer
 var _botao_loja: Button
 var _painel_loja: PanelContainer
-var _loja_aba := "pipa"
-var _loja_grade: VBoxContainer
-var _loja_saldo: Label
+var _loja_do_balcao := false   ## D-273: aberta no balcão (fecha ao sair de perto)
+var _bonus_do_dia := 0      ## D-273: Kcoins do bônus do dia (o lobby avisa)
+var _dia_t := 0.0
+var _kc_alto_acc := 0.0
+var _vitrine_loja: Control   ## D-273
+var _painel_mochila: PanelContainer   ## D-273: a mochila na partida
+var _vitrine_mochila: Control
 var _vendedor: Node3D
 var _no_alto_contou := false
 var _tempo_alto_acc := 0.0
@@ -2560,7 +2565,7 @@ func _atualizar_amarrar(delta: float) -> void:
 			_fim_do_no()
 			if modo.amarrar_na_linha():
 				missoes.notar("amarrar")   # D-181
-				_xp(15)   # D-195
+				_premio(15, 10)   # D-195/D-273
 				_tremor = 0.2
 				_mostrar_banner("NÓ DADO! A avoada está na sua linha.")
 
@@ -4497,7 +4502,7 @@ func _criar_interface() -> void:
 	# D-094: botões redondos com ícone — câmera, ajustes, pausa (o Lab fica na pausa)
 	var cantos := HBoxContainer.new()
 	cantos.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	cantos.offset_left = -560.0   # D-154: + o botão do zoom
+	cantos.offset_left = -640.0   # D-154: + o botão do zoom; D-273: + a mochila
 	cantos.offset_right = -20.0
 	cantos.offset_top = 14.0
 	cantos.alignment = BoxContainer.ALIGNMENT_END
@@ -4510,6 +4515,11 @@ func _criar_interface() -> void:
 	vao.custom_minimum_size = Vector2(10.0, 1.0)
 	vao.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cantos.add_child(vao)
+	# D-273: a mochila (equipar pipa, linha e rabiola sem sair da partida)
+	var moch: Button = BotaoRedondo.new("mochila")
+	moch.name = "BotaoMochila"
+	cantos.add_child(moch)
+	moch.pressed.connect(_abrir_mochila)
 	_botao_zoom = BotaoRedondo.new("olhos")
 	_botao_zoom.name = "Zoom"
 	cantos.add_child(_botao_zoom)
@@ -4867,7 +4877,7 @@ func _tratar_acontecimentos() -> void:
 			"corte":
 				if int(e["autor"]) == 0:
 					missoes.notar("corte")   # D-181
-					_xp(20)   # D-195
+					_premio(20, 15)   # D-195/D-273
 					_tremor = 1.0
 					_camera_lenta(0.3)
 					var seq := int(modo.players[0]["streak"])
@@ -4883,7 +4893,7 @@ func _tratar_acontecimentos() -> void:
 			"fatia":
 				if int(e.get("autor", -1)) == 0:
 					missoes.notar("fatia")   # D-181
-					_xp(10)   # D-195
+					_premio(10, 6)   # D-195/D-273
 				# D-162: estalo onde a linha foi fatiada (as pontas se separam)
 				_fatias.append([e["pos"], Time.get_ticks_msec() / 1000.0])
 				if _fatias.size() > 12:
@@ -4891,7 +4901,7 @@ func _tratar_acontecimentos() -> void:
 			"aparada":
 				if int(e["quem"]) == 0:
 					missoes.notar("pegar" if bool(e.get("xepa", false)) else "aparar")   # D-181
-					_xp(10 if bool(e.get("xepa", false)) else 15)   # D-195
+					_premio(10 if bool(e.get("xepa", false)) else 15, 10 if bool(e.get("xepa", false)) else 12)   # D-195/D-273
 					# D-133: pegar avoada na mão (xepa) não é aparar
 					_mostrar_banner("PEGOU A AVOADA! Foi para o estoque." if bool(e.get("xepa", false)) else "APAROU! A pipa foi para o estoque.")
 					_estatisticas["aparadas"] = int(_estatisticas["aparadas"]) + 1
@@ -4987,6 +4997,14 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	Visual.rotulo(c, Vector2(xs + 42.0, r.position.y + 35.0), seq, 26, Visual.BRANCO)
 	_botao_placar.position = r.position
 	_botao_placar.size = r.size
+	# D-273: os Kcoins do lado (a moeda e o saldo)
+	var kc_txt := Economia.kc(economia.kcoins)
+	var rk := Rect2(Vector2(r.end.x + 10.0, 14.0), Vector2(58.0 + Visual.largura_rotulo(kc_txt, 26), 46.0))
+	Visual.cartao(c, rk)
+	var tex_k := Vitrine.kcoin()
+	if tex_k != null:
+		c.draw_texture_rect(tex_k, Rect2(rk.position + Vector2(8.0, 7.0), Vector2(32.0, 32.0)), false)
+	Visual.rotulo(c, rk.position + Vector2(46.0, 35.0), kc_txt, 26, Visual.AMARELO_HUD)
 	# vento: cartão embaixo do jogador, com a direção vista da câmera num círculo
 	var ref := eu.kite.position if eu != null else _camera.global_position + Vector3(0.0, 15.0, 0.0)
 	var vento := modo.world.wind.sample(ref, modo.world.time)
@@ -5575,6 +5593,25 @@ func _criar_selecao(raiz: Control) -> void:
 		_sel_grade.columns = clampi(int(_sel_rolagem.size.x / 150.0), 2, 6))
 
 
+## D-273: o último cartão da escolha: ir à loja comprar mais.
+func _cartao_loja() -> Button:
+	var b := _cartao("", [])
+	var caixa: VBoxContainer = b.get_meta("caixa")
+	var ic := Vitrine.icone_kcoin(64)
+	ic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	caixa.add_child(ic)
+	_linha_info(caixa, "LOJA", true)
+	_linha_info(caixa, "comprar mais")
+	b.name = "IrALoja"
+	b.pressed.connect(func() -> void:
+		if _rolou:
+			return
+		_vitrine_loja.trocar_aba("pipa" if _sel_modo == "pipa" else "linha")
+		_loja_do_balcao = false
+		_abrir_loja())
+	return b
+
+
 func _limpar_grade() -> void:
 	for filho in _sel_grade.get_children():
 		_sel_grade.remove_child(filho)
@@ -5674,9 +5711,13 @@ func _abrir_pipas() -> void:
 	_sel_titulo.text = "Escolha a sua pipa"
 	_sel_passo.text = "1/2 · PIPA"
 	_sel_equipar.text = "EQUIPAR PIPA"
+	# D-273: só as pipas da sua mochila (e o cartão da loja no fim)
 	for i in Estilos.ESTILOS.size():
+		if not economia.tem_pipa(i):
+			continue
 		var e: Dictionary = Estilos.ESTILOS[i]
 		var b := _cartao(str(i + 1), [])
+		b.set_meta("i", i)
 		var caixa: VBoxContainer = b.get_meta("caixa")
 		var previa: Control = PreviaPipa.new()
 		previa.custom_minimum_size = Vector2(0.0, 92.0)
@@ -5685,11 +5726,11 @@ func _abrir_pipas() -> void:
 		caixa.add_child(previa)
 		previa.set("estilo", e)
 		_linha_info(caixa, String(e["nome"]), true)
-		if not economia.tem_pipa(i):
-			_linha_info(caixa, "🔒 %s" % Economia.reais(Economia.PRECO_PIPA))   # D-181
+		_linha_info(caixa, {"basica": "Básica", "bonita": "Com estampa", "grande": "Grande"}[Economia.categoria_pipa(i)])
 		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
-	_marcar_sem_toque(clampi(modo.you_style, 0, Estilos.ESTILOS.size() - 1))
+	_sel_grade.add_child(_cartao_loja())
+	_marcar_sem_toque(modo.you_style)
 	_abrir_selecao_animada()
 
 
@@ -5707,8 +5748,11 @@ func _abrir_linhas() -> void:
 	_sel_passo.text = "2/2 · LINHA"
 	_sel_equipar.text = "EQUIPAR LINHA"
 	for i in Estilos.LINHAS.size():
+		if not economia.tem_linha(i):
+			continue   # D-273: só as da mochila
 		var l: Dictionary = Estilos.LINHAS[i]
 		var b := _cartao("", [])
+		b.set_meta("i", i)
 		var caixa: VBoxContainer = b.get_meta("caixa")
 		var c: Control = Carretel.new()
 		c.custom_minimum_size = Vector2(0.0, 92.0)
@@ -5721,11 +5765,10 @@ func _abrir_linhas() -> void:
 		caixa.add_child(c)
 		_linha_info(caixa, String(l.get("vitrine", l["nome"])), true)
 		_linha_info(caixa, "Resist. %d%% · corte %d%%" % [roundi(float(l["resistencia"]) * 100.0), roundi(float(l.get("corte", 1.0)) * 100.0)])
-		if not economia.tem_linha(i):
-			_linha_info(caixa, "🔒 %s" % Economia.reais(Economia.preco_linha(i)))
 		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
-	_marcar_sem_toque(clampi(modo.you_line, 0, Estilos.LINHAS.size() - 1))
+	_sel_grade.add_child(_cartao_loja())
+	_marcar_sem_toque(modo.you_line)
 	_abrir_selecao_animada()
 
 
@@ -5741,7 +5784,9 @@ func _marcar_sem_toque(i: int) -> void:
 	_texto_equipar()
 	for k in _sel_grade.get_child_count():
 		var b := _sel_grade.get_child(k) as Button
-		var marcado := k == i
+		if not b.has_meta("i"):
+			continue   # o cartão da loja
+		var marcado := int(b.get_meta("i")) == i
 		var e := _caixa_estilo(SEL_CARTAO.lightened(0.06) if marcado else SEL_CARTAO, 14,
 			SEL_CIANO if marcado else Color(1, 1, 1, 0.06), 3 if marcado else 1)
 		b.add_theme_stylebox_override("normal", e)
@@ -6336,18 +6381,50 @@ func _desenhar_pipinha() -> void:
 # ---------------- D-181: dinheiro, lojinha do Campo e missões ----------------
 
 func _iniciar_economia() -> void:
-	var novo := not FileAccess.file_exists(Economia.ARQUIVO)
+	# D-273: Kcoins. Carteira nova: o kit de 15 pipas, 2 linhas e as rabiolas
+	# simples (Economia._init). Carteira antiga (tudo liberado): o kit, o
+	# saldo inicial e a pipa e a linha que você estava usando.
 	economia.carregar()
-	missoes.carregar(economia.missoes)
-	if novo:
-		# quem já jogava fica com a pipa e a linha que usava
+	if economia.migrou:
 		economia.pipas[modo.you_style] = true
 		economia.linhas[modo.you_line] = true
 		economia.salvar()
+	missoes.carregar(economia.missoes)
+	missoes.atualizar_dia(Economia.hoje())
+	_bonus_do_dia = economia.bonus_do_dia(Economia.hoje())
 	if not economia.tem_pipa(modo.you_style):
-		modo.you_style = 0
+		modo.you_style = int(Economia.kit_pipas()[0])
 	if not economia.tem_linha(modo.you_line):
-		modo.you_line = 2
+		var kl := Economia.kit_linhas()
+		modo.you_line = int(kl[kl.size() - 1]) if not kl.is_empty() else 2
+	if not economia.tem_rabiola(economia.rabiola):
+		economia.rabiola = 0
+
+
+## D-273: prêmio por jogar (corte, aparada, avoada...): Kcoins e XP.
+func _premio(xp: int, kcoins: int) -> void:
+	if economia == null:
+		return
+	if kcoins > 0:
+		economia.ganhar(kcoins)
+	var subiu := economia.ganhar_xp(xp) if xp > 0 else false
+	if subiu:
+		_anunciar_nivel()
+	elif kcoins > 0:
+		_avisar("+%d XP  ·  +%d Kcoins" % [xp, kcoins])
+	elif xp > 0:
+		_avisar("+%d XP" % xp)
+	if _painel_missoes != null and _painel_missoes.visible:
+		_atualizar_missoes()
+
+
+func _anunciar_nivel() -> void:
+	var nv := Economia.nivel_de(economia.xp)
+	_mostrar_banner("NÍVEL %d! %s  ·  +%d KCOINS" % [nv, Economia.titulo(nv).to_upper(), Economia.premio_do_nivel(nv)])
+	if _som_plim != null:
+		_som_plim.pitch_scale = 1.25
+		_som_plim.play()
+		get_tree().create_timer(0.25).timeout.connect(func() -> void: _som_plim.pitch_scale = 1.0)
 
 
 var _lod_t := 0.0
@@ -6387,23 +6464,38 @@ func _economia_por_quadro(delta: float) -> void:
 				_tempo_alto_acc = 0.0
 	else:
 		_no_alto_contou = false
+	# D-273: nível nas missões, troca das diárias na virada do dia, e um
+	# trocado a cada 30 s com a pipa no alto
+	_dia_t -= delta
+	if _dia_t <= 0.0:
+		_dia_t = 30.0
+		missoes.atualizar_dia(Economia.hoje())
+		missoes.medir("nivel", float(Economia.nivel_de(economia.xp)))
+	if _no_alto_contou:
+		_kc_alto_acc += delta
+		if _kc_alto_acc >= 30.0:
+			_kc_alto_acc = 0.0
+			economia.ganhar(3)
 	if not missoes.concluidas_agora.is_empty():
 		var c: Array = missoes.concluidas_agora.pop_front()
 		economia.missoes = missoes.para_salvar()
-		_mostrar_banner("MISSÃO CUMPRIDA! +%d XP" % int(c[2]))
+		# D-273: XP e Kcoins (as diárias também)
+		var kc_m := int(c[3]) if c.size() > 3 else 0
+		_mostrar_banner("%s +%d XP · +%d KCOINS" % ["DIÁRIA CUMPRIDA!" if c.size() > 4 and bool(c[4]) else "MISSÃO CUMPRIDA!", int(c[2]), kc_m])
 		_avisar("%s ✔" % String(c[1]))
 		if _som_plim != null:
 			_som_plim.play()
+		economia.ganhar(kc_m)
 		_xp(int(c[2]), false)
 		_atualizar_missoes()
 	if _dinheiro != null:
 		var nv := Economia.nivel_de(economia.xp)
-		_dinheiro.text = "Nv %d · %s" % [nv, Economia.titulo(nv)]
+		_dinheiro.text = "Nv %d · %s · %s Kcoins" % [nv, Economia.titulo(nv), Economia.kc(economia.kcoins)]
 	if _botao_loja != null:
 		var perto := Bairro.loja_balcao != Vector3.INF and _andador != null and Vector2(_andador.pos.x - Bairro.loja_balcao.x, _andador.pos.z - Bairro.loja_balcao.z).length() < 2.6   # D-269
 		_botao_loja.visible = perto and _pode_andar() and (_painel_loja == null or not _painel_loja.visible)
-		if not perto and _painel_loja != null and _painel_loja.visible:
-			_painel_loja.visible = false
+		if not perto and _loja_do_balcao and _painel_loja != null and _painel_loja.visible:
+			_painel_loja.visible = false   # saiu de perto do balcão
 
 
 func _estilo_painel() -> StyleBoxFlat:
@@ -6488,52 +6580,60 @@ func _criar_loja_e_missoes(raiz: Control) -> void:
 	_botao_loja.offset_bottom = -196.0
 	_botao_loja.add_to_group("botao_livre")
 	_botao_loja.visible = false
-	_botao_loja.pressed.connect(_abrir_loja)
+	_botao_loja.pressed.connect(func() -> void:
+		_loja_do_balcao = true
+		_abrir_loja())
 	raiz.add_child(_botao_loja)
+	# D-273: a Loja de Pipa do balcão é a mesma vitrine da LOJA do lobby
 	_painel_loja = PanelContainer.new()
-	_painel_loja.name = "Loja"
-	_painel_loja.add_theme_stylebox_override("panel", _estilo_painel())
+	_painel_loja.name = "PainelLoja"
+	_painel_loja.add_theme_stylebox_override("panel", _fundo_vitrine())
 	_painel_loja.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_painel_loja.offset_left = 60.0
-	_painel_loja.offset_right = -60.0
-	_painel_loja.offset_top = 40.0
-	_painel_loja.offset_bottom = -40.0
 	_painel_loja.visible = false
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_painel_loja.add_child(v)
-	var topo := HBoxContainer.new()
-	var titulo := Label.new()
-	titulo.text = "Lojinha do Seu Zé"
-	titulo.add_theme_font_size_override("font_size", 26)
-	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	topo.add_child(titulo)
-	_loja_saldo = Label.new()
-	_loja_saldo.add_theme_font_size_override("font_size", 22)
-	_loja_saldo.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
-	topo.add_child(_loja_saldo)
-	var fechar := _botao_simples("FECHAR", Color(0.85, 0.85, 0.9))
-	fechar.pressed.connect(func() -> void: _painel_loja.visible = false)
-	topo.add_child(fechar)
-	v.add_child(topo)
-	var abas := HBoxContainer.new()
-	abas.add_theme_constant_override("separation", 8)
-	for aba in [["pipa", "PIPAS"], ["linha", "LINHAS E CARRETILHAS"], ["rabiola", "RABIOLAS"]]:
-		var b := _botao_simples(String(aba[1]), Color(0.3, 0.85, 1.0))
-		b.pressed.connect(func() -> void:
-			_loja_aba = String(aba[0])
-			_preencher_loja())
-		abas.add_child(b)
-	v.add_child(abas)
-	var rolagem := ScrollContainer.new()
-	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_loja_grade = VBoxContainer.new()
-	_loja_grade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_loja_grade.add_theme_constant_override("separation", 6)
-	rolagem.add_child(_loja_grade)
-	v.add_child(rolagem)
-	raiz.add_child(_painel_loja)
+	_painel_loja.add_to_group("botao_livre")
+	var margem_l := MarginContainer.new()
+	for lado in ["left", "right", "top", "bottom"]:
+		margem_l.add_theme_constant_override("margin_" + lado, 26 if lado in ["left", "right"] else 18)
+	_painel_loja.add_child(margem_l)
+	_vitrine_loja = Vitrine.new(self, true)
+	_vitrine_loja.mostrar_fechar = true
+	_vitrine_loja.visibility_changed.connect(func() -> void:
+		if not _vitrine_loja.visible:
+			_painel_loja.visible = false
+			_vitrine_loja.visible = true
+			_loja_do_balcao = false
+			# voltou da loja para a escolha: a mochila pode ter coisa nova
+			if _selecao != null and _selecao.visible:
+				if _sel_modo == "pipa":
+					_abrir_pipas()
+				else:
+					_abrir_linhas())
+	margem_l.add_child(_vitrine_loja)
+	# numa camada por cima do HUD (o HUD é desenhado por cima da interface)
+	var camada_loja := CanvasLayer.new()
+	camada_loja.name = "CamadaLoja"
+	camada_loja.layer = 8
+	add_child(camada_loja)
+	camada_loja.add_child(_painel_loja)
+	# D-273: a MOCHILA dentro da partida (botão de mochila lá em cima)
+	_painel_mochila = PanelContainer.new()
+	_painel_mochila.name = "PainelMochila"
+	_painel_mochila.add_theme_stylebox_override("panel", _fundo_vitrine())
+	_painel_mochila.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_painel_mochila.visible = false
+	_painel_mochila.add_to_group("botao_livre")
+	var margem_m := MarginContainer.new()
+	for lado in ["left", "right", "top", "bottom"]:
+		margem_m.add_theme_constant_override("margin_" + lado, 26 if lado in ["left", "right"] else 18)
+	_painel_mochila.add_child(margem_m)
+	_vitrine_mochila = Vitrine.new(self, false)
+	_vitrine_mochila.mostrar_fechar = true
+	_vitrine_mochila.visibility_changed.connect(func() -> void:
+		if not _vitrine_mochila.visible:
+			_painel_mochila.visible = false
+			_vitrine_mochila.visible = true)
+	margem_m.add_child(_vitrine_mochila)
+	camada_loja.add_child(_painel_mochila)
 	_atualizar_missoes()
 
 
@@ -6543,12 +6643,7 @@ func _xp(q: int, banner_pequeno := true) -> void:
 	if economia == null or q <= 0:
 		return
 	if economia.ganhar_xp(q):
-		var nv := Economia.nivel_de(economia.xp)
-		_mostrar_banner("SUBIU PARA O NÍVEL %d! %s" % [nv, Economia.titulo(nv).to_upper()])
-		if _som_plim != null:
-			_som_plim.pitch_scale = 1.25
-			_som_plim.play()
-			get_tree().create_timer(0.25).timeout.connect(func() -> void: _som_plim.pitch_scale = 1.0)
+		_anunciar_nivel()
 	elif banner_pequeno:
 		_avisar("+%d XP" % q)
 	if _painel_missoes != null and _painel_missoes.visible:
@@ -6617,59 +6712,56 @@ func _atualizar_missoes() -> void:
 
 func _abrir_loja() -> void:
 	_painel_loja.visible = true
-	_preencher_loja()
+	if _painel_loja.get_parent() != null:
+		_painel_loja.get_parent().move_child(_painel_loja, -1)
+	_vitrine_loja.recarregar()
 
 
-func _preencher_loja() -> void:
-	_loja_saldo.text = "Tudo liberado: escolha à vontade   "   # D-195
-	for f in _loja_grade.get_children():
-		_loja_grade.remove_child(f)
-		f.queue_free()
-	var itens: Array = []
-	match _loja_aba:
+## D-273: fundo quase opaco atrás da loja e da mochila (o HUD não aparece).
+func _fundo_vitrine() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.035, 0.09, 0.97)
+	return sb
+
+
+## D-273: a mochila na partida.
+func _abrir_mochila() -> void:
+	if _painel_mochila == null:
+		return
+	_painel_mochila.visible = true
+	_vitrine_mochila.recarregar()
+
+
+## D-273: o que está equipado (a vitrine marca o cartão).
+func _equipado(tipo: String) -> int:
+	match tipo:
 		"pipa":
-			for i in Estilos.ESTILOS.size():
-				itens.append([i, String(Estilos.ESTILOS[i]["nome"]), "%d km · %d g" % [int(Estilos.ESTILOS[i]["velocidade"]), int(Estilos.ESTILOS[i]["forca"])], i == modo.you_style])
+			return modo.you_style if modo != null else 0
 		"linha":
-			for i in Estilos.LINHAS.size():
-				var l: Dictionary = Estilos.LINHAS[i]
-				itens.append([i, String(l.get("vitrine", l["nome"])), "corte %d%% · proteção %d%%" % [roundi(float(l.get("corte", 1.0)) * 100.0), roundi(float(l["resistencia"]) * 100.0)], i == modo.you_line])
+			return modo.you_line if modo != null else 2
 		"rabiola":
-			for i in Estilos.RABIOLAS.size():
-				itens.append([i, String(Estilos.RABIOLAS[i]["nome"]), "fitinhas", i == economia.rabiola])
-	for it in itens:
-		var linha := HBoxContainer.new()
-		linha.add_theme_constant_override("separation", 10)
-		var nome := Label.new()
-		nome.text = "%s  ·  %s" % [String(it[1]), String(it[2])]
-		nome.add_theme_font_size_override("font_size", 18)
-		nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		linha.add_child(nome)
-		var i: int = it[0]
-		var preco := economia.preco(_loja_aba, i)
-		var b: Button
-		if bool(it[3]):
-			b = _botao_simples("USANDO", Color(0.5, 0.55, 0.6))
-		elif preco > 0:
-			b = _botao_simples("COMPRAR %s" % Economia.reais(preco))
-			b.pressed.connect(_comprar.bind(_loja_aba, i))
-		else:
-			b = _botao_simples("USAR", Color(0.3, 0.85, 1.0))
-			b.pressed.connect(_usar.bind(_loja_aba, i))
-		linha.add_child(b)
-		_loja_grade.add_child(linha)
+			return economia.rabiola
+	return -1
 
 
-func _comprar(tipo: String, i: int) -> void:
+## D-273: comprar pela vitrine (loja do lobby ou do balcão). "" = comprou.
+func _vitrine_comprar(tipo: String, i: int) -> String:
 	var erro := economia.comprar(tipo, i)
 	if erro != "":
-		_avisar("%s para comprar." % erro)
-		return
+		return erro
 	if _som_moeda != null:
 		_som_moeda.play()
 	missoes.notar("comprar_" + tipo)
 	economia.missoes = missoes.para_salvar()
 	economia.salvar()
+	return ""
+
+
+func _comprar(tipo: String, i: int) -> void:
+	var erro := _vitrine_comprar(tipo, i)
+	if erro != "":
+		_avisar("%s para comprar." % erro)
+		return
 	_usar(tipo, i)
 
 
@@ -6685,4 +6777,5 @@ func _usar(tipo: String, i: int) -> void:
 			economia.rabiola = i
 			economia.salvar()
 	_salvar_preferencias()
-	_preencher_loja()
+	if _lobby != null and _lobby.has_method("atualizar"):
+		_lobby.call("atualizar")

@@ -182,6 +182,20 @@ static func icone(c: CanvasItem, nome: String, p: Vector2, r: float, cor := BRAN
 					p + d * r * 0.95 - o * r * 0.15, p + d * r * 0.55 - o * r * 0.2]), cor)
 			c.draw_circle(p, r * 0.68, cor)
 			c.draw_circle(p, r * 0.3, AZUL)
+		"mochila":
+			# D-273: mochila (alça em cima, corpo arredondado, bolso na frente)
+			c.draw_arc(p + Vector2(0, -r * 0.62), r * 0.3, PI, TAU, 14, cor, r * 0.16, true)
+			var sbm := StyleBoxFlat.new()
+			sbm.bg_color = cor
+			sbm.set_corner_radius_all(int(r * 0.35))
+			sbm.anti_aliasing = true
+			c.draw_style_box(sbm, Rect2(p + Vector2(-r * 0.72, -r * 0.65), Vector2(r * 1.44, r * 1.5)))
+			var fundo_m := Color(0.02, 0.05, 0.12, 0.85)
+			var sbb := StyleBoxFlat.new()
+			sbb.bg_color = fundo_m
+			sbb.set_corner_radius_all(int(r * 0.15))
+			c.draw_style_box(sbb, Rect2(p + Vector2(-r * 0.45, r * 0.1), Vector2(r * 0.9, r * 0.5)))
+			c.draw_line(p + Vector2(-r * 0.72, -r * 0.2), p + Vector2(r * 0.72, -r * 0.2), fundo_m, maxf(r * 0.1, 1.5))
 		"pausa":
 			c.draw_rect(Rect2(p + Vector2(-r * 0.5, -r * 0.65), Vector2(r * 0.35, r * 1.3)), cor)
 			c.draw_rect(Rect2(p + Vector2(r * 0.15, -r * 0.65), Vector2(r * 0.35, r * 1.3)), cor)
