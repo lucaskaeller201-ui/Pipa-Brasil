@@ -30,6 +30,9 @@ const HAUL_MAX_SPEED := 6.0      ## m/s: o mais rápido que a mão puxa ou dá l
 const DESBICO_TIME := 0.08        ## s: duração do toque de desbicar (folga curta)
 
 var base := Vector3.ZERO  ## onde o pipeiro está pisando
+## D-274: o máximo de linha deste pipeiro (o seu: o que tem na carretilha, até
+## ~914 m; os bots ficam com os 300 m de antes)
+var max_line := MAX_LINE
 var hand_position := SHOULDER + Vector3(0.0, -HAND_DROP, -ARM_REST)
 var arm_offset := 0.0            ## m ao longo da linha (+ = para a pipa)
 var arm_velocity := 0.0
@@ -133,5 +136,6 @@ func update(h: float, t: float, input: PilotInput, dir_to_kite: Vector3, tension
 		delta = -REEL_IN_SPEED * h
 	else:
 		spool_speed = 0.0
-	delta = clampf(line_length + delta, MIN_LINE, MAX_LINE) - line_length
+	# D-274: o limite nunca encurta a linha que já está fora (só não deixa sair mais)
+	delta = clampf(line_length + delta, MIN_LINE, maxf(max_line, line_length)) - line_length
 	return delta

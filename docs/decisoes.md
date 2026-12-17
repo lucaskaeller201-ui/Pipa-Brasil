@@ -69,6 +69,42 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-274 — Carretilha com jardas, rolos de linha e recarregar (2026-12-16)
+
+2ª etapa do plano da D-273 ("próxima etapa então completa"). O Lucas pediu a
+linha como na vida real e no Manda Busca: a carretilha tem um tamanho, a
+linha vai acabando quando cortam, e se recarrega com a linha da mochila. Ele
+escolheu aumentar o limite de linha no ar (até ~1000 jardas).
+
+- **Carretilhas** (`Economia.CARRETILHAS`): Compacta 1000 jd (de graça, a do
+  começo), Manivela Clássica 1500 jd (150), Catraca Sport 2000 jd (300),
+  Raiada 2500 jd (450), Titanium 3000 jd (700). Aba CARRETILHAS na loja e na
+  mochila; o desenho da carretilha (na mão, na prévia) é o da equipada.
+- **Linha em rolos**: comprar uma linha põe um rolo de 1000 jardas na
+  mochila (dá para comprar de novo). A linha é sua enquanto tiver rolo dela
+  ou estiver na carretilha. No começo: a Compacta cheia de Linha 10, mais um
+  rolo de Linha 10 e dois de Linha 4.
+- **A carretilha**: guarda até a capacidade dela. Equipar uma linha põe essa
+  linha na carretilha (a que estava volta para a mochila) e enche. Com a
+  pipa no alto não dá para trocar linha nem carretilha.
+- **No alto**: dá para mandar o que tem na carretilha, até 1000 jardas
+  (914 m; era 300 m para todo mundo). `Pilot.max_line` por pipeiro: os bots
+  continuam com 300 m. O limite nunca puxa de volta a linha que já está fora.
+- **Cortaram**: perde o pedaço que foi com a pipa (o da mão volta enrolado,
+  D-218); aparece "Perdeu X jardas · sobraram Y". Com menos de 30 jardas não
+  dá para colocar no alto ("CARRETILHA VAZIA!").
+- **RECARREGAR**: enche a carretilha com a mesma linha, da mochila (botão no
+  HUD com a pipa na mão, e na mochila/loja).
+- **Medidor**: cartão no HUD do lado do vento com a carretilha (o carretel
+  enche e esvazia), "sobrou / capacidade" e "NO AR" em jardas, e a barra.
+- **Linha muito comprida** (física): acima de 260 m os pedaços novos que a
+  carretilha solta têm 2,5 m (em vez de 1,25 m), com a mesma massa por
+  metro; volta abaixo de 200 m. Mantém a física leve com 900 m de linha.
+  Nada muda abaixo de 260 m (as trajetórias de referência são iguais).
+- Carteira da 0.100.0: cada linha sua vira um rolo de 1000 jardas; a
+  carretilha é carregada com a linha que você usa.
+- `tests/unit/test_d274.gd`. Missão nova: "Compre uma carretilha maior".
+
 ### D-273 — Kcoins, loja, mochila, missões diárias e XP mais fácil (2026-12-16)
 
 O Lucas pediu de volta o dinheiro (que tinha saído na D-195), como em

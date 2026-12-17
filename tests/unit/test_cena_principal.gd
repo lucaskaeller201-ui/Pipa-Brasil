@@ -214,6 +214,7 @@ func _tudo_na_mochila(raiz: Node) -> void:
 		eco.pipas[i] = true
 	for k in Estilos.LINHAS.size():
 		eco.linhas[k] = true
+		eco.estoque[k] = 1000   # D-274: um rolo de cada
 	raiz.set("economia", eco)
 
 

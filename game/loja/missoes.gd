@@ -40,6 +40,7 @@ const LISTA := [
 	["alto10", "Coloque a pipa no alto 10 vezes", "no_alto", 10, 120, 120],
 	["xepa5", "Pegue 5 pipas avoadas", "pegar", 5, 200, 200],
 	["loja3", "Compre 3 pipas na loja", "comprar_pipa", 3, 120, 150],
+	["carretilha1", "Compre uma carretilha maior", "comprar_carretilha", 1, 150, 150],
 	["linha300", "Mande 300 m de linha", "linha_m", 300, 250, 250],
 	["corte10", "Corte 10 pipas", "corte", 10, 400, 400],
 	["aparo5", "Apare 5 avoadas", "aparar", 5, 300, 300],

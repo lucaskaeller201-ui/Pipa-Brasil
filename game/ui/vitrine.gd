@@ -44,6 +44,7 @@ var _sub: Label
 var _barras: VBoxContainer
 var _preco: HBoxContainer
 var _acao: Button
+var _acao2: Button
 var _aviso: Label
 var _itens: Array = []    ## índices na grade, em ordem
 var _rolou := false
@@ -132,10 +133,10 @@ func _montar() -> void:
 	var faixa := HBoxContainer.new()
 	faixa.add_theme_constant_override("separation", 8)
 	coluna.add_child(faixa)
-	for par in [["pipa", "PIPAS"], ["linha", "LINHAS"], ["rabiola", "RABIOLAS"]]:
-		var b := Telas.botao(String(par[1]), 19, Color(1, 1, 1, 0.06), Color.WHITE, 16)
+	for par in [["pipa", "PIPAS"], ["linha", "LINHAS"], ["carretilha", "CARRETILHAS"], ["rabiola", "RABIOLAS"]]:   # D-274: + carretilhas
+		var b := Telas.botao(String(par[1]), 18, Color(1, 1, 1, 0.06), Color.WHITE, 16)
 		b.name = "Aba" + String(par[0]).capitalize()
-		b.custom_minimum_size = Vector2(130, 46)
+		b.custom_minimum_size = Vector2(118 if String(par[0]) != "carretilha" else 150, 46)
 		b.pressed.connect(trocar_aba.bind(String(par[0])))
 		faixa.add_child(b)
 		_abas[String(par[0])] = b
@@ -195,6 +196,12 @@ func _montar() -> void:
 	(_acao as Telas.BotaoAcao).tamanho = 26
 	_acao.pressed.connect(_apertou_acao)
 	pv.add_child(_acao)
+	# D-274: a segunda ação (comprar mais um rolo de linha; recarregar)
+	_acao2 = Telas.botao("", 17, Color(0.15, 0.35, 0.7, 0.9), Color.WHITE, 16)
+	_acao2.name = "Acao2"
+	_acao2.custom_minimum_size = Vector2(0, 44)
+	_acao2.pressed.connect(_apertou_acao2)
+	pv.add_child(_acao2)
 	_aviso = Telas.rotulo("", 15, Telas.VERMELHO, false, 600)
 	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(_aviso)
@@ -226,7 +233,7 @@ func trocar_aba(qual: String) -> void:
 ## Os índices da aba (na loja todos; na mochila só os seus), com o filtro.
 func itens() -> Array:
 	var eco := _eco()
-	var n := Estilos.ESTILOS.size() if aba == "pipa" else (Estilos.LINHAS.size() if aba == "linha" else Estilos.RABIOLAS.size())
+	var n := Estilos.ESTILOS.size() if aba == "pipa" else (Estilos.LINHAS.size() if aba == "linha" else (Economia.CARRETILHAS.size() if aba == "carretilha" else Estilos.RABIOLAS.size()))
 	var out: Array = []
 	for i in n:
 		if not loja and eco != null and not eco.tem(aba, i):
@@ -239,8 +246,8 @@ func itens() -> Array:
 		var e2 := eco
 		var tipo := aba
 		out.sort_custom(func(a: int, b: int) -> bool:
-			var ta := e2.tem(tipo, a)
-			var tb := e2.tem(tipo, b)
+			var ta := e2.tem(tipo, a) and tipo != "linha"
+			var tb := e2.tem(tipo, b) and tipo != "linha"
 			if ta != tb:
 				return tb
 			var pa := Economia.preco_cheio(tipo, a)
@@ -312,6 +319,14 @@ func _cartao(i: int, equipado: int) -> Button:
 	nome.clip_text = true
 	caixa.add_child(nome)
 	var tem := eco != null and eco.tem(aba, i)
+	if aba == "carretilha":
+		var cap := Telas.rotulo("cabe %s jd" % Economia.kc(int(Economia.CARRETILHAS[i]["jardas"])), 13, Telas.CINZA, false, 600)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caixa.add_child(cap)
+	if aba == "linha" and eco != null and tem:
+		var jd := Telas.rotulo("%s jd" % Economia.kc(eco.jardas_da_linha(i)), 14, Color(1.0, 0.86, 0.3))
+		jd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caixa.add_child(jd)
 	if i == equipado:
 		var e := Telas.rotulo("✓ EQUIPADA" if aba != "linha" else "✓ EQUIPADA", 14, Telas.VERDE)
 		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -356,6 +371,8 @@ func _nome_item(i: int) -> String:
 		"linha":
 			var l: Dictionary = Estilos.LINHAS[i]
 			return String(l.get("vitrine", l["nome"]))
+		"carretilha":
+			return String(Economia.CARRETILHAS[i]["nome"])
 	return String(Estilos.RABIOLAS[i]["nome"])
 
 
@@ -371,7 +388,14 @@ func _desenho(i: int) -> Control:
 			c.set("grossura", float(l["grossura"]))
 			c.set("cor", l["cor"])
 			c.set("cores", l.get("cores", []))
-			c.set("modelo", int(l.get("carretilha", 0)))
+			c.set("modelo", int(l.get("carretilha", 0)) if host == null else int(Economia.CARRETILHAS[clampi(int(host.call("_equipado", "carretilha")), 0, Economia.CARRETILHAS.size() - 1)]["modelo"]))
+		"carretilha":
+			var lc: Dictionary = Estilos.LINHAS[clampi(int(host.call("_equipado", "linha")) if host != null else 2, 0, Estilos.LINHAS.size() - 1)]
+			c = Carretel.new()
+			c.set("grossura", 1.0)
+			c.set("cor", lc["cor"])
+			c.set("cores", lc.get("cores", []))
+			c.set("modelo", int(Economia.CARRETILHAS[i]["modelo"]))
 		_:
 			c = _PreviaRabiola.new()
 			var cores: Array = Estilos.RABIOLAS[i]["cores"]
@@ -420,10 +444,20 @@ func marcar(i: int) -> void:
 			_barra("Força", float(e["forca"]) / 200.0, "%d g" % int(e["forca"]))
 		"linha":
 			var l: Dictionary = Estilos.LINHAS[i]
-			_sub.text = (String(l["desc_cores"]) + "  ·  " if l.has("desc_cores") else "") + "linha mais forte é mais cara"
+			var eco_l := _eco()
+			_sub.text = (String(l["desc_cores"]) + "  ·  " if l.has("desc_cores") else "") + "rolo de %s jardas" % Economia.kc(Economia.ROLO_JD)
+			if eco_l != null and eco_l.tem_linha(i):
+				_sub.text += "  ·  você tem %s jd" % Economia.kc(eco_l.jardas_da_linha(i))
 			_barra("Proteção", float(l["resistencia"]) / 1.6, "%d%%" % roundi(float(l["resistencia"]) * 100.0))
 			_barra("Corte", float(l.get("corte", 1.0)) / 1.4, "%d%%" % roundi(float(l.get("corte", 1.0)) * 100.0))
 			_barra("Peso", float(l["peso"]) / 1.5, "%.2f" % float(l["peso"]))
+		"carretilha":
+			var cr: Dictionary = Economia.CARRETILHAS[i]
+			var eco_c := _eco()
+			_sub.text = "cabe %s jardas de linha" % Economia.kc(int(cr["jardas"]))
+			if eco_c != null and i == eco_c.carretilha:
+				_sub.text += "  ·  agora: %s jd" % Economia.kc(roundi(eco_c.carretel_jd))
+			_barra("Capacidade", float(cr["jardas"]) / 3000.0, "%s jd" % Economia.kc(int(cr["jardas"])))
 		_:
 			var r: Dictionary = Estilos.RABIOLAS[i]
 			_sub.text = "fita larga torcendo" if bool(r.get("fita", false)) else ("as cores da sua pipa" if (r["cores"] as Array).is_empty() else "fitinhas de papel")
@@ -468,6 +502,16 @@ func _atualizar_acao() -> void:
 	var equipado := int(host.call("_equipado", aba)) if host != null and host.has_method("_equipado") else -1
 	var tem := eco != null and eco.tem(aba, i)
 	var ba := _acao as Telas.BotaoAcao
+	_acao2.visible = false
+	# D-274: linha se compra de novo (mais um rolo); carretilha equipada: recarregar
+	if aba == "linha" and tem and loja:
+		_acao2.visible = true
+		_acao2.text = "COMPRAR MAIS UM ROLO  ·  %s KCOINS" % Economia.kc(Economia.preco_cheio(aba, i))
+		_acao2.set_meta("faz", "rolo")
+	elif (aba == "linha" or aba == "carretilha") and i == equipado and eco != null and eco.pode_recarregar():
+		_acao2.visible = true
+		_acao2.text = "RECARREGAR A CARRETILHA"
+		_acao2.set_meta("faz", "recarregar")
 	if i == equipado:
 		_acao.text = "EQUIPADA ✓"
 		_acao.disabled = true
@@ -487,6 +531,19 @@ func _atualizar_acao() -> void:
 		ba.cor_cima = Color(1.0, 0.86, 0.22) if not falta else Color(0.6, 0.62, 0.68)
 		ba.cor_baixo = Color(1.0, 0.56, 0.1) if not falta else Color(0.4, 0.42, 0.48)
 	_acao.queue_redraw()
+
+
+func _apertou_acao2() -> void:
+	if host == null or marcado < 0:
+		return
+	match String(_acao2.get_meta("faz", "")):
+		"rolo":
+			var erro := String(host.call("_vitrine_comprar", aba, marcado))
+			_aviso.text = (erro + ". Ganhe Kcoins nas missões, cortando e aparando.") if erro != "" else "+%s jardas na mochila" % Economia.kc(Economia.ROLO_JD)
+		"recarregar":
+			host.call("_recarregar")
+	recarregar()
+	marcar(marcado)
 
 
 func _apertou_acao() -> void:

@@ -118,6 +118,31 @@ func change_length(delta: float) -> void:
 	rest[0] = maxf(rest[0], 0.05)
 
 
+## D-274: muda o tamanho dos pedaços novos (que a carretilha solta daqui em
+## diante), com a massa por metro igual. Linha muito comprida (mais de 260 m)
+## usa pedaços de 2,5 m: menos pontos, a física continua leve.
+var segmento_longo := false   ## D-274: está com os pedaços de 2,5 m
+var _segmento_antes := 0.0
+
+
+func mudar_segmento(novo: float) -> void:
+	if novo <= 0.0 or is_equal_approx(novo, rest_length):
+		return
+	mass_per_particle *= novo / rest_length
+	rest_length = novo
+
+
+## D-274: liga (linha comprida) ou desliga os pedaços de 2,5 m.
+func segmento_para(total: float) -> void:
+	if total > 260.0 and not segmento_longo:
+		segmento_longo = true
+		_segmento_antes = rest_length
+		mudar_segmento(maxf(2.5, rest_length))
+	elif total < 200.0 and segmento_longo:
+		segmento_longo = false
+		mudar_segmento(_segmento_antes)
+
+
 ## Coordenada no material: distância ao longo da linha, a partir da ponta de
 ## fora, do ponto no parâmetro s (0..1) do segmento i.
 func material_coordinate(i: int, s: float) -> float:

@@ -11,7 +11,7 @@ extends RefCounted
 
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 const ARQUIVO := "user://carteira.json"
-const VERSAO := 273              ## carteira no formato dos Kcoins (D-273)
+const VERSAO := 274              ## D-273: Kcoins; D-274: carretilha com jardas e estoque de linha
 const INICIAL := 250             ## Kcoins para começar
 const BONUS_DO_DIA := 50         ## primeira vez que joga no dia
 const PRECO_BASICA := 70
@@ -23,6 +23,25 @@ const KIT_BONITAS := 5
 const KIT_GRANDES := 2
 const LINHAS_INICIAIS := ["Linha 4 Branca", "Linha 10 Amarela"]
 
+# ---------------- D-274: carretilhas e jardas ----------------
+## A linha vem em rolos de 1000 jardas; a carretilha guarda até a capacidade
+## dela (a maior carretilha, mais linha). No alto vai até ~1000 jardas.
+const M_POR_JARDA := 0.9144
+const ROLO_JD := 1000
+const MAX_NO_AR_JD := 1000.0     ## o mais longe que a linha vai (~914 m)
+const MIN_PARA_SUBIR_JD := 30.0  ## menos que isso na carretilha: não dá para pôr no alto
+## [nome, modelo desenhado (carretel.gd / carretilha_3d.gd), jardas, preço]
+const CARRETILHAS := [
+	{"nome": "Compacta", "modelo": 0, "jardas": 1000, "preco": 0},
+	{"nome": "Manivela Clássica", "modelo": 2, "jardas": 1500, "preco": 150},
+	{"nome": "Catraca Sport", "modelo": 1, "jardas": 2000, "preco": 300},
+	{"nome": "Raiada", "modelo": 4, "jardas": 2500, "preco": 450},
+	{"nome": "Titanium", "modelo": 3, "jardas": 3000, "preco": 700},
+]
+## no começo: a carretilha Compacta cheia de Linha 10 e mais rolos na mochila
+const ESTOQUE_INICIAL := {"Linha 10 Amarela": 1000, "Linha 4 Branca": 2000}
+const CARRETEL_INICIAL := "Linha 10 Amarela"
+
 var kcoins := INICIAL
 var pipas: Dictionary = {}      ## índice do estilo -> true (é sua)
 var linhas: Dictionary = {}     ## índice da linha -> true
@@ -31,6 +50,11 @@ var rabiola := 0                ## a rabiola que você usa (0 = a da pipa)
 var missoes: Dictionary = {}    ## guardado pelas Missões
 var ultimo_dia := ""            ## "aaaa-mm-dd" do último bônus do dia
 var migrou := false             ## a carteira antiga (tudo liberado) virou Kcoins agora
+var carretilhas: Dictionary = {0: true}   ## D-274: as carretilhas que são suas
+var carretilha := 0              ## a equipada
+var estoque: Dictionary = {}     ## D-274: índice da linha -> jardas na mochila
+var carretel_tipo := -1          ## a linha que está na carretilha (-1 = vazia)
+var carretel_jd := 0.0           ## jardas na carretilha (contando as que estão no ar)
 var _arquivo := ARQUIVO
 
 
@@ -114,6 +138,13 @@ func dar_kit_inicial() -> void:
 		pipas[int(i)] = true
 	for k in kit_linhas():
 		linhas[int(k)] = true
+	for k in Estilos.LINHAS.size():
+		var nome := String(Estilos.LINHAS[k]["nome"])
+		if ESTOQUE_INICIAL.has(nome):
+			estoque[k] = int(ESTOQUE_INICIAL[nome])
+		if nome == CARRETEL_INICIAL:
+			carretel_tipo = k
+			carretel_jd = float(capacidade())
 	for k in Estilos.RABIOLAS.size():
 		if preco_rabiola(k) == 0:
 			rabiolas[k] = true
@@ -123,8 +154,9 @@ func tem_pipa(i: int) -> bool:
 	return pipas.has(i)
 
 
+## D-274: a linha é sua se tem rolo dela na mochila ou na carretilha.
 func tem_linha(k: int) -> bool:
-	return linhas.has(k)
+	return int(estoque.get(k, 0)) > 0 or (carretel_tipo == k and carretel_jd >= 1.0)
 
 
 func tem_rabiola(k: int) -> bool:
@@ -139,12 +171,14 @@ func tem(tipo: String, i: int) -> bool:
 			return tem_linha(i)
 		"rabiola":
 			return tem_rabiola(i)
+		"carretilha":
+			return carretilhas.has(i)
 	return false
 
 
-## Preço do item (0 se já é seu).
+## Preço do item (0 se já é seu). D-274: linha se compra sempre (rolo).
 func preco(tipo: String, i: int) -> int:
-	if tem(tipo, i):
+	if tem(tipo, i) and tipo != "linha":
 		return 0
 	return preco_cheio(tipo, i)
 
@@ -157,6 +191,8 @@ static func preco_cheio(tipo: String, i: int) -> int:
 			return preco_linha(i)
 		"rabiola":
 			return preco_rabiola(i)
+		"carretilha":
+			return int(CARRETILHAS[i]["preco"])
 	return 0
 
 
@@ -172,6 +208,8 @@ func comprar(tipo: String, i: int) -> String:
 		return "Faltam %s Kcoins" % kc(p - kcoins)
 	kcoins -= p
 	_marcar(tipo, i)
+	if tipo == "linha":
+		estoque[i] = int(estoque.get(i, 0)) + ROLO_JD   # D-274: um rolo de 1000 jardas
 	salvar()
 	return ""
 
@@ -184,6 +222,74 @@ func _marcar(tipo: String, i: int) -> void:
 			linhas[i] = true
 		"rabiola":
 			rabiolas[i] = true
+		"carretilha":
+			carretilhas[i] = true
+
+
+# ---------------- D-274: a carretilha ----------------
+
+func capacidade() -> int:
+	return int(CARRETILHAS[clampi(carretilha, 0, CARRETILHAS.size() - 1)]["jardas"])
+
+
+## Jardas de uma linha: na mochila e na carretilha.
+func jardas_da_linha(k: int) -> int:
+	return int(estoque.get(k, 0)) + (int(carretel_jd) if carretel_tipo == k else 0)
+
+
+## Põe a linha `k` na carretilha (a que estava volta para a mochila) e enche.
+func carregar_linha(k: int) -> void:
+	if carretel_tipo != k:
+		if carretel_tipo >= 0 and carretel_jd >= 1.0:
+			estoque[carretel_tipo] = int(estoque.get(carretel_tipo, 0)) + int(carretel_jd)
+		carretel_tipo = k
+		carretel_jd = 0.0
+	recarregar()
+
+
+## Enche a carretilha com a mesma linha que está nela, da mochila. Devolve as
+## jardas que entraram.
+func recarregar() -> int:
+	if carretel_tipo < 0:
+		return 0
+	var falta := maxi(capacidade() - int(carretel_jd), 0)
+	var tem_jd := int(estoque.get(carretel_tipo, 0))
+	var entra := mini(falta, tem_jd)
+	if entra <= 0:
+		return 0
+	estoque[carretel_tipo] = tem_jd - entra
+	carretel_jd += entra
+	salvar()
+	return entra
+
+
+## Dá para encher mais (tem espaço na carretilha e linha igual na mochila)?
+func pode_recarregar() -> bool:
+	return carretel_tipo >= 0 and carretel_jd < capacidade() - 0.5 and int(estoque.get(carretel_tipo, 0)) > 0
+
+
+## Troca a carretilha (o que não cabe volta para a mochila) e enche.
+func equipar_carretilha(i: int) -> void:
+	if not carretilhas.has(i):
+		return
+	carretilha = i
+	var cap := float(capacidade())
+	if carretel_jd > cap and carretel_tipo >= 0:
+		estoque[carretel_tipo] = int(estoque.get(carretel_tipo, 0)) + int(carretel_jd - cap)
+		carretel_jd = cap
+	recarregar()
+	salvar()
+
+
+## Cortaram (ou arrebentou): a linha que foi junto com a pipa se perde.
+func perder_linha(jd: float) -> void:
+	carretel_jd = maxf(carretel_jd - maxf(jd, 0.0), 0.0)
+	salvar()
+
+
+## Metros que dá para mandar (a carretilha toda, até o limite no ar).
+func max_linha_m() -> float:
+	return minf(carretel_jd, MAX_NO_AR_JD) * M_POR_JARDA
 
 
 func ganhar(q: int) -> void:
@@ -264,7 +370,9 @@ func salvar() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"versao": VERSAO, "xp": xp, "kcoins": kcoins, "pipas": pipas.keys(), "linhas": linhas.keys(),
-		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes, "ultimo_dia": ultimo_dia}))
+		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes, "ultimo_dia": ultimo_dia,
+		"carretilhas": carretilhas.keys(), "carretilha": carretilha, "estoque": estoque,
+		"carretel_tipo": carretel_tipo, "carretel_jd": carretel_jd}))
 
 
 func carregar() -> void:
@@ -281,7 +389,26 @@ func carregar() -> void:
 	if d.get("missoes") is Dictionary:
 		missoes = d["missoes"]
 	ultimo_dia = String(d.get("ultimo_dia", ""))
-	if int(d.get("versao", 0)) < VERSAO:
+	var versao := int(d.get("versao", 0))
+	if versao == 273:
+		# D-274: a carteira da 0.100.0 (Kcoins sem jardas): cada linha sua vira
+		# um rolo de 1000 jardas; a carretilha Compacta (carregada depois com a
+		# linha que você usa, em _iniciar_economia)
+		kcoins = int(d.get("kcoins", INICIAL))
+		for k in d.get("pipas", []):
+			pipas[int(k)] = true
+		estoque.clear()
+		carretel_tipo = -1
+		carretel_jd = 0.0
+		for k in d.get("linhas", []):
+			linhas[int(k)] = true
+			estoque[int(k)] = ROLO_JD
+		for k in d.get("rabiolas", []):
+			rabiolas[int(k)] = true
+		migrou = true
+		salvar()
+		return
+	if versao < 273:
 		# carteira antiga (D-181/D-195: tudo liberado): começa com o kit, o
 		# saldo inicial e um agrado por nível já feito
 		kcoins = INICIAL + 30 * (nivel_de(xp) - 1)
@@ -290,6 +417,7 @@ func carregar() -> void:
 			pipas[int(k)] = true   # a pipa e a linha que já usava ficam
 		for k in d.get("linhas", []):
 			linhas[int(k)] = true
+			estoque[int(k)] = maxi(int(estoque.get(int(k), 0)), ROLO_JD)
 		salvar()
 		return
 	kcoins = int(d.get("kcoins", INICIAL))
@@ -299,6 +427,17 @@ func carregar() -> void:
 		linhas[int(k)] = true
 	for k in d.get("rabiolas", []):
 		rabiolas[int(k)] = true
+	carretilhas.clear()
+	for k in d.get("carretilhas", [0]):
+		carretilhas[int(k)] = true
+	carretilhas[0] = true
+	carretilha = int(d.get("carretilha", 0))
+	estoque.clear()
+	if d.get("estoque") is Dictionary:
+		for k in d["estoque"]:
+			estoque[int(k)] = int(d["estoque"][k])
+	carretel_tipo = int(d.get("carretel_tipo", -1))
+	carretel_jd = float(d.get("carretel_jd", 0.0))
 
 
 ## Som curtinho (gerado aqui, sem arquivo): duas notas subindo.

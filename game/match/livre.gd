@@ -81,6 +81,8 @@ var _painel_missoes: PanelContainer
 var _lista_missoes: VBoxContainer
 var _botao_loja: Button
 var _painel_loja: PanelContainer
+var _botao_recarregar: Button   ## D-274
+var _eu_contado: Object = null   ## D-274: o voo (Flyer) cujo corte já descontou a linha
 var _loja_do_balcao := false   ## D-273: aberta no balcão (fecha ao sair de perto)
 var _bonus_do_dia := 0      ## D-273: Kcoins do bônus do dia (o lobby avisa)
 var _dia_t := 0.0
@@ -2708,11 +2710,19 @@ func _som_catraca(na_mao: bool, delta: float) -> void:
 
 func _nova_lata() -> Node3D:
 	var l: Dictionary = Estilos.LINHAS[modo.you_line]
-	var n := Carretilha3D.new(int(l.get("carretilha", 0)), l["cor"])
+	var mod := _modelo_carretilha()
+	var n := Carretilha3D.new(mod, l["cor"])
 	n.name = "Carretilha3D"
-	_lata_modelo = int(l.get("carretilha", 0))
+	_lata_modelo = mod
 	_lata_linha = modo.you_line
 	return n
+
+
+## D-274: o desenho da carretilha equipada (antes vinha da linha).
+func _modelo_carretilha() -> int:
+	if economia == null:
+		return int(Estilos.LINHAS[modo.you_line].get("carretilha", 0))
+	return int(Economia.CARRETILHAS[clampi(economia.carretilha, 0, Economia.CARRETILHAS.size() - 1)]["modelo"])
 
 
 var _lata_modelo := -1
@@ -2746,7 +2756,7 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 		if _lata != null:
 			_lata.visible = false
 		return
-	if _lata == null or _lata_linha != modo.you_line:
+	if _lata == null or _lata_linha != modo.you_line or _lata_modelo != _modelo_carretilha():
 		if _lata != null:
 			_lata.queue_free()
 		_lata = _nova_lata()
@@ -4515,6 +4525,14 @@ func _criar_interface() -> void:
 	vao.custom_minimum_size = Vector2(10.0, 1.0)
 	vao.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cantos.add_child(vao)
+	# D-274: RECARREGAR a carretilha (aparece embaixo do medidor de jardas)
+	_botao_recarregar = Telas.BotaoAcao.new("RECARREGAR", "")
+	_botao_recarregar.name = "Recarregar"
+	(_botao_recarregar as Telas.BotaoAcao).tamanho = 20
+	_botao_recarregar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_botao_recarregar.visible = false
+	_botao_recarregar.pressed.connect(_recarregar)
+	raiz.add_child(_botao_recarregar)
 	# D-273: a mochila (equipar pipa, linha e rabiola sem sair da partida)
 	var moch: Button = BotaoRedondo.new("mochila")
 	moch.name = "BotaoMochila"
@@ -5025,6 +5043,7 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	c.draw_circle(pc, 17.0, Color(1, 1, 1, 0.14))
 	c.draw_line(pc - dir * 9.0, pc + dir * 6.0, Visual.AMARELO_HUD, 3.0, true)
 	c.draw_colored_polygon(PackedVector2Array([pc + dir * 12.0, pc + dir * 4.0 + dir.orthogonal() * 6.0, pc + dir * 4.0 - dir.orthogonal() * 6.0]), Visual.AMARELO_HUD)
+	_desenhar_carretel_jardas(c, Vector2(rv.end.x + 10.0, 84.0), eu)
 	# missão do dia: cartão no alto à direita, embaixo dos botões (tocar abre a lista)
 	var abertas := missoes.abertas()
 	if not abertas.is_empty() and not _no_lobby:
@@ -5048,7 +5067,7 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	elif eu.cut:
 		partes = [["Sua linha foi cortada…", Color(1.0, 0.6, 0.5), 19, ""]]
 	else:
-		partes = [["", Visual.BRANCO, 0, "carretel"], ["LINHA  ", Color(1, 1, 1, 0.85), 18, ""], ["%d m" % roundi(eu.line_length()), Visual.AMARELO, 24, ""],
+		partes = [["", Visual.BRANCO, 0, "carretel"], ["LINHA  ", Color(1, 1, 1, 0.85), 18, ""], ["%d jd" % roundi(eu.line_length() / Economia.M_POR_JARDA), Visual.AMARELO, 24, ""],
 			["     ", Color(1, 1, 1, 0.4), 18, ""], ["", Visual.BRANCO, 0, "altura"], ["ALTURA  ", Color(1, 1, 1, 0.85), 18, ""],
 			["%d m" % roundi(eu.kite.position.y - (p0["base"] as Vector3).y), Visual.AMARELO, 24, ""]]
 		if eu.holding > 0:
@@ -5764,7 +5783,7 @@ func _abrir_linhas() -> void:
 		c.set("modelo", int(l.get("carretilha", 0)))
 		caixa.add_child(c)
 		_linha_info(caixa, String(l.get("vitrine", l["nome"])), true)
-		_linha_info(caixa, "Resist. %d%% · corte %d%%" % [roundi(float(l["resistencia"]) * 100.0), roundi(float(l.get("corte", 1.0)) * 100.0)])
+		_linha_info(caixa, "%d jardas · corte %d%%" % [economia.jardas_da_linha(i), roundi(float(l.get("corte", 1.0)) * 100.0)])
 		b.pressed.connect(_marcar.bind(i))
 		_sel_grade.add_child(b)
 	_sel_grade.add_child(_cartao_loja())
@@ -5850,7 +5869,7 @@ func _equipar() -> void:
 	# D-183: compra ali mesmo (antes mandava para a lojinha e o botão parecia
 	# não fazer nada: o aviso ficava atrás da tela de escolha)
 	var tipo := "pipa" if _sel_modo == "pipa" else "linha"
-	var preco := economia.preco(tipo, _sel_marcada)
+	var preco := 0 if economia.tem(tipo, _sel_marcada) else economia.preco(tipo, _sel_marcada)   # D-274: linha sua não se compra aqui
 	if preco > 0:
 		var erro := economia.comprar(tipo, _sel_marcada)
 		if erro != "":
@@ -5872,7 +5891,7 @@ func _texto_equipar() -> void:
 	if _sel_equipar == null or economia == null:
 		return
 	var tipo := "pipa" if _sel_modo == "pipa" else "linha"
-	var preco := economia.preco(tipo, _sel_marcada)
+	var preco := 0 if economia.tem(tipo, _sel_marcada) else economia.preco(tipo, _sel_marcada)   # D-274: linha sua não se compra aqui
 	if preco > 0:
 		_sel_equipar.text = "COMPRAR %s · %s" % ["PIPA" if tipo == "pipa" else "LINHA", Economia.reais(preco)]
 	else:
@@ -5889,6 +5908,8 @@ func _voltar_selecao() -> void:
 func _escolheu_linha(i: int) -> void:
 	if _rolou:
 		return   # D-078: o dedo estava rolando a lista, não escolhendo
+	if economia.carretel_tipo != i:
+		economia.carregar_linha(i)   # D-274: a linha escolhida vai para a carretilha
 	modo.you_line = i
 	_selecao.visible = false
 	_salvar_preferencias()   # D-130: o equipamento fica guardado
@@ -5928,6 +5949,11 @@ func _colocar_no_alto_animado() -> void:
 	if not _sentado.is_empty():
 		_levantar()   # D-150: levanta da cadeira para colocar no alto
 	if not modo.you_on_hand or _lanc_fase != 0 or _guardar_ativo() or not _guardar_fila.is_empty():
+		return
+	# D-274: sem linha na carretilha não sobe
+	if economia != null and economia.carretel_jd < Economia.MIN_PARA_SUBIR_JD and not _automatico:
+		_mostrar_banner("CARRETILHA VAZIA!")
+		_avisar("Toque em RECARREGAR (ou compre linha na loja).")
 		return
 	_painel_mao.visible = false
 	_dedos.clear()
@@ -6399,6 +6425,12 @@ func _iniciar_economia() -> void:
 		modo.you_line = int(kl[kl.size() - 1]) if not kl.is_empty() else 2
 	if not economia.tem_rabiola(economia.rabiola):
 		economia.rabiola = 0
+	# D-274: a linha que voa é a da carretilha
+	if economia.carretel_tipo < 0 or economia.carretel_jd < 1.0 and economia.carretel_tipo != modo.you_line:
+		economia.carregar_linha(modo.you_line)
+	if economia.carretel_tipo >= 0:
+		modo.you_line = economia.carretel_tipo
+	economia.salvar()
 
 
 ## D-273: prêmio por jogar (corte, aparada, avoada...): Kcoins e XP.
@@ -6451,6 +6483,17 @@ func _economia_por_quadro(delta: float) -> void:
 		var perto_v := _andador != null and _andador.pos.distance_to(_vendedor.global_position) < 6.0
 		_vendedor.set("falando", 0.8 if perto_v else 0.0)
 	var eu := modo.you() if modo != null else null
+	# D-274: o máximo de linha é o que tem na carretilha; cortaram: a linha que
+	# foi junto com a pipa se perde (o pedaço da mão volta enrolado)
+	if eu != null and eu.pilot != null and not _automatico:
+		eu.pilot.max_line = economia.max_linha_m()
+	if eu != null and eu.cut and _eu_contado != eu:
+		_eu_contado = eu
+		var foi := eu.trailing_line.rest_total() if eu.trailing_line != null else 0.0
+		var foi_jd := foi / Economia.M_POR_JARDA
+		if foi_jd >= 1.0 and not _automatico:
+			economia.perder_linha(foi_jd)
+			_avisar("Perdeu %d jardas de linha · sobraram %d na carretilha" % [roundi(foi_jd), roundi(economia.carretel_jd)])
 	if eu != null and not eu.cut and eu.line != null and _lanc_fase == 0:
 		missoes.medir("linha_m", eu.line.rest_total())
 		var base: Vector3 = modo.players[0]["base"]
@@ -6724,6 +6767,73 @@ func _fundo_vitrine() -> StyleBoxFlat:
 	return sb
 
 
+## D-274: o medidor da carretilha: quanto tem nela (do total), quanto está
+## no ar, e a barra (amarela: no ar; branca: o que sobra). Do lado, o
+## RECARREGAR quando dá (pipa na mão, espaço e linha igual na mochila).
+func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
+	if economia == null or _no_lobby:
+		if _botao_recarregar != null:
+			_botao_recarregar.visible = false
+		return
+	var cap := float(economia.capacidade())
+	var tem := economia.carretel_jd
+	var no_ar := 0.0
+	if eu != null and not eu.cut and eu.line != null and not modo.you_on_hand:
+		no_ar = minf(eu.line.rest_total() / Economia.M_POR_JARDA, tem)
+	var resta := maxf(tem - no_ar, 0.0)
+	var t1 := "%d / %d jd" % [roundi(resta), roundi(cap)]
+	var t2 := "NO AR %d jd" % roundi(no_ar)
+	var w := 64.0 + maxf(Visual.largura_rotulo(t1, 22), Visual.largura_rotulo(t2, 15)) + 14.0
+	var r := Rect2(pos, Vector2(maxf(w, 190.0), 50.0))
+	Visual.cartao(c, r)
+	# o carretel (miniatura) com o tanto de linha
+	var cc := r.position + Vector2(27.0, 25.0)
+	var cor_l: Color = Estilos.LINHAS[modo.you_line]["cor"]
+	c.draw_circle(cc, 18.0, Color(0.2, 0.22, 0.26))
+	c.draw_circle(cc, 7.0 + 10.0 * clampf(tem / maxf(cap, 1.0), 0.0, 1.0), cor_l)
+	c.draw_circle(cc, 5.0, Color(0.75, 0.76, 0.8))
+	var vazio := tem < Economia.MIN_PARA_SUBIR_JD
+	Visual.rotulo(c, r.position + Vector2(54.0, 24.0), t1, 22, Color(1.0, 0.42, 0.38) if vazio else Visual.AMARELO_HUD)
+	Visual.rotulo(c, r.position + Vector2(54.0, 42.0), t2, 15, Color(1, 1, 1, 0.85))
+	# barra fina embaixo: no ar (amarelo) e na carretilha (branco)
+	var rb := Rect2(r.position + Vector2(10.0, r.size.y - 5.0), Vector2(r.size.x - 20.0, 3.0))
+	c.draw_rect(rb, Color(1, 1, 1, 0.12))
+	var f_tem := clampf(tem / maxf(cap, 1.0), 0.0, 1.0)
+	var f_ar := clampf(no_ar / maxf(cap, 1.0), 0.0, 1.0)
+	c.draw_rect(Rect2(rb.position, Vector2(rb.size.x * f_tem, rb.size.y)), Color(1, 1, 1, 0.7))
+	c.draw_rect(Rect2(rb.position, Vector2(rb.size.x * f_ar, rb.size.y)), Visual.AMARELO_HUD)
+	if _botao_recarregar != null:
+		var mostra := modo.you_on_hand and _lanc_fase == 0 and economia.pode_recarregar()
+		_botao_recarregar.visible = mostra
+		if mostra:
+			_botao_recarregar.position = Vector2(r.position.x, r.end.y + 8.0)
+			_botao_recarregar.size = Vector2(r.size.x, 46.0)
+
+
+## D-274: a sua pipa está no ar (com linha fora da carretilha)?
+func _pipa_voando() -> bool:
+	if modo == null:
+		return false
+	var eu := modo.you()
+	return eu != null and not eu.cut and eu.line != null and not modo.you_on_hand
+
+
+## D-274: RECARREGAR: enche a carretilha com a mesma linha, da mochila.
+func _recarregar() -> void:
+	if _pipa_voando():
+		_avisar("Recolha a pipa para recarregar a carretilha.")
+		return
+	var entrou := economia.recarregar()
+	if entrou > 0:
+		if _som_moeda != null:
+			_som_moeda.play()
+		_mostrar_banner("RECARREGOU +%d JARDAS" % entrou)
+	elif economia.carretel_jd >= economia.capacidade() - 0.5:
+		_avisar("A carretilha já está cheia.")
+	else:
+		_avisar("Sem rolo desta linha na mochila: compre na loja ou equipe outra linha.")
+
+
 ## D-273: a mochila na partida.
 func _abrir_mochila() -> void:
 	if _painel_mochila == null:
@@ -6741,6 +6851,8 @@ func _equipado(tipo: String) -> int:
 			return modo.you_line if modo != null else 2
 		"rabiola":
 			return economia.rabiola
+		"carretilha":
+			return economia.carretilha
 	return -1
 
 
@@ -6771,8 +6883,20 @@ func _usar(tipo: String, i: int) -> void:
 			modo.you_style = i
 			_avisar("Pipa escolhida: vale para a próxima que você colocar no alto.")
 		"linha":
+			# D-274: a linha vai para a carretilha (a outra volta para a mochila);
+			# com a pipa no alto não dá para trocar
+			if _pipa_voando():
+				_avisar("Recolha a pipa para trocar a linha da carretilha.")
+				return
+			economia.carregar_linha(i)
 			modo.you_line = i
-			_avisar("Linha escolhida: vale para a próxima que você colocar no alto.")
+			_avisar("Carretilha com %s: %d jardas." % [String(Estilos.LINHAS[i].get("vitrine", Estilos.LINHAS[i]["nome"])), roundi(economia.carretel_jd)])
+		"carretilha":
+			if _pipa_voando():
+				_avisar("Recolha a pipa para trocar de carretilha.")
+				return
+			economia.equipar_carretilha(i)
+			_avisar("Carretilha %s: %d de %d jardas." % [String(Economia.CARRETILHAS[i]["nome"]), roundi(economia.carretel_jd), economia.capacidade()])
 		"rabiola":
 			economia.rabiola = i
 			economia.salvar()

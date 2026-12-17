@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.101.0 — 2026-12-16
+
+- Carretilha com jardas (D-274): Compacta 1000, Manivela 1500, Catraca 2000, Raiada 2500 e Titanium 3000 jardas, na loja.
+- Linha em rolos de 1000 jardas na mochila; equipar põe na carretilha; RECARREGAR enche com a linha da mochila.
+- Dá para mandar até 1000 jardas de linha (era ~330).
+- Cortaram: você perde as jardas que foram com a pipa. Medidor no HUD: quanto sobrou e quanto está no ar.
+
 ## 0.100.0 — 2026-12-16
 
 - Kcoins, a moeda do jogo (D-273): ganha cortando, aparando, pegando avoada, com a pipa no alto, nas missões, nas diárias, subindo de nível e no bônus do dia.

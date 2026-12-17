@@ -121,7 +121,11 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 	var d := k.definition
 	if pilot != null and not cut and line != null:
 		var dir := (bridle_position() - pilot.shoulder_position()).normalized()
-		var delta := pilot.update(h, t, input, dir, tension, line.rest_total())
+		var total := line.rest_total()
+		# D-274: linha muito comprida: pedaços novos de 2,5 m (volta a 1,25 m
+		# abaixo de 200 m)
+		line.segmento_para(total)
+		var delta := pilot.update(h, t, input, dir, tension, total)
 		line_rate = absf(delta) / h + absf(pilot.arm_velocity) * 0.5
 		if delta != 0.0:
 			line.change_length(delta)
