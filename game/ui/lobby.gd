@@ -24,6 +24,8 @@ const Economia := preload("res://game/loja/economia.gd")
 const Bairro := preload("res://game/world/bairro.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
 const Camisas := preload("res://game/world/camisas.gd")
+const PaginaPerfil := preload("res://game/ui/pagina_perfil.gd")
+const PaginaAjustes := preload("res://game/ui/pagina_ajustes.gd")
 const Ambiente := preload("res://game/world/ambiente.gd")
 const Vitrine := preload("res://game/ui/vitrine.gd")   ## D-273
 
@@ -45,6 +47,8 @@ var _paginas := {}
 var _vento: Label
 var _seta_vento: _Icone
 var _perfil: _Perfil
+var _pag_perfil: Control    ## D-276
+var _pag_ajustes: Control   ## D-276
 var _tempo := 0.0
 # JOGAR
 var _ilustra: _Ilustracao
@@ -86,6 +90,8 @@ func _ready() -> void:
 	_paginas["pipeiro"] = _pagina_pipeiro()
 	_paginas["missoes"] = _pagina_missoes()
 	_paginas["titulos"] = _pagina_titulos()
+	_paginas["perfil"] = _pagina_perfil()       # D-276
+	_paginas["ajustes"] = _pagina_ajustes()     # D-276
 	mostrar("jogar")
 	atualizar()
 	_toast = _rotulo("", 30, AMARELO)
@@ -238,6 +244,12 @@ func _topo() -> void:
 	# perfil: anel de XP com o nível, título e XP
 	_perfil = _Perfil.new()
 	_perfil.name = "Perfil"
+	# D-276: tocar no cartão abre a página PERFIL
+	_perfil.mouse_filter = Control.MOUSE_FILTER_STOP
+	_perfil.add_to_group("botao_livre")
+	_perfil.gui_input.connect(func(ev: InputEvent) -> void:
+		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+			mostrar("jogar" if aba == "perfil" else "perfil"))
 	ancorar(_perfil, "se", Vector2(20, 14), Vector2(360, 84))
 	add_child(_perfil)
 	# D-273: o saldo de Kcoins do lado do perfil (tocar abre a LOJA)
@@ -303,12 +315,8 @@ func _topo() -> void:
 	var ic := _Icone.new("engrenagem", 17.0)
 	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	aj.add_child(ic)
-	aj.pressed.connect(func() -> void:
-		var p: Control = host.get("_painel_ajustes")
-		if p != null:
-			p.visible = not p.visible
-			if p.visible and p.get_parent() != null:
-				p.get_parent().move_child(p, -1))
+	# D-276: a engrenagem abre a página AJUSTES do lobby (tocar de novo volta)
+	aj.pressed.connect(func() -> void: mostrar("jogar" if aba == "ajustes" else "ajustes"))
 	add_child(aj)
 	var chip := PanelContainer.new()
 	chip.name = "Vento"
@@ -357,10 +365,51 @@ func mostrar(qual: String) -> void:
 		var b: _BotaoTrilho = _botoes_aba[k]
 		b.ativo = k == qual
 		b.queue_redraw()
-	if qual == "missoes" or qual == "titulos" or qual == "pipeiro":
+	if qual == "missoes" or qual == "titulos" or qual == "pipeiro" or qual == "perfil" or qual == "ajustes":
 		atualizar()
 	if _vitrines.has(qual):
 		(_vitrines[qual] as Control).call("recarregar")
+
+
+# ---------------------------------------------------------------- D-276: PERFIL e AJUSTES
+
+func _pagina_perfil() -> Control:
+	var pg := _pagina()
+	pg.name = "PaginaPerfil"
+	var f := _folha(pg, "PERFIL", "Seu pipeiro e os seus números desde o começo.")
+	var conteudo := PaginaPerfil.new(host)
+	conteudo.name = "Conteudo"
+	_encaixar(f, conteudo)
+	_pag_perfil = conteudo
+	return pg
+
+
+func _pagina_ajustes() -> Control:
+	var pg := _pagina()
+	pg.name = "PaginaAjustes"
+	var f := _folha(pg, "AJUSTES", "Toque numa linha para trocar. Fica salvo.")
+	var conteudo := PaginaAjustes.new(host)
+	conteudo.name = "Conteudo"
+	_encaixar(f, conteudo)
+	_pag_ajustes = conteudo
+	return pg
+
+
+func _encaixar(f: Control, c: Control) -> void:
+	c.anchor_right = 1.0
+	c.anchor_bottom = 1.0
+	c.offset_left = 30.0
+	c.offset_top = 112.0
+	c.offset_right = -30.0
+	c.offset_bottom = -18.0
+	f.add_child(c)
+
+
+## Abre os AJUSTES já numa parte (o PERFIL usa para "Trocar nome").
+func abrir_ajustes(parte := "som") -> void:
+	mostrar("ajustes")
+	if _pag_ajustes != null:
+		_pag_ajustes.call("trocar_parte", parte)
 
 
 # ---------------------------------------------------------------- JOGAR
@@ -387,7 +436,10 @@ func _pagina_jogar() -> Control:
 		var fn := String(par[1])
 		if fn == "":
 			b.pressed.connect(func() -> void:
-				host.set("_primeira_pessoa", not bool(host.get("_primeira_pessoa")))
+				if host.has_method("_alternar_camera"):
+					host.call("_alternar_camera")   # D-276: fica salvo
+				else:
+					host.set("_primeira_pessoa", not bool(host.get("_primeira_pessoa")))
 				atualizar())
 		else:
 			b.pressed.connect(func() -> void:
@@ -650,6 +702,10 @@ func atualizar() -> void:
 	_perfil.titulo = Economia.titulo(nv).to_upper()
 	_perfil.xp_txt = "%d / %d XP  ·  nível %d" % [no_nivel, precisa, nv]
 	_perfil.queue_redraw()
+	if _pag_perfil != null and aba == "perfil":
+		_pag_perfil.call("atualizar")
+	if _pag_ajustes != null and aba == "ajustes":
+		_pag_ajustes.call("atualizar")
 	if _saldo != null and eco != null:
 		_saldo.text = Economia.kc(int(eco.get("kcoins")))
 	# modo

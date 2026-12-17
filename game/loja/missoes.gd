@@ -96,6 +96,10 @@ var diarias: Array = []           ## índices em DIARIAS
 var prog_d: Dictionary = {}       ## índice -> valor
 var feitas_d: Dictionary = {}     ## índice -> true
 var bonus_d := false
+## D-276: o total de cada acontecimento desde o começo (o perfil mostra) e o
+## maior valor medido (linha mandada)
+var totais: Dictionary = {}
+var maximos: Dictionary = {}
 
 
 ## As missões abertas agora (as primeiras ainda não feitas).
@@ -142,6 +146,7 @@ static func texto_diaria(k: int) -> String:
 
 ## Soma um acontecimento (corte, tenteio...) nas missões abertas desse tipo.
 func notar(tipo: String, quanto := 1.0) -> void:
+	totais[tipo] = float(totais.get(tipo, 0.0)) + quanto
 	for m in abertas():
 		if m[2] == tipo:
 			progresso[m[0]] = float(progresso.get(m[0], 0.0)) + quanto
@@ -154,6 +159,8 @@ func notar(tipo: String, quanto := 1.0) -> void:
 
 ## Valor atual (linha mandada, nível): guarda o maior.
 func medir(tipo: String, valor: float) -> void:
+	if valor > float(maximos.get(tipo, 0.0)):
+		maximos[tipo] = valor
 	for m in abertas():
 		if m[2] == tipo and valor > float(progresso.get(m[0], 0.0)):
 			progresso[m[0]] = valor
@@ -200,7 +207,7 @@ static func _texto(tipo: String, v: float, meta: float) -> String:
 
 func para_salvar() -> Dictionary:
 	return {"feitas": feitas.keys(), "progresso": progresso, "dia": dia, "diarias": diarias,
-		"prog_d": prog_d, "feitas_d": feitas_d.keys(), "bonus_d": bonus_d}
+		"prog_d": prog_d, "feitas_d": feitas_d.keys(), "bonus_d": bonus_d, "totais": totais, "maximos": maximos}
 
 
 func carregar(d: Dictionary) -> void:
@@ -219,3 +226,9 @@ func carregar(d: Dictionary) -> void:
 	for k in d.get("feitas_d", []):
 		feitas_d[int(k)] = true
 	bonus_d = bool(d.get("bonus_d", false))
+	if d.get("totais") is Dictionary:
+		for k in d["totais"]:
+			totais[String(k)] = float(d["totais"][k])
+	if d.get("maximos") is Dictionary:
+		for k in d["maximos"]:
+			maximos[String(k)] = float(d["maximos"][k])

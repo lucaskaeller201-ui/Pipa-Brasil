@@ -1049,6 +1049,16 @@ func _carregar_preferencias() -> void:
 		var dg: Variant = (dados as Dictionary).get("diagnostico", null)
 		if dg is bool:
 			_diag_salvo = dg
+		# D-276: nome, dicas e câmera
+		var nome_salvo: Variant = (dados as Dictionary).get("nome", null)
+		if nome_salvo is String and String(nome_salvo).strip_edges() != "":
+			nome_pipeiro = String(nome_salvo).strip_edges().left(NOME_MAX)
+		var dc: Variant = (dados as Dictionary).get("dicas", null)
+		if dc is bool:
+			mostrar_dicas = dc
+		var ol: Variant = (dados as Dictionary).get("olhos", null)
+		if ol is bool:
+			_primeira_pessoa = ol
 		var pb: Variant = (dados as Dictionary).get("puxar_botao", null)
 		if pb is bool:
 			puxar_com_botao = pb
@@ -1080,7 +1090,95 @@ func _salvar_preferencias() -> void:
 			"bone": _meu_bone, "cordao": _meu_cordao, "pele": _minha_pele,
 			"diagnostico": _diag != null and _diag.ligado, "fps": _limite_fps,
 			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha, "toque_solta_d237": true,
-			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2}))
+			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2,
+			"nome": nome_pipeiro, "dicas": mostrar_dicas, "olhos": _primeira_pessoa}))   # D-276
+
+
+# ---------------- D-276: perfil e ajustes do lobby ----------------
+
+const NOME_MAX := 16
+var nome_pipeiro := "Pipeiro"   ## o nome no perfil (fica salvo)
+var mostrar_dicas := true       ## a dica dos gestos no começo da partida
+
+
+func _definir_nome(t: String) -> void:
+	var n := t.strip_edges().left(NOME_MAX)
+	nome_pipeiro = n if n != "" else "Pipeiro"
+	_salvar_preferencias()
+
+
+func _ciclar_fps() -> void:
+	_limite_fps = int(LIMITES_FPS[(LIMITES_FPS.find(_limite_fps) + 1) % LIMITES_FPS.size()])
+	_texto_fps()
+	_aplicar_graficos()
+	_salvar_preferencias()
+
+
+func _alternar_diag() -> void:
+	if _diag == null:
+		return
+	_diag.mostrar(not _diag.ligado)
+	_diag.visible = _diag.ligado and not _no_lobby
+	_texto_diag()
+	_salvar_preferencias()
+
+
+func _alternar_vibrar() -> void:
+	vibrar = not vibrar
+	_texto_vibrar()
+	_salvar_preferencias()
+	if vibrar:
+		_pulso_vibrar()
+
+
+func _alternar_puxar() -> void:
+	puxar_com_botao = not puxar_com_botao
+	_texto_controles()
+	_salvar_preferencias()
+
+
+func _alternar_toque_solta() -> void:
+	toque_solta_linha = not toque_solta_linha
+	_texto_controles()
+	_salvar_preferencias()
+
+
+func _alternar_camera() -> void:
+	_primeira_pessoa = not _primeira_pessoa
+	_salvar_preferencias()
+
+
+func _alternar_dicas() -> void:
+	mostrar_dicas = not mostrar_dicas
+	_salvar_preferencias()
+
+
+func _trocar_musica(partida: bool) -> void:
+	if _musica == null:
+		return
+	if partida:
+		_musica.trocar_nivel_partida()
+	else:
+		_musica.trocar_nivel()
+	_texto_musica()
+	_salvar_preferencias()
+
+
+## D-276: começa do zero (Kcoins, mochila, XP, missões e recordes). As
+## configurações ficam.
+func _apagar_progresso() -> void:
+	var arq := String(economia.get("_arquivo")) if economia != null else Economia.ARQUIVO
+	if FileAccess.file_exists(arq):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(arq))
+	economia = Economia.new(arq)
+	missoes = Missoes.new()
+	_estatisticas = {"cortes": 0, "aparadas": 0, "perdidas": 0, "melhor_sequencia": 0}
+	_salvar_estatisticas()
+	_iniciar_economia()
+	economia.missoes = missoes.para_salvar()
+	economia.salvar()
+	if _lobby != null and _lobby.has_method("atualizar"):
+		_lobby.call("atualizar")
 
 
 ## D-157: limites de cada configuração (os mesmos dos controles).
@@ -3973,7 +4071,7 @@ func _atualizar_textos(eu: Flyer) -> void:
 	# D-085: trocar o texto de um rótulo refaz o desenho das letras (caro no
 	# celular): o placar é refeito 4 vezes por segundo, e só se mudou
 	_aviso.visible = Time.get_ticks_msec() / 1000.0 < _aviso_ate and not _no_lobby
-	_dica.visible = modo.world.time - _inicio_jogo < 15.0 and not _no_lobby
+	_dica.visible = mostrar_dicas and modo.world.time - _inicio_jogo < 15.0 and not _no_lobby
 	# na página inicial, só a cidade e os botões (D-063)
 	_botao_placar.visible = not _no_lobby
 	if _no_lobby:
@@ -4665,12 +4763,7 @@ func _criar_ajustes(raiz: Control) -> void:
 	_texto_musica()
 	# D-193: vibrar enquanto a sua linha cruza com outra (fica salvo)
 	_botao_vibrar = linha.call(col1, "Vibrar", "carretel", Telas.AMARELO)
-	_botao_vibrar.pressed.connect(func() -> void:
-		vibrar = not vibrar
-		_texto_vibrar()
-		_salvar_preferencias()
-		if vibrar:
-			_pulso_vibrar())   # o toque no botão já testa (no iPhone precisa ser num toque)
+	_botao_vibrar.pressed.connect(_alternar_vibrar)   # o toque no botão já testa (no iPhone precisa ser num toque)
 	_texto_vibrar()
 	# D-233: painel de diagnóstico (fica salvo)
 	_diag = Diagnostico.new()
@@ -4680,24 +4773,14 @@ func _criar_ajustes(raiz: Control) -> void:
 	# D-235: puxar com botão ou deslizando; toque solta linha
 	col2.add_child(Telas.secao("CONTROLES"))
 	_botao_modo_puxar = linha.call(col2, "ModoPuxar", "pipa", Telas.AZUL_VIVO)
-	_botao_modo_puxar.pressed.connect(func() -> void:
-		puxar_com_botao = not puxar_com_botao
-		_texto_controles()
-		_salvar_preferencias())
+	_botao_modo_puxar.pressed.connect(_alternar_puxar)
 	_botao_toque_solta = linha.call(col2, "ToqueSolta", "pipa", Telas.AZUL_VIVO)
-	_botao_toque_solta.pressed.connect(func() -> void:
-		toque_solta_linha = not toque_solta_linha
-		_texto_controles()
-		_salvar_preferencias())
+	_botao_toque_solta.pressed.connect(_alternar_toque_solta)
 	_texto_controles()
 	col2.add_child(Telas.secao("DESEMPENHO"))
 	# D-248: limite de FPS (30, 60, 120, 144 ou sem limite; fica salvo)
 	_botao_fps = linha.call(col2, "LimiteFPS", "graficos", Telas.VERDE)
-	_botao_fps.pressed.connect(func() -> void:
-		_limite_fps = int(LIMITES_FPS[(LIMITES_FPS.find(_limite_fps) + 1) % LIMITES_FPS.size()])
-		_texto_fps()
-		_aplicar_graficos()
-		_salvar_preferencias())
+	_botao_fps.pressed.connect(_ciclar_fps)
 	_texto_fps()
 	_botao_diag = linha.call(col2, "Diagnostico", "graficos", Telas.VERDE)
 	_botao_diag.pressed.connect(func() -> void:

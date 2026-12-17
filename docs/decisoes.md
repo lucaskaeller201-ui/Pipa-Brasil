@@ -69,6 +69,37 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-276 — Lobby com PERFIL e AJUSTES em página inteira (2026-12-17)
+
+4ª etapa do plano da D-273 (o Lucas pediu "lobby, configurações, opções,
+perfil, como qualquer outro jogo").
+
+- **PERFIL** (tocar no cartão do nível, no alto do lobby): o pipeiro com o
+  anel de XP, o nome, o título e o próximo título, e os números desde o
+  começo — cortes, aparadas, avoadas pegas, linhas fatiadas, amarrações,
+  tempo no alto (h:mm), maior linha (jardas), tenteios, vezes no alto,
+  melhor sequência, Kcoins ganhos, pipas na mochila, missões feitas,
+  carinhos e pipas perdidas. As Missões passam a guardar o total de cada
+  acontecimento (`totais`) e o maior valor medido (`maximos`); a Economia
+  guarda `ganhos_total` (o que entrou, sem descontar compras). Tudo salvo na
+  carteira; quem já jogava começa os números do zero a partir desta versão.
+- **Nome do pipeiro**: até 16 letras (sem espaços nas pontas; vazio volta a
+  "Pipeiro"), salvo nas preferências. Troca em Ajustes > Jogo.
+- **AJUSTES** (a engrenagem do lobby): página inteira com as partes SOM
+  (efeitos, música do lobby, música da partida, vibrar), CONTROLES (puxar com,
+  toque solta linha, câmera, dica dos gestos — nova, pode desligar),
+  GRÁFICOS (qualidade, limite de FPS, diagnóstico), JOGO (nome, mapa, hora) e
+  CONTA (resumo, apagar todo o progresso com dois toques, versão e créditos).
+  Na partida continua a janela de Ajustes da D-264. A câmera escolhida agora
+  fica salva.
+- **Sem sensibilidade**: giro, puxada e tenteio continuam iguais para todos
+  (D-163); a página diz isso.
+- **Apagar todo o progresso**: zera Kcoins, mochila, XP, missões e recordes
+  e dá o kit inicial de novo; os ajustes ficam. Pede dois toques (o segundo
+  em até 4 s).
+- Personagens para escolher (modelos diferentes) ficam para depois: hoje o
+  pipeiro troca camisa, boné, cordão e pele na aba PIPEIRO.
+
 ### D-275 — Subida "tentando" no COLOCAR NO ALTO e o RECARREGAR mais claro (2026-12-17)
 
 3ª etapa do plano da D-273. O Lucas achou feia a subida (a pipa ia direto

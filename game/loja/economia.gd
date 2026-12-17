@@ -50,6 +50,7 @@ var rabiola := 0                ## a rabiola que você usa (0 = a da pipa)
 var missoes: Dictionary = {}    ## guardado pelas Missões
 var ultimo_dia := ""            ## "aaaa-mm-dd" do último bônus do dia
 var migrou := false             ## a carteira antiga (tudo liberado) virou Kcoins agora
+var ganhos_total := 0           ## D-276: Kcoins ganhos desde o começo (o perfil mostra)
 var carretilhas: Dictionary = {0: true}   ## D-274: as carretilhas que são suas
 var carretilha := 0              ## a equipada
 var estoque: Dictionary = {}     ## D-274: índice da linha -> jardas na mochila
@@ -294,6 +295,7 @@ func max_linha_m() -> float:
 
 func ganhar(q: int) -> void:
 	kcoins += maxi(q, 0)
+	ganhos_total += maxi(q, 0)
 	salvar()
 
 
@@ -303,6 +305,7 @@ func bonus_do_dia(hoje: String) -> int:
 		return 0
 	ultimo_dia = hoje
 	kcoins += BONUS_DO_DIA
+	ganhos_total += BONUS_DO_DIA
 	salvar()
 	return BONUS_DO_DIA
 
@@ -361,6 +364,7 @@ func ganhar_xp(q: int) -> bool:
 	var agora := nivel_de(xp)
 	for n in range(antes + 1, agora + 1):
 		kcoins += premio_do_nivel(n)
+		ganhos_total += premio_do_nivel(n)
 	salvar()
 	return agora > antes
 
@@ -372,7 +376,7 @@ func salvar() -> void:
 	f.store_string(JSON.stringify({"versao": VERSAO, "xp": xp, "kcoins": kcoins, "pipas": pipas.keys(), "linhas": linhas.keys(),
 		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes, "ultimo_dia": ultimo_dia,
 		"carretilhas": carretilhas.keys(), "carretilha": carretilha, "estoque": estoque,
-		"carretel_tipo": carretel_tipo, "carretel_jd": carretel_jd}))
+		"carretel_tipo": carretel_tipo, "carretel_jd": carretel_jd, "ganhos_total": ganhos_total}))
 
 
 func carregar() -> void:
@@ -437,6 +441,7 @@ func carregar() -> void:
 		for k in d["estoque"]:
 			estoque[int(k)] = int(d["estoque"][k])
 	carretel_tipo = int(d.get("carretel_tipo", -1))
+	ganhos_total = int(d.get("ganhos_total", 0))
 	carretel_jd = float(d.get("carretel_jd", 0.0))
 
 

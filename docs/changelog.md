@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.103.0 — 2026-12-17
+
+- PERFIL no lobby (D-276): toque no cartão do nível. Seu nome, nível, título e os seus números desde o começo (cortes, aparadas, avoadas, tempo no alto, maior linha, Kcoins ganhos...).
+- AJUSTES em página inteira (a engrenagem): Som, Controles, Gráficos, Jogo e Conta. Dá para pôr seu nome, desligar a dica dos gestos e apagar o progresso (dois toques).
+- A câmera escolhida (olhos ou atrás) agora fica salva.
+
 ## 0.102.0 — 2026-12-17
 
 - Colocar no alto novo (D-275): o pipeiro vai tentando — dá linha e a pipa murcha, puxa e ela sobe, tenteia de um lado e do outro — até ela ficar alta. Um toque assume o controle.
