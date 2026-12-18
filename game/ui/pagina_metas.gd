@@ -38,7 +38,7 @@ func _ready() -> void:
 		_pilulas.add_theme_constant_override("separation", 8)
 		v.add_child(_pilulas)
 		for par in [["conquistas", "CONQUISTAS"], ["titulos", "ESCADA DE TÍTULOS"]]:
-			var b := E.botao(String(par[1]), false, 18, 42.0)
+			var b := E.botao(String(par[1]), false, 22, 54.0)
 			b.name = "Parte" + String(par[0]).capitalize()
 			b.custom_minimum_size = Vector2(170 if par[0] == "conquistas" else 220, 42)
 			b.pressed.connect(func() -> void:
@@ -324,7 +324,7 @@ func _cartao_conquista(c: Array, v: float, pronta: bool, resgatada: bool) -> Con
 	vb.add_child(lp)
 	vb.add_child(_barra(1.0 if pronta or resgatada else v / meta, E.VERDE if resgatada else E.TURQUESA, 8))
 	if pronta and not resgatada:
-		var b := E.botao("RESGATAR  ·  %s" % Economia.kc(int(c[5])), true, 19, 42.0)
+		var b := E.botao("RESGATAR  ·  %s" % Economia.kc(int(c[5])), true, 21, 52.0)
 		b.name = "Resgatar"
 		var id := String(c[0])
 		b.pressed.connect(func() -> void:

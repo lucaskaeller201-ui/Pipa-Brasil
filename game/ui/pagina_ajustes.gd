@@ -73,7 +73,7 @@ func _ready() -> void:
 		b.pressed.connect(trocar_parte.bind(String(p[0])))
 		v.add_child(b)
 		_botoes[String(p[0])] = b
-	_voltar = E.botao("VOLTAR", true, 24, 48.0)
+	_voltar = E.botao("VOLTAR", true, 26, 56.0)
 	_voltar.name = "Voltar"
 	_voltar.pressed.connect(fechar)
 	_coluna.add_child(_voltar)
@@ -229,7 +229,7 @@ func trocar_parte(qual: String) -> void:
 				linhas.append("Missões feitas: %d de %d" % [(ms.get("feitas") as Dictionary).size(), Missoes.LISTA.size()])
 			linhas.append("Fica salvo neste aparelho (no iPhone, no Safari).")
 			_cartao("Seu progresso", "\n".join(linhas))
-			var b := E.botao("APAGAR TUDO", false, 22, 48.0)
+			var b := E.botao("APAGAR TUDO", false, 22, 56.0)
 			b.name = "Apagar"
 			E.pintar(b, false, true)
 			b.pressed.connect(_apertou_apagar)

@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.109.0 — 2026-12-17
+
+- Interface mais moderna (D-282): botões maiores e em relevo, que afundam e dão um pulinho ao tocar; trilho com ladrilhos; cartões com sombra.
+- Loja e Mochila: cada item num palco colorido com etiqueta e o preço com a moedinha. Trocar de aba e abrir a página não travam mais.
+- Seu Pipeiro: times e cores maiores, e tocar não recarrega a página inteira.
+- Boné corrigido: a aba aponta para a frente e curva só nas pontas (sem as "abas de orelha").
+- Perfil: a página de trás não aparece mais no lugar do boneco.
+
 ## 0.108.0 — 2026-12-17
 
 - Relô como no Manda Busca (D-281): arrebenta a linha que leva o atrito sempre no mesmo ponto. Puxar reto contra quem está parado corta; puxar para a mão dele te serra; contra quem descarrega, puxe para a pipa dele. No fim do relô aparece o placar: tempo e "linha renovada" sua e dele.

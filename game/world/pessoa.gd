@@ -442,9 +442,10 @@ const CABECAS := {
 }
 const BONE_FOLGA := 0.015     ## m de folga do tecido sobre o cabelo
 const BONE_ALTURA := 0.096    ## m do topo até a faixa (testa)
-const BONE_ABA := 0.076       ## m da aba para a frente, no meio
-const BONE_ABA_ANG := 64.0    ## graus de cada lado em que a aba vai até a ponta
-const BONE_CURVA := 0.046     ## m que as pontas da aba descem (a aba curva)
+const BONE_ABA := 0.082       ## m da aba para a frente, no meio
+const BONE_ABA_ANG := 56.0    ## graus de cada lado em que a aba vai até a ponta
+const BONE_CURVA := 0.022     ## m que as pontas da aba descem (a aba curva)
+const BONE_ABA_DESCE := 0.027  ## m que a aba desce na ponta do meio (~18°)
 const BONE_GOMOS := 6
 static var _malhas_bone := {}
 
@@ -514,9 +515,9 @@ static func malha_bone(nome: String) -> ArrayMesh:
 	# arredondada vista de cima, e as pontas descem (a "aba torta")
 	const NA := 24
 	const NR := 5
-	var esp := 0.005
+	var esp := 0.006
 	var claro := Color(1, 1, 1)
-	var escuro := Color(0.42, 0.42, 0.42)
+	var escuro := Color(0.32, 0.32, 0.32)
 	var cima: Array = []
 	for r in NR + 1:
 		var t := float(r) / NR
@@ -525,11 +526,13 @@ static func malha_bone(nome: String) -> ArrayMesh:
 			var u := float(k) / NA * 2.0 - 1.0   # -1 a 1 de um lado ao outro
 			var fi := deg_to_rad(BONE_ABA_ANG) * u
 			var borda := Vector3(rx * sin(fi), faixa + 0.024 * cos(fi), zc + rz * 1.04 * cos(fi))
-			var fora := Vector3(sin(fi) * 0.55, 0.0, cos(fi) * 1.2).normalized()
-			var comp := BONE_ABA * pow(maxf(0.0, 1.0 - u * u), 0.6) * t
+			# a aba aponta para a frente (não para fora, em leque)
+			var fora := Vector3(sin(fi) * 0.3, 0.0, 1.0).normalized()
+			var comp := BONE_ABA * pow(maxf(0.0, 1.0 - u * u), 0.45) * t
 			var p := borda + fora * comp
-			# desce para a frente um pouco e muito nas pontas (curva)
-			p.y -= 0.03 * t + BONE_CURVA * u * u * (0.2 + 0.8 * t)
+			# inclinada para baixo (~12°) e curva: as pontas de fora descem
+			# mais (a "aba torta"); a raiz segue a copa (sem abas nas orelhas)
+			p.y -= BONE_ABA_DESCE * t + BONE_CURVA * u * u * t
 			lin.append(p)
 		cima.append(lin)
 	for r in NR:

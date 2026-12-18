@@ -46,14 +46,14 @@ func _ready() -> void:
 	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lista.add_theme_constant_override("separation", 8)
 	_rol.add_child(_lista)
-	_seta_e = E.botao("<", false, 28, 48.0)
+	_seta_e = E.botao("<", false, 30, 56.0)
 	_seta_e.name = "BonecoAnterior"
-	_seta_e.custom_minimum_size = Vector2(48, 48)
+	_seta_e.custom_minimum_size = Vector2(60, 56)
 	_seta_e.pressed.connect(func() -> void: _mudar_boneco(-1))
 	add_child(_seta_e)
-	_seta_d = E.botao(">", false, 28, 48.0)
+	_seta_d = E.botao(">", false, 30, 56.0)
 	_seta_d.name = "BonecoProximo"
-	_seta_d.custom_minimum_size = Vector2(48, 48)
+	_seta_d.custom_minimum_size = Vector2(60, 56)
 	_seta_d.pressed.connect(func() -> void: _mudar_boneco(1))
 	add_child(_seta_d)
 	_nome_boneco = E.rotulo("", 20, E.BRANCO, false, 700)
@@ -126,7 +126,7 @@ func atualizar() -> void:
 	var opcoes: Array = [[0, "CAMISA DE TIME"], [1, "AGASALHO PRETO"]] if homem else [[1, "AGASALHO PRETO"]]
 	var roupa := E.escolhas("Roupa", opcoes, 1 if agasalho else 0, func(v: Variant) -> void:
 		host.call("_definir_visual", "roupa", int(v))
-		atualizar(), 18)
+		atualizar(), 22)
 	_lista.add_child(roupa)
 	var esp0 := Control.new()
 	esp0.custom_minimum_size = Vector2(0, 6)
@@ -142,9 +142,13 @@ func atualizar() -> void:
 		for i in Camisas.TIMES.size():
 			var tb := _Time.new(i, i == int(host.get("_meu_time")))
 			tb.name = "Time%d" % i
+			E.pulinho(tb)
 			tb.pressed.connect(func() -> void:
 				host.call("_definir_visual", "time", i)
-				atualizar())
+				# D-282: só marca (antes refazia a página inteira a cada toque: travava)
+				for irmao in g.get_children():
+					irmao.set("escolhido", irmao == tb)
+					(irmao as CanvasItem).queue_redraw())
 			g.add_child(tb)
 	# boné, cordão e pele em bolinhas
 	var bones: Array = []
@@ -162,19 +166,19 @@ func atualizar() -> void:
 		_bolinhas("Tom de pele", "Tons", tons, int(host.get("_minha_pele")), "pele")
 
 
-func _grupo(t: String, nota: String) -> void:
+func _grupo(t: String, nota: String) -> Label:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	_lista.add_child(h)
-	h.add_child(E.rotulo(t, 22, E.BRANCO, false, 700))
-	if nota != "":
-		var n := E.rotulo(nota, 16, E.CINZA, false, 500)
-		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(n)
+	h.add_child(E.rotulo(t.to_upper(), 26, E.BRANCO, true))
+	var n := E.rotulo(nota, 18, E.TURQUESA, false, 600)
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(n)
+	return n
 
 
 func _bolinhas(titulo: String, nome: String, opcoes: Array, atual: int, qual: String) -> void:
-	_grupo(titulo, String(opcoes[atual][0]) if atual < opcoes.size() else "")
+	var rot := _grupo(titulo, String(opcoes[atual][0]) if atual < opcoes.size() else "")
 	var h := HBoxContainer.new()
 	h.name = nome
 	h.add_theme_constant_override("separation", 12)
@@ -187,7 +191,13 @@ func _bolinhas(titulo: String, nome: String, opcoes: Array, atual: int, qual: St
 		b.tooltip_text = String(opcoes[i][0])
 		b.pressed.connect(func() -> void:
 			host.call("_definir_visual", qual, i)
-			atualizar())
+			# D-282: só marca a bolinha e o nome (sem refazer a página)
+			for irmao in h.get_children():
+				irmao.set("escolhida", irmao == b)
+				(irmao as CanvasItem).queue_redraw()
+			if rot != null:
+				rot.text = String(opcoes[i][0]))
+		E.pulinho(b)
 		h.add_child(b)
 	var esp := Control.new()
 	esp.custom_minimum_size = Vector2(0, 6)
@@ -219,7 +229,7 @@ class _Time extends Button:
 		escolhido = p_esc
 		flat = true
 		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size = Vector2(170, 52)
+		custom_minimum_size = Vector2(180, 62)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			add_theme_stylebox_override(st, StyleBoxEmpty.new())
@@ -227,21 +237,16 @@ class _Time extends Button:
 
 	func _draw() -> void:
 		var t: Dictionary = Camisas.TIMES[i]
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.094, 0.29, 0.29) if not escolhido else Color(0.12, 0.33, 0.33)
-		sb.set_corner_radius_all(26)
-		sb.anti_aliasing = true
-		if escolhido:
-			sb.set_border_width_all(3)
-			sb.border_color = Color(1.0, 0.45, 0.18)
-		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		# D-282: em relevo, como os botões; o escolhido laranja com o visto
+		draw_style_box(E.caixa_botao(E.ACENTO if escolhido else E.BOTAO_FUNDO, false, 18), Rect2(Vector2.ZERO, size))
+		var meio := (size.y - E.LABIO) * 0.5
 		# a camisinha: metade com cada cor
-		var c := Vector2(28.0, size.y * 0.5)
-		draw_circle(c, 15.0, t["c1"])
-		draw_colored_polygon(_meia(c, 15.0), t["c2"])
-		draw_arc(c, 15.0, 0.0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
+		var c := Vector2(32.0, meio)
+		draw_circle(c, 18.0, t["c1"])
+		draw_colored_polygon(_meia(c, 18.0), t["c2"])
+		draw_arc(c, 18.0, 0.0, TAU, 32, Color(1, 1, 1, 0.75), 2.0, true)
 		var f := Visual.fonte_condensada(700)
-		draw_string(f, Vector2(52.0, size.y * 0.5 + 7.0), String(t["nome"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 60.0, 18, Color(1, 1, 1))
+		draw_string(f, Vector2(60.0, meio + 8.0), String(t["nome"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 70.0, 21, Color(1, 1, 1))
 
 	func _meia(c: Vector2, r: float) -> PackedVector2Array:
 		var pts := PackedVector2Array([c])
@@ -259,17 +264,25 @@ class _Cor extends Button:
 	func _init() -> void:
 		flat = true
 		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size = Vector2(54, 54)
+		custom_minimum_size = Vector2(66, 66)
 		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		add_to_group("botao_livre")
 
 	func _draw() -> void:
 		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.5 - 4.0
+		var r := minf(size.x, size.y) * 0.5 - 6.0
+		# D-282: bolinha em relevo (sombra embaixo e brilho em cima)
+		draw_circle(c + Vector2(0, 3), r, Color(0, 0, 0, 0.3))
 		if cor.a < 0.01:
-			draw_circle(c, r, Color(0.094, 0.29, 0.29))
-			draw_line(c + Vector2(-r * 0.6, r * 0.6), c + Vector2(r * 0.6, -r * 0.6), Color(0.95, 0.4, 0.35), 3.0, true)
+			draw_circle(c, r, Color(0.13, 0.36, 0.37))
+			draw_line(c + Vector2(-r * 0.6, r * 0.6), c + Vector2(r * 0.6, -r * 0.6), Color(0.95, 0.4, 0.35), 4.0, true)
 		else:
 			draw_circle(c, r, cor)
-		draw_arc(c, r + 2.0, 0.0, TAU, 40, Color(1.0, 0.45, 0.18) if escolhida else Color(1, 1, 1, 0.18), 4.0 if escolhida else 1.5, true)
+			draw_arc(c, r * 0.72, PI * 1.1, PI * 1.6, 12, Color(1, 1, 1, 0.35), 3.0, true)
+		draw_arc(c, r + 3.0, 0.0, TAU, 40, Color(1.0, 0.45, 0.18) if escolhida else Color(1, 1, 1, 0.22), 5.0 if escolhida else 2.0, true)
+		if escolhida:
+			# o visto no canto
+			var v := c + Vector2(r * 0.72, -r * 0.72)
+			draw_circle(v, 10.0, Color(1.0, 0.45, 0.18))
+			draw_polyline(PackedVector2Array([v + Vector2(-5, 0), v + Vector2(-1.5, 4), v + Vector2(5, -4)]), Color.WHITE, 2.5, true)

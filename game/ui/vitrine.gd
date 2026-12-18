@@ -40,6 +40,9 @@ var _abas := {}
 var _filtros: HBoxContainer
 var _botoes_filtro := {}
 var _grade: GridContainer
+var _pilha: VBoxContainer          ## D-282: uma grade por aba, guardada
+var _grades := {}                  ## aba → GridContainer
+var _assinaturas := {}             ## aba → o estado com que a grade foi feita
 var _rolagem: ScrollContainer
 var _equipados: VBoxContainer
 var _acao2: Button          ## RECARREGAR A CARRETILHA (embaixo do EQUIPADO)
@@ -111,7 +114,7 @@ func _montar() -> void:
 	_equipados.name = "Equipados"
 	_equipados.add_theme_constant_override("separation", 8)
 	col.add_child(_equipados)
-	_acao2 = E.botao("RECARREGAR A CARRETILHA", false, 18, 44.0)
+	_acao2 = E.botao("RECARREGAR A CARRETILHA", false, 20, 56.0)
 	_acao2.name = "Acao2"
 	_acao2.set_meta("faz", "recarregar")
 	_acao2.pressed.connect(_apertou_acao2)
@@ -130,9 +133,9 @@ func _montar() -> void:
 	topo.add_theme_constant_override("separation", 8)
 	dir.add_child(topo)
 	for par in [["pipa", "PIPAS"], ["carretilha", "CARRETILHAS"], ["linha", "LINHAS"], ["rabiola", "RABIOLAS"]]:   # D-274: + carretilhas
-		var b := E.botao(String(par[1]), false, 20, 46.0)
+		var b := E.botao(String(par[1]), false, 24, 58.0)
 		b.name = "Aba" + String(par[0]).capitalize()
-		b.custom_minimum_size = Vector2(124 if String(par[0]) != "carretilha" else 156, 46)
+		b.custom_minimum_size = Vector2(140 if String(par[0]) != "carretilha" else 180, 58)
 		b.pressed.connect(trocar_aba.bind(String(par[0])))
 		topo.add_child(b)
 		_abas[String(par[0])] = b
@@ -161,9 +164,9 @@ func _montar() -> void:
 	_filtros.add_theme_constant_override("separation", 8)
 	dir.add_child(_filtros)
 	for par in [["", "TODAS"], ["basica", "BÁSICAS · 70"], ["bonita", "ESTAMPA · 90"], ["grande", "GRANDES · 200"]]:
-		var bf := E.botao(String(par[1]), false, 16, 38.0)
+		var bf := E.botao(String(par[1]), false, 19, 48.0)
 		bf.name = "Filtro" + (String(par[0]).capitalize() if String(par[0]) != "" else "Todas")
-		bf.custom_minimum_size = Vector2(96 if String(par[0]) == "" else 140, 38)
+		bf.custom_minimum_size = Vector2(110 if String(par[0]) == "" else 160, 48)
 		bf.pressed.connect(func() -> void:
 			filtro = String(par[0])
 			recarregar())
@@ -174,17 +177,55 @@ func _montar() -> void:
 	_rolagem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dir.add_child(_rolagem)
-	_grade = GridContainer.new()
-	_grade.name = "Grade"
-	_grade.columns = 4
-	_grade.add_theme_constant_override("h_separation", 12)
-	_grade.add_theme_constant_override("v_separation", 12)
-	_grade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rolagem.add_child(_grade)
+	_pilha = VBoxContainer.new()
+	_pilha.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rolagem.add_child(_pilha)
+	_grade = _grade_da_aba(aba)
 	_rolagem.resized.connect(func() -> void:
-		_grade.columns = clampi(int(_rolagem.size.x / 236.0), 2, 6))
+		for g in _grades.values():
+			(g as GridContainer).columns = clampi(int(_rolagem.size.x / 244.0), 2, 6))
 	# o dedo rolando a lista não aperta botão (D-078)
 	_rolagem.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _rolou = true)
+
+
+## D-282: cada aba tem a sua grade, feita uma vez e guardada (antes a grade
+## inteira era refeita a cada toque numa aba ou ao abrir a página: travava).
+func _grade_da_aba(qual: String) -> GridContainer:
+	if _grades.has(qual):
+		return _grades[qual]
+	var g := GridContainer.new()
+	g.name = "Grade" if _grades.is_empty() else "Grade" + qual.capitalize()
+	g.columns = clampi(int(_rolagem.size.x / 244.0), 2, 6) if _rolagem.size.x > 10.0 else 4
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 14)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pilha.add_child(g)
+	_grades[qual] = g
+	return g
+
+
+## O que muda os cartões de uma aba (se não mudou, a grade guardada serve).
+func _assinatura() -> String:
+	var eco := _eco()
+	var donos := ""
+	if eco != null:
+		var n := Estilos.ESTILOS.size() if aba == "pipa" else (Estilos.LINHAS.size() if aba == "linha" else (Economia.CARRETILHAS.size() if aba == "carretilha" else Estilos.RABIOLAS.size()))
+		for i in n:
+			donos += "1" if eco.tem(aba, i) else "0"
+			if aba == "linha" and eco.tem(aba, i):
+				donos += str(eco.jardas_da_linha(i))
+	var carretilha := _equipado("carretilha") if aba == "linha" or aba == "carretilha" else -1
+	var linha := _equipado("linha") if aba == "carretilha" else -1
+	var pipa := _equipado("pipa") if aba == "rabiola" else -1
+	return "%s|%s|%d|%d|%s|%d|%d|%d" % [aba, filtro, eco.kcoins if eco != null else 0, _equipado(aba), donos, carretilha, linha, pipa]
+
+
+func _notification(what: int) -> void:
+	# as grades guardadas fora da árvore não são liberadas com a página
+	if what == NOTIFICATION_PREDELETE:
+		for g in _grades.values():
+			if is_instance_valid(g) and (g as Node).get_parent() == null:
+				(g as Node).free()
 
 
 func trocar_aba(qual: String) -> void:
@@ -230,20 +271,32 @@ func recarregar() -> void:
 	_filtros.visible = aba == "pipa"
 	for k in _botoes_filtro:
 		E.pintar(_botoes_filtro[k] as Button, String(k) == filtro)
-	for f in _grade.get_children():
-		_grade.remove_child(f)
-		f.queue_free()
+	_grade = _grade_da_aba(aba)
+	# só a grade da aba aberta fica na tela (as outras ficam guardadas fora
+	# da árvore: os nomes dos cartões, "Item3", se repetem entre as abas)
+	for k in _grades:
+		var g: GridContainer = _grades[k]
+		if String(k) == aba and g.get_parent() == null:
+			_pilha.add_child(g)
+		elif String(k) != aba and g.get_parent() == _pilha:
+			_pilha.remove_child(g)
+	var sig := _assinatura()
 	_itens = itens()
 	var equipado := _equipado(aba)
-	for i in _itens:
-		_grade.add_child(_cartao(int(i), equipado))
+	if String(_assinaturas.get(aba, "")) != sig:
+		_assinaturas[aba] = sig
+		for f in _grade.get_children():
+			_grade.remove_child(f)
+			f.queue_free()
+		for i in _itens:
+			_grade.add_child(_cartao(int(i), equipado))
+		if _itens.is_empty():
+			var vazio := E.rotulo("Nada aqui ainda. Compre na LOJA (no lobby ou no balcão da Loja de Pipa).", 22, E.CINZA, false, 500)
+			vazio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			vazio.custom_minimum_size = Vector2(400, 0)
+			_grade.add_child(vazio)
 	if not _itens.has(marcado):
 		marcado = equipado if _itens.has(equipado) else (int(_itens[0]) if not _itens.is_empty() else -1)
-	if _itens.is_empty():
-		var vazio := E.rotulo("Nada aqui ainda. Compre na LOJA (no lobby ou no balcão da Loja de Pipa).", 20, E.CINZA, false, 500)
-		vazio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vazio.custom_minimum_size = Vector2(400, 0)
-		_grade.add_child(vazio)
 	marcar(marcado)
 	_atualizar_equipados()
 
@@ -324,13 +377,26 @@ func _cartao(i: int, equipado: int) -> Control:
 	c.custom_minimum_size = Vector2(220, 0)
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	var caixa := VBoxContainer.new()
-	caixa.add_theme_constant_override("separation", 4)
+	caixa.add_theme_constant_override("separation", 5)
 	caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(caixa)
+	# D-282: o desenho num "palco" com a cor do item e um brilho atrás
+	var palco := _Palco.new()
+	palco.cor = _cor_do_item(i)
+	palco.custom_minimum_size = Vector2(0, 132)
+	palco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caixa.add_child(palco)
 	var desenho := _desenho(i)
-	desenho.custom_minimum_size = Vector2(0, 112)
-	caixa.add_child(desenho)
-	var nome := E.rotulo(_nome_item(i), 20, E.BRANCO, false, 700)
+	desenho.set_anchors_preset(Control.PRESET_FULL_RECT)
+	desenho.offset_top = 8
+	desenho.offset_bottom = -8
+	palco.add_child(desenho)
+	if aba == "pipa":
+		var cat := Economia.categoria_pipa(i)
+		palco.etiqueta = {"basica": "BÁSICA", "bonita": "ESTAMPA", "grande": "GRANDE"}[cat]
+	if tem and loja and aba != "linha":
+		palco.etiqueta_dir = "SUA"
+	var nome := E.rotulo(_nome_item(i), 22, E.BRANCO, false, 700)
 	nome.clip_text = true
 	caixa.add_child(nome)
 	var sub := ""
@@ -347,7 +413,7 @@ func _cartao(i: int, equipado: int) -> Control:
 		_:
 			var r: Dictionary = Estilos.RABIOLAS[i]
 			sub = "Fita torcendo" if bool(r.get("fita", false)) else ("Nas cores da pipa" if (r["cores"] as Array).is_empty() else "Fitinhas de papel")
-	caixa.add_child(E.rotulo(sub, 15, E.TURQUESA if tem else E.CINZA, false, 600))
+	caixa.add_child(E.rotulo(sub, 16, E.TURQUESA if tem else E.CINZA, false, 600))
 	match aba:
 		"pipa":
 			var e2: Dictionary = Estilos.ESTILOS[i]
@@ -363,7 +429,7 @@ func _cartao(i: int, equipado: int) -> Control:
 	esp.custom_minimum_size = Vector2(0, 4)
 	caixa.add_child(esp)
 	# o botão do cartão
-	var b := E.botao("", false, 19, 42.0)
+	var b := E.botao("", false, 21, 54.0)
 	b.name = "Botao"
 	var p := Economia.preco_cheio(aba, i)
 	var faz := "usar"
@@ -375,7 +441,13 @@ func _cartao(i: int, equipado: int) -> Control:
 		E.pintar(b, true)
 	else:
 		var falta := eco != null and eco.kcoins < p
-		b.text = ("COMPRAR ROLO · %s" if tem else "COMPRAR · %s") % Economia.kc(p) if not falta else "FALTAM %s" % Economia.kc(p - eco.kcoins)
+		b.text = ("COMPRAR ROLO  %s" if tem else "COMPRAR  %s") % Economia.kc(p) if not falta else "FALTAM %s" % Economia.kc(p - eco.kcoins)
+		# D-282: o preço com a moedinha no fim
+		b.icon = kcoin()
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		if tem:
+			b.add_theme_font_size_override("font_size", 18)
 		faz = "rolo" if tem else "comprar"
 		E.pintar(b, not falta)
 	b.set_meta("faz", faz)
@@ -398,10 +470,29 @@ func _cartao(i: int, equipado: int) -> Control:
 	return c
 
 
+static var _caixas_cartao := {}
+
+
 func _pintar_cartao(c: Control, equipado: bool, marcado_: bool) -> void:
-	var sb := E.caixa(E.CARTAO, 16, E.ACENTO if equipado else (E.TURQUESA if marcado_ else Color(1, 1, 1, 0.05)), 3 if equipado or marcado_ else 1)
-	sb.set_content_margin_all(12)
-	c.add_theme_stylebox_override("panel", sb)
+	var chave := 2 if equipado else (1 if marcado_ else 0)
+	if not _caixas_cartao.has(chave):
+		var sb := E.caixa(Color(0.071, 0.224, 0.227), 20, E.ACENTO if equipado else (E.TURQUESA if marcado_ else Color(1, 1, 1, 0.07)), 3 if equipado or marcado_ else 2)
+		sb.set_content_margin_all(12)
+		_caixas_cartao[chave] = sb
+	c.add_theme_stylebox_override("panel", _caixas_cartao[chave])
+
+
+## D-282: a cor do palco de cada item.
+func _cor_do_item(i: int) -> Color:
+	match aba:
+		"pipa":
+			return CORES_CAT.get(Economia.categoria_pipa(i), CIANO)
+		"linha":
+			return Estilos.LINHAS[i]["cor"]
+		"rabiola":
+			var cs: Array = Estilos.RABIOLAS[i]["cores"]
+			return cs[0] if not cs.is_empty() else Color(1.0, 0.45, 0.18)
+	return CIANO
 
 
 func _barra(rotulo: String, valor: float) -> Control:
@@ -413,16 +504,16 @@ func _barra(rotulo: String, valor: float) -> Control:
 	h.add_child(r)
 	var fundo := ProgressBar.new()
 	fundo.show_percentage = false
-	fundo.custom_minimum_size = Vector2(0, 8)
+	fundo.custom_minimum_size = Vector2(0, 10)
 	fundo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fundo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(1, 1, 1, 0.08)
-	bg.set_corner_radius_all(4)
+	bg.set_corner_radius_all(5)
 	var fg := StyleBoxFlat.new()
 	fg.bg_color = E.TURQUESA
-	fg.set_corner_radius_all(4)
+	fg.set_corner_radius_all(5)
 	fundo.add_theme_stylebox_override("background", bg)
 	fundo.add_theme_stylebox_override("fill", fg)
 	fundo.max_value = 1.0
@@ -516,6 +607,43 @@ func _apertou_acao() -> void:
 	host.call("_usar", aba, i)
 	recarregar()
 	marcar(i)
+
+
+## D-282: o palco do desenho no cartão: fundo na cor do item, um brilho
+## redondo atrás e as etiquetas (categoria à esquerda, "SUA" à direita).
+class _Palco extends Control:
+	var cor := Color(0.24, 0.84, 0.78)
+	var etiqueta := ""
+	var etiqueta_dir := ""
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(cor.darkened(0.55), 0.55)
+		sb.set_corner_radius_all(14)
+		sb.anti_aliasing = true
+		draw_style_box(sb, r)
+		var c := size * Vector2(0.5, 0.55)
+		var raio := minf(size.x, size.y) * 0.5
+		for k in 5:
+			draw_circle(c, raio * (1.0 - k * 0.17), Color(cor, 0.07))
+		var f := E.Visual.fonte_condensada(800)
+		if etiqueta != "":
+			var w := f.get_string_size(etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16.0
+			var et := StyleBoxFlat.new()
+			et.bg_color = cor
+			et.set_corner_radius_all(10)
+			et.anti_aliasing = true
+			draw_style_box(et, Rect2(8, 8, w, 22))
+			draw_string(f, Vector2(16, 24), etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.03, 0.1, 0.1))
+		if etiqueta_dir != "":
+			var w2 := f.get_string_size(etiqueta_dir, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16.0
+			var et2 := StyleBoxFlat.new()
+			et2.bg_color = Color(0.24, 0.84, 0.78)
+			et2.set_corner_radius_all(10)
+			et2.anti_aliasing = true
+			draw_style_box(et2, Rect2(size.x - w2 - 8, 8, w2, 22))
+			draw_string(f, Vector2(size.x - w2, 24), etiqueta_dir, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.03, 0.1, 0.1))
 
 
 ## A fitinha da rabiola na vitrine (as cores em faixas, balançando de leve).

@@ -1,4 +1,5 @@
 extends Control
+const E := preload("res://game/ui/estilo_liso.gd")
 ## D-253: lobby moderno e nosso. O Lucas achou o lobby da D-250 (barra de
 ## abas em cima, cartões nos cantos) parecido demais com o do Manda Busca e
 ## pediu algo mais moderno e mais bonito, olhando os jogos de hoje. A base veio
@@ -745,6 +746,9 @@ class _BotaoTrilho extends Button:
 	var ativo := false
 	var alerta := 0   ## D-279: quantas conquistas prontas (bolinha com o número)
 
+	func _fundo() -> Color:
+		return Color(1.0, 0.45, 0.18) if ativo else Color(0.1, 0.3, 0.31)
+
 	func _init(p_rotulo: String, p_icone: String) -> void:
 		rotulo = p_rotulo
 		icone = p_icone
@@ -755,18 +759,26 @@ class _BotaoTrilho extends Button:
 		add_to_group("botao_livre")
 
 	func _draw() -> void:
+		# D-282: ladrilho arredondado em relevo (beirada embaixo), maior; o
+		# escolhido laranja com brilho em volta
 		var c := Vector2(size.x * 0.5, 34.0)
+		var tile := Rect2(c - Vector2(33, 32), Vector2(66, 64))
 		if ativo:
-			draw_circle(c, 36.0, Color(1.0, 0.45, 0.18, 0.18))
-		draw_circle(c, 30.0, Color(0.043, 0.165, 0.173, 0.75) if not ativo else Color(1.0, 0.45, 0.18))
-		draw_arc(c, 30.0, 0.0, TAU, 48, Color(1, 1, 1, 0.16) if not ativo else Color(1, 1, 1, 0.6), 1.5, true)
-		var cor_i := Color.WHITE if not ativo else Color(0.027, 0.106, 0.11)
+			var glow := StyleBoxFlat.new()
+			glow.bg_color = Color(1.0, 0.45, 0.18, 0.0)
+			glow.set_corner_radius_all(22)
+			glow.shadow_color = Color(1.0, 0.5, 0.2, 0.55)
+			glow.shadow_size = 12
+			draw_style_box(glow, tile)
+		draw_style_box(E.caixa_botao(Color(1.0, 0.45, 0.18) if ativo else Color(0.1, 0.3, 0.31, 0.95), false, 20), tile)
+		c.y -= 2.0
+		var cor_i := Color.WHITE
 		match icone:
 			"casa":
 				var r := 15.0
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, -r * 0.05), c + Vector2(-r, -r * 0.05)]), cor_i)
 				draw_rect(Rect2(c + Vector2(-r * 0.7, -r * 0.1), Vector2(r * 1.4, r * 0.95)), cor_i)
-				draw_rect(Rect2(c + Vector2(-r * 0.2, r * 0.3), Vector2(r * 0.4, r * 0.55)), Color(1.0, 0.45, 0.18) if ativo else Color(0.043, 0.165, 0.173))
+				draw_rect(Rect2(c + Vector2(-r * 0.2, r * 0.3), Vector2(r * 0.4, r * 0.55)), _fundo())
 			"missao":
 				var r := 14.0
 				var sb := StyleBoxFlat.new()
@@ -774,7 +786,7 @@ class _BotaoTrilho extends Button:
 				sb.set_corner_radius_all(3)
 				sb.anti_aliasing = true
 				draw_style_box(sb, Rect2(c + Vector2(-r * 0.75, -r * 0.9), Vector2(r * 1.5, r * 1.85)))
-				var fundo := Color(1.0, 0.45, 0.18) if ativo else Color(0.043, 0.165, 0.173)
+				var fundo := _fundo()
 				for k in 3:
 					var y := -r * 0.45 + k * r * 0.5
 					draw_polyline(PackedVector2Array([c + Vector2(-r * 0.5, y), c + Vector2(-r * 0.32, y + r * 0.16), c + Vector2(-r * 0.05, y - r * 0.14)]), fundo, 2.0, true)
@@ -782,7 +794,7 @@ class _BotaoTrilho extends Button:
 			"loja":
 				# D-273: a lojinha (toldo listrado e a vitrine)
 				var r := 15.0
-				var fundo2 := Color(1.0, 0.45, 0.18) if ativo else Color(0.043, 0.165, 0.173)
+				var fundo2 := _fundo()
 				draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.1), Vector2(r * 1.6, r)), cor_i)
 				for k in 4:
 					var x0 := -r + k * r * 0.5
@@ -792,7 +804,7 @@ class _BotaoTrilho extends Button:
 			"mochila":
 				# D-273: mochila com bolso e alça
 				var r := 15.0
-				var fundo3 := Color(1.0, 0.45, 0.18) if ativo else Color(0.043, 0.165, 0.173)
+				var fundo3 := _fundo()
 				draw_arc(c + Vector2(0, -r * 0.75), r * 0.35, PI, TAU, 16, cor_i, 3.0, true)
 				var sb2 := StyleBoxFlat.new()
 				sb2.bg_color = cor_i
@@ -807,12 +819,12 @@ class _BotaoTrilho extends Button:
 			_:
 				Visual.icone(self, icone, c, 15.0, cor_i)
 		var f := Visual.fonte_rotulo()
-		var w := f.get_string_size(rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		var p := Vector2(size.x * 0.5 - w * 0.5, 84.0)
-		draw_string_outline(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0, 0.02, 0.08, 0.6))
-		draw_string(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.45, 0.18) if ativo else Color.WHITE)
+		var w := f.get_string_size(rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var p := Vector2(size.x * 0.5 - w * 0.5, 86.0)
+		draw_string_outline(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(0, 0.02, 0.08, 0.7))
+		draw_string(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.55, 0.25) if ativo else Color.WHITE)
 		if alerta > 0:
-			var cb := c + Vector2(22.0, -22.0)
+			var cb := c + Vector2(28.0, -26.0)
 			draw_circle(cb, 12.0, Color(0.93, 0.2, 0.25))
 			var sa := str(mini(alerta, 9))
 			var wa := f.get_string_size(sa, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x

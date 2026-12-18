@@ -14,7 +14,8 @@ func test_paleta_propria() -> void:
 	var b := E.botao("X", true)
 	var sb := b.get_theme_stylebox("normal") as StyleBoxFlat
 	assert_eq(sb.bg_color, E.ACENTO)
-	assert_true(sb.corner_radius_top_left >= 24, "pílula")
+	assert_true(sb.corner_radius_top_left >= 16, "bem arredondado")
+	assert_true(sb.border_width_bottom >= 4, "D-282: botão em relevo (beirada embaixo)")
 
 
 func test_mochila_e_loja_com_equipado_e_cartoes() -> void:

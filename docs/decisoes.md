@@ -69,6 +69,50 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-282 — Interface moderna (botões em relevo, maiores, sem travar), boné corrigido (2026-12-17)
+
+Pedido do Lucas (0.109.0): "os bonés ainda estão bugados"; as abas da Mochila,
+do Pipeiro, das roupas, da Loja, os botões e as configurações "parecem de
+jogos antigos": mais bonito, moderno, botões maiores e sem travar. Ele também
+mandou o texto dos áudios do Manda Busca (D-281). O texto confirma as quatro
+regras que já estão no jogo: puxar para a mão de quem está parado te serra;
+puxar reto (90°) contra quem está parado corta; contra quem descarrega, puxe
+para a pipa dele; contra quem puxa reto na sua direção, puxe para a mão dele.
+"Tudo depende do ângulo que você entra." Nada mudou na física.
+
+**Boné.** De frente, a aba saía em leque até as orelhas e as pontas desciam
+4,6 cm pelo lado do rosto (pareciam abas de orelha); de frente e de baixo
+quase não se via a aba. Agora a aba aponta para a frente (não em leque), vai
+até 56° de cada lado em vez de 64°, desce ~18° e só as pontas de fora curvam
+para baixo (2,2 cm). A raiz segue a copa.
+
+**Botões (`estilo_liso.gd`).** Botão de jogo em relevo: beirada de 6 px mais
+escura embaixo, que afunda ao apertar (o texto desce junto), sombra, cantos de
+18 px, letra grossa com contorno e um pulinho ao tocar (`E.pulinho`). Altura
+padrão 52 → 60 px; abas da Loja/Mochila 58 px; filtros 48; botão do cartão
+54; escolhas dos Ajustes 56. Cartões com sombra macia. As caixas dos botões
+agora são guardadas e reaproveitadas (antes cada botão criava 6 caixas).
+
+**Trilho da esquerda.** Ladrilhos arredondados em relevo (66 px) em vez de
+círculos; o escolhido laranja com brilho em volta.
+
+**Loja e Mochila.** Cada item num "palco" com a cor dele e um brilho atrás,
+etiqueta da categoria (BÁSICA, ESTAMPA, GRANDE) e "SUA" no que é seu; o preço
+com a moedinha no botão. Sem travar: cada aba tem a sua grade, feita uma vez
+e guardada; só é refeita quando algo muda (comprou, equipou, saldo). Antes a
+grade inteira era refeita ao abrir a página e a cada troca de aba.
+
+**Seu Pipeiro.** Times e bolinhas em relevo, maiores (62 e 66 px), com o
+visto no escolhido. Tocar num time, boné, cordão ou pele só marca a escolha
+(antes refazia a página inteira a cada toque e travava).
+
+**Perfil.** A página aberta atrás aparecia no buraco do cartão do boneco
+(abrindo o Perfil por cima de Conquistas); agora ela some enquanto o Perfil
+está aberto.
+
+Testes: `test_d278` (botão em relevo), `test_d281_visual` (boné); os da
+loja, perfil, pipeiro e cena principal passam.
+
 ### D-281 — Relô do Manda Busca (linha renovada), PUXAR sem travar, boné de verdade e braço solto no Pipeiro (2026-12-17)
 
 Pedido do Lucas (0.108.0), tudo junto: estudar os dois vídeos, os prints e as

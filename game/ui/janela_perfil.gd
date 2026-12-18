@@ -62,14 +62,14 @@ func _ready() -> void:
 	_titulo_janela = E.rotulo("PERFIL", 44, E.BRANCO, true)
 	add_child(_titulo_janela)
 	# o cartão do boneco: setas e os textos de baixo
-	_seta_e = E.botao("<", false, 28, 48.0)
+	_seta_e = E.botao("<", false, 30, 56.0)
 	_seta_e.name = "BonecoAnterior"
-	_seta_e.custom_minimum_size = Vector2(48, 48)
+	_seta_e.custom_minimum_size = Vector2(60, 56)
 	_seta_e.pressed.connect(func() -> void: _mudar_boneco(-1))
 	add_child(_seta_e)
-	_seta_d = E.botao(">", false, 28, 48.0)
+	_seta_d = E.botao(">", false, 30, 56.0)
 	_seta_d.name = "BonecoProximo"
-	_seta_d.custom_minimum_size = Vector2(48, 48)
+	_seta_d.custom_minimum_size = Vector2(60, 56)
 	_seta_d.pressed.connect(func() -> void: _mudar_boneco(1))
 	add_child(_seta_d)
 	_nome_boneco = E.rotulo("", 20, E.BRANCO, false, 700)
@@ -121,7 +121,7 @@ func _ready() -> void:
 	_caixa_dir.add_child(_apelido)
 	_caixa_dir.add_child(_espaco(8))
 	_caixa_dir.add_child(_rot("Título"))
-	_botao_titulo = E.botao("", false, 26, 52.0)
+	_botao_titulo = E.botao("", false, 26, 58.0)
 	_botao_titulo.name = "Titulo"
 	_botao_titulo.pressed.connect(_proximo_titulo)
 	_caixa_dir.add_child(_botao_titulo)
@@ -272,10 +272,23 @@ func abrir() -> void:
 	_atualizar_cartao()
 	_atualizar_numeros()
 	get_parent().move_child(self, -1)
+	# D-282: a página aberta atrás aparecia no buraco do cartão do boneco
+	# (por cima da Conquistas, a lista ficava no lugar do pipeiro)
+	_paginas_atras(false)
+
+
+func _paginas_atras(mostrar: bool) -> void:
+	var lb: Node = get_parent()
+	if lb == null or not (lb.get("_paginas") is Dictionary):
+		return
+	var pags: Dictionary = lb.get("_paginas")
+	for k in pags:
+		(pags[k] as Control).visible = mostrar and String(k) == String(lb.get("aba"))
 
 
 func fechar() -> void:
 	visible = false
+	_paginas_atras(true)
 	_apelido.release_focus()
 	if host != null:
 		host.set("perfil_aberto", false)
