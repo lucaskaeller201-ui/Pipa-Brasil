@@ -10,7 +10,7 @@ func _corte(passo: float, sub: int, leve: bool, extras_a: int, extras_b: int, la
 	# reto (ou com largada); antes, laço posto à mão em linhas quase
 	# paralelas e B descarregando, que pela regra nova não corta ninguém
 	var w := SimWorld.new()
-	w.wind = WindField.new(5.0)
+	w.wind = WindField.new(FreeMode.VENTO_JOGO)   # D-285: o vento do jogo (com 5 m/s o laço se soltava antes)
 	w.substeps = sub
 	w.leve = leve
 	var a := w.add_flyer(KiteDefinition.pipa_rio(), Vector3.ZERO, 30.0, 50.0, 0.0, true, 3.0)

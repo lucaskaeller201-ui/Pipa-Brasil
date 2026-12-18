@@ -30,10 +30,12 @@ const LACO_SOLTA := 0.15        ## D-174: m além do contato em que as linhas do
 const LACO_ESQUECE := 1.0       ## D-174: s separadas até o laço (e o desgaste dele) ser esquecido
 const LACO_ENCOSTA := 0.03      ## D-174: m — até aqui além do raio as linhas estão encostadas (apertando)
 const LACO_APERTO := 0.15        ## D-174: força no cruzamento encostado, em tensões (Ta + Tb)
-const RELO_AQUECE := 0.35       ## D-192: s de linhas encostadas até o desgaste do relô chegar ao normal (D-281: era 2,5)
-const RELO_CALOR := 0.22        ## D-281: desgaste por (√N de aperto · m/s de esfrega · s)
+const RELO_AQUECE := 0.6        ## D-192: s de linhas encostadas até o desgaste do relô chegar ao normal (D-281: era 2,5; D-285: 0,35 cortava "mal encostou")
+const RELO_MIN_S := 0.65        ## D-285: s mínimos de relô até poder cortar
+const RELO_CALOR := 0.28        ## D-281: desgaste por (√N de aperto · m/s de esfrega · s)
 const RENOVA_REF := 0.6         ## D-281: m/s; abaixo disso a linha conta como "no mesmo ponto"
-const RENOVA_BASE := 0.3        ## D-281: m/s de esfrega mesmo parados (o vento mexe as linhas)
+const RENOVA_TREMIDO := 0.25    ## D-285: m/s de tremido do vento descontados
+const RENOVA_BASE := 0.15       ## D-281: m/s de esfrega mesmo parados (o vento mexe as linhas)
 const RENOVA_TAU := 0.2         ## D-281: s, média da linha renovada (o ponto treme)
 const RENOVA_PULO := 40.0       ## D-281: m/s acima disso foi pulo do ponto, não renovação
 
@@ -245,7 +247,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 				_maybe_fatiar_solta(p[0], p[1], p[2], p[3])
 		_solve_links()
 		_solve_embolos()
-		_solve_engagements(h, wear_rate if it == 0 else 0.0)
+		_solve_engagements(h, wear_rate if it == 0 else 0.0, it == 0)
 	if CONTACT_EXTRA:
 		for ci in _chains.size():
 			if usadas[ci] == 1:
@@ -1082,7 +1084,7 @@ func _maybe_engage(ia: int, i: int, ib: int, j: int) -> void:
 
 
 ## Acha de novo o ponto de encontro perto do anterior e segura as linhas juntas.
-func _solve_engagements(h: float, wear_k: float) -> void:
+func _solve_engagements(h: float, wear_k: float, primeira := true) -> void:
 	contact_points.clear()
 	for e in engagements.duplicate():
 		var a := _linha_do_laco(e, "a")
@@ -1138,7 +1140,10 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 		# depois de RELO_AQUECE s de linhas encostadas (o tempo conta só
 		# encostado; se soltam e voltam, continua de onde parou até o laço ser
 		# esquecido). Um encosto de passagem não corta; o relô segurado, sim.
-		e["idade"] = float(e.get("idade", 0.0)) + h
+		# D-285: conta o tempo só na passada que gasta (antes contava em todas
+		# as passadas do solver: o relô "esquentava" duas vezes mais rápido)
+		if primeira:
+			e["idade"] = float(e.get("idade", 0.0)) + h
 		var aquece := clampf(float(e["idade"]) / RELO_AQUECE, 0.0, 1.0)
 		if wear_k > 0.0:
 			# D-281 (como no Manda Busca, "a regra de tudo"): ARREBENTA A LINHA
@@ -1153,7 +1158,8 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 			var ren_a := float(e.get("ren_a", 0.0))
 			var ren_b := float(e.get("ren_b", 0.0))
 			# o atrito: força de aperto × velocidade de esfrega no cruzamento
-			var esfrega := sqrt(ren_a * ren_a + ren_b * ren_b) + RENOVA_BASE
+			# D-285: o tremido do vento (até ~0,6 m/s) não conta como esfregar
+			var esfrega := maxf(sqrt(ren_a * ren_a + ren_b * ren_b) - RENOVA_TREMIDO, 0.0) + RENOVA_BASE
 			# quem renova menos leva quase todo o calor no mesmo ponto
 			var qa := (ren_a + RENOVA_REF) * (ren_a + RENOVA_REF)
 			var qb := (ren_b + RENOVA_REF) * (ren_b + RENOVA_REF)
@@ -1165,9 +1171,14 @@ func _solve_engagements(h: float, wear_k: float) -> void:
 			var gasta_b := parte_b * a.corte * (1.0 + RELO_PRESSAO * _frouxa(fb))
 			# o aperto entra pela raiz: apertando mais, o encosto alarga e o
 			# calor se espalha nele (vento fraco não deixa o relô eterno)
-			var k := wear_k * aquece * RELO_CALOR * sqrt(f) * esfrega * h
+			var k := wear_k * aquece * aquece * RELO_CALOR * sqrt(f) * esfrega * h   # D-285: começa bem fraco
 			e["wa"] = float(e.get("wa", 0.0)) + k * gasta_a
 			e["wb"] = float(e.get("wb", 0.0)) + k * gasta_b
+			# D-285: "mal encosta e já corta": nenhum relô corta antes de
+			# RELO_MIN_S de linhas encostadas (o Manda Busca corta em 0,7 a 1,2 s)
+			if float(e["idade"]) < RELO_MIN_S:
+				e["wa"] = minf(float(e["wa"]), 0.95 * a.strength)
+				e["wb"] = minf(float(e["wb"]), 0.95 * b.strength)
 			# o placar do relô (para a mensagem do fim, como no Manda Busca)
 			e["t_relo"] = float(e.get("t_relo", 0.0)) + h
 			e["soma_ren_a"] = float(e.get("soma_ren_a", 0.0)) + ren_a * h

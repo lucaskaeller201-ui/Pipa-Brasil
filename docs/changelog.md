@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.112.0 — 2026-12-18
+
+- Relô (D-285): não corta mais "mal encostou" (mínimo de 0,65 s, como no Manda Busca); um estalo mostra onde a linha rompeu.
+- Sem o tranco ao cortar: sem câmera lenta e as gravações juntadas a cada 4 s.
+- Revirar a pipa puxando lá no alto não treme nem pula mais.
+- Três cenas de teste de estilo cartoon (fora do jogo) para escolher o visual novo.
+
 ## 0.111.0 — 2026-12-17
 
 - Tela da partida limpa (D-284): só o básico. Cortes/sequência, bots e Configurações foram para a Pausa; a missão do dia aparece só uns segundos; o RECARREGAR só quando dá; nomes dos rivais sem o título.

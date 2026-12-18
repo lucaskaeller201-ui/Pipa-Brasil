@@ -63,6 +63,7 @@ var _lock_prev := false
 var giro_permitido := true   ## D-258: sem linha de outro encostada (o Flyer diz)
 var voando_livre := true   ## D-257: fora do chão, de telhado e de copa (o Flyer diz)
 var _segurou_ceu := false
+var com_embolo := false   ## D-285: tem avoada embolada na linha (o Flyer diz)
 var _giro_memo := 99.0   ## D-258: s desde a última puxada (giro de 360°)
 var _h_giro := 0.0   ## D-257: o bico guardou o ângulo com o céu neste passo
 var _lock_alt := 0.0   ## D-257: altura em que começou a puxar
@@ -77,6 +78,8 @@ const GIRO_ESTICA := 6.0      ## D-258: m/s² para fora, segurando a linha estic
 const GIRO_VENTO_REF := 10.0  ## D-258: m/s de vento em que o giro tem a velocidade cheia
 const GIRO_FORCA_MAX := 16.0  ## D-258: N, teto do empurrão (mais que isso dava um "V" na linha perto do cabresto)
 const GIRO_PRESSAO := 10.0    ## D-258: N; puxando, a pipa nunca puxa a linha menos que isso (perto da beira da janela o vento não puxa mais e a linha afrouxava)
+const PLACA_AMORTECE := 1.0  ## D-285: coeficiente do arrasto de giro da placa (cambalhota, quadrático)
+const PLACA_LIVRE := 2.0     ## D-285: rad/s de cambalhota sem o arrasto extra
 const TETO_SEN0 := 0.87       ## D-281: seno de 60°: daqui para cima o teto da janela começa a segurar
 const TETO_SEN1 := 0.97       ## D-281: seno de 76°: segura inteiro
 const GIRO_SOLTA_S := 4.0     ## D-258: s em que a sustentação some depois de soltar
@@ -383,6 +386,25 @@ func integrate(h: float) -> void:
 	velocity += f * (h / m)
 	var iw := inertia_world(angular_velocity)
 	angular_velocity += inv_inertia_world(last_aero_torque + tau_esteira - angular_velocity.cross(iw)) * h
+	# (só puxando e sem linha de outro encostada: no relô o contato manda)
+	if PLACA_AMORTECE > 0.0 and not towed and not drifting and spin_mode == SpinMode.SPIN_LOCK \
+			and pull_speed > 0.1 and giro_permitido and not com_embolo:
+		# D-285: arrasto de giro da placa capotando (girando em torno de um eixo
+		# no próprio plano, o papel bate de chapa no ar: momento ~ ρ·ω²·r³·área,
+		# contra o giro). Faltava no modelo: com a linha quase frouxa, puxando
+		# com o bico de lado, a pipa "treme e pula" (o bico ia e voltava a ~400°/s).
+		# Só pesa em giros rápidos (quadrático); voo normal quase não muda.
+		var r_p := definition.reference_chord * 0.5
+		var q_p := PLACA_AMORTECE * 0.5 * RHO * definition.total_area * r_p * r_p * r_p
+		for eixo_k in 2:
+			var e := rotation * (Vector3.RIGHT if eixo_k == 0 else Vector3.UP)
+			var w_e := angular_velocity.dot(e)
+			var inr := definition.inertia.x if eixo_k == 0 else definition.inertia.y
+			# só o que passa de um giro calmo (o voo e o laço normais ficam iguais)
+			var exc := absf(w_e) - PLACA_LIVRE
+			if exc > 0.0:
+				var novo_w := PLACA_LIVRE + exc * exp(-q_p * exc / inr * h)
+				angular_velocity -= e * (w_e - signf(w_e) * novo_w)
 	if definition.spin_damping_taut > 0.0:
 		# Implícito (decaimento exato): estável mesmo com amortecimento forte.
 		var b := bow_factor()

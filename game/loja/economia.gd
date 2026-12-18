@@ -369,7 +369,23 @@ func ganhar_xp(q: int) -> bool:
 	return agora > antes
 
 
+## D-285: na partida o jogo pede para juntar as gravações (cada gravação no
+## iPhone mexe no armazenamento do navegador; num corte eram 3 ou 4 de uma vez
+## e o jogo dava um tranco). Com `adiar`, salvar() só marca; quem chama grava
+## com salvar_agora() de tempos em tempos e ao sair.
+var adiar := false
+var sujo := false
+
+
 func salvar() -> void:
+	if adiar:
+		sujo = true
+		return
+	salvar_agora()
+
+
+func salvar_agora() -> void:
+	sujo = false
 	var f := FileAccess.open(_arquivo, FileAccess.WRITE)
 	if f == null:
 		return

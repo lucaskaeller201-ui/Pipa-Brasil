@@ -1588,6 +1588,10 @@ func _vibrar_por_quadro(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_gravar_t += delta
+	if _gravar_t >= GRAVAR_CADA_S:
+		_gravar_t = 0.0
+		_gravar_pendentes()
 	_economia_por_quadro(delta)
 	_vibrar_por_quadro(delta)
 	# D-103: custo de desenho (chamadas, triângulos, objetos) para comparar
@@ -5222,6 +5226,14 @@ func _tratar_acontecimentos() -> void:
 	for e in modo.take_screen_events():
 		match e["type"]:
 			"corte":
+				# D-285: um estalo bem no ponto onde a linha rompeu (de longe,
+				# duas linhas que se cruzam na tela podem estar a metros uma da
+				# outra; o estalo mostra onde elas se tocaram de verdade)
+				var pc: Vector3 = e.get("pos", Vector3.INF)
+				if pc.is_finite() and (int(e["autor"]) == 0 or int(e["vitima"]) == 0):
+					_fatias.append([pc, Time.get_ticks_msec() / 1000.0])
+					if _fatias.size() > 12:
+						_fatias.pop_front()
 				if e.has("relo_t") and (int(e["autor"]) == 0 or int(e["vitima"]) == 0):
 					var cortei := int(e["autor"]) == 0
 					_placar_relo = {"cortei": cortei, "t": float(e["relo_t"]),
@@ -5233,7 +5245,7 @@ func _tratar_acontecimentos() -> void:
 					missoes.notar("corte")   # D-181
 					_premio(20, 15)   # D-195/D-273
 					_tremor = 1.0
-					_camera_lenta(0.3)
+					# D-285: sem câmera lenta no corte (o Lucas sentia como travada)
 					var seq := int(modo.players[0]["streak"])
 					_mostrar_banner("CORTOU! +%d" % _multiplicador(seq) if seq < 3 else "CORTOU! +%d · REI DA LAJE!" % _multiplicador(seq))
 					_estatisticas["cortes"] = int(_estatisticas["cortes"]) + 1
@@ -5310,9 +5322,38 @@ func _carregar_estatisticas() -> void:
 
 
 func _salvar_estatisticas() -> void:
+	# D-285: na partida, junta com as outras gravações (sem tranco no corte)
+	if economia != null and economia.adiar:
+		_estat_sujas = true
+		return
+	_salvar_estatisticas_agora()
+
+
+func _salvar_estatisticas_agora() -> void:
+	_estat_sujas = false
 	var f := FileAccess.open(ARQUIVO_ESTATISTICAS, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(_estatisticas))
+
+
+var _estat_sujas := false
+var _gravar_t := 0.0
+const GRAVAR_CADA_S := 4.0   ## D-285: de quanto em quanto tempo grava o que juntou
+
+
+## D-285: grava o que juntou (Kcoins, XP, estatísticas). Chamado a cada
+## GRAVAR_CADA_S na partida, e já ao pausar, voltar ao lobby ou sair do app.
+func _gravar_pendentes() -> void:
+	if economia != null and economia.sujo:
+		economia.salvar_agora()
+	if _estat_sujas:
+		_salvar_estatisticas_agora()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED \
+			or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_gravar_pendentes()
 
 
 ## D-172: a barra do relô (verde/vermelho) saiu; o vento é desenhado no HUD.
@@ -5819,6 +5860,7 @@ func _pausar() -> void:
 	var pausado := not get_tree().paused
 	get_tree().paused = pausado
 	if pausado:
+		_gravar_pendentes()   # D-285
 		_atualizar_pausa()   # D-264
 		if _painel_pausa.get_parent() != null:
 			_painel_pausa.get_parent().move_child(_painel_pausa, -1)   # por cima de todo o HUD
@@ -6724,6 +6766,8 @@ func _voltar_ao_lobby(botao: Button = null) -> void:
 		_painel_ajustes.visible = false
 		_painel_pausa.visible = false
 		_no_lobby = true
+		economia.adiar = false   # D-285: no lobby grava na hora
+		_gravar_pendentes()
 		_lobby.visible = true
 		_musica.tocando_no_lobby = true
 		_fps_descanso()
@@ -6810,6 +6854,7 @@ func _jogar() -> void:
 
 func _comecar_partida() -> void:
 	_no_lobby = false
+	economia.adiar = true   # D-285: na partida junta as gravações
 	_estat_inicio = _estatisticas.duplicate()   # D-264: os números da Pausa são desta partida
 	_xp_inicio = int(economia.xp) if economia != null else 0
 	_fps_descanso()   # D-202

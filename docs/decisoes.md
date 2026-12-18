@@ -69,6 +69,51 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-285 — Corte mais firme, sem tranco no corte, revirar sem tremer e testes de estilo cartoon (2026-12-18)
+
+Pedido do Lucas (0.112.0): "a linha não é cortada no lugar certo… mal
+encosta e já corta. Quando você corta alguém, o celular dá meio que uma
+travada"; revirar a pipa "treme ou pula"; e ver três estilos cartoon.
+
+**Relô "mal encostou e cortou".** O tempo do relô contava em todas as
+passadas do solver de contato (duas por subpasso): o "esquentar" (D-192) e o
+tempo mínimo corriam em dobro. Agora conta uma vez por subpasso. Esquenta em
+0,6 s (quadrático) e nenhum relô corta antes de 0,65 s de linhas encostadas
+(`RELO_MIN_S`). `RELO_CALOR` 0,28. O tremido do vento (até 0,25 m/s de linha
+renovada) não conta como esfregar. Medido: puxando reto contra parado corta
+em ~0,75 s; puxando para a mão dele, você é cortado em ~0,65 s; ele puxando e
+você parado, ~1,1 s; os dois parados não cortam em 3 s.
+
+**Corte no lugar certo.** Medido na física: a linha rompe a 5–26 cm do
+cruzamento. O que engana o olho é que duas linhas que se cruzam na tela podem
+estar a metros uma da outra em profundidade; elas se tocam em outro ponto.
+Agora um estalo aparece bem onde a linha rompeu (o mesmo da linha fatiada,
+D-162), para ver onde foi.
+
+**Tranco no corte.** No corte o jogo ligava a câmera lenta (0,3× por 0,3 s,
+que parecia travada) e gravava a carteira duas vezes e as estatísticas no
+mesmo quadro (no iPhone, cada gravação mexe no armazenamento do navegador).
+Sem a câmera lenta; na partida as gravações são juntadas e feitas a cada 4 s,
+ao pausar, ao voltar ao lobby e quando o app vai para o fundo
+(`Economia.adiar`, `_gravar_pendentes`).
+
+**Revirar tremendo.** Puxando com o bico de lado lá no alto e a linha quase
+frouxa, a pipa dava cambalhotas para lá e para cá (até 100 trocas em 8 s, o
+bico a ~1500°/s). Faltava o arrasto de giro da placa capotando: girando em
+torno de um eixo no próprio plano, o papel bate de chapa no ar (momento ~
+ρ·ω²·r³·área). Entra só acima de 2 rad/s, puxando e sem linha de outro
+encostada (no relô o contato manda; testado: ele mudava o relô).
+`test_d285_revirar`: 12 voos, 2 trocas e no máximo ~120°/s.
+
+**Estilos cartoon (só teste, fora do jogo).** Três cenas (laje, pipeiro,
+pipa) com arte grátis de verdade, baixada do GitHub: prédios do KayKit City
+Builder Bits (CC0), bonecos KayKit Adventurers (CC0, cabeçudos), prédios e
+boneco dos kits da Kenney (MIT/CC0). Em `assets/teste_cartoon/`, com as
+licenças; `tools/_cenas_cartoon.gd`. Nada do jogo mudou; o Lucas escolhe.
+
+Testes revistos: `test_tempo_de_corte` (vento do jogo), `test_d259` (o
+frouxo às vezes leva a melhor; o Mestre ainda ganha uma parte).
+
 ### D-284 — Tela da partida limpa (2026-12-17)
 
 Pedido do Lucas (0.111.0): "o jogo está muito poluído com muitas informações

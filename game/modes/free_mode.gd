@@ -1558,7 +1558,7 @@ func _evento(e: Dictionary) -> void:
 			players[vitima]["losses"] = int(players[vitima]["losses"]) + 1
 			players[vitima]["respawn"] = PIPA_NOVA_APOS
 			players[vitima]["streak"] = 0
-			var ev := {"type": "corte", "autor": autor, "vitima": vitima}
+			var ev := {"type": "corte", "autor": autor, "vitima": vitima, "pos": e.get("position", Vector3.INF)}
 			if e.has("relo_t"):
 				# D-281: o placar do relô (cartão na tela de quem jogou)
 				ev["relo_t"] = e["relo_t"]
