@@ -5258,6 +5258,18 @@ func _tratar_acontecimentos() -> void:
 				_fatias.append([e["pos"], Time.get_ticks_msec() / 1000.0])
 				if _fatias.size() > 12:
 					_fatias.pop_front()
+			"linha_ganha":
+				# D-283: a linha que veio com a pipa pega vai para a mochila
+				# (soma com a mesma linha que você já tem)
+				var tipo := int(e["tipo"])
+				var jd := int(e["jd"])
+				if economia != null and tipo >= 0 and tipo < Estilos.LINHAS.size() and jd > 0:
+					economia.linhas[tipo] = true
+					economia.estoque[tipo] = int(economia.estoque.get(tipo, 0)) + jd
+					economia.salvar()
+					var nome_l := String(Estilos.LINHAS[tipo].get("vitrine", Estilos.LINHAS[tipo]["nome"]))
+					_avisar("+%s jardas de %s na mochila (agora %s jd)" % [Economia.kc(jd), nome_l, Economia.kc(economia.jardas_da_linha(tipo))])
+					_estatisticas["linha_ganha_jd"] = int(_estatisticas.get("linha_ganha_jd", 0)) + jd
 			"aparada":
 				if int(e["quem"]) == 0:
 					missoes.notar("pegar" if bool(e.get("xepa", false)) else "aparar")   # D-181

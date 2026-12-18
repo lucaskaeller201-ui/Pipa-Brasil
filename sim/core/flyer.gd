@@ -18,6 +18,7 @@ var input := PilotInput.new()
 ## Se a linha foi cortada: a pipa está "avoada", presa só ao pedaço solto.
 var cut := false
 var trailing_line: ParticleChain  ## pedaço de linha que ficou preso à pipa depois do corte
+var line_kind := -1   ## D-283: qual linha do catálogo (o jogo marca; a física não usa)
 
 ## Aparagem ("manda busca").
 var caught_by: Flyer      ## quem enroscou esta pipa avoada (null = livre)

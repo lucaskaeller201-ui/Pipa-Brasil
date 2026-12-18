@@ -69,6 +69,26 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-283 — A linha da pipa pega vem para a mochila (2026-12-17)
+
+Pedido do Lucas (0.110.0): "catei uma pipa mandada com 235 jardas, essas 235
+jardas vêm pro nosso inventário"; o mesmo aparando uma pipa com muita linha;
+e soma quando é a mesma linha que você já tem.
+
+- Toda pipa que você pega traz a linha que está presa nela (o pedaço depois
+  do corte, `trailing_line`). Vale aparar (no aparo ou trazendo presa na
+  sua), pegar na mão, arrebentar a linha da pipa arriada na sua laje e
+  segurar a avoada pela linha: aí vem a linha toda que ela tinha quando você
+  agarrou, ou até o nó se você amarrou na sua.
+- As jardas (metros ÷ 0,9144) vão para a mochila daquela linha: a linha
+  passa a ser sua e soma com o que você já tinha dela. Aviso: "+235 jardas
+  de Linha 10 Amarela na mochila (agora 1.235 jd)". Uma vez por pipa.
+- O tipo da linha fica marcado no `Flyer` (`line_kind`, que a física não
+  usa) quando o jogo põe a linha na pipa (`apply_line`).
+- É o espelho da D-274: quem é cortado perde a linha que foi com a pipa;
+  quem pega fica com ela. Pegando a sua própria avoada, você recupera.
+- Teste `test_d283_linha_ganha.gd`.
+
 ### D-282 — Interface moderna (botões em relevo, maiores, sem travar), boné corrigido (2026-12-17)
 
 Pedido do Lucas (0.109.0): "os bonés ainda estão bugados"; as abas da Mochila,

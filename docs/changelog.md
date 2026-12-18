@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.110.0 — 2026-12-17
+
+- A linha da pipa que você pega vem para a mochila (D-283): aparando, pegando na mão, pela linha ou na laje, as jardas presas nela entram na sua mochila e somam com a mesma linha que você já tem.
+
 ## 0.109.0 — 2026-12-17
 
 - Interface mais moderna (D-282): botões maiores e em relevo, que afundam e dão um pulinho ao tocar; trilho com ladrilhos; cartões com sombra.

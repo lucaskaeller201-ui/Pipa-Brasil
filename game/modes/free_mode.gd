@@ -1320,6 +1320,13 @@ func _recolher() -> void:
 	# D-150: como de verdade, primeiro vem a SUA pipa para a mão; depois o
 	# pipeiro desembola e guarda as aparadas (que vêm presas na sua)
 	guardar.append([eu, false, true])
+	# D-283: a avoada que você segurou pela linha (ou amarrou na sua) chegou
+	# na mão: a linha dela vem junto para a mochila (toda, ou até o nó)
+	if eu != null:
+		if not linha_na_mao.is_empty() and linha_na_mao.get("av") == eu:
+			_ganhar_linha(eu, int(linha_na_mao.get("tipo", eu.line_kind)), float(linha_na_mao.get("max", 0.0)))
+		elif not no_da_linha.is_empty() and no_da_linha.get("av") == eu:
+			_ganhar_linha(eu, int(no_da_linha.get("tipo", -1)), float(no_da_linha.get("m", 0.0)))
 	for l in world.combat.links.duplicate():
 		if l["catcher"] != eu:
 			continue
@@ -1331,6 +1338,7 @@ func _recolher() -> void:
 			players[0]["catches"] = int(players[0]["catches"]) + 1
 			players[0]["stock"] = int(players[0]["stock"]) + 1
 			screen_events.append({"type": "aparada", "quem": 0})
+			_ganhar_linha(av, av.line_kind, _linha_que_vem(av))   # D-283
 			guardar.append([av, av.caught_by_tail and l["chain"] == av.tail, false])
 		trouxe += 1
 		av.captured = true
@@ -1471,6 +1479,7 @@ static func apply_line(f: Flyer, k: int, estilo_i := -1) -> void:
 	if f.line == null:
 		return
 	var l: Dictionary = Estilos.LINHAS[clampi(k, 0, Estilos.LINHAS.size() - 1)]
+	f.line_kind = clampi(k, 0, Estilos.LINHAS.size() - 1)   # D-283
 	var forca: float = float(l["resistencia"]) * (kite_strength(estilo_i) if estilo_i >= 0 else 1.0)
 	var grossura: float = float(l["grossura"])
 	var peso: float = float(l["peso"])
@@ -1639,6 +1648,7 @@ func _evento(e: Dictionary) -> void:
 				var idx := int(e["flyer"])
 				if quem == 0 and idx >= 0 and idx < world.flyers.size():
 					var av: Flyer = world.flyers[idx]
+					_ganhar_linha(av, av.line_kind, _linha_que_vem(av))   # D-283
 					if not _ja_guardando(av):
 						guardar.append([av, av.caught_by_tail, false])
 
@@ -1839,6 +1849,30 @@ func _puxar_rabiola(dt: float, mao: Vector3) -> void:
 
 # ---------------- D-133: segurar a linha da avoada e amarrar na sua ----------------
 
+## D-283: pegou uma pipa (aparou, pegou na mão, pela linha, na laje): a linha
+## que veio com ela vai para a sua mochila, somando com a mesma linha que você
+## já tem. Uma vez por pipa. `metros` de linha; vira jardas.
+const M_POR_JARDA := 0.9144
+
+
+func _linha_que_vem(av: Flyer) -> float:
+	if av == null:
+		return 0.0
+	if av.cut:
+		return av.trailing_line.rest_total() if av.trailing_line != null else 0.0
+	return 0.0
+
+
+func _ganhar_linha(av: Flyer, tipo: int, metros: float) -> void:
+	if av == null or tipo < 0 or av.has_meta("linha_ganha"):
+		return
+	var jd := int(floorf(metros / M_POR_JARDA))
+	if jd < 1:
+		return
+	av.set_meta("linha_ganha", true)
+	screen_events.append({"type": "linha_ganha", "tipo": tipo, "jd": jd})
+
+
 ## {"av": Flyer} enquanto você segura a ponta da linha de uma avoada no alto.
 var linha_na_mao := {}
 
@@ -1851,7 +1885,7 @@ func _segurar_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> voi
 	_pegar_pela_linha(av, tl, idx, mao)
 	# D-139: dá para mandar linha só até acabar a linha da avoada; para mandar
 	# mais, tem que dar o nó na sua
-	linha_na_mao = {"av": av, "max": av.line.rest_total()}
+	linha_na_mao = {"av": av, "max": av.line.rest_total(), "tipo": av.line_kind}
 	_messages.append("Segurou a linha da avoada! Comande a pipa e amarre na sua linha.")
 
 
@@ -1899,7 +1933,7 @@ func amarrar_na_linha() -> bool:
 	linha_na_mao = {}
 	if not world.flyers.has(av) or you() != av or av.line == null:
 		return false
-	no_da_linha = {"av": av, "m": av.line.rest_total()}
+	no_da_linha = {"av": av, "m": av.line.rest_total(), "tipo": av.line_kind}
 	apply_line(av, you_line, you_style)
 	_messages.append("Nó dado! A avoada agora está na sua linha.")
 	return true
@@ -1996,6 +2030,7 @@ func _roubar(fl: Flyer, ladrao: int) -> void:
 			_remocoes.erase(r)
 	if ladrao == 0:
 		screen_events.append({"type": "aparada", "quem": 0, "xepa": true})
+		_ganhar_linha(fl, fl.line_kind, _linha_que_vem(fl))   # D-283
 		guardar.append([fl, false, false, true])
 	world.remove_flyer(fl)
 	if dono == 0 and not _you_bot:
@@ -2286,6 +2321,7 @@ func _xepa_bot(av: Flyer, i: int) -> void:
 
 
 func _xepa(av: Flyer) -> void:
+	_ganhar_linha(av, av.line_kind, _linha_que_vem(av))   # D-283
 	world.combat.forget(av)
 	av.captured = true
 	players[0]["catches"] = int(players[0]["catches"]) + 1
