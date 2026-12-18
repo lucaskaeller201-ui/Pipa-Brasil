@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.111.0 — 2026-12-17
+
+- Tela da partida limpa (D-284): só o básico. Cortes/sequência, bots e Configurações foram para a Pausa; a missão do dia aparece só uns segundos; o RECARREGAR só quando dá; nomes dos rivais sem o título.
+
 ## 0.110.0 — 2026-12-17
 
 - A linha da pipa que você pega vem para a mochila (D-283): aparando, pegando na mão, pela linha ou na laje, as jardas presas nela entram na sua mochila e somam com a mesma linha que você já tem.

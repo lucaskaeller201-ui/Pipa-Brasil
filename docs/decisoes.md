@@ -69,6 +69,31 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-284 — Tela da partida limpa (2026-12-17)
+
+Pedido do Lucas (0.111.0): "o jogo está muito poluído com muitas informações
+na tela… deixe só o básico", com um print de referência de outro jogo de
+pipa (nível e XP, dinheiro, vento, poucos botões). Só o que aparece na tela;
+nada mudou no jogo.
+
+Fica: o cartão do nível (tocar abre o placar), os Kcoins, o vento, o medidor
+da carretilha, a mochila, o zoom, a câmera, a pausa, os botões de ação e os
+avisos.
+
+Sai ou só aparece quando precisa:
+- Cortes e sequência no alto: saíram (estão na Pausa, "Sua partida").
+- "9 BOTS – +": foi para a Pausa ("BOTS NA SALA").
+- Engrenagem no alto: saiu (Configurações fica na Pausa).
+- Missão do dia: aparece 6 s no começo e quando avança; não fica mais fixa.
+- Cartão de baixo (linha, altura, "Pipa na mão · estoque"): saiu; só aparece
+  "ENROSCOU: puxe tudo!" quando enrosca. A linha no ar já está no medidor.
+- RECARREGAR: só aparece quando dá para recarregar (antes ficava sempre,
+  apagado com o motivo; D-275).
+- Medidor da carretilha: a 2ª linha só com a pipa no alto ("NO AR 120 jd").
+- Nomes dos rivais: só o nome (sem o título em cima) e só até 60 m (era 90).
+
+Teste revisto: `test_d275` (o RECARREGAR some quando não dá).
+
 ### D-283 — A linha da pipa pega vem para a mochila (2026-12-17)
 
 Pedido do Lucas (0.110.0): "catei uma pipa mandada com 235 jardas, essas 235

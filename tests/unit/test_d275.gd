@@ -71,11 +71,14 @@ func test_toque_assume_e_recarregar_com_motivo() -> void:
 	modo.you_line = e.carretel_tipo
 	var botao: Button = raiz.get("_botao_recarregar")
 	raiz.call("_desenhar_carretel_jardas", raiz.get("_sobreposicao"), Vector2(300, 84), modo.you())
-	assert_true(botao.visible, "o botão fica à vista")
+	# D-284: sem dar para recarregar o botão some (tela limpa); o motivo
+	# continua no texto
+	assert_false(botao.visible, "carretilha cheia: o botão some")
 	assert_true(botao.disabled and botao.text == "CARRETILHA CHEIA", botao.text)
 	e.perder_linha(300.0)
 	raiz.call("_desenhar_carretel_jardas", raiz.get("_sobreposicao"), Vector2(300, 84), modo.you())
 	assert_false(botao.disabled, "falta linha: dá para recarregar (%s)" % botao.text)
+	assert_true(botao.visible, "dá para recarregar: aparece")
 	assert_true(botao.text.begins_with("RECARREGAR"), botao.text)
 	# colocar no alto: a subida tentando; um toque depois dos 10 m assume
 	raiz.call("_colocar_no_alto_animado")
@@ -87,6 +90,7 @@ func test_toque_assume_e_recarregar_com_motivo() -> void:
 	assert_true(modo.subindo)
 	raiz.call("_desenhar_carretel_jardas", raiz.get("_sobreposicao"), Vector2(300, 84), modo.you())
 	assert_true(botao.disabled and botao.text == "RECOLHA PARA RECARREGAR", botao.text)
+	assert_false(botao.visible, "voando: some")
 	raiz.call("_toque", 0, Vector2(700, 400), true)
 	raiz.call("_toque", 0, Vector2(700, 400), false)
 	assert_eq(int(raiz.get("_lanc_fase")), 0, "o toque assumiu")

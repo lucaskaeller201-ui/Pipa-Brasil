@@ -4567,18 +4567,16 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 			continue
 		var cabeca := corpo.global_position + Vector3(0.0, 2.05, 0.0)
 		var dist := cabeca.distance_to(cam_pos)
-		if dist > 90.0 or _camera.is_position_behind(cabeca):
+		if dist > 60.0 or _camera.is_position_behind(cabeca):
 			continue
 		var s := _camera.unproject_position(cabeca)
 		if not Rect2(Vector2(20, 20), tela - Vector2(40, 40)).has_point(s):
 			continue
 		var nome := String(modo.players[i]["name"])
 		var cor: Color = CORES[i % CORES.size()]
-		var alfa := clampf((90.0 - dist) / 25.0, 0.0, 1.0)
-		var tam := int(clampf(lerpf(18.0, 13.0, dist / 90.0), 13.0, 18.0))
-		var tit := _titulo_do_bot(nome)
-		var wt2 := Visual.largura_c(tit, tam - 3, 600)
-		Visual.texto_c(c, s + Vector2(-wt2 * 0.5, -float(tam) - 6.0), tit, tam - 3, Color(Visual.AMARELO_HUD, alfa), 600, 4)
+		var alfa := clampf((60.0 - dist) / 20.0, 0.0, 1.0)
+		var tam := int(clampf(lerpf(18.0, 13.0, dist / 60.0), 13.0, 18.0))
+		# D-284: só o nome (o título em cima de cada um enchia a tela)
 		var w := Visual.largura_c(nome, tam, 700)
 		Visual.texto_c(c, s + Vector2(-w * 0.5 + 6.0, 0.0), nome, tam, Color(Visual.AZUL_NOME, alfa), 700, 4)
 		c.draw_circle(s + Vector2(-w * 0.5 - 5.0, -float(tam) * 0.32), 4.5, Color(0, 0, 0, 0.6 * alfa))
@@ -4859,7 +4857,6 @@ func _criar_interface() -> void:
 	cantos.add_theme_constant_override("separation", 14)
 	raiz.add_child(cantos)
 	_cantos = cantos
-	_criar_controle_bots(cantos)
 	# D-154: zoom (olhos): 2x, 4x e volta ao normal
 	var vao := Control.new()
 	vao.custom_minimum_size = Vector2(10.0, 1.0)
@@ -4886,10 +4883,7 @@ func _criar_interface() -> void:
 	cam.name = "Camera"
 	cantos.add_child(cam)
 	cam.pressed.connect(func() -> void: _primeira_pessoa = not _primeira_pessoa)
-	var ajustes: Button = BotaoRedondo.new("engrenagem")
-	ajustes.name = "Ajustes"
-	cantos.add_child(ajustes)
-	ajustes.pressed.connect(func() -> void: _painel_ajustes.visible = not _painel_ajustes.visible)
+	# D-284: a engrenagem saiu do alto (Configurações fica na Pausa)
 	var pausa: Button = BotaoRedondo.new("pausa")
 	pausa.name = "Pausa"
 	cantos.add_child(pausa)
@@ -5330,6 +5324,11 @@ func _desenhar_relo_e_vento(_c: Control, _tela: Vector2) -> void:
 
 ## Pílulas e mensagens desenhadas: placar compacto, vento, linha e altura,
 ## aviso, dica e as mensagens de combate (LARGADA!, CORTE!…).
+const MISSAO_HUD_S := 6.0   ## D-284: s que a missão do dia fica na tela quando aparece
+var _missao_vista := ""
+var _missao_ate := 0.0
+
+
 ## D-281: o placar do relô (como o do Manda Busca): quem cortou, em quanto
 ## tempo e a linha renovada de cada um, com a barra de cada linha e o porquê.
 const PLACAR_RELO_S := 5.0
@@ -5393,20 +5392,12 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	Visual.cartao(c, rb_xp, Color(1, 1, 1, 0.16), 4)
 	Visual.cartao(c, Rect2(rb_xp.position, Vector2(rb_xp.size.x * clampf(float(xp_n) / maxf(float(xp_t), 1.0), 0.0, 1.0), rb_xp.size.y)), Visual.AMARELO_HUD, 4)
 	# cortes | sequência (tocar abre o placar completo)
-	var cortes := str(int(_estatisticas["cortes"]))
-	var seq := str(int(modo.players[0]["streak"]))
-	var xs0 := rj.end.x + 10.0
-	var wc := 44.0 + Visual.largura_rotulo(cortes, 26) + 30.0 + 40.0 + Visual.largura_rotulo(seq, 26) + 18.0
-	var r := Rect2(Vector2(xs0, 14.0), Vector2(wc, 46.0))
-	Visual.cartao(c, r)
-	Visual.icone(c, "trofeu", r.position + Vector2(24.0, 23.0), 13.0, Visual.AMARELO_HUD)
-	Visual.rotulo(c, r.position + Vector2(44.0, 35.0), cortes, 26, Color(0.45, 0.95, 0.5))
-	var xs := r.position.x + 44.0 + Visual.largura_rotulo(cortes, 26) + 16.0
-	c.draw_line(Vector2(xs, r.position.y + 10.0), Vector2(xs, r.end.y - 10.0), Color(1, 1, 1, 0.25), 2.0)
-	Visual.icone(c, "coroa", Vector2(xs + 24.0, r.position.y + 22.0), 13.0, Visual.AMARELO_HUD)
-	Visual.rotulo(c, Vector2(xs + 42.0, r.position.y + 35.0), seq, 26, Visual.BRANCO)
-	_botao_placar.position = r.position
-	_botao_placar.size = r.size
+	# D-284: tela limpa: cortes e sequência saíram do alto (estão na Pausa);
+	# tocar no cartão do nível abre o placar
+	var r := Rect2(Vector2(rj.end.x, 14.0), Vector2(0.0, 46.0))
+	_botao_placar.position = rj.position
+	_botao_placar.size = rj.size
+
 	# D-273: os Kcoins do lado (a moeda e o saldo)
 	var kc_txt := Economia.kc(economia.kcoins)
 	var rk := Rect2(Vector2(r.end.x + 10.0, 14.0), Vector2(58.0 + Visual.largura_rotulo(kc_txt, 26), 46.0))
@@ -5438,7 +5429,18 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	_desenhar_carretel_jardas(c, Vector2(rv.end.x + 10.0, 84.0), eu)
 	# missão do dia: cartão no alto à direita, embaixo dos botões (tocar abre a lista)
 	var abertas := missoes.abertas()
+	var mostra_missao := false
 	if not abertas.is_empty() and not _no_lobby:
+		# D-284: a missão do dia aparece só uns segundos: no começo da partida
+		# e quando ela avança (antes ficava o tempo todo na tela)
+		var chave_m := String(abertas[0][1]) + missoes.texto_progresso(abertas[0])
+		if chave_m != _missao_vista:
+			_missao_vista = chave_m
+			_missao_ate = agora + MISSAO_HUD_S
+		mostra_missao = agora < _missao_ate
+	if _dinheiro != null and not mostra_missao:
+		_dinheiro.size = Vector2.ZERO
+	if mostra_missao:
 		var mi: Array = abertas[0]
 		var mtxt := String(mi[1])
 		var prog := missoes.texto_progresso(mi)
@@ -5452,24 +5454,17 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 			_dinheiro.position = rm.position
 			_dinheiro.size = rm.size
 	# linha e altura (ou pipa na mão / cortada), embaixo no meio
+	# D-284: embaixo no meio só quando precisa (enroscou); linha e altura já
+	# estão no medidor da carretilha e no vento
 	var partes: Array = []   # [texto, cor, tamanho, ícone]
-	var p0: Dictionary = modo.players[0]
-	if eu == null:
-		partes = [["", Visual.BRANCO, 0, "pipa"], ["Pipa na mão · estoque ", Visual.BRANCO, 19, ""], [str(int(p0["stock"])), Visual.AMARELO, 21, ""]]
-	elif eu.cut:
-		partes = [["Sua linha foi cortada…", Color(1.0, 0.6, 0.5), 19, ""]]
-	else:
-		partes = [["", Visual.BRANCO, 0, "carretel"], ["LINHA  ", Color(1, 1, 1, 0.85), 18, ""], ["%d jd" % roundi(eu.line_length() / Economia.M_POR_JARDA), Visual.AMARELO, 24, ""],
-			["     ", Color(1, 1, 1, 0.4), 18, ""], ["", Visual.BRANCO, 0, "altura"], ["ALTURA  ", Color(1, 1, 1, 0.85), 18, ""],
-			["%d m" % roundi(eu.kite.position.y - (p0["base"] as Vector3).y), Visual.AMARELO, 24, ""]]
-		if eu.holding > 0:
-			partes.append(["   ENROSCOU: puxe tudo!", Visual.AMARELO, 17, ""])
+	if eu != null and not eu.cut and eu.holding > 0:
+		partes = [["ENROSCOU: puxe tudo!", Visual.AMARELO, 22, ""]]
 	# D-244: cartão escuro com os números em Anton amarelo
 	var larg := 36.0
 	for pt in partes:
 		larg += 30.0 if String(pt[3]) != "" else (Visual.largura_rotulo(String(pt[0]), int(pt[2])) if pt[1] == Visual.AMARELO else Visual.largura_c(String(pt[0]), int(pt[2]), 600))
 	var rb := Rect2(Vector2((tela.x - larg) * 0.5, tela.y - 66.0), Vector2(larg, 48.0))
-	if not _no_lobby:
+	if not _no_lobby and not partes.is_empty():
 		Visual.cartao(c, rb)
 		var x := rb.position.x + 18.0
 		for pt in partes:
@@ -5592,6 +5587,13 @@ func _criar_pausa(raiz: Control) -> void:
 	_pausa_sair.custom_minimum_size = Vector2(400.0, 60.0)
 	_pausa_sair.pressed.connect(func() -> void: _voltar_ao_lobby(_pausa_sair))
 	esq.add_child(_pausa_sair)
+	# D-284: quantos bots na sala fica aqui (saiu do alto da tela da partida)
+	var linha_bots := HBoxContainer.new()
+	linha_bots.add_theme_constant_override("separation", 14)
+	linha_bots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	esq.add_child(linha_bots)
+	linha_bots.add_child(Telas.rotulo("BOTS NA SALA", 22, Telas.CINZA))
+	_criar_controle_bots(linha_bots)
 	# direita: a sua partida
 	var dir := PanelContainer.new()
 	dir.name = "SuaPartida"
@@ -7232,7 +7234,8 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 	# D-275: em cima o total que é seu (o que está no ar também conta);
 	# embaixo quanto está na carretilha e quanto está no ar
 	var t1 := "%d / %d jd" % [roundi(tem), roundi(cap)]
-	var t2 := "NA CARRETILHA %d · NO AR %d" % [roundi(resta), roundi(no_ar)]
+	# D-284: a 2ª linha só com a pipa no alto (menos texto na tela)
+	var t2 := "NO AR %d jd" % roundi(no_ar) if no_ar >= 1.0 else ""
 	var w := 64.0 + maxf(Visual.largura_rotulo(t1, 22), Visual.largura_rotulo(t2, 15)) + 14.0
 	var r := Rect2(pos, Vector2(maxf(w, 190.0), 50.0))
 	Visual.cartao(c, r)
@@ -7270,7 +7273,9 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 			b.cor_baixo = Color(1.0, 0.56, 0.1) if motivo == "" else Color(0.28, 0.3, 0.36, 0.85)
 			b.cor_texto = Color(0.06, 0.08, 0.18) if motivo == "" else Color(0.9, 0.92, 0.96)
 			b.queue_redraw()
-		_botao_recarregar.visible = true
+		# D-284: só aparece quando dá para recarregar (antes ficava sempre,
+		# apagado com o motivo: era mais uma coisa na tela)
+		_botao_recarregar.visible = motivo == ""
 		_botao_recarregar.position = Vector2(r.position.x, r.end.y + 8.0)
 		_botao_recarregar.size = Vector2(maxf(r.size.x, 230.0), 40.0)
 
