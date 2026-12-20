@@ -444,7 +444,7 @@ static func corpo_roupa(nome: String, esq: Skeleton3D, tipo: String) -> Array:
 		_membro(c, [P[lado + " thigh"], P[lado + " calf"], P[lado + " foot"]],
 			[o[lado + " thigh"], o[lado + " calf"], o[lado + " foot"]], PERNA_F if menina else PERNA_M, u,
 			COXA, CANELA, fora, -0.14, 2.06)
-		_mao(c, esq, o[lado + " hand"], P[lado + " forearm"], P[lado + " hand"], fora, esc_braco * u)
+		_mao_dedos(c, esq, lado, fora, esc_braco * u)
 		_pe(c, o[lado + " foot"], P[lado + " foot"], P[lado + " toe0"], (0.9 if menina else 1.0) * u)
 	if tipo == "sobretudo":
 		# --- D-287: sobretudo longo (casaco aberto na frente, gola alta, mangas
@@ -819,6 +819,94 @@ static func _mao(c: Construtor, esq: Skeleton3D, osso: int, cot: Vector3, pulso:
 			return pol + eixo * (d.y * 2.6 * esc) + largura * (d.x * 1.3 * esc) + grossura * (d.z * 1.3 * esc),
 		func(_uu: float, _vv: float) -> Vector3: return pol,
 		func(uu: float, _vv: float, _p: Vector3) -> Array: return [Vector2(uu, 0), Vector2(MAO, 0.5), [osso], [1.0]])
+
+
+## D-290: a mão com os cinco dedos (o Lucas sentiu falta deles no punho
+## fechado). A palma vai do pulso até a base dos dedos; cada dedo é um tubo
+## pelos seus três ossos, preso a eles, então os dedos fecham na linha e no
+## carretel como antes (a mesma animação dos dedos do D-238).
+static func _mao_dedos(c: Construtor, esq: Skeleton3D, lado: String, fora: Vector3, esc: float) -> void:
+	var mao := _osso(esq, lado + " hand")
+	var pulso := esq.get_bone_global_rest(mao).origin
+	var bases: Array = []
+	for k in [1, 2, 3, 4]:
+		var b := _osso(esq, "%s finger%d" % [lado, k])
+		if b >= 0:
+			bases.append(esq.get_bone_global_rest(b).origin)
+	if bases.size() < 4:
+		return
+	var meio := Vector3.ZERO
+	for q in bases:
+		meio += q
+	meio /= bases.size()
+	var ao_longo := (meio - pulso).normalized()
+	var largura := ((bases[0] as Vector3) - (bases[3] as Vector3))
+	var meia_larg := largura.length() * 0.5 + 0.9 * esc
+	largura = (largura - ao_longo * largura.dot(ao_longo)).normalized()
+	var grossura := ao_longo.cross(largura).normalized()
+	var meio_palma := pulso.lerp(meio, 0.52)
+	var meio_comp := pulso.distance_to(meio) * 0.5 + 0.7 * esc
+	c.grade(12, 10, func(uu: float, vv: float) -> Vector3:
+			var d := _esfera(uu, vv)
+			return meio_palma + ao_longo * (d.y * meio_comp) + largura * (_sp(d.x, 0.7) * meia_larg) + grossura * (d.z * 1.7 * esc),
+		func(_uu: float, _vv: float) -> Vector3: return meio_palma,
+		func(uu: float, _vv: float, _p: Vector3) -> Array: return [Vector2(uu, 0), Vector2(MAO, 0.5), [mao], [1.0]])
+	# os dedos (o polegar é o 0)
+	for k in [0, 1, 2, 3, 4]:
+		var ossos: Array = []
+		for sufixo in ["", "1", "2"]:
+			var nome := "%s finger%d%s" % [lado, k, sufixo] if k > 0 or sufixo == "" else "%s finger0%s" % [lado, sufixo]
+			var b := _osso(esq, nome)
+			if b >= 0:
+				ossos.append(b)
+		if ossos.size() < 3:
+			continue
+		var pts: Array = []
+		for b in ossos:
+			pts.append(esq.get_bone_global_rest(int(b)).origin)
+		var ult: Vector3 = (pts[2] as Vector3) - (pts[1] as Vector3)
+		pts.append((pts[2] as Vector3) + ult.normalized() * ult.length() * 0.95)
+		var r := ([1.25, 1.0, 1.05, 1.0, 0.86][k] as float) * esc
+		_dedo(c, pts, ossos, r)
+
+
+## um dedo: tubo pelos pontos (3 juntas e a ponta), cada pedaço preso ao seu
+## osso, dobrando macio nas juntas, com a ponta arredondada
+static func _dedo(c: Construtor, pts: Array, ossos: Array, raio: float) -> void:
+	var n := pts.size() - 1   # pedaços
+	var a0 := -0.35
+	var pos := func(a: float) -> Vector3:
+		var i := clampi(int(floor(a)), 0, n - 1)
+		var t := a - float(i)
+		return (pts[i] as Vector3).lerp(pts[i + 1] as Vector3, t)
+	var tang := func(a: float) -> Vector3:
+		var i := clampi(int(floor(a)), 0, n - 1)
+		return ((pts[i + 1] as Vector3) - (pts[i] as Vector3)).normalized()
+	var r_em := func(a: float) -> float:
+		var r := raio * lerpf(1.0, 0.85, clampf(a / float(n), 0.0, 1.0))
+		if a > float(n) - 0.45:
+			var k := (a - (float(n) - 0.45)) / 0.45
+			r *= sqrt(maxf(0.0, 1.0 - k * k))
+		return r
+	var ref := ((pts[1] as Vector3) - (pts[0] as Vector3)).cross(Vector3.UP)
+	if ref.length_squared() < 1e-6:
+		ref = Vector3.RIGHT
+	c.grade(8, 10, func(uu: float, vv: float) -> Vector3:
+			var a := lerpf(a0, float(n), vv)
+			var t: Vector3 = tang.call(a)
+			var e1 := (ref - t * ref.dot(t)).normalized()
+			var e2 := t.cross(e1)
+			var th := uu * TAU
+			return (pos.call(a) as Vector3) + (e1 * cos(th) + e2 * sin(th)) * float(r_em.call(a)),
+		func(_uu: float, vv: float) -> Vector3: return pos.call(lerpf(a0, float(n), minf(vv, 0.97))),
+		func(uu: float, vv: float, _p: Vector3) -> Array:
+			var a := lerpf(a0, float(n), vv)
+			var i := clampi(int(floor(a)), 0, ossos.size() - 1)
+			var t := a - float(i)
+			if i + 1 < ossos.size() and t > 0.8:
+				var k := (t - 0.8) / 0.2 * 0.5
+				return [Vector2(uu, 0), Vector2(MAO, 0.5), [ossos[i], ossos[i + 1]], [1.0 - k, k]]
+			return [Vector2(uu, 0), Vector2(MAO, 0.5), [ossos[i]], [1.0]])
 
 
 ## pé: chinelo ou tênis (a malha é a mesma; o shader pinta)

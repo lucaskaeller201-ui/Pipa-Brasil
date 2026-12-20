@@ -69,6 +69,19 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-290 — Sem o cartão do relô depois do corte; a mão anime volta a ter dedos (2026-12-20)
+
+Pedido do Lucas (0.116.0): "não queria que ficasse aparecendo a mensagem na
+tela após cortar alguém, aquela de 'Você cortou' com os segundos" e "a mão do
+personagem você tirou… os dedos. Por quê?".
+
+- O cartão do relô (D-281) não aparece mais (`MOSTRAR_PLACAR_RELO := false`).
+  O estalo branco no ponto do corte (D-285) continua.
+- A mão anime era um punho fechado (D-286), feito para simplificar. Agora tem
+  palma e cinco dedos, cada dedo um tubo pelos seus três ossos do esqueleto,
+  presos a eles: fecham na linha e no carretel com a mesma animação dos dedos
+  de antes (D-238). As fitas nos dedos da primeira pessoa voltaram.
+
 ### D-289 — Corpo de lutador marcado, cara séria e cabelo de mechas (2026-12-20)
 
 O Lucas viu os samurais e os sobretudos: "estão fracos e sem o peitoral

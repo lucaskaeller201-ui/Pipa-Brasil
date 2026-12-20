@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.116.0 — 2026-12-20
+
+- Sem o cartão "Você cortou… em X s" depois do corte; a mão dos personagens anime voltou a ter os cinco dedos, que fecham na linha (D-290).
+
 ## 0.115.0 — 2026-12-20
 
 - Pipeiros samurai (D-288): quimono aberto com estampa forte, mangas largas, faixa na cintura com as pontas soltas, hakama, faixas no antebraço, meia e sandália. 8 samurais + 12 sobretudos = 20 roupas no Seu Pipeiro. Cabelo samurai de rabo alto. Os bonecos são feitos ao abrir o jogo: sem tranco quando entra um bot.

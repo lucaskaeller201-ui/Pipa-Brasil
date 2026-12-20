@@ -5235,7 +5235,7 @@ func _tratar_acontecimentos() -> void:
 					_fatias.append([pc, Time.get_ticks_msec() / 1000.0])
 					if _fatias.size() > 12:
 						_fatias.pop_front()
-				if e.has("relo_t") and (int(e["autor"]) == 0 or int(e["vitima"]) == 0):
+				if MOSTRAR_PLACAR_RELO and e.has("relo_t") and (int(e["autor"]) == 0 or int(e["vitima"]) == 0):
 					var cortei := int(e["autor"]) == 0
 					_placar_relo = {"cortei": cortei, "t": float(e["relo_t"]),
 						"sua": float(e["ren_autor"]) if cortei else float(e["ren_vitima"]),
@@ -5375,6 +5375,8 @@ var _missao_ate := 0.0
 ## tempo e a linha renovada de cada um, com a barra de cada linha e o porquê.
 const PLACAR_RELO_S := 5.0
 var _placar_relo := {}
+## D-290: o Lucas não quer o cartão "Você cortou… em X s" depois do corte
+const MOSTRAR_PLACAR_RELO := false
 
 
 func _desenhar_placar_relo(c: Control, tela: Vector2) -> void:

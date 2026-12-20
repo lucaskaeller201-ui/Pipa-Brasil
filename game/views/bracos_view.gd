@@ -198,8 +198,7 @@ func usar_modelo(arq: String) -> void:
 	_preparar_maos()
 	if MANGAS:
 		_criar_mangas()
-	if _anime.is_empty():
-		_criar_fitas_nos_dedos()   # D-286: o punho anime não tem dedos soltos
+	_criar_fitas_nos_dedos()   # D-290: a mão anime voltou a ter dedos
 	# D-144: o relógio de prata vai no pulso esquerdo do personagem (antes ele
 	# foi posto nas mãos antigas, que ficam escondidas: por isso não aparecia)
 	if _pulso == null:
