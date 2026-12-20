@@ -42,7 +42,11 @@ func test_vestir_troca_o_material_do_corpo() -> void:
 				m = (mi as MeshInstance3D).material_override
 			if m is ShaderMaterial and ((m as ShaderMaterial).shader == Camisas.SHADER or (m as ShaderMaterial).shader == Anime.SH_CORPO):
 				achou = true
-				assert_eq((m as ShaderMaterial).get_shader_parameter("estilo"), Camisas.LISTRAS_DEITADAS, "Flamengo: listras deitadas")
+				if Pessoa.ANIME:
+					# D-287: no anime o número vira o sobretudo
+					assert_eq((m as ShaderMaterial).get_shader_parameter("casaco"), Anime.SOBRETUDOS[10][1], "o sobretudo 10")
+				else:
+					assert_eq((m as ShaderMaterial).get_shader_parameter("estilo"), Camisas.LISTRAS_DEITADAS, "Flamengo: listras deitadas")
 		assert_true(achou, "camisa no corpo")
 		p.free()
 
@@ -56,7 +60,7 @@ func test_lobby_escolhe_e_salva_e_bots_vestem() -> void:
 	var lobby: Control = raiz.get("_lobby")
 	lobby.call("mostrar", "pipeiro")
 	var antes := int(raiz.get("_meu_time"))
-	var proximo := (antes + 1) % Camisas.TIMES.size()
+	var proximo := (antes + 1) % Pessoa.n_visuais()
 	var bt: Button = lobby.find_child("Time%d" % proximo, true, false)
 	assert_not_null(bt, "os times no lobby")
 	bt.pressed.emit()

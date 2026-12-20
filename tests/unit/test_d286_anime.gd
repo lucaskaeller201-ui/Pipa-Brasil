@@ -33,8 +33,9 @@ func test_malha_nova_no_mesmo_esqueleto() -> void:
 			tris += m.mesh.get_faces().size() / 3
 		nomes.sort()
 		assert_eq(nomes, ["anime_cabeca", "anime_cabelo", "anime_corpo"], "%s: só as malhas do anime" % b[1])
-		# leve: o Rocketbox tinha ~20 mil triângulos por pipeiro
-		assert_true(tris < 14000, "%s: %d triângulos" % [b[1], tris])
+		# leve: o Rocketbox tinha ~20 mil triângulos por pipeiro (D-287: com o
+		# sobretudo e o forro, ainda menos que ele)
+		assert_true(tris < 22000, "%s: %d triângulos" % [b[1], tris])
 		p.free()
 
 
@@ -80,11 +81,12 @@ func test_roupa_pele_e_bone_por_parametro() -> void:
 	var p := _pessoa("Female_Adult_03", true)
 	var e: Dictionary = p.get("_anime")
 	var m := e["mat_corpo"] as ShaderMaterial
-	assert_true(bool(p.call("vestir", 10)), "a pipeira veste time")
-	assert_eq(int(m.get_shader_parameter("estilo")), 2, "Flamengo: listras deitadas")
-	assert_eq(float(m.get_shader_parameter("chinelo")), 1.0, "de chinelo")
-	assert_true(bool(p.call("vestir_agasalho")))
-	assert_true(float(m.get_shader_parameter("manga")) > 1.9, "manga comprida")
+	# D-287: o número da roupa escolhe o sobretudo (casaco, enfeite, forro)
+	assert_true(bool(p.call("vestir", 3)), "a pipeira veste o sobretudo")
+	assert_eq(m.get_shader_parameter("casaco"), Anime.SOBRETUDOS[3][1], "cor do casaco")
+	assert_eq(m.get_shader_parameter("detalhe"), Anime.SOBRETUDOS[3][2], "cor do enfeite")
+	assert_eq(float(m.get_shader_parameter("chinelo")), 0.0, "de bota")
+	assert_false(bool(p.call("vestir_agasalho")), "sem agasalho")
 	p.call("tom_de_pele", 3)
 	assert_eq(m.get_shader_parameter("pele"), Pessoa.TONS[3][1], "pele do corpo")
 	assert_eq((e["mat_rosto"] as ShaderMaterial).get_shader_parameter("pele"), Pessoa.TONS[3][1], "pele do rosto")
@@ -125,3 +127,44 @@ func test_shaders_compilam() -> void:
 			load("res://game/views/shaders/anime_braco_vm.gdshader")]:
 		var u := (sh as Shader).get_shader_uniform_list()
 		assert_true(u.size() > 0, "%s compila" % (sh as Shader).resource_path)
+
+
+## D-287: o sobretudo está na malha do corpo: casaco por fora, forro por
+## dentro, mangas, e a saia de cada lado acompanha a coxa do seu lado.
+func test_sobretudo_na_malha_do_corpo() -> void:
+	if not Pessoa.disponivel() or not Pessoa.ANIME:
+		return
+	var p := _pessoa("Male_Adult_01")
+	var corpo := p.find_child("anime_corpo", true, false) as MeshInstance3D
+	var esq := corpo.get_parent() as Skeleton3D
+	var arr := corpo.mesh.surface_get_arrays(0)
+	var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ob: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var pw: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var conta := {Anime.CASACO: 0, Anime.FORRO: 0, Anime.MANGA_CASACO: 0}
+	var coxa_d := esq.find_bone("Bip01 R Thigh")
+	var bind_coxa := -1
+	for k in corpo.skin.get_bind_count():
+		if esq.find_bone(corpo.skin.get_bind_name(k)) == coxa_d:
+			bind_coxa = k
+	var barra_d := 0
+	var y_min := INF
+	for i in uv2.size():
+		var parte := int(round(uv2[i].x))
+		if conta.has(parte):
+			conta[parte] += 1
+		if parte == Anime.CASACO:
+			y_min = minf(y_min, v[i].y)
+			# a barra da saia do lado direito (+z) pesa na coxa direita
+			if uv2[i].y > 0.95 and v[i].z > 5.0:
+				for q in 4:
+					if ob[i * 4 + q] == bind_coxa and pw[i * 4 + q] > 0.5:
+						barra_d += 1
+	for k in conta:
+		assert_true(int(conta[k]) > 100, "parte %d do sobretudo (%d vértices)" % [k, conta[k]])
+	var joelho := esq.get_bone_global_rest(esq.find_bone("Bip01 R Calf")).origin.y
+	var pe := esq.get_bone_global_rest(esq.find_bone("Bip01 R Foot")).origin.y
+	assert_true(y_min < joelho - 10.0 and y_min > pe, "a barra no meio da canela (%.0f)" % y_min)
+	assert_true(barra_d > 10, "a barra do lado direito segue a coxa direita (%d)" % barra_d)
+	p.free()

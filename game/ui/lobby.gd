@@ -624,7 +624,7 @@ func atualizar() -> void:
 	_recorde.text = "RECORDE:  %d CORTES  ·  %d APARADAS  ›" % [int(est.get("cortes", 0)), int(est.get("aparadas", 0))]
 	# pipeiro
 	if not _sel.is_empty():
-		_sel["Camisa"].text = Camisas.nome(int(host.get("_meu_time")))
+		_sel["Camisa"].text = String(Pessoa.visual(int(host.get("_meu_time")))["nome"])
 		_sel["Bone"].text = String(Pessoa.BONES[int(host.get("_meu_bone"))][0])
 		_sel["Cordao"].text = String(Pessoa.CORDOES[int(host.get("_meu_cordao"))][0])
 		_sel["Pele"].text = String(Pessoa.TONS[int(host.get("_minha_pele"))][0])

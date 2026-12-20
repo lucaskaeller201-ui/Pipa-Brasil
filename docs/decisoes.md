@@ -69,6 +69,35 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-287 — Pipeiros fortes de sobretudo longo, só roupa de anime (2026-12-20)
+
+Pedido do Lucas (0.114.0): "eu queria eles como personagens fortes, com
+aquelas roupas de anime bonitas". Escolheu o **sobretudo longo** e **só roupa
+de anime** (saem a camisa de time e o agasalho).
+
+- **Corpo forte:** peito em V, ombro largo e cintura fina (tabelas do
+  tronco), braços com ombro e bíceps, pescoço e coxas mais grossos. As
+  pipeiras ficam atléticas.
+- **Sobretudo** (na própria malha do corpo, o mesmo material e o mesmo
+  contorno: nenhum desenho a mais por boneco): casaco aberto na frente
+  mostrando a camisa de gola alta e o cinto com fivela; gola alta mais alta
+  atrás; mangas compridas com punho largo; a saia do casaco até o meio da
+  canela, aberta na frente e com fenda atrás. Cada metade da saia acompanha a
+  coxa do seu lado (70% embaixo), então ela abre no passo. Por fora a cor do
+  casaco com a faixa de enfeite e uma linha fina na barra; por dentro o forro
+  (sem contorno: o contorno do forro cobria o casaco). Calça comprida, botas
+  e, em alguns, luvas.
+- **12 sobretudos** (`Anime.SOBRETUDOS`): Noite Rubra, Neve Dourada, Oceano,
+  Brasa, Mata, Tempestade, Ametista, Areia, Céu, Pipa, Rosa Choque e Verde e
+  Amarelo. Cada boneco tem o seu do dia a dia; os bots sorteiam.
+- **Escolha no Seu Pipeiro:** a grade "Sobretudo" no lugar de "Camisa de
+  time"; a linha Camisa/Agasalho sumiu. Por dentro continua o mesmo número
+  salvo (`_meu_time`), agora contando os sobretudos (`Pessoa.n_visuais()`).
+- **1ª pessoa:** só as mangas do sobretudo aparecem (a gola, o peito e a saia
+  ficariam na frente da câmera).
+- Testes D-224/D-280/D-286 revistos para a regra nova; teste novo do
+  sobretudo (partes, barra no meio da canela, a saia seguindo a coxa).
+
 ### D-286 — Personagens anime originais para o pipeiro, os bots e a rua (2026-12-20)
 
 Pedido do Lucas (0.113.0): "nenhum desses bonecos ficaram bons… e se você

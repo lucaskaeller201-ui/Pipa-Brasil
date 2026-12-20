@@ -15,8 +15,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = cor_roupa(UV, UV2);
 	int parte = int(UV2.x + 0.5);
+	// D-287: na 1ª pessoa só as mangas do sobretudo (a gola, o peito e a saia
+	// do casaco ficariam na frente da câmera)
+	if (parte == 20 || parte == 21) {
+		discard;
+	}
+	vec3 c = cor_roupa(UV, UV2);
 	if (manga_vm.a > 0.5 && (parte == 1 || parte == 2 || parte == 0)) {
 		c = manga_vm.rgb;
 	}

@@ -11,6 +11,8 @@ uniform float teto_m = 0.009;
 uniform float some_longe = 45.0;
 
 void vertex() {
+	// D-287: o forro do casaco (UV2.x = 21) não ganha contorno (ele cobria o
+	// casaco por fora)
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 n = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float dist = max(-vp.z, 0.05);
@@ -18,6 +20,9 @@ void vertex() {
 	float w = min(pixels * m_por_px, teto_m) * clamp((some_longe - dist) / (some_longe * 0.5), 0.0, 1.0);
 	vp.xyz += n * w;
 	POSITION = PROJECTION_MATRIX * vp;
+	if (abs(UV2.x - 21.0) < 0.5) {
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);   // fora da tela
+	}
 }
 
 void fragment() {

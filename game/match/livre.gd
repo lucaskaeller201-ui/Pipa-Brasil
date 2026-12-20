@@ -1034,7 +1034,7 @@ func _carregar_preferencias() -> void:
 			if (v is float or v is int) and int(v) >= 0 and int(v) < int(chave[2]):
 				set(chave[1], int(v))
 		var tm: Variant = (dados as Dictionary).get("time", null)
-		if (tm is float or tm is int) and int(tm) >= 0 and int(tm) < Camisas.TIMES.size():
+		if (tm is float or tm is int) and int(tm) >= 0 and int(tm) < Pessoa.n_visuais():
 			_meu_time = int(tm)
 		var nm: Variant = (dados as Dictionary).get("musica", null)
 		if (nm is float or nm is int) and int(nm) >= 0 and int(nm) < Musica.NIVEIS.size() and _musica != null:
@@ -6622,7 +6622,7 @@ var _nivel_som := 0
 func _time_de(i: int) -> int:
 	if i == 0:
 		return _meu_time
-	return 1 + int(posmod(_semente * 7919 + i * 104729, Camisas.TIMES.size() - 1)) if i % 5 != 0 else 0
+	return 1 + int(posmod(_semente * 7919 + i * 104729, Pessoa.n_visuais() - 1)) if i % 5 != 0 else 0
 
 
 func _vestir_meu(corpo: Node) -> void:
@@ -6641,6 +6641,8 @@ func _vestir_meu(corpo: Node) -> void:
 
 ## D-280: o seu boneco está de agasalho preto?
 func _de_agasalho() -> bool:
+	if Pessoa.ANIME:
+		return false   # D-287: no anime só os sobretudos
 	return minha_roupa == "agasalho" or not Pessoa.veste_time(Pessoa.arquivo_do_boneco(_meu_boneco))
 
 
@@ -6679,7 +6681,7 @@ func _definir_visual(qual: String, i: int) -> void:
 			minha_roupa = "agasalho" if i == 1 else "time"   # D-280
 			_tom_nos_bracos()
 		"time":
-			_meu_time = posmod(i, Camisas.TIMES.size())
+			_meu_time = posmod(i, Pessoa.n_visuais())
 			minha_roupa = "time"
 			_tom_nos_bracos()
 		"bone":
@@ -6696,7 +6698,7 @@ func _definir_visual(qual: String, i: int) -> void:
 
 
 func _trocar_time() -> void:
-	_meu_time = (_meu_time + 1) % Camisas.TIMES.size()
+	_meu_time = (_meu_time + 1) % Pessoa.n_visuais()
 	if not _corpos.is_empty() and _corpos[0].has_method("vestir"):
 		_corpos[0].call("vestir", _meu_time)
 	_salvar_preferencias()

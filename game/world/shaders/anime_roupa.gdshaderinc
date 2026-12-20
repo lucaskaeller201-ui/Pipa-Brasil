@@ -21,6 +21,15 @@ uniform float chinelo = 1.0;     // 1: chinelo de dedo; 0: tênis
 uniform float faixas = 0.0;      // agasalho: faixa clara no lado de fora das mangas e da calça
 uniform float ziper = 0.0;
 uniform float regata = 0.0;      // 1: sem manga, cava funda
+// D-287: o sobretudo (por fora, o enfeite na barra e o forro), cinto, luva,
+// bota (a partir de onde da perna) e a gola alta da camisa de baixo
+uniform vec3 casaco : source_color = vec3(0.07, 0.07, 0.09);
+uniform vec3 detalhe : source_color = vec3(0.85, 0.1, 0.14);
+uniform vec3 forro : source_color = vec3(0.62, 0.05, 0.1);
+uniform vec3 cinto : source_color = vec3(0.12, 0.08, 0.06);
+uniform vec4 luva : source_color = vec4(0.0);
+uniform float bota = 9.0;
+uniform float gola_alta = 0.0;
 
 float _linha(float d, float w) {
 	float f = fwidth(d) + 1e-5;
@@ -60,6 +69,19 @@ vec3 cor_roupa(vec2 uv, vec2 uv2) {
 	float t = uv2.y;
 	vec3 c = pele;
 	float costura = 0.0;
+	if (parte == 20 || parte == 22) {
+		// sobretudo: a faixa de enfeite na barra e uma linha fina por dentro dela
+		float d = uv.x;
+		c = casaco;
+		float faixa = 1.0 - smoothstep(2.0, 2.0 + fwidth(d) + 0.05, d);
+		float fio = _linha(d - 3.4, 0.28);
+		c = mix(c, detalhe, max(faixa, fio));
+		costura = _linha(d - 2.0, 0.12) * 0.6;
+		return mix(c, c * 0.35, clamp(costura, 0.0, 1.0));
+	}
+	if (parte == 21) {
+		return forro * 0.85;
+	}
 	if (parte == 0) {
 		float frente = abs(fract(uv.x + 0.5) - 0.5);   // 0.5 na frente, 0 atrás
 		if (t < cintura) {
@@ -67,10 +89,16 @@ vec3 cor_roupa(vec2 uv, vec2 uv2) {
 			costura = _linha(t - cintura, 0.012);
 		} else {
 			// gola redonda (mais funda na frente) e cava da regata
-			float gola = 0.955 - 0.05 * smoothstep(0.3, 0.5, frente) * (1.0 + regata);
+			float gola = gola_alta > 0.5 ? 1.01 : 0.955 - 0.05 * smoothstep(0.3, 0.5, frente) * (1.0 + regata);
 			if (t < gola) {
 				c = _estampa(uv, t, true);
 				costura = _linha(t - gola, 0.01) + _linha(t - cintura, 0.012);
+				if (gola_alta > 0.5 && t > cintura && t < cintura + 0.04) {
+					c = cinto;
+					float fivela = (abs(frente - 0.5) < 0.035) ? 1.0 : 0.0;
+					c = mix(c, vec3(0.78, 0.74, 0.62), fivela);
+					costura = _linha(t - cintura - 0.04, 0.006);
+				}
 				if (ziper > 0.5) {
 					float z = _linha(frente - 0.5, 0.012);
 					c = mix(c, vec3(0.75), z);
@@ -92,12 +120,22 @@ vec3 cor_roupa(vec2 uv, vec2 uv2) {
 		}
 	} else if (parte == 4 || parte == 5) {
 		float l = (parte == 4 ? 0.0 : 1.0) + t;   // parte 4 já vem 0..2
-		if (l < perna) {
+		if (l > bota) {
+			c = calcado;
+			costura = _linha(l - bota, 0.02) + _linha(l - bota - 0.06, 0.008);
+		} else if (l < perna) {
 			c = bermuda;
 			costura = _linha(l - perna, 0.02);
 			if (faixas > 0.5) {
 				c = mix(c, vec3(0.88), _linha(abs(fract(uv.x + 0.5) - 0.5) - 0.5, 0.03));
 			}
+		}
+	} else if (parte == 3) {
+		if (luva.a > 0.5) { c = luva.rgb; }
+	} else if (parte == 7) {
+		if (gola_alta > 0.5 && t < 0.5) {
+			c = camisa;
+			costura = _linha(t - 0.5, 0.03);
 		}
 	} else if (parte == 6) {
 		float lado = uv.x;

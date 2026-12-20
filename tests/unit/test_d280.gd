@@ -25,6 +25,13 @@ func test_agasalho_em_todos_os_bonecos() -> void:
 		var p := Pessoa.new()
 		tree.root.add_child(p)
 		p.construir_modelo(String(b[0]), true)
+		if Pessoa.ANIME:
+			# D-287: o Lucas quis só roupa de anime (sem agasalho)
+			assert_false(p.vestir_agasalho(), "%s: sem agasalho no anime" % b[1])
+			p.tom_de_pele(3)
+			assert_eq(p.tom, 3, "%s com o tom escolhido" % b[1])
+			p.free()
+			continue
 		assert_true(p.vestir_agasalho(), "%s veste" % b[1])
 		assert_eq(String(p.roupa), "agasalho")
 		var achou := false
@@ -56,6 +63,15 @@ func test_escolha_da_roupa_no_lobby() -> void:
 	raiz.call("_trocar_boneco", 0)
 	raiz.call("_definir_visual", "roupa", 1)
 	var corpo: Node = (raiz.get("_corpos") as Array)[0]
+	if Pessoa.ANIME:
+		# D-287: sem agasalho no anime: a escolha não muda a roupa
+		assert_eq(String(corpo.get("roupa")), "", "no anime, sempre o sobretudo")
+		var lobby0: Control = raiz.get("_lobby")
+		lobby0.call("mostrar", "pipeiro")
+		assert_not_null(lobby0.find_child("Times", true, false), "os sobretudos para escolher")
+		raiz.call("_definir_visual", "roupa", 0)
+		raiz.queue_free()
+		return
 	assert_eq(String(corpo.get("roupa")), "agasalho", "o pipeiro de agasalho")
 	raiz.call("_definir_visual", "roupa", 0)
 	corpo = (raiz.get("_corpos") as Array)[0]

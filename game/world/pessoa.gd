@@ -33,6 +33,19 @@ static func nome_do_boneco(n: int) -> String:
 
 
 ## O boneco veste camisa de time e troca o tom de pele (só os pipeiros).
+## D-287: as roupas para escolher (no anime, os sobretudos; antes, as camisas
+## de time): quantas, o nome e as duas cores da bolinha.
+static func n_visuais() -> int:
+	return Anime.SOBRETUDOS.size() if ANIME else Camisas.TIMES.size()
+
+
+static func visual(i: int) -> Dictionary:
+	if ANIME:
+		var t: Array = Anime.SOBRETUDOS[posmod(i, Anime.SOBRETUDOS.size())]
+		return {"nome": t[0], "c1": t[1], "c2": t[2]}
+	return Camisas.TIMES[posmod(i, Camisas.TIMES.size())]
+
+
 static func veste_time(arquivo: String) -> bool:
 	return ANIME or MODELOS.has(arquivo)
 const Camisas := preload("res://game/world/camisas.gd")
@@ -363,10 +376,7 @@ var roupa := ""   ## "agasalho" quando vestido
 
 func vestir_agasalho() -> bool:
 	if not _anime.is_empty():
-		Anime.vestir_agasalho(_anime)
-		roupa = "agasalho"
-		time = -1
-		return true
+		return false   # D-287: no anime só os sobretudos (o Lucas tirou o agasalho)
 	if _modelo == null or not Camisas.PELES.has(_nome_modelo):
 		return false
 	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
@@ -1106,7 +1116,7 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	if posando:
 		# D-281: posando para a foto (Perfil, "Seu pipeiro"): braços soltos ao
 		# lado do corpo, cotovelos um pouco para trás
-		mao = global_transform * Vector3(0.2, 0.86, -0.02)
+		mao = global_transform * Vector3(0.29, 0.88, -0.02)
 		polo_d = global_transform * Vector3(0.3, 1.05, 0.35)
 	if _ossos["ombro_d"] >= 0:
 		falta = _ik(_ossos["ombro_d"], _ossos["cot_d"], _ossos["mao_d"], inv * mao, inv * polo_d)
@@ -1139,7 +1149,7 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		barriga = ouvindo_e.lerp(falando_e, _fala_s * 0.8)
 	var polo_e := global_transform * Vector3(-0.6, 0.7, 0.1)
 	if posando:
-		barriga = global_transform * Vector3(-0.2, 0.86, -0.02)
+		barriga = global_transform * Vector3(-0.29, 0.88, -0.02)
 		polo_e = global_transform * Vector3(-0.3, 1.05, 0.35)
 	if _ossos["ombro_e"] >= 0:
 		_ik(_ossos["ombro_e"], _ossos["cot_e"], _ossos["mao_e"], inv * barriga, inv * polo_e)

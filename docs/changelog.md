@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.114.0 — 2026-12-20
+
+- Pipeiros fortes de sobretudo longo (D-287): peito em V e ombros largos; casaco comprido aberto na frente, de gola alta, com enfeite na barra, forro colorido, fenda atrás, calça, cinto e botas. 12 sobretudos para escolher no Seu Pipeiro (só roupa de anime: saíram a camisa de time e o agasalho).
+
 ## 0.113.0 — 2026-12-20
 
 - Personagens anime (D-286): o pipeiro, os bots e o povo da rua viraram personagens de anime originais, com olhos grandes, sombra chapada, contorno médio e 10 cabelos diferentes. Camisa de time, agasalho, boné, cordão e pele continuam funcionando; agora as pipeiras também vestem camisa de time.

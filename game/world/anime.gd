@@ -30,6 +30,9 @@ const COXA := 4
 const CANELA := 5
 const PE := 6
 const PESCOCO := 7
+const CASACO := 20        ## D-287: sobretudo por fora
+const FORRO := 21         ## o forro (lado de dentro)
+const MANGA_CASACO := 22  ## as mangas do sobretudo
 
 const COR_TRACO := Color(0.09, 0.06, 0.07)
 const PRETO := Color(0.06, 0.06, 0.07)
@@ -37,29 +40,29 @@ const PRETO := Color(0.06, 0.06, 0.07)
 ## Os bonecos: cabelo, cor do cabelo, cor dos olhos, tom de pele (índice de
 ## Pessoa.TONS), camiseta e bermuda do dia a dia.
 const PERSONAGENS := {
-	"Male_Adult_01": {"cabelo": "espetado", "cor_cabelo": Color(0.07, 0.06, 0.07), "olho": Color(0.42, 0.24, 0.1), "tom": 1,
+	"Male_Adult_01": {"sobretudo": 0, "cabelo": "espetado", "cor_cabelo": Color(0.07, 0.06, 0.07), "olho": Color(0.42, 0.24, 0.1), "tom": 1,
 		"camisa": Color(0.93, 0.93, 0.9), "bermuda": Color(0.12, 0.2, 0.42)},
-	"Male_Adult_20": {"cabelo": "platinado", "cor_cabelo": Color(0.98, 0.86, 0.5), "olho": Color(0.36, 0.2, 0.08), "tom": 2,
+	"Male_Adult_20": {"sobretudo": 3, "cabelo": "platinado", "cor_cabelo": Color(0.98, 0.86, 0.5), "olho": Color(0.36, 0.2, 0.08), "tom": 2,
 		"camisa": Color(0.1, 0.1, 0.12), "bermuda": Color(0.85, 0.85, 0.83)},
-	"Male_Adult_16": {"cabelo": "repicado", "cor_cabelo": Color(0.36, 0.2, 0.09), "olho": Color(0.2, 0.45, 0.22), "tom": 0,
+	"Male_Adult_16": {"sobretudo": 4, "cabelo": "repicado", "cor_cabelo": Color(0.36, 0.2, 0.09), "olho": Color(0.2, 0.45, 0.22), "tom": 0,
 		"camisa": Color(0.95, 0.55, 0.1), "bermuda": Color(0.2, 0.22, 0.25)},
-	"Male_Adult_09": {"cabelo": "crespo", "cor_cabelo": Color(0.06, 0.05, 0.05), "olho": Color(0.3, 0.16, 0.07), "tom": 3,
+	"Male_Adult_09": {"sobretudo": 2, "cabelo": "crespo", "cor_cabelo": Color(0.06, 0.05, 0.05), "olho": Color(0.3, 0.16, 0.07), "tom": 3,
 		"camisa": Color(0.1, 0.55, 0.3), "bermuda": Color(0.12, 0.12, 0.14)},
-	"Male_Adult_11": {"cabelo": "topete", "cor_cabelo": Color(0.14, 0.09, 0.06), "olho": Color(0.26, 0.3, 0.55), "tom": 1,
+	"Male_Adult_11": {"sobretudo": 5, "cabelo": "topete", "cor_cabelo": Color(0.14, 0.09, 0.06), "olho": Color(0.26, 0.3, 0.55), "tom": 1,
 		"camisa": Color(0.85, 0.12, 0.15), "bermuda": Color(0.9, 0.88, 0.8)},
-	"Male_Adult_17": {"cabelo": "repicado", "cor_cabelo": Color(0.1, 0.07, 0.06), "olho": Color(0.35, 0.2, 0.1), "tom": 2,
+	"Male_Adult_17": {"sobretudo": 8, "cabelo": "repicado", "cor_cabelo": Color(0.1, 0.07, 0.06), "olho": Color(0.35, 0.2, 0.1), "tom": 2,
 		"camisa": Color(0.3, 0.45, 0.7), "bermuda": Color(0.25, 0.25, 0.28)},
-	"Male_Adult_04": {"cabelo": "espetado", "cor_cabelo": Color(0.3, 0.18, 0.1), "olho": Color(0.3, 0.2, 0.1), "tom": 0,
+	"Male_Adult_04": {"sobretudo": 9, "cabelo": "espetado", "cor_cabelo": Color(0.3, 0.18, 0.1), "olho": Color(0.3, 0.2, 0.1), "tom": 0,
 		"camisa": Color(0.95, 0.85, 0.3), "bermuda": Color(0.15, 0.15, 0.18)},
-	"Female_Adult_01": {"cabelo": "rabo", "cor_cabelo": Color(0.3, 0.16, 0.08), "olho": Color(0.4, 0.22, 0.1), "tom": 0,
+	"Female_Adult_01": {"sobretudo": 10, "cabelo": "rabo", "cor_cabelo": Color(0.3, 0.16, 0.08), "olho": Color(0.4, 0.22, 0.1), "tom": 0,
 		"camisa": Color(0.95, 0.45, 0.6), "bermuda": Color(0.15, 0.2, 0.38)},
-	"Female_Adult_02": {"cabelo": "liso", "cor_cabelo": Color(0.06, 0.05, 0.07), "olho": Color(0.3, 0.18, 0.1), "tom": 1,
+	"Female_Adult_02": {"sobretudo": 6, "cabelo": "liso", "cor_cabelo": Color(0.06, 0.05, 0.07), "olho": Color(0.3, 0.18, 0.1), "tom": 1,
 		"camisa": Color(0.55, 0.35, 0.85), "bermuda": Color(0.1, 0.1, 0.12)},
-	"Female_Adult_03": {"cabelo": "cacheado", "cor_cabelo": Color(0.08, 0.05, 0.04), "olho": Color(0.3, 0.16, 0.07), "tom": 3,
+	"Female_Adult_03": {"sobretudo": 11, "cabelo": "cacheado", "cor_cabelo": Color(0.08, 0.05, 0.04), "olho": Color(0.3, 0.16, 0.07), "tom": 3,
 		"camisa": Color(1.0, 0.8, 0.15), "bermuda": Color(0.1, 0.12, 0.3)},
-	"Female_Adult_04": {"cabelo": "coque", "cor_cabelo": Color(0.92, 0.75, 0.38), "olho": Color(0.2, 0.42, 0.55), "tom": 0,
+	"Female_Adult_04": {"sobretudo": 1, "cabelo": "coque", "cor_cabelo": Color(0.92, 0.75, 0.38), "olho": Color(0.2, 0.42, 0.55), "tom": 0,
 		"camisa": Color(0.2, 0.7, 0.75), "bermuda": Color(0.92, 0.92, 0.9)},
-	"Female_Adult_05": {"cabelo": "chanel", "cor_cabelo": Color(0.45, 0.1, 0.12), "olho": Color(0.4, 0.22, 0.1), "tom": 2,
+	"Female_Adult_05": {"sobretudo": 7, "cabelo": "chanel", "cor_cabelo": Color(0.45, 0.1, 0.12), "olho": Color(0.4, 0.22, 0.1), "tom": 2,
 		"camisa": Color(0.95, 0.95, 0.93), "bermuda": Color(0.6, 0.15, 0.2)},
 }
 const CABELOS_SORTEIO := ["espetado", "repicado", "topete", "crespo", "platinado"]
@@ -77,7 +80,7 @@ static func preset(nome: String) -> Dictionary:
 	# pedestres sem ficha: sorteio fixo pelo nome
 	var h := absi(hash(nome))
 	var lista: Array = CABELOS_SORTEIO_F if eh_menina(nome) else CABELOS_SORTEIO
-	return {"cabelo": lista[h % lista.size()], "cor_cabelo": CORES_SORTEIO[(h / 7) % CORES_SORTEIO.size()],
+	return {"sobretudo": (h / 3) % 12, "cabelo": lista[h % lista.size()], "cor_cabelo": CORES_SORTEIO[(h / 7) % CORES_SORTEIO.size()],
 		"olho": Color(0.35, 0.2, 0.1), "tom": (h / 13) % 4,
 		"camisa": Color.from_hsv(float(h % 360) / 360.0, 0.55, 0.85), "bermuda": Color(0.15, 0.16, 0.2)}
 
@@ -138,7 +141,7 @@ class Construtor:
 	## grade (u em volta, v ao longo). f(u, v) -> posição; dentro(u, v) ->
 	## um ponto de dentro (a normal aponta para longe dele); info(u, v, p) ->
 	## [uv, uv2, ossos, pesos].
-	func grade(nu: int, nv: int, f: Callable, dentro: Callable, info: Callable) -> void:
+	func grade(nu: int, nv: int, f: Callable, dentro: Callable, info: Callable, virar := false) -> void:
 		var base := v.size()
 		var e := 0.002
 		for j in nv + 1:
@@ -157,6 +160,8 @@ class Construtor:
 				nn = nn.normalized()
 				if nn.dot(p - cen) < 0.0:
 					nn = -nn
+				if virar:
+					nn = -nn   # o lado de dentro (forro do casaco)
 				var inf: Array = info.call(uu, vv, p)
 				ponto(p, nn, inf[0], inf[1], inf[2], inf[3])
 		for j in nv:
@@ -220,22 +225,23 @@ static func _sp(x: float, e: float) -> float:
 
 ## tronco: [altura / altura do pescoço, meia largura / ombro, meia
 ## profundidade / ombro, peito para a frente]
+## D-287: corpo forte de herói de anime (peito em V, ombro largo, cintura fina)
 const TRONCO_M := [
-	[-0.175, 0.06, 0.05, 0.0], [-0.165, 0.42, 0.3, 0.0], [-0.12, 0.64, 0.42, 0.0], [-0.04, 0.71, 0.45, 0.0],
-	[0.05, 0.71, 0.45, 0.0], [0.15, 0.66, 0.43, 0.0], [0.3, 0.63, 0.43, 0.0], [0.45, 0.66, 0.46, 0.02],
-	[0.6, 0.78, 0.52, 0.05], [0.74, 0.87, 0.5, 0.05], [0.84, 0.97, 0.47, 0.02], [0.905, 0.96, 0.42, 0.0],
-	[0.95, 0.78, 0.35, 0.0], [0.978, 0.44, 0.3, 0.0], [1.0, 0.28, 0.26, 0.0],
+	[-0.175, 0.06, 0.05, 0.0], [-0.165, 0.44, 0.31, 0.0], [-0.12, 0.67, 0.44, 0.0], [-0.04, 0.73, 0.47, 0.0],
+	[0.05, 0.72, 0.47, 0.0], [0.15, 0.66, 0.45, 0.0], [0.3, 0.68, 0.47, 0.02], [0.45, 0.78, 0.52, 0.05],
+	[0.6, 0.9, 0.56, 0.09], [0.74, 0.98, 0.55, 0.08], [0.84, 1.03, 0.5, 0.03], [0.905, 0.99, 0.45, 0.0],
+	[0.95, 0.84, 0.38, 0.0], [0.978, 0.52, 0.31, 0.0], [1.0, 0.31, 0.28, 0.0],
 ]
 const TRONCO_F := [
 	[-0.2, 0.06, 0.05, 0.0], [-0.19, 0.5, 0.36, 0.0], [-0.13, 0.8, 0.52, 0.0], [-0.03, 0.88, 0.56, 0.0],
-	[0.08, 0.84, 0.54, 0.0], [0.2, 0.72, 0.5, 0.0], [0.33, 0.65, 0.48, 0.0], [0.47, 0.69, 0.52, 0.03],
-	[0.6, 0.75, 0.55, 0.18], [0.7, 0.8, 0.55, 0.16], [0.8, 0.88, 0.5, 0.03], [0.88, 0.93, 0.46, 0.0],
-	[0.94, 0.78, 0.4, 0.0], [0.975, 0.48, 0.32, 0.0], [1.0, 0.3, 0.28, 0.0],
+	[0.08, 0.84, 0.54, 0.0], [0.2, 0.72, 0.5, 0.0], [0.33, 0.66, 0.48, 0.0], [0.47, 0.72, 0.52, 0.03],
+	[0.6, 0.8, 0.56, 0.18], [0.7, 0.85, 0.56, 0.16], [0.8, 0.92, 0.51, 0.03], [0.88, 0.95, 0.47, 0.0],
+	[0.94, 0.8, 0.4, 0.0], [0.975, 0.5, 0.32, 0.0], [1.0, 0.32, 0.28, 0.0],
 ]
 ## braço: [a (0 ombro, 1 cotovelo, 2 punho), raio em cm]
-const BRACO_M := [[0.0, 4.8], [0.3, 4.8], [0.85, 3.9], [1.0, 3.8], [1.15, 3.9], [1.4, 3.8], [1.75, 3.1], [2.0, 2.6]]
+const BRACO_M := [[0.0, 5.8], [0.22, 5.9], [0.5, 5.2], [0.85, 4.3], [1.0, 4.1], [1.2, 4.6], [1.5, 4.2], [1.8, 3.3], [2.0, 2.9]]
 ## perna: [l (0 quadril, 1 joelho, 2 tornozelo), raio em cm]
-const PERNA_M := [[0.0, 8.6], [0.3, 7.9], [0.8, 5.9], [1.0, 5.3], [1.12, 5.4], [1.3, 5.8], [1.55, 5.0], [1.85, 3.7], [2.0, 3.5]]
+const PERNA_M := [[0.0, 9.4], [0.3, 8.7], [0.8, 6.3], [1.0, 5.6], [1.12, 5.8], [1.3, 6.3], [1.55, 5.4], [1.85, 4.0], [2.0, 3.8]]
 const PERNA_F := [[0.0, 8.4], [0.3, 7.6], [0.8, 5.2], [1.0, 4.5], [1.12, 4.6], [1.3, 4.9], [1.55, 4.2], [1.85, 3.0], [2.0, 2.9]]
 ## pé (calçado): [s (0 calcanhar, 1 ponta), meia largura, altura] em cm
 const PE_TAB := [[0.0, 3.3, 7.4], [0.15, 3.8, 7.8], [0.35, 4.0, 7.2], [0.55, 4.3, 5.8], [0.78, 4.6, 4.3], [0.92, 4.1, 3.6], [1.0, 3.0, 3.0]]
@@ -310,7 +316,7 @@ static func dados(nome: String, esq: Skeleton3D) -> Dictionary:
 	var cab_c := cab + Vector3(4.2, 9.2, 0.0) * u   # centro da cabeça de anime
 	var n0: Vector3 = (P["neck"] as Vector3) - Vector3(0.0, 2.0 * u, 0.0)
 	var n1 := cab + (cab_c - cab) * 0.35
-	var r_pesc := (4.1 if menina else 4.9) * u
+	var r_pesc := (4.4 if menina else 5.7) * u
 	c.grade(14, 4, func(uu: float, vv: float) -> Vector3:
 			var ax := (n1 - n0).normalized()
 			var e1 := ax.cross(Vector3(0, 0, 1)).normalized()
@@ -322,7 +328,7 @@ static func dados(nome: String, esq: Skeleton3D) -> Dictionary:
 			var k := smoothstep(0.4, 1.0, vv)
 			return [Vector2(uu, 0.0), Vector2(PESCOCO, vv), [o["neck"], o["head"]], [1.0 - k, k]])
 	# --- braços e pernas ---
-	var esc_braco := 0.84 if menina else 1.0
+	var esc_braco := 0.82 if menina else 1.0
 	for lado in ["l", "r"]:
 		var fora := Vector3(0, 0, 1.0 if lado == "r" else -1.0)
 		_membro(c, [P[lado + " upperarm"], P[lado + " forearm"], P[lado + " hand"]],
@@ -333,6 +339,118 @@ static func dados(nome: String, esq: Skeleton3D) -> Dictionary:
 			COXA, CANELA, fora, -0.14, 2.06)
 		_mao(c, esq, o[lado + " hand"], P[lado + " forearm"], P[lado + " hand"], fora, esc_braco * u)
 		_pe(c, o[lado + " foot"], P[lado + " foot"], P[lado + " toe0"], (0.9 if menina else 1.0) * u)
+	# --- D-287: sobretudo longo (casaco aberto na frente, gola alta, mangas
+	# compridas e a saia do casaco até o meio da canela, abrindo atrás). Faz
+	# parte da malha do corpo (o mesmo material e o mesmo contorno: nenhum
+	# desenho a mais por boneco). Por fora (CASACO) e o forro por dentro
+	# (FORRO). UV.x = distância em cm até a barra (a faixa de enfeite).
+	var off := 1.3 * u
+	var esp_cas := 0.6 * u
+	var s_cin := 0.1
+	var s_omb := 0.93
+	var f_s := func(uu: float, s: float) -> Vector3:
+		return f_tronco.call(uu, (s - s0) / (s1 - s0))
+	var n_s := func(uu: float, s: float) -> Vector3:
+		var e := 0.002
+		var du: Vector3 = (f_s.call(uu + e, s) as Vector3) - (f_s.call(uu - e, s) as Vector3)
+		var dv: Vector3 = (f_s.call(uu, s + e) as Vector3) - (f_s.call(uu, s - e) as Vector3)
+		var nn := du.cross(dv).normalized()
+		var p: Vector3 = f_s.call(uu, s)
+		var y := p.y
+		if nn.dot(p - Vector3(float(centro_x.call(y)), y, 0.0)) < 0.0:
+			nn = -nn
+		return nn
+	var abertura := func(s: float) -> float:
+		return deg_to_rad(lerpf(9.0, 36.0, smoothstep(0.4, 0.93, s)))
+	for virar in [false, true]:
+		var o_lado: float = off - (esp_cas if virar else 0.0)
+		c.grade(22, 14, func(uu: float, vv: float) -> Vector3:
+				var s := lerpf(s_cin, s_omb, vv)
+				var g: float = abertura.call(s)
+				var th := g + uu * (TAU - 2.0 * g)
+				return (f_s.call(th / TAU, s) as Vector3) + (n_s.call(th / TAU, s) as Vector3) * o_lado,
+			func(_uu: float, vv: float) -> Vector3:
+				var y := lerpf(s_cin, s_omb, vv) * pescoco_y
+				return Vector3(float(centro_x.call(y)), y, 0.0),
+			func(uu: float, vv: float, p: Vector3) -> Array:
+				var s := lerpf(s_cin, s_omb, vv)
+				var g: float = abertura.call(s)
+				var th := g + uu * (TAU - 2.0 * g)
+				var d := minf(th - g, TAU - g - th) * 11.0 * u
+				var pw: Array = pesos_y.call(p.y)
+				return [Vector2(d, 0.0), Vector2(FORRO if virar else CASACO, s), pw[0], pw[1]],
+			virar)
+	# gola alta (mais alta atrás), aberta na frente
+	var pesc_p: Vector3 = P["neck"]
+	var gola_y := s_omb * pescoco_y - 1.0 * u
+	for virar in [false, true]:
+		var dr: float = -esp_cas if virar else 0.0
+		c.grade(18, 4, func(uu: float, vv: float) -> Vector3:
+				var g := deg_to_rad(38.0)
+				var th := g + uu * (TAU - 2.0 * g)
+				var alto := (7.0 + 3.0 * maxf(-cos(th), 0.0)) * u
+				var rx := lerpf(7.6, 9.4, vv) * u + dr
+				var rz := lerpf(9.0, 10.8, vv) * u + dr
+				return Vector3(pesc_p.x + 0.4 * u - 1.2 * u * vv + rx * cos(th), gola_y + alto * vv, rz * sin(th)),
+			func(_uu: float, vv: float) -> Vector3: return Vector3(pesc_p.x, gola_y + 4.0 * u * vv, 0.0),
+			func(uu: float, vv: float, _p: Vector3) -> Array:
+				var g := deg_to_rad(38.0)
+				var th := g + uu * (TAU - 2.0 * g)
+				var alto := (7.0 + 3.0 * maxf(-cos(th), 0.0)) * u
+				var d := minf((1.0 - vv) * alto, minf(th - g, TAU - g - th) * 9.0 * u)
+				return [Vector2(d, 0.0), Vector2(FORRO if virar else CASACO, 1.0), [o["spine2"], o["neck"]], [0.4, 0.6]],
+			virar)
+	# mangas por cima dos braços, com o punho mais largo
+	for lado in ["l", "r"]:
+		var fora2 := Vector3(0, 0, 1.0 if lado == "r" else -1.0)
+		_membro(c, [P[lado + " upperarm"], P[lado + " forearm"], P[lado + " hand"]],
+			[o[lado + " upperarm"], o[lado + " forearm"], o[lado + " hand"]], BRACO_M, esc_braco * u,
+			BRACO, ANTEBRACO, fora2, -0.06, 1.95, 1.1 * u, MANGA_CASACO)
+	# a saia do casaco: duas metades (direita e esquerda), abertas na frente
+	# e com a fenda atrás; embaixo cada metade acompanha a coxa do seu lado
+	var y_top := s_cin * pescoco_y
+	var w0 := _lerp_tab(tab, s_cin, 1) * ombro + off
+	var d0 := _lerp_tab(tab, s_cin, 2) * ombro + off
+	var cx0: float = centro_x.call(y_top)
+	var joelho: Vector3 = P["r calf"]
+	var pe_r: Vector3 = P["r foot"]
+	var y_bot := joelho.y + (pe_r.y - joelho.y) * 0.45
+	var comp := y_top - y_bot
+	var largura := func(vv: float) -> Vector2:
+		var k := pow(vv, 0.7)
+		return Vector2(lerpf(w0, (19.0 if menina else 22.0) * u, k), lerpf(d0, (13.5 if menina else 15.0) * u, k))
+	for lado in ["r", "l"]:
+		for virar in [false, true]:
+			var ang := func(uu: float, vv: float) -> float:
+				var gf := deg_to_rad(lerpf(9.0, 30.0, vv))
+				var gb := deg_to_rad(lerpf(0.0, 8.0, smoothstep(0.2, 1.0, vv)))
+				if lado == "r":
+					return lerpf(gf, PI - gb, uu)
+				return lerpf(PI + gb, TAU - gf, uu)
+			var dr2: float = esp_cas if virar else 0.0
+			c.grade(14, 16, func(uu: float, vv: float) -> Vector3:
+					var th: float = ang.call(uu, vv)
+					var wd: Vector2 = largura.call(vv)
+					var nr := Vector3(cos(th) / wd.y, 0.0, sin(th) / wd.x).normalized()
+					return Vector3(cx0 - 1.5 * u * vv + wd.y * _sp(cos(th), 0.85), y_top - comp * vv, wd.x * _sp(sin(th), 0.85)) - nr * dr2,
+				func(_uu: float, vv: float) -> Vector3: return Vector3(cx0, y_top - comp * vv, 0.0),
+				func(uu: float, vv: float, _p: Vector3) -> Array:
+					var th: float = ang.call(uu, vv)
+					var wd: Vector2 = largura.call(vv)
+					var r := (wd.x + wd.y) * 0.5
+					var gf := deg_to_rad(lerpf(9.0, 30.0, vv))
+					var frente := (th - gf) if lado == "r" else (TAU - gf - th)
+					var d := minf(frente * r, (1.0 - vv) * comp)
+					var pw: Array = pesos_y.call(y_top)
+					var k := 0.7 * smoothstep(0.05, 1.0, vv)
+					var ob: Array = (pw[0] as Array).duplicate()
+					var pp: Array = []
+					for q in (pw[1] as Array):
+						pp.append(float(q) * (1.0 - k))
+					ob.append(o[lado + " thigh"])
+					pp.append(k)
+					return [Vector2(d, 0.0), Vector2(FORRO if virar else CASACO, vv), ob, pp],
+				virar)
 	var corpo := c.malha()
 	var skin_corpo := c.skin(esq)
 	# --- cabeça ---
@@ -424,7 +542,7 @@ static func _cabeca_normal(p: Vector3, m: Dictionary) -> Vector3:
 ## braço ou perna: tubo pelos três ossos (a: -cap..0 ombro/quadril, 1
 ## cotovelo/joelho, 2 punho/tornozelo), dobrando macio na junta
 static func _membro(c: Construtor, pts: Array, ossos: Array, raios: Array, esc: float, p1: int, p2: int,
-		fora: Vector3, a0: float, a1: float) -> void:
+		fora: Vector3, a0: float, a1: float, extra := 0.0, parte_fixa := -1) -> void:
 	var A: Vector3 = pts[0]
 	var B: Vector3 = pts[1]
 	var C: Vector3 = pts[2]
@@ -443,7 +561,7 @@ static func _membro(c: Construtor, pts: Array, ossos: Array, raios: Array, esc: 
 		if a > 2.0:
 			var r2 := _lerp_tab(raios, 2.0, 1)
 			return r2 * sqrt(maxf(0.0, 1.0 - pow((a - 2.0) / (a1 - 2.0), 2.0))) * esc
-		return _lerp_tab(raios, a, 1) * esc
+		return _lerp_tab(raios, a, 1) * esc + extra * (1.0 + 0.5 * smoothstep(1.75, 2.0, a))
 	var f := func(uu: float, vv: float) -> Vector3:
 		var a := lerpf(a0, a1, vv)
 		var t: Vector3 = tang.call(a)
@@ -474,6 +592,9 @@ static func _membro(c: Construtor, pts: Array, ossos: Array, raios: Array, esc: 
 			var k2 := smoothstep(1.86, 2.04, a) * 0.6
 			ob = [ossos[1], ossos[2]]
 			pw = [1.0 - k2, k2]
+		if parte_fixa >= 0:
+			# manga do casaco: UV.x = distância (cm) até o punho (a barra)
+			return [Vector2((a1 - a) * C.distance_to(B), 0.0), Vector2(parte_fixa, t), ob, pw]
 		return [Vector2(uu, 0.0), Vector2(parte, t), ob, pw]
 	c.grade(14, 34, f, dentro, info)
 
@@ -795,57 +916,63 @@ static func pele(e: Dictionary, cor: Color) -> void:
 	(e["mat_rosto"] as ShaderMaterial).set_shader_parameter("pele", cor)
 
 
-## camiseta e bermuda do dia a dia (de chinelo)
+## D-287: os sobretudos (o Lucas: "personagens fortes, com aquelas roupas
+## de anime bonitas"; escolheu o sobretudo longo e só roupa de anime).
+## [nome, casaco, enfeite, forro, camisa de baixo, calça, bota, luva (alfa 0: sem)]
+const SOBRETUDOS := [
+	["Noite Rubra", Color(0.07, 0.07, 0.09), Color(0.85, 0.1, 0.14), Color(0.62, 0.05, 0.1), Color(0.18, 0.18, 0.2), Color(0.08, 0.08, 0.1), Color(0.24, 0.14, 0.09), Color(0.08, 0.08, 0.1, 1.0)],
+	["Neve Dourada", Color(0.93, 0.93, 0.9), Color(0.95, 0.72, 0.18), Color(0.1, 0.16, 0.38), Color(0.08, 0.08, 0.1), Color(0.1, 0.15, 0.32), Color(0.35, 0.22, 0.12), Color(0, 0, 0, 0)],
+	["Oceano", Color(0.08, 0.16, 0.4), Color(1.0, 0.55, 0.12), Color(1.0, 0.5, 0.1), Color(0.93, 0.93, 0.9), Color(0.25, 0.27, 0.3), Color(0.08, 0.08, 0.1), Color(0, 0, 0, 0)],
+	["Brasa", Color(0.62, 0.06, 0.08), Color(0.06, 0.06, 0.07), Color(0.06, 0.06, 0.07), Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08), Color(0.62, 0.06, 0.08, 1.0)],
+	["Mata", Color(0.08, 0.34, 0.18), Color(1.0, 0.8, 0.15), Color(1.0, 0.8, 0.15), Color(0.93, 0.93, 0.9), Color(0.55, 0.48, 0.34), Color(0.3, 0.19, 0.1), Color(0, 0, 0, 0)],
+	["Tempestade", Color(0.2, 0.22, 0.26), Color(0.2, 0.85, 0.95), Color(0.15, 0.6, 0.75), Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08), Color(0.35, 0.36, 0.4), Color(0.07, 0.07, 0.08, 1.0)],
+	["Ametista", Color(0.36, 0.14, 0.5), Color(0.85, 0.86, 0.9), Color(0.08, 0.06, 0.1), Color(0.93, 0.93, 0.9), Color(0.08, 0.08, 0.1), Color(0.08, 0.08, 0.1), Color(0, 0, 0, 0)],
+	["Areia", Color(0.78, 0.68, 0.5), Color(0.38, 0.22, 0.12), Color(0.7, 0.12, 0.12), Color(0.07, 0.07, 0.08), Color(0.35, 0.24, 0.15), Color(0.22, 0.13, 0.08), Color(0.38, 0.22, 0.12, 1.0)],
+	["Céu", Color(0.45, 0.7, 0.95), Color(0.97, 0.97, 0.97), Color(0.97, 0.97, 0.97), Color(0.08, 0.12, 0.3), Color(0.08, 0.12, 0.3), Color(0.92, 0.92, 0.9), Color(0, 0, 0, 0)],
+	["Pipa", Color(0.95, 0.42, 0.1), Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08), Color(0.2, 0.2, 0.22), Color(0.07, 0.07, 0.08), Color(0, 0, 0, 0)],
+	["Rosa Choque", Color(0.85, 0.2, 0.5), Color(0.07, 0.07, 0.08), Color(0.97, 0.97, 0.97), Color(0.97, 0.97, 0.97), Color(0.08, 0.08, 0.1), Color(0.97, 0.97, 0.97), Color(0, 0, 0, 0)],
+	["Verde e Amarelo", Color(0.0, 0.45, 0.22), Color(1.0, 0.84, 0.05), Color(0.06, 0.22, 0.62), Color(0.97, 0.97, 0.97), Color(0.06, 0.22, 0.62), Color(0.97, 0.97, 0.97), Color(0, 0, 0, 0)],
+]
+
+
+static func nome_sobretudo(i: int) -> String:
+	return String(SOBRETUDOS[posmod(i, SOBRETUDOS.size())][0])
+
+
+## o sobretudo do dia a dia de cada boneco
 static func roupa_do_dia(e: Dictionary) -> void:
-	var pr := preset(String(e["nome"]))
+	vestir_sobretudo(e, int(preset(String(e["nome"])).get("sobretudo", 0)))
+
+
+## D-287: veste o sobretudo i (camisa de baixo de gola alta, calça, cinto, botas)
+static func vestir_sobretudo(e: Dictionary, i: int) -> void:
+	var t: Array = SOBRETUDOS[posmod(i, SOBRETUDOS.size())]
 	var m := e["mat_corpo"] as ShaderMaterial
+	m.set_shader_parameter("casaco", t[1])
+	m.set_shader_parameter("detalhe", t[2])
+	m.set_shader_parameter("forro", t[3])
 	m.set_shader_parameter("estilo", 0)
-	m.set_shader_parameter("camisa", pr["camisa"])
-	m.set_shader_parameter("bermuda", pr["bermuda"])
-	m.set_shader_parameter("calcado", Color(0.08, 0.08, 0.1))
-	m.set_shader_parameter("manga", 0.42)
-	m.set_shader_parameter("perna", 0.62)
-	m.set_shader_parameter("chinelo", 1.0)
-	m.set_shader_parameter("faixas", 0.0)
-	m.set_shader_parameter("ziper", 0.0)
-	m.set_shader_parameter("regata", 0.0)
-
-
-## D-224: camisa do time i, short preto e chinelo preto
-static func vestir_time(e: Dictionary, i: int) -> void:
-	var t: Dictionary = Camisas.TIMES[posmod(i, Camisas.TIMES.size())]
-	var m := e["mat_corpo"] as ShaderMaterial
-	m.set_shader_parameter("estilo", int(t["estilo"]))
-	m.set_shader_parameter("camisa", t["c1"])
-	m.set_shader_parameter("camisa2", t["c2"])
-	m.set_shader_parameter("camisa3", t["c3"])
-	m.set_shader_parameter("listras", float(t.get("listras", 8.0)) * 0.5)
-	m.set_shader_parameter("n_cores", float(t.get("n", 2)))
-	m.set_shader_parameter("bermuda", PRETO)
-	m.set_shader_parameter("calcado", PRETO)
-	m.set_shader_parameter("manga", 0.42)
-	m.set_shader_parameter("perna", 0.62)
-	m.set_shader_parameter("chinelo", 1.0)
-	m.set_shader_parameter("faixas", 0.0)
-	m.set_shader_parameter("ziper", 0.0)
-	m.set_shader_parameter("regata", 0.0)
-
-
-## D-280: o agasalho preto (zíper, faixa nas mangas e na calça, tênis)
-static func vestir_agasalho(e: Dictionary) -> void:
-	var m := e["mat_corpo"] as ShaderMaterial
-	var preto := Color(0.055, 0.058, 0.066)
-	m.set_shader_parameter("estilo", 0)
-	m.set_shader_parameter("camisa", preto)
-	m.set_shader_parameter("bermuda", preto)
-	m.set_shader_parameter("calcado", Color(0.92, 0.92, 0.9))
-	m.set_shader_parameter("sola", Color(0.95, 0.95, 0.95))
-	m.set_shader_parameter("manga", 1.98)
-	m.set_shader_parameter("perna", 1.96)
+	m.set_shader_parameter("camisa", t[4])
+	m.set_shader_parameter("bermuda", t[5])
+	m.set_shader_parameter("calcado", t[6])
+	m.set_shader_parameter("sola", (t[6] as Color).darkened(0.5))
+	var luva: Color = t[7]
+	m.set_shader_parameter("luva", luva)
+	m.set_shader_parameter("manga", 0.0)
+	m.set_shader_parameter("perna", 2.2)
+	m.set_shader_parameter("bota", 1.55)
 	m.set_shader_parameter("chinelo", 0.0)
-	m.set_shader_parameter("faixas", 1.0)
-	m.set_shader_parameter("ziper", 1.0)
+	m.set_shader_parameter("faixas", 0.0)
+	m.set_shader_parameter("ziper", 0.0)
 	m.set_shader_parameter("regata", 0.0)
+	m.set_shader_parameter("gola_alta", 1.0)
+	m.set_shader_parameter("cinto", Color(0.12, 0.08, 0.06))
+	e["sobretudo"] = posmod(i, SOBRETUDOS.size())
+
+
+## compatível com a camisa de time (D-224): no anime, o número vira o sobretudo
+static func vestir_time(e: Dictionary, i: int) -> void:
+	vestir_sobretudo(e, i)
 
 
 ## com boné: o cabelo apertado (sem as mechas de cima)

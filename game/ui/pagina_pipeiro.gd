@@ -122,24 +122,27 @@ func atualizar() -> void:
 	var homem := Pessoa.veste_time(Pessoa.arquivo_do_boneco(b))
 	# D-280: a roupa: camisa de time (short e chinelo) ou o agasalho preto
 	var agasalho := not homem or String(host.get("minha_roupa")) == "agasalho"
-	_grupo("Roupa", "" if homem else "A camisa de time ainda não serve nas pipeiras.")
-	var opcoes: Array = [[0, "CAMISA DE TIME"], [1, "AGASALHO PRETO"]] if homem else [[1, "AGASALHO PRETO"]]
-	var roupa := E.escolhas("Roupa", opcoes, 1 if agasalho else 0, func(v: Variant) -> void:
-		host.call("_definir_visual", "roupa", int(v))
-		atualizar(), 22)
-	_lista.add_child(roupa)
-	var esp0 := Control.new()
-	esp0.custom_minimum_size = Vector2(0, 6)
-	_lista.add_child(esp0)
+	if Pessoa.ANIME:
+		agasalho = false   # D-287: só os sobretudos de anime
+	else:
+		_grupo("Roupa", "" if homem else "A camisa de time ainda não serve nas pipeiras.")
+		var opcoes: Array = [[0, "CAMISA DE TIME"], [1, "AGASALHO PRETO"]] if homem else [[1, "AGASALHO PRETO"]]
+		var roupa := E.escolhas("Roupa", opcoes, 1 if agasalho else 0, func(v: Variant) -> void:
+			host.call("_definir_visual", "roupa", int(v))
+			atualizar(), 22)
+		_lista.add_child(roupa)
+		var esp0 := Control.new()
+		esp0.custom_minimum_size = Vector2(0, 6)
+		_lista.add_child(esp0)
 	if homem and not agasalho:
-		_grupo("Camisa de time", "")
+		_grupo("Sobretudo" if Pessoa.ANIME else "Camisa de time", "")
 		var g := GridContainer.new()
 		g.name = "Times"
 		g.columns = clampi(int(maxf(_rol.size.x, 600.0) / 190.0), 2, 4)
 		g.add_theme_constant_override("h_separation", 8)
 		g.add_theme_constant_override("v_separation", 8)
 		_lista.add_child(g)
-		for i in Camisas.TIMES.size():
+		for i in Pessoa.n_visuais():
 			var tb := _Time.new(i, i == int(host.get("_meu_time")))
 			tb.name = "Time%d" % i
 			E.pulinho(tb)
@@ -236,7 +239,7 @@ class _Time extends Button:
 		add_to_group("botao_livre")
 
 	func _draw() -> void:
-		var t: Dictionary = Camisas.TIMES[i]
+		var t: Dictionary = Pessoa.visual(i)
 		# D-282: em relevo, como os botões; o escolhido laranja com o visto
 		draw_style_box(E.caixa_botao(E.ACENTO if escolhido else E.BOTAO_FUNDO, false, 18), Rect2(Vector2.ZERO, size))
 		var meio := (size.y - E.LABIO) * 0.5
