@@ -16,6 +16,7 @@ uniform float olho_y = -0.12;
 uniform float olho_x = 0.37;
 uniform float olho_tam = 1.0;
 uniform float bravo = 1.0;      // sobrancelha descendo para o meio (cara de decidido)
+uniform float serio = 1.0;      // D-289: olho estreito e afiado, boca reta (sem "carinha feliz")
 
 float aa(float d) {
 	float f = fwidth(d) + 1e-5;
@@ -29,12 +30,12 @@ void fragment() {
 		vec2 f = UV;
 		float lado = sign(f.x);
 		// olho: coordenadas do olho (x para fora, y para cima), tamanho 1
-		vec2 q = vec2((abs(f.x) - olho_x) / (0.165 * olho_tam), (f.y - olho_y) / (0.2 * olho_tam));
+		vec2 q = vec2((abs(f.x) - olho_x) / (0.165 * olho_tam), (f.y - olho_y) / (0.2 * olho_tam * mix(1.0, 0.68, serio)));
 		// piscar: a cada ~4 s, 0,12 s de olho fechado
 		float ciclo = fract(TIME * 0.23 + semente);
 		float fechado = step(0.972, ciclo);
-		float topo = 0.78 - 0.32 * q.x * q.x + 0.12 * q.x;     // pálpebra de cima
-		float base = -0.86 + 0.38 * q.x * q.x;                 // de baixo
+		float topo = 0.78 - 0.32 * q.x * q.x + (0.12 + 0.38 * serio) * q.x;     // pálpebra de cima (desce para o meio)
+		float base = -0.86 + 0.38 * q.x * q.x + 0.12 * serio * q.x;          // de baixo
 		if (fechado > 0.5) {
 			topo = -0.05 + 0.25 * q.x * q.x;
 			base = topo - 0.01;
@@ -76,8 +77,8 @@ void fragment() {
 		float s_in = olho_x - 0.13;
 		float s_out = olho_x + 0.17;
 		float k = clamp((sx - s_in) / (s_out - s_in), 0.0, 1.0);
-		float sy = olho_y + 0.27 * olho_tam + mix(-0.04 * bravo, 0.03, k) + menina * (0.04 * sin(k * 3.1416) + 0.03);
-		float sg = mix(0.035, 0.02, k) * mix(1.0, 0.6, menina);
+		float sy = olho_y + mix(0.27, 0.19, serio) * olho_tam + mix(-0.04 * bravo, 0.04 + 0.02 * serio, k) + menina * (0.04 * sin(k * 3.1416) + 0.03);
+		float sg = mix(0.035, 0.022, k) * mix(1.0, 0.6, menina) * (1.0 + 0.35 * serio);
 		float sob = aa(max(abs(f.y - sy) - sg, max(s_in - sx, sx - s_out)));
 		c = mix(c, cor_sobrancelha, sob);
 		// nariz: só uma sombrinha
@@ -85,8 +86,8 @@ void fragment() {
 		c = mix(c, pele * 0.72, nariz * 0.8);
 		// boca: um risco com sorrisinho de canto
 		float bx = f.x;
-		float by = -0.7 + 0.9 * bx * bx - 0.04 * bx;
-		float boca = aa(max(abs(f.y - by) - 0.016, abs(bx) - 0.12));
+		float by = -0.7 + mix(0.9, -0.4, serio) * bx * bx - 0.04 * bx * (1.0 - serio);
+		float boca = aa(max(abs(f.y - by) - 0.016, abs(bx) - mix(0.12, 0.1, serio)));
 		c = mix(c, mix(pele * 0.35, cor_traco, 0.5), boca);
 		// bochecha rosada (meninas)
 		float boch = (1.0 - smoothstep(0.0, 1.0, length((vec2(sx, f.y) - vec2(0.5, -0.42)) / vec2(0.13, 0.07))));

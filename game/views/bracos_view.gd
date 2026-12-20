@@ -50,7 +50,8 @@ func usar_manga(c: Color) -> void:
 
 ## D-286: a roupa do corpo anime (camisa, mangas) também nos braços da 1ª pessoa
 const PARAMS_ROUPA := ["camisa", "camisa2", "camisa3", "estilo", "listras", "n_cores", "manga", "regata", "faixas", "pele",
-	"casaco", "detalhe", "forro", "luva", "gola_alta"]   # D-287: as mangas do sobretudo
+	"casaco", "detalhe", "forro", "luva", "gola_alta",   # D-287: as mangas do sobretudo
+	"quimono", "estampa", "padrao", "enfaixe", "faixa_braco", "peito_nu"]   # D-288: samurai
 
 
 func copiar_roupa(corpo: Node) -> void:

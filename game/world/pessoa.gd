@@ -36,14 +36,31 @@ static func nome_do_boneco(n: int) -> String:
 ## D-287: as roupas para escolher (no anime, os sobretudos; antes, as camisas
 ## de time): quantas, o nome e as duas cores da bolinha.
 static func n_visuais() -> int:
-	return Anime.SOBRETUDOS.size() if ANIME else Camisas.TIMES.size()
+	return Anime.n_visuais() if ANIME else Camisas.TIMES.size()
 
 
 static func visual(i: int) -> Dictionary:
 	if ANIME:
-		var t: Array = Anime.SOBRETUDOS[posmod(i, Anime.SOBRETUDOS.size())]
+		var t: Array = Anime.visual(i)   # D-288: sobretudos e samurais
 		return {"nome": t[0], "c1": t[1], "c2": t[2]}
 	return Camisas.TIMES[posmod(i, Camisas.TIMES.size())]
+
+
+## D-288: faz as malhas anime de todos os bonecos de uma vez (na tela de
+## carregamento): os corpos (sobretudo e samurai, um por esqueleto), as
+## cabeças e os cabelos. Depois, entrar um bot não trava o jogo.
+static func preparar_anime() -> void:
+	if not ANIME or not disponivel():
+		return
+	for b in BONECOS:
+		var cena := load(PASTA + String(b[0]) + ".glb") as PackedScene
+		if cena == null:
+			continue
+		var m := cena.instantiate() as Node3D
+		var achados := m.find_children("*", "Skeleton3D", true, false)
+		if not achados.is_empty():
+			Anime.preparar(achados[0] as Skeleton3D, String(b[0]))
+		m.free()
 
 
 static func veste_time(arquivo: String) -> bool:

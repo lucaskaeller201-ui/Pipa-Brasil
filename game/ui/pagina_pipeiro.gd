@@ -135,7 +135,7 @@ func atualizar() -> void:
 		esp0.custom_minimum_size = Vector2(0, 6)
 		_lista.add_child(esp0)
 	if homem and not agasalho:
-		_grupo("Sobretudo" if Pessoa.ANIME else "Camisa de time", "")
+		_grupo("Roupa de anime" if Pessoa.ANIME else "Camisa de time", "")
 		var g := GridContainer.new()
 		g.name = "Times"
 		g.columns = clampi(int(maxf(_rol.size.x, 600.0) / 190.0), 2, 4)

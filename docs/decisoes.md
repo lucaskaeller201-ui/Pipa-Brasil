@@ -69,6 +69,54 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-289 — Corpo de lutador marcado, cara séria e cabelo de mechas (2026-12-20)
+
+O Lucas viu os samurais e os sobretudos: "estão fracos e sem o peitoral
+marcado, sem os braços marcados, fortes ombros… cabelos feios, rostinhos de
+feliz". Na mesma versão 0.115.0:
+
+- **Corpo:** tronco em V mais forte (peito 1,02–1,1 do ombro, cintura 0,64),
+  peitoral saltado e dividido por um sulco no meio, abdômen com sulco, ombros
+  (deltoide), bíceps e antebraços maiores, pescoço mais grosso.
+- **Músculos desenhados** (`_musculos` no `anime_roupa`): a borda de baixo do
+  peitoral com sombra, o sulco do peito e da barriga, três linhas de gomos, o
+  "V" do oblíquo e as clavículas; no braço, o risco do ombro. No peito nu do
+  samurai em traço forte; na camisa justa do sobretudo, de leve.
+- **Rosto sério** (`serio`): olho mais estreito e afiado, com a pálpebra
+  descendo para o nariz; sobrancelha grossa, baixa e inclinada; boca reta com
+  os cantos para baixo. As pipeiras ficam no meio-termo.
+- **Cabelo de mechas:** muitas mechas finas, achatadas e de ponta afiada que
+  saem do redemoinho e caem com a gravidade; franja caindo por cima dos olhos;
+  a "casca" por baixo ficou fina (sem o jeito de capacete).
+
+### D-288 — Pipeiros samurai (quimono, faixa, hakama) junto com os sobretudos (2026-12-20)
+
+Pedido do Lucas (0.115.0): mandou três ilustrações de anime (um samurai de
+ilustração e dois personagens conhecidos) — "veja roupas e personagens
+parecidos com esses e faça igual, quero as roupas mais fodas". Os
+personagens conhecidos têm dono: não foram copiados. Ficou o clima de
+samurai de anime em roupas originais.
+
+- **Samurai** (outra malha do corpo, trocada ao vestir; o mesmo material e o
+  mesmo contorno): quimono aberto em "V" no peito (nas pipeiras, uma faixa
+  branca por baixo), com gola larga e estampa forte (ziguezague, losangos de
+  pipa, ondas, listras ou pinceladas, desenhadas no shader); mangas largas
+  até depois do cotovelo, pendendo para baixo, com forro; faixa (obi) na
+  cintura com o nó do lado e duas pontas soltas que acompanham a coxa;
+  hakama (calça larga com pregas) até o tornozelo; faixas enroladas no
+  antebraço; meia branca e sandália. Sem espadas (as mãos seguram a linha).
+- **8 samurais** (`Anime.SAMURAIS`): Ronin do Sol, Lua Negra, Pipa no Céu,
+  Brasa Viva, Tinta, Bambuzal, Maré e Ipê. Somados aos 12 sobretudos: 20
+  roupas na grade "Roupa de anime" do Seu Pipeiro (o mesmo número salvo).
+  Cinco bonecos vêm de samurai; os bots sorteiam entre as 20.
+- **Cabelo samurai** (franja bagunçada e rabo alto em arco) para o Tiago.
+- **Sem tranco:** o corpo é feito uma vez por esqueleto (todos os pipeiros
+  Rocketbox têm o mesmo; as pipeiras, outro), a cabeça também, e o cabelo por
+  estilo. `Pessoa.preparar_anime()` faz tudo ao abrir o jogo (~1 s no PC);
+  depois um boneco novo leva ~15 ms. As normais por diferença de um lado só
+  deixaram a montagem ~40% mais rápida.
+- Teste: `test_d286_anime.gd::test_samurai`.
+
 ### D-287 — Pipeiros fortes de sobretudo longo, só roupa de anime (2026-12-20)
 
 Pedido do Lucas (0.114.0): "eu queria eles como personagens fortes, com

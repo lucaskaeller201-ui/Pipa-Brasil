@@ -48,7 +48,11 @@ func _raio(p: Node3D, t0: float, t1: float) -> float:
 			if bo == null:
 				continue
 			var nb: int = bo.size() / v.size()
+			# D-288: no anime, só a perna (a hakama e o casaco por cima não contam)
+			var uv2 = a[Mesh.ARRAY_TEX_UV2]
 			for j in v.size():
+				if uv2 != null and (uv2 as PackedVector2Array).size() == v.size() and int(round((uv2 as PackedVector2Array)[j].x)) >= 20:
+					continue
 				var wc := 0.0
 				for q in nb:
 					if int(bo[j * nb + q]) == bi:

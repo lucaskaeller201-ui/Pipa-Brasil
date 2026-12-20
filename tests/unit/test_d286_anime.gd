@@ -168,3 +168,38 @@ func test_sobretudo_na_malha_do_corpo() -> void:
 	assert_true(y_min < joelho - 10.0 and y_min > pe, "a barra no meio da canela (%.0f)" % y_min)
 	assert_true(barra_d > 10, "a barra do lado direito segue a coxa direita (%d)" % barra_d)
 	p.free()
+
+
+## D-288: o samurai (outra malha do corpo, trocada ao vestir): quimono com
+## estampa, faixa com as pontas soltas, mangas largas e hakama.
+func test_samurai() -> void:
+	if not Pessoa.disponivel() or not Pessoa.ANIME:
+		return
+	assert_eq(Pessoa.n_visuais(), Anime.SOBRETUDOS.size() + Anime.SAMURAIS.size(), "sobretudos e samurais para escolher")
+	var p := _pessoa("Male_Adult_01")
+	var corpo := p.find_child("anime_corpo", true, false) as MeshInstance3D
+	var antes := corpo.mesh
+	assert_true(bool(p.call("vestir", Anime.SOBRETUDOS.size() + 2)), "veste o samurai")
+	assert_true(corpo.mesh != antes, "a malha do corpo trocou")
+	var m := corpo.material_override as ShaderMaterial
+	assert_eq(m.get_shader_parameter("quimono"), Anime.SAMURAIS[2][1], "cor do quimono")
+	assert_eq(int(m.get_shader_parameter("padrao")), int(Anime.SAMURAIS[2][3]), "a estampa")
+	var uv2: PackedVector2Array = corpo.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	var conta := {Anime.QUIMONO: 0, Anime.OBI: 0, Anime.HAKAMA: 0, Anime.MANGA_QUIMONO: 0, Anime.CASACO: 0}
+	for x in uv2:
+		var k := int(round(x.x))
+		if conta.has(k):
+			conta[k] += 1
+	for k in [Anime.QUIMONO, Anime.OBI, Anime.HAKAMA, Anime.MANGA_QUIMONO]:
+		assert_true(int(conta[k]) > 50, "parte %d do samurai (%d)" % [k, conta[k]])
+	assert_eq(int(conta[Anime.CASACO]), 0, "sem o sobretudo")
+	var tris := corpo.mesh.get_faces().size() / 3
+	assert_true(tris < 22000, "leve (%d triângulos)" % tris)
+	# D-289: corpo marcado (traços de músculo) e cara séria nos pipeiros
+	assert_eq(float(m.get_shader_parameter("musculos")), 1.0, "músculos desenhados")
+	var e: Dictionary = p.get("_anime")
+	assert_eq(float((e["mat_rosto"] as ShaderMaterial).get_shader_parameter("serio")), 1.0, "cara séria")
+	# de volta ao sobretudo
+	p.call("vestir", 0)
+	assert_eq(corpo.mesh, antes, "volta a malha do sobretudo")
+	p.free()

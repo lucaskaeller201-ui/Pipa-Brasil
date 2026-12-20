@@ -44,13 +44,15 @@ func _initialize() -> void:
 		p.call("construir_modelo", nm, modo == "bone" and i % 2 == 0, Color(0.75, 0.08, 0.1))
 		if modo == "time" or (modo == "vitrine" and i % 3 == 1):
 			p.call("vestir", i * 2 + 1)
+		if modo == "samurai":
+			p.call("vestir", 12 + i % 8)
 		if modo == "vitrine" and (i == 0 or i == 7):
 			p.call("usar_bone", 3 if i == 0 else 4)
 		elif modo == "agasalho" and i % 2 == 1:
 			p.call("vestir_agasalho")
 		p.set("posando", true)
 		p.position = Vector3((i % 5) * 1.05 - 2.1, 0, (i / 5) * 1.6)
-		if modo == "vitrine":
+		if modo == "vitrine" or modo == "samurai":
 			p.position = Vector3((i % 5) * 0.95 - 1.9, 0, (i / 5) * 1.3 + (i % 2) * 0.25)
 		p.rotation.y = 0.0
 		i += 1
@@ -65,7 +67,7 @@ func _process(delta: float) -> bool:
 		if p.has_method("atualizar"):
 			p.call("atualizar", p.global_position + Vector3(0.3, 1.1, 0.3), p.global_position + Vector3(0, 1.5, -10), 0.0, delta)
 			p.rotation.y = 0.0
-	if quadros == 4 and modo == "vitrine":
+	if quadros == 4 and (modo == "vitrine" or modo == "samurai"):
 		cam.fov = 34
 		cam.look_at_from_position(Vector3(-1.2, 1.55, -4.2), Vector3(0.1, 1.15, 0.6))
 	if quadros == 8:

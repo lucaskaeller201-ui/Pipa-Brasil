@@ -18,7 +18,7 @@ void fragment() {
 	int parte = int(UV2.x + 0.5);
 	// D-287: na 1ª pessoa só as mangas do sobretudo (a gola, o peito e a saia
 	// do casaco ficariam na frente da câmera)
-	if (parte == 20 || parte == 21) {
+	if (parte == 20 || parte == 21 || parte == 23 || parte == 25 || parte == 26 || parte == 29) {
 		discard;
 	}
 	vec3 c = cor_roupa(UV, UV2);

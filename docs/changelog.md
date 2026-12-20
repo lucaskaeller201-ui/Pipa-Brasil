@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.115.0 — 2026-12-20
+
+- Pipeiros samurai (D-288): quimono aberto com estampa forte, mangas largas, faixa na cintura com as pontas soltas, hakama, faixas no antebraço, meia e sandália. 8 samurais + 12 sobretudos = 20 roupas no Seu Pipeiro. Cabelo samurai de rabo alto. Os bonecos são feitos ao abrir o jogo: sem tranco quando entra um bot.
+- Pipeiros mais fortes e marcados (D-289): peitoral, gomos, ombros e bíceps desenhados; cara séria de anime; cabelos de mechas com franja caindo nos olhos.
+
 ## 0.114.0 — 2026-12-20
 
 - Pipeiros fortes de sobretudo longo (D-287): peito em V e ombros largos; casaco comprido aberto na frente, de gola alta, com enfeite na barra, forro colorido, fenda atrás, calça, cinto e botas. 12 sobretudos para escolher no Seu Pipeiro (só roupa de anime: saíram a camisa de time e o agasalho).

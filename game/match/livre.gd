@@ -344,6 +344,7 @@ func _ready() -> void:
 	_musica.tocando_no_lobby = _no_lobby
 	_aplicar_graficos()
 	_montar_cenario()
+	Pessoa.preparar_anime()   # D-288: todos os bonecos anime feitos agora (sem tranco depois)
 	for i in modo.players.size():
 		_criar_corpo(i)
 	_linhas = LinesView.new()
