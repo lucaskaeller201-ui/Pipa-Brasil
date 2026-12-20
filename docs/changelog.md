@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.113.0 — 2026-12-20
+
+- Personagens anime (D-286): o pipeiro, os bots e o povo da rua viraram personagens de anime originais, com olhos grandes, sombra chapada, contorno médio e 10 cabelos diferentes. Camisa de time, agasalho, boné, cordão e pele continuam funcionando; agora as pipeiras também vestem camisa de time.
+
 ## 0.112.0 — 2026-12-18
 
 - Relô (D-285): não corta mais "mal encostou" (mínimo de 0,65 s, como no Manda Busca); um estalo mostra onde a linha rompeu.

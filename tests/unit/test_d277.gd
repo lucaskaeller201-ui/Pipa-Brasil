@@ -39,7 +39,9 @@ func test_bonecos() -> void:
 		nomes[String(b[1])] = true
 	assert_eq(nomes.size(), 10, "nomes diferentes")
 	assert_true(P.veste_time("Male_Adult_01"))
-	assert_false(P.veste_time("Female_Adult_01"), "a pipeira fica com a roupa dela")
+	# D-286: o boneco anime pinta a roupa pela parte do corpo: a pipeira
+	# também veste camisa de time (antes o mapa de roupa dela não servia)
+	assert_eq(P.veste_time("Female_Adult_01"), P.ANIME, "a pipeira veste time no anime")
 	assert_eq(P.nome_do_boneco(11), P.nome_do_boneco(1), "dá a volta")
 
 

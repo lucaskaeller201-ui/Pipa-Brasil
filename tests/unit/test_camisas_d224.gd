@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## D-224: camisas de time (Série A 2026 + seleção), short preto e chinelo,
 ## para o seu pipeiro e para os bots; escolha no lobby, fica salva.
 
+const Anime := preload("res://game/world/anime.gd")
 const Camisas := preload("res://game/world/camisas.gd")
 const Pessoa := preload("res://game/world/pessoa.gd")
 
@@ -36,7 +37,10 @@ func test_vestir_troca_o_material_do_corpo() -> void:
 		var achou := false
 		for mi in p.find_children("*", "MeshInstance3D", true, false):
 			var m: Material = (mi as MeshInstance3D).get_surface_override_material(0)
-			if m is ShaderMaterial and (m as ShaderMaterial).shader == Camisas.SHADER:
+			# D-286: no boneco anime a camisa é um parâmetro do material do corpo
+			if (mi as MeshInstance3D).name == "anime_corpo":
+				m = (mi as MeshInstance3D).material_override
+			if m is ShaderMaterial and ((m as ShaderMaterial).shader == Camisas.SHADER or (m as ShaderMaterial).shader == Anime.SH_CORPO):
 				achou = true
 				assert_eq((m as ShaderMaterial).get_shader_parameter("estilo"), Camisas.LISTRAS_DEITADAS, "Flamengo: listras deitadas")
 		assert_true(achou, "camisa no corpo")

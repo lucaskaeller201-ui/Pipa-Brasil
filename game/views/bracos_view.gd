@@ -10,6 +10,9 @@ extends "res://game/views/maos_view.gd"
 const Pessoa := preload("res://game/world/pessoa.gd")
 const SHADER_VM := preload("res://game/views/shaders/braco_vm.gdshader")
 const Camisas := preload("res://game/world/camisas.gd")
+const Anime := preload("res://game/world/anime.gd")
+const SHADER_VM_ANIME := preload("res://game/views/shaders/anime_braco_vm.gdshader")   ## D-286
+var _anime := {}
 ## quanto cada pose fecha os dedos (rad por junta)
 ## (D-117: mão aberta nunca fica espalmada — dedos sempre um pouco dobrados,
 ## como na mão relaxada de verdade)
@@ -42,10 +45,29 @@ func usar_manga(c: Color) -> void:
 	_manga = c
 	for sm in _mats_vm:
 		(sm as ShaderMaterial).set_shader_parameter("manga", c)
+		(sm as ShaderMaterial).set_shader_parameter("manga_vm", c)
+
+
+## D-286: a roupa do corpo anime (camisa, mangas) também nos braços da 1ª pessoa
+const PARAMS_ROUPA := ["camisa", "camisa2", "camisa3", "estilo", "listras", "n_cores", "manga", "regata", "faixas", "pele"]
+
+
+func copiar_roupa(corpo: Node) -> void:
+	if _anime.is_empty() or corpo == null:
+		return
+	var e: Variant = corpo.get("_anime")
+	if not (e is Dictionary) or (e as Dictionary).is_empty():
+		return
+	var origem := (e as Dictionary)["mat_corpo"] as ShaderMaterial
+	for sm in _mats_vm:
+		if (sm as ShaderMaterial).shader == SHADER_VM_ANIME:
+			for k in PARAMS_ROUPA:
+				(sm as ShaderMaterial).set_shader_parameter(k, origem.get_shader_parameter(k))
 
 
 ## D-226: a pele dos braços no tom escolhido (orig: a pele do personagem).
 var _tom_mul := Vector3.ONE
+var _pele_anime := Color(0.76, 0.54, 0.4)   ## D-286
 
 
 func usar_tom(alvo: Color, orig: Color) -> void:
@@ -55,8 +77,10 @@ func usar_tom(alvo: Color, orig: Color) -> void:
 	# D-246: no máximo 1,5× mais claro (o tom "Clara" sobre um boneco moreno
 	# multiplicava por mais de 2 e o braço estourava para branco)
 	_tom_mul = _tom_mul.clamp(Vector3.ONE * 0.35, Vector3.ONE * 1.5)
+	_pele_anime = alvo
 	for sm in _mats_vm:
 		(sm as ShaderMaterial).set_shader_parameter("tom_mul", _tom_mul)
+		(sm as ShaderMaterial).set_shader_parameter("pele", alvo)
 
 
 ## Troca o personagem (o mesmo do corpo do jogador).
@@ -100,7 +124,26 @@ func usar_modelo(arq: String) -> void:
 	_corpo.position += to_local(global_position) - to_local(cab) + Vector3(0.0, -0.12, 0.0)
 	# materiais no modelo de visão; cabeça e cabelo escondidos
 	_mats_vm.clear()
+	_anime = {}
+	if Pessoa.ANIME:
+		# D-286: os braços do pipeiro anime (a mesma malha do corpo)
+		_anime = Anime.montar(_corpo, _eb, arq, Color(0.76, 0.54, 0.4))
+		var vm := ShaderMaterial.new()
+		vm.shader = SHADER_VM_ANIME
+		vm.set_shader_parameter("pele", _pele_anime)
+		vm.set_shader_parameter("manga_vm", _manga)
+		vm.set_shader_parameter("camisa", Color(0.93, 0.93, 0.9))
+		for k in ["corpo", "cabeca", "cabelo"]:
+			var mi_a := _anime[k] as MeshInstance3D
+			mi_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi_a.extra_cull_margin = 4.0
+			mi_a.material_override = vm if k == "corpo" else _invisivel()
+		_mats_vm.append(vm)
+		for no in _corpo.find_children("bone_cap*", "MeshInstance3D", true, false):
+			(no as MeshInstance3D).visible = false
 	for no in _corpo.find_children("*", "MeshInstance3D", true, false):
+		if not _anime.is_empty():
+			break
 		var mi := no as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 4.0
@@ -153,7 +196,8 @@ func usar_modelo(arq: String) -> void:
 	_preparar_maos()
 	if MANGAS:
 		_criar_mangas()
-	_criar_fitas_nos_dedos()
+	if _anime.is_empty():
+		_criar_fitas_nos_dedos()   # D-286: o punho anime não tem dedos soltos
 	# D-144: o relógio de prata vai no pulso esquerdo do personagem (antes ele
 	# foi posto nas mãos antigas, que ficam escondidas: por isso não aparecia)
 	if _pulso == null:

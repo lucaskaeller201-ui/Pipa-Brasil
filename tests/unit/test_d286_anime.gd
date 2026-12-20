@@ -1,0 +1,127 @@
+extends "res://tests/test_case.gd"
+## D-286: os personagens anime. A malha nova usa o mesmo esqueleto (o braço
+## da linha, o andar e a cabeça continuam nos mesmos ossos), troca roupa,
+## pele e boné só por parâmetro, e fica leve para o celular.
+
+const Pessoa := preload("res://game/world/pessoa.gd")
+const Anime := preload("res://game/world/anime.gd")
+
+
+func _pessoa(nome: String, bone := false) -> Node3D:
+	var p: Node3D = Pessoa.new()
+	tree.root.add_child(p)
+	p.call("construir_modelo", nome, bone, Color.RED)
+	return p
+
+
+func test_malha_nova_no_mesmo_esqueleto() -> void:
+	if not Pessoa.disponivel() or not Pessoa.ANIME:
+		return
+	for b in Pessoa.BONECOS:
+		var p := _pessoa(String(b[0]))
+		var esq := p.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var nomes := []
+		var tris := 0
+		for mi in p.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if m.name.begins_with("bone_cap"):
+				continue
+			nomes.append(String(m.name))
+			assert_not_null(m.skin, "%s: %s tem pele de ossos" % [b[1], m.name])
+			assert_eq(m.get_node(m.skeleton), esq, "%s: no esqueleto do boneco" % b[1])
+			assert_not_null((m.material_override as ShaderMaterial).next_pass, "%s: %s com contorno" % [b[1], m.name])
+			tris += m.mesh.get_faces().size() / 3
+		nomes.sort()
+		assert_eq(nomes, ["anime_cabeca", "anime_cabelo", "anime_corpo"], "%s: só as malhas do anime" % b[1])
+		# leve: o Rocketbox tinha ~20 mil triângulos por pipeiro
+		assert_true(tris < 14000, "%s: %d triângulos" % [b[1], tris])
+		p.free()
+
+
+func test_altura_e_mao_seguem_os_ossos() -> void:
+	if not Pessoa.disponivel() or not Pessoa.ANIME:
+		return
+	var p := _pessoa("Male_Adult_01")
+	var corpo := p.find_child("anime_corpo", true, false) as MeshInstance3D
+	var esq := corpo.get_parent() as Skeleton3D
+	# a altura do boneco no espaço do modelo (o esqueleto está em cm)
+	var bip := esq.get_parent() as Node3D
+	var aabb := corpo.mesh.get_aabb()
+	var cab := p.find_child("anime_cabelo", true, false) as MeshInstance3D
+	var topo := (bip.transform * (cab.mesh.get_aabb().end)).y
+	assert_true(topo > 1.75 and topo < 2.05, "altura com o cabelo: %.2f m" % topo)
+	assert_true((bip.transform * aabb.position).y < 0.02, "o pé no chão")
+	# a mão da linha vai até o alvo (IK nos ossos de sempre) e a malha da mão
+	# está presa ao osso da mão (os vértices da mão pesam nele)
+	var alvo := p.global_position + Vector3(0.3, 1.25, -0.45)
+	for i in 30:
+		p.call("atualizar", alvo, p.global_position + Vector3(0, 8, -20), 0.0, 1.0 / 30.0)
+	var mao := Anime._osso(esq, "r hand")
+	var pos := esq.global_transform * esq.get_bone_global_pose(mao).origin
+	assert_true(pos.distance_to(alvo) < 0.12, "a mão chega no alvo (%.2f m)" % pos.distance_to(alvo))
+	var arr := corpo.mesh.surface_get_arrays(0)
+	var ob: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+	var bind_mao := -1
+	for k in corpo.skin.get_bind_count():
+		if esq.find_bone(corpo.skin.get_bind_name(k)) == mao:
+			bind_mao = k
+	var na_mao := 0
+	for i in uv2.size():
+		if int(round(uv2[i].x)) == Anime.MAO and ob[i * 4] == bind_mao:
+			na_mao += 1
+	assert_true(na_mao > 50, "vértices da mão presos ao osso da mão (%d)" % na_mao)
+	p.free()
+
+
+func test_roupa_pele_e_bone_por_parametro() -> void:
+	if not Pessoa.disponivel() or not Pessoa.ANIME:
+		return
+	var p := _pessoa("Female_Adult_03", true)
+	var e: Dictionary = p.get("_anime")
+	var m := e["mat_corpo"] as ShaderMaterial
+	assert_true(bool(p.call("vestir", 10)), "a pipeira veste time")
+	assert_eq(int(m.get_shader_parameter("estilo")), 2, "Flamengo: listras deitadas")
+	assert_eq(float(m.get_shader_parameter("chinelo")), 1.0, "de chinelo")
+	assert_true(bool(p.call("vestir_agasalho")))
+	assert_true(float(m.get_shader_parameter("manga")) > 1.9, "manga comprida")
+	p.call("tom_de_pele", 3)
+	assert_eq(m.get_shader_parameter("pele"), Pessoa.TONS[3][1], "pele do corpo")
+	assert_eq((e["mat_rosto"] as ShaderMaterial).get_shader_parameter("pele"), Pessoa.TONS[3][1], "pele do rosto")
+	# de boné: o cabelo apertado (sem as mechas de cima); sem boné: inteiro
+	var cabelo := e["cabelo"] as MeshInstance3D
+	var d: Dictionary = e["dados"]
+	assert_eq(cabelo.mesh, d["cabelo_bone"], "cabelo para o boné")
+	p.call("usar_bone", 0)
+	assert_eq(cabelo.mesh, d["cabelo"], "cabelo solto")
+	p.call("usar_bone", 3)
+	assert_eq(cabelo.mesh, d["cabelo_bone"])
+	# o boné cobre a cabeça (o topo do boné acima do topo do cabelo apertado)
+	var cap := p.find_children("bone_cap*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	assert_true(cap.visible, "boné aparece")
+	var esq := cabelo.get_parent() as Skeleton3D
+	var bip := esq.get_parent() as Node3D
+	var topo_cabelo := (bip.transform * (d["cabelo_bone"] as Mesh).get_aabb().end).y
+	assert_true(cap.mesh.get_aabb().end.y > topo_cabelo, "o boné por cima do cabelo (%.3f > %.3f)" % [cap.mesh.get_aabb().end.y, topo_cabelo])
+	p.free()
+
+
+func test_primeira_pessoa_esconde_a_cabeca() -> void:
+	if not Pessoa.disponivel() or not Pessoa.ANIME:
+		return
+	var p := _pessoa("Male_Adult_09", true)
+	p.call("esconder_cabeca", true)
+	var cab := p.find_child("anime_cabeca", true, false) as MeshInstance3D
+	var cabelo := p.find_child("anime_cabelo", true, false) as MeshInstance3D
+	assert_true((cab.material_override as ShaderMaterial).shader != Anime.SH_ROSTO, "rosto só na sombra")
+	assert_true((cabelo.material_override as ShaderMaterial).shader != Anime.SH_CABELO, "cabelo só na sombra")
+	p.call("esconder_cabeca", false)
+	assert_eq((cab.material_override as ShaderMaterial).shader, Anime.SH_ROSTO, "o rosto volta")
+	p.free()
+
+
+func test_shaders_compilam() -> void:
+	for sh in [Anime.SH_CORPO, Anime.SH_ROSTO, Anime.SH_CABELO, Anime.SH_CONTORNO,
+			load("res://game/views/shaders/anime_braco_vm.gdshader")]:
+		var u := (sh as Shader).get_shader_uniform_list()
+		assert_true(u.size() > 0, "%s compila" % (sh as Shader).resource_path)

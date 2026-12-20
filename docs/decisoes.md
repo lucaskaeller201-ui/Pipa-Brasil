@@ -69,6 +69,55 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-286 — Personagens anime originais para o pipeiro, os bots e a rua (2026-12-20)
+
+Pedido do Lucas (0.113.0): "nenhum desses bonecos ficaram bons… e se você
+inventasse um personagem tipo anime?" Respostas dele: corpo como os heróis de
+anime de aventura (pediu Goku, Luffy, Sasuke e Naruto), contorno "meio-termo",
+e o estilo para o pipeiro e os bots de uma vez. Personagens de anime têm dono:
+nenhum boneco copia um personagem; são pipeiros brasileiros desenhados no
+estilo (olhos grandes, cabelo espetado, sombra chapada, contorno).
+
+**Malha feita em código sobre o mesmo esqueleto** (`game/world/anime.gd`).
+O modelo Rocketbox continua sendo carregado só pelo esqueleto: as malhas dele
+saem e entram três malhas novas presas aos mesmos ossos (corpo, cabeça,
+cabelo). Por isso o IK do braço da linha, o andar, o agachar, a bicicleta, o
+cordão, o olhar para a pipa e a câmera de primeira pessoa não mudaram uma
+linha. Nenhuma física foi tocada.
+
+- Corpo: tronco por seções (tabela de larguras para pipeiro e pipeira),
+  braços e pernas em tubos que dobram macios no cotovelo e no joelho, punho
+  fechado com polegar, pé de chinelo/tênis. ~6 mil triângulos.
+- Cabeça de anime: crânio redondo, queixo pequeno, orelhas; o rosto é
+  desenhado no shader (`anime_rosto`): olhos com íris, pupila e dois brilhos,
+  cílio grosso, sobrancelha decidida (fina e arqueada nas pipeiras), nariz e
+  boca. Os olhos piscam sozinhos pelo TIME (sem custo no processador). As
+  normais do rosto são puxadas para "redondas" e a sombra do cabelo pesa
+  menos no rosto (sombra de desenho limpa).
+- Cabelos (10): espetado, platinado, repicado, crespo, topete; rabo de
+  cavalo, liso, cacheado, coque, chanel. Casca sobre o crânio e mechas
+  cônicas achatadas. Com boné, um segundo cabelo sem as mechas de cima (o
+  boné por cima, medido na cabeça nova).
+- Luz de desenho (`anime_luz`): o sol em dois tons com a borda um pouco
+  macia (não serrilha no celular); a sombra do céu continua do Godot, então a
+  hora do dia muda a cor da sombra. Contorno (`anime_contorno`): casco
+  invertido de ~2,2 px, no máximo 9 mm, e some longe (45 m).
+- Roupas pintadas pela parte do corpo (`anime_roupa`, UV2): camisa de time
+  (lisa, listras em pé, deitadas, faixa no peito, faixa diagonal), bermuda,
+  chinelo de dedo, agasalho (manga e calça compridas, faixa, zíper, tênis) e
+  pele trocam só parâmetros. Agora as pipeiras também vestem camisa de time
+  (antes o mapa de roupa delas não servia; os testes D-277/D-280 foram
+  atualizados com essa regra).
+- Primeira pessoa: os braços são os do anime (`anime_braco_vm`), com a
+  mesma roupa do corpo.
+
+**Desempenho:** por boneco, 3 malhas + 3 contornos (o Rocketbox tinha 4
+superfícies), menos vértices que antes (< 14 mil triângulos com cabelo,
+teste). Sem textura nova. Funciona no Compatibility (iPhone).
+
+`Pessoa.ANIME` liga/desliga (os bonecos Rocketbox continuam no código).
+Teste: `tests/unit/test_d286_anime.gd`.
+
 ### D-285 — Corte mais firme, sem tranco no corte, revirar sem tremer e testes de estilo cartoon (2026-12-18)
 
 Pedido do Lucas (0.112.0): "a linha não é cortada no lugar certo… mal

@@ -30,6 +30,14 @@ func test_agasalho_em_todos_os_bonecos() -> void:
 		var achou := false
 		for mi in p.find_children("*", "MeshInstance3D", true, false):
 			var m: Material = (mi as MeshInstance3D).get_surface_override_material(0)
+			# D-286: no anime o agasalho é a roupa pintada pelo shader do corpo
+			# (manga e calça compridas, tênis, faixa e zíper)
+			if (mi as MeshInstance3D).name == "anime_corpo":
+				var ma := (mi as MeshInstance3D).material_override as ShaderMaterial
+				achou = true
+				assert_true(float(ma.get_shader_parameter("manga")) > 1.9 and float(ma.get_shader_parameter("perna")) > 1.9, "%s: manga e calça compridas" % b[1])
+				assert_eq(float(ma.get_shader_parameter("chinelo")), 0.0, "%s: de tênis" % b[1])
+				continue
 			if m is ShaderMaterial and (m as ShaderMaterial).shader == Camisas.SHADER_AGASALHO:
 				achou = true
 				var partes: PackedInt32Array = (m as ShaderMaterial).get_shader_parameter("partes")
@@ -53,13 +61,17 @@ func test_escolha_da_roupa_no_lobby() -> void:
 	corpo = (raiz.get("_corpos") as Array)[0]
 	assert_eq(String(corpo.get("roupa")), "", "de volta à camisa de time")
 	assert_eq(int(corpo.get("time")), int(raiz.get("_meu_time")))
-	# a pipeira: sempre agasalho
+	# a pipeira: no anime (D-286) ela também escolhe camisa de time ou agasalho
 	raiz.call("_trocar_boneco", 6)
 	corpo = (raiz.get("_corpos") as Array)[0]
-	assert_eq(String(corpo.get("roupa")), "agasalho", "a pipeira de agasalho")
 	var lobby: Control = raiz.get("_lobby")
 	lobby.call("mostrar", "pipeiro")
-	assert_null(lobby.find_child("Times", true, false), "sem camisas de time para a pipeira")
+	if Pessoa.ANIME:
+		assert_eq(String(corpo.get("roupa")), "", "a pipeira de camisa de time")
+		assert_not_null(lobby.find_child("Times", true, false), "camisas de time para a pipeira")
+	else:
+		assert_eq(String(corpo.get("roupa")), "agasalho", "a pipeira de agasalho")
+		assert_null(lobby.find_child("Times", true, false), "sem camisas de time para a pipeira")
 	assert_not_null(lobby.find_child("Tons", true, false), "tom de pele para a pipeira")
 	raiz.call("_trocar_boneco", 0)
 	raiz.call("_salvar_preferencias")

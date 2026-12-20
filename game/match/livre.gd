@@ -3476,7 +3476,7 @@ func _camera_perfil(imediato: bool) -> void:
 	var fov := 50.0
 	var tv := tan(deg_to_rad(fov) * 0.5)
 	var th := tv * tela.x / maxf(tela.y, 1.0)
-	var alto := 2.5   # o pipeiro com folga em cima e embaixo
+	var alto := 2.7   # o pipeiro com folga em cima e embaixo
 	var d := alto / maxf(2.0 * tv * rect_boneco.size.y / maxf(tela.y, 1.0), 0.05)
 	# D-278: na primeira vez, escolhe um lado livre (sem parede, casa ou
 	# mureta entre a câmera e ele, da cabeça aos pés) e ele vira para lá
@@ -3485,7 +3485,7 @@ func _camera_perfil(imediato: bool) -> void:
 		_frente_perfil = _lado_livre(c.global_position, d)
 	var frente := _frente_perfil
 	c.rotation.y = atan2(-frente.x, -frente.z)
-	var centro := c.global_position + Vector3.UP * 0.88
+	var centro := c.global_position + Vector3.UP * 0.96
 	var olho := centro + frente * d + Vector3.UP * 0.55   # um pouco de cima: passa por cima de vaso e moita
 	# uma luz de frente, fraca, só enquanto o Perfil está aberto (de noite ele sumia no escuro)
 	if _luz_perfil == null:
@@ -6653,6 +6653,8 @@ func _tom_nos_bracos() -> void:
 			_maos.call("usar_manga", Color(0.055, 0.058, 0.066) if _de_agasalho() else Color(0, 0, 0, 0))
 		var orig: Color = Camisas.PELES.get(arq, Color(0.73, 0.52, 0.42))
 		_maos.call("usar_tom", Pessoa.TONS[_minha_pele][1], orig)
+		if _maos.has_method("copiar_roupa") and not _corpos.is_empty():
+			_maos.call("copiar_roupa", _corpos[0])   # D-286
 
 
 func _trocar_visual(qual: String) -> void:

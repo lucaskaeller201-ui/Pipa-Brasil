@@ -34,8 +34,12 @@ static func nome_do_boneco(n: int) -> String:
 
 ## O boneco veste camisa de time e troca o tom de pele (só os pipeiros).
 static func veste_time(arquivo: String) -> bool:
-	return MODELOS.has(arquivo)
+	return ANIME or MODELOS.has(arquivo)
 const Camisas := preload("res://game/world/camisas.gd")
+const Anime := preload("res://game/world/anime.gd")
+## D-286: personagens anime (malha feita em código sobre o mesmo esqueleto)
+const ANIME := true
+var _anime := {}
 const PASTA := "res://assets/personagens/"
 
 var _modelo: Node3D
@@ -94,6 +98,20 @@ func construir_modelo(nome: String, bone: bool, cor := Color(0.2, 0.2, 0.25)) ->
 		_ossos[chave] = _achar_osso(String(nomes[chave]))
 	for b in _esq.get_bone_count():
 		_repouso[b] = _esq.get_bone_pose_rotation(b)
+	_anime = {}
+	if ANIME:
+		var pr := Anime.preset(nome)
+		_anime = Anime.montar(_modelo, _esq, nome, TONS[int(pr["tom"]) % TONS.size()][1])
+		Anime.usar_bone(_anime, bone)
+		var chave := "anime:" + nome
+		CABECAS_EXTRA[chave] = (_anime["dados"] as Dictionary)["bone"]
+		for no in _modelo.find_children("bone_cap*", "MeshInstance3D", true, false):
+			var mi := no as MeshInstance3D
+			mi.mesh = malha_bone(chave)
+			mi.visible = bone
+			mi.material_override = Anime.material_bone(cor)
+		_preparar_dedos()
+		return
 	# D-238: canelas com anatomia (a malha era a perna da calça, um cilindro)
 	if MODELOS.has(nome):
 		for no in _modelo.find_children("*", "MeshInstance3D", true, false):
@@ -309,6 +327,11 @@ static func _afinar_lado(v: PackedVector3Array, ossos: Variant, pesos: Variant, 
 ## D-224: veste a camisa do time i (com short preto e chinelo) trocando o
 ## material da superfície do corpo. Só nos personagens de MODELOS.
 func vestir(i: int) -> bool:
+	if not _anime.is_empty():
+		Anime.vestir_time(_anime, i)
+		time = i
+		roupa = ""
+		return true
 	# D-280: a camisa de time só nos pipeiros (o mapa de roupa das mulheres é outro)
 	if _modelo == null or not Camisas.PELES.has(_nome_modelo) or not veste_time(_nome_modelo):
 		return false
@@ -339,6 +362,11 @@ var roupa := ""   ## "agasalho" quando vestido
 
 
 func vestir_agasalho() -> bool:
+	if not _anime.is_empty():
+		Anime.vestir_agasalho(_anime)
+		roupa = "agasalho"
+		time = -1
+		return true
 	if _modelo == null or not Camisas.PELES.has(_nome_modelo):
 		return false
 	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
@@ -405,6 +433,8 @@ func usar_bone(i: int) -> void:
 		return
 	var b: Array = BONES[posmod(i, BONES.size())]
 	var cor: Color = b[1]
+	if not _anime.is_empty():
+		Anime.usar_bone(_anime, cor.a > 0.0)
 	for no in _modelo.find_children("bone_cap*", "MeshInstance3D", true, false):
 		var mi := no as MeshInstance3D
 		mi.visible = cor.a > 0.0
@@ -448,6 +478,7 @@ const BONE_CURVA := 0.022     ## m que as pontas da aba descem (a aba curva)
 const BONE_ABA_DESCE := 0.027  ## m que a aba desce na ponta do meio (~18°)
 const BONE_GOMOS := 6
 static var _malhas_bone := {}
+static var CABECAS_EXTRA := {}   ## D-286: medidas das cabeças anime ("anime:" + arquivo)
 
 
 ## D-281: o boné: copa de 6 gomos com costuras, botão no topo, faixa mais
@@ -456,7 +487,7 @@ static var _malhas_bone := {}
 static func malha_bone(nome: String) -> ArrayMesh:
 	if _malhas_bone.has(nome):
 		return _malhas_bone[nome]
-	var c: Array = CABECAS[nome]
+	var c: Array = CABECAS[nome] if CABECAS.has(nome) else CABECAS_EXTRA[nome]
 	var topo := float(c[0]) + BONE_FOLGA * 0.6
 	var rx := float(c[1]) + BONE_FOLGA
 	var rz := float(c[2]) + BONE_FOLGA
@@ -573,6 +604,10 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color,
 ## que tem cor de pele). i < 0: a pele do próprio personagem.
 func tom_de_pele(i: int) -> void:
 	tom = i
+	if not _anime.is_empty():
+		var pr := Anime.preset(_nome_modelo)
+		Anime.pele(_anime, TONS[(int(pr["tom"]) if i < 0 else i) % TONS.size()][1])
+		return
 	if _modelo == null or not Camisas.PELES.has(_nome_modelo):
 		return
 	var orig: Color = Camisas.PELES[_nome_modelo]
@@ -887,7 +922,7 @@ func esconder_cabeca(sim: bool) -> void:
 		var mi := no as MeshInstance3D
 		if mi.mesh == null:
 			continue
-		if mi.name.to_lower().begins_with("bone_cap"):
+		if mi.name.to_lower().begins_with("bone_cap") or mi.name == "anime_cabeca" or mi.name == "anime_cabelo":
 			_cabeca_orig.append([mi, -1, mi.material_override])
 			mi.material_override = _mat_so_sombra
 			continue
