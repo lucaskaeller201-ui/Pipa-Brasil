@@ -424,7 +424,7 @@ func _cartao(i: int, equipado: int) -> Control:
 			caixa.add_child(_barra("Proteção", float(l["resistencia"]) / 1.6))
 			caixa.add_child(_barra("Corte", float(l.get("corte", 1.0)) / 1.4))
 		"carretilha":
-			caixa.add_child(_barra("Capacidade", float(Economia.CARRETILHAS[i]["jardas"]) / 3000.0))
+			caixa.add_child(_barra("Capacidade", float(Economia.CARRETILHAS[i]["jardas"]) / 3500.0))
 	var esp := Control.new()
 	esp.custom_minimum_size = Vector2(0, 4)
 	caixa.add_child(esp)

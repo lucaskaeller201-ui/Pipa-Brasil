@@ -31,14 +31,17 @@ const ROLO_JD := 1000
 const MAX_NO_AR_JD := 1000.0     ## o mais longe que a linha vai (~914 m)
 const MIN_PARA_SUBIR_JD := 30.0  ## menos que isso na carretilha: não dá para pôr no alto
 ## [nome, modelo desenhado (carretel.gd / carretilha_3d.gd), jardas, preço]
+## D-291: as laterais com os desenhos que o Lucas mandou (tigre, leão,
+## astronauta, caveira, dragão e fênix); a Fênix Real é a nova, a maior.
 const CARRETILHAS := [
-	{"nome": "Compacta", "modelo": 0, "jardas": 1000, "preco": 0},
-	{"nome": "Manivela Clássica", "modelo": 2, "jardas": 1500, "preco": 150},
-	{"nome": "Catraca Sport", "modelo": 1, "jardas": 2000, "preco": 300},
-	{"nome": "Raiada", "modelo": 4, "jardas": 2500, "preco": 450},
-	{"nome": "Titanium", "modelo": 3, "jardas": 3000, "preco": 700},
+	{"nome": "Tigre", "modelo": 0, "jardas": 1000, "preco": 0},
+	{"nome": "Leão Rei", "modelo": 2, "jardas": 1500, "preco": 150},
+	{"nome": "Astronauta", "modelo": 1, "jardas": 2000, "preco": 300},
+	{"nome": "Caveira", "modelo": 4, "jardas": 2500, "preco": 450},
+	{"nome": "Dragão", "modelo": 3, "jardas": 3000, "preco": 700},
+	{"nome": "Fênix Real", "modelo": 5, "jardas": 3500, "preco": 950},
 ]
-## no começo: a carretilha Compacta cheia de Linha 10 e mais rolos na mochila
+## no começo: a carretilha Tigre (a primeira) cheia de Linha 10 e mais rolos na mochila
 const ESTOQUE_INICIAL := {"Linha 10 Amarela": 1000, "Linha 4 Branca": 2000}
 const CARRETEL_INICIAL := "Linha 10 Amarela"
 

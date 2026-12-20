@@ -69,6 +69,20 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-291 — Carretilhas com desenhos (tigre, leão, astronauta, caveira, dragão, fênix) (2026-12-20)
+
+Pedido do Lucas (0.117.0): "tem que adicionar desenhos fodas nas carretilhas,
+hoje ela está só a madeira… igual às das fotos, que foram geradas por IA. Pode
+usar a foto." As seis laterais foram recortadas da imagem que ele mandou
+(autorizada por ele) e desentortadas da perspectiva da foto (cada face, uma
+elipse, vira um círculo de 512 px; `tools/estampas/laterais_da_foto.py`).
+
+- As carretilhas viraram: Tigre (a primeira, 1000 jd), Leão Rei (1500),
+  Astronauta (2000), Caveira (2500), Dragão (3000) e a nova Fênix Real (3500
+  jd, 950 Kcoins). O número salvo de cada uma continua o mesmo.
+- A carretilha 3D usa o desenho nas duas laterais (girando com a linha); a
+  prévia da loja e da mochila mostra o desenho na lateral da frente.
+
 ### D-290 — Sem o cartão do relô depois do corte; a mão anime volta a ter dedos (2026-12-20)
 
 Pedido do Lucas (0.116.0): "não queria que ficasse aparecendo a mensagem na

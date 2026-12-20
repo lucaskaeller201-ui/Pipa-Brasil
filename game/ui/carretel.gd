@@ -24,13 +24,24 @@ var giro := 0.0:      ## gira a lateral (animação leve na prévia)
 		giro = v
 		queue_redraw()
 
+## D-291: as cores de trás de cada desenho (a frente é a figura da lateral)
 const LATERAIS := [
-	[Color(0.93, 0.93, 0.95), Color(0.6, 0.62, 0.66)],    # compacta: plástico claro
-	[Color(0.85, 0.12, 0.12), Color(0.12, 0.12, 0.13)],   # esportiva: vermelha e preta
-	[Color(0.55, 0.36, 0.2), Color(0.3, 0.18, 0.1)],      # clássica: madeira envernizada
-	[Color(0.7, 0.72, 0.76), Color(0.32, 0.34, 0.38)],    # titanium: metal escovado
-	[Color(0.15, 0.35, 0.85), Color(0.08, 0.12, 0.3)],    # raiada: azul anodizado
+	[Color(0.95, 0.45, 0.1), Color(0.08, 0.06, 0.06)],    # tigre
+	[Color(0.4, 0.2, 0.7), Color(0.08, 0.08, 0.2)],       # astronauta
+	[Color(0.9, 0.65, 0.15), Color(0.08, 0.07, 0.05)],    # leão rei
+	[Color(0.8, 0.1, 0.12), Color(0.08, 0.05, 0.05)],     # dragão
+	[Color(0.75, 0.76, 0.78), Color(0.08, 0.08, 0.09)],   # caveira
+	[Color(0.92, 0.7, 0.2), Color(0.08, 0.07, 0.05)],     # fênix
 ]
+const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
+static var _texturas := {}
+
+
+static func _textura(m: int) -> Texture2D:
+	if not _texturas.has(m):
+		var cam := Carretilha3D.lateral_de(m)
+		_texturas[m] = load(cam) if ResourceLoader.exists(cam) else null
+	return _texturas[m]
 
 
 func _elipse(c: Vector2, rx: float, ry: float, n := 40) -> PackedVector2Array:
@@ -76,6 +87,22 @@ func _draw() -> void:
 		draw_line(frente + Vector2(0.0, y0), tras + Vector2(0.0, y1), cc.darkened(0.3), 1.0, true)
 	# lateral da frente: aro, face, detalhes do modelo
 	draw_colored_polygon(_elipse(frente, rx * 1.04, R * 1.04), esc)
+	var tex := _textura(modelo)
+	if tex != null:
+		# D-291: o desenho da lateral (girando junto)
+		var pts := _elipse(frente, rx, R, 48)
+		var uvs := PackedVector2Array()
+		for p in pts:
+			var q := Vector2((p.x - frente.x) / rx, (p.y - frente.y) / R).rotated(-giro)
+			uvs.append(Vector2(0.5, 0.5) + q * 0.5)
+		draw_colored_polygon(pts, Color.WHITE, uvs, tex)
+		draw_colored_polygon(_elipse(frente + Vector2(-rx * 0.25, -R * 0.35), rx * 0.35, R * 0.28), Color(1, 1, 1, 0.1))
+		if modelo == 2 or modelo == 3:
+			var a3 := giro + 0.6
+			var ponta3 := frente + Vector2(cos(a3) * rx * 0.75, sin(a3) * R * 0.75)
+			draw_line(frente, ponta3, Color(0.7, 0.72, 0.75), maxf(3.0, lado * 0.03), true)
+			draw_colored_polygon(_elipse(ponta3 + Vector2(-rx * 0.15, 0.0), rx * 0.16, R * 0.1, 16), Color(0.12, 0.12, 0.13))
+		return
 	draw_colored_polygon(_elipse(frente, rx, R), lat)
 	# brilho do acabamento (metal/verniz)
 	draw_colored_polygon(_elipse(frente + Vector2(-rx * 0.25, -R * 0.35), rx * 0.35, R * 0.28), Color(1, 1, 1, 0.18 if modelo != 0 else 0.1))

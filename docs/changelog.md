@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.117.0 — 2026-12-20
+
+- Carretilhas com desenhos (D-291): Tigre, Leão Rei, Astronauta, Caveira, Dragão e a nova Fênix Real (3500 jardas), com as laterais tiradas da imagem que o Lucas mandou.
+
 ## 0.116.0 — 2026-12-20
 
 - Sem o cartão "Você cortou… em X s" depois do corte; a mão dos personagens anime voltou a ter os cinco dedos, que fecham na linha (D-290).

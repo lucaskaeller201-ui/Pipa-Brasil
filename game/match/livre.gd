@@ -6291,7 +6291,7 @@ func _marcar_sem_toque(i: int) -> void:
 		_sel_nome.text = String(l.get("vitrine", l["nome"])).to_upper()
 		var peso := float(l["peso"])
 		var nc := (l.get("cores", [l["cor"]]) as Array).size()
-		_sel_sub.text = ("%s · " % String(l["desc_cores"]) if l.has("desc_cores") else "") + "%s · %s · peso %s" % [["Carretilha Compacta", "Carretilha Catraca Sport", "Carretilha Manivela Clássica", "Carretilha Titanium", "Carretilha Raiada"][int(l.get("carretilha", 0))],
+		_sel_sub.text = ("%s · " % String(l["desc_cores"]) if l.has("desc_cores") else "") + "%s · %s · peso %s" % [["Carretilha Tigre", "Carretilha Astronauta", "Carretilha Leão Rei", "Carretilha Dragão", "Carretilha Caveira", "Carretilha Fênix Real"][clampi(int(l.get("carretilha", 0)), 0, 5)],
 			"1 cor" if nc == 1 else "%d cores" % nc, "leve" if peso < 0.9 else ("pesada" if peso > 1.2 else "médio")]
 		# a carretilha gira devagar na vitrine
 		var tw_g := create_tween().set_loops(3)
