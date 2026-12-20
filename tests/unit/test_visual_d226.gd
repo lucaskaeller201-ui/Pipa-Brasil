@@ -59,6 +59,12 @@ func test_bambu_pega_a_rabiola_alta_e_traz_para_a_mao() -> void:
 		raiz.call("_process", DT)
 		if not (modo.rabiola_na_mao as Dictionary).is_empty():
 			break
+	if (modo.rabiola_na_mao as Dictionary).is_empty():
+		# D-291: este teste falhou às vezes no CI sem repetir aqui; mostra o
+		# estado para achar a causa da próxima vez
+		print("DIAG bambu: livre=%s pode_andar=%s com_bambu=%s you_bot=%s dist=%.2f na_mao=%s" % [modo._avoada_livre(av),
+			raiz.call("_pode_andar"), raiz.get("_com_bambu"), modo._you_bot,
+			av.tail.pos[n].distance_to(raiz.call("ponta_do_bambu")), modo.you_on_hand])
 	assert_false((modo.rabiola_na_mao as Dictionary).is_empty(), "pegou a rabiola com a ponta do bambu")
 	assert_false(bool(raiz.get("_com_bambu")), "o bambu desce sozinho")
 	for i in 90:
