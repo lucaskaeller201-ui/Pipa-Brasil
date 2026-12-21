@@ -331,6 +331,9 @@ const ESTILOS := [
 		"cores": [VERDE, AMARELO, AZUL, VERDE], "fitas": [VERDE, AMARELO, AZUL], "velocidade": 40, "forca": 178, "rabiola": 25},
 	{"nome": "Raia Gigante 1,3 m", "m": [130, 118, 110, 58, 0, 72], "padrao": "v", "gigante": true, "escala": 1.18,
 		"cores": [ROXO, BRANCO, ROXO, PRETO], "fitas": [ROXO, BRANCO], "velocidade": 43, "forca": 160, "rabiola": 20},
+	# D-301: a pipa exclusiva de quem ganha o Campeonato (não se compra)
+	{"nome": "Taça de Ouro 1,2 m", "m": [120, 112, 104, 34, 40, 46], "padrao": "coroa", "gigante": true, "escala": 1.15, "exclusiva": true,
+		"cores": [Color(1.0, 0.76, 0.12), PRETO, Color(1.0, 0.9, 0.45), PRETO], "fitas": [Color(1.0, 0.76, 0.12), PRETO, BRANCO], "velocidade": 52, "forca": 200, "rabiola": 25},
 ]
 
 

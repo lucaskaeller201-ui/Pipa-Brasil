@@ -59,6 +59,8 @@ var _tempo := 0.0
 var _ilustra: _Ilustracao
 var _mapa_nome: Label
 var _desc_modo: Label
+var _modo_titulo: Label   ## D-301
+var _botao_modo: Button   ## D-301: LIVRE / CAMPEONATO
 var _linhas_modo := {}
 var _missao_dia: Label
 var _missao_barra: ProgressBar
@@ -483,11 +485,24 @@ func _pagina_jogar() -> Control:
 	_ilustra.name = "Ilustracao"
 	_ilustra.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.add_child(_ilustra)
-	var modo := _rotulo("MODO LIVRE  ·  VOCÊ E OS BOTS", 15, Color(1, 1, 1, 0.92))
+	# D-301: o modo de jogo (toque troca: livre ou campeonato 5 contra 5)
+	# (um botão em cima do cartão do mapa; o cartão continua trocando o mapa)
+	_botao_modo = _botao("MODO LIVRE   ⇄", 17, _Estilo.faixa(Color(0.02, 0.03, 0.06, 0.82), Color(1.0, 0.55, 0.15)), Color.WHITE)
+	_botao_modo.name = "ModoJogo"
+	_botao_modo.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_botao_modo.position = Vector2(12, 8)
+	_botao_modo.size = Vector2(250, 34)
+	_botao_modo.pressed.connect(func() -> void:
+		if host.has_method("_trocar_modo_jogo"):
+			host.call("_trocar_modo_jogo"))
+	var modo := _rotulo("", 15, Color(1, 1, 1, 0.92))
+	modo.visible = false
+	_modo_titulo = modo
 	modo.position = Vector2(20, 14)
 	modo.add_theme_constant_override("outline_size", 6)
 	modo.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
 	card.add_child(modo)
+	card.add_child(_botao_modo)
 	_mapa_nome = _rotulo("BAIRRO", 64)
 	_mapa_nome.name = "NomeMapa"
 	_mapa_nome.position = Vector2(18, 98)
@@ -618,6 +633,12 @@ func atualizar() -> void:
 		"morro": "A laje lá no alto, com a cidade toda.",
 		"campo": "Várzea com espaço de sobra pra correr."}
 	_desc_modo.text = String(descs.get(mapa, ""))
+	# D-301: campeonato 5 contra 5
+	var camp := bool(host.get("_campeonato")) if host.get("_campeonato") != null else false
+	if _botao_modo != null:
+		_botao_modo.text = "CAMPEONATO 5 × 5   ⇄" if camp else "MODO LIVRE   ⇄"
+	if camp:
+		_desc_modo.text = "Seu time × time vermelho: 50 cortes ganha."
 	_ilustra.mapa = mapa
 	_ilustra.hora = hora
 	_ilustra.queue_redraw()

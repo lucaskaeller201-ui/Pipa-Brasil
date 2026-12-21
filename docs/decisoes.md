@@ -69,6 +69,21 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-301 — Campeonato 5 contra 5 (2026-12-21)
+
+Pedido do Lucas: "um time de 5 pra cada lado, divide o mapa no meio para não atravessar com uma luz azul; o time que cortar 50 primeiro ganha", sem tempo; prêmio: Kcoins, troféu no perfil e pipa exclusiva.
+
+- Lobby: botão "MODO LIVRE ⇄ / CAMPEONATO 5 × 5 ⇄" em cima do cartão do mapa. No campeonato o Campo fica de fora (lá os bots ficam no gramado, sem um lado para cada time); escolher o Campo pula para o próximo mapa.
+- `FreeMode.iniciar_campeonato`: você + 9 bots; time pelo índice (pares no AZUL, ímpares no VERMELHO), que nas lajes do Bairro, da Praia e do Morro cai um time de cada lado de `MEIO_X = 4 m`. Os bots que andavam pelo chão ficam na laje (não cruzam). Placar zerado.
+- Parede de luz azul (`muro_luz.gdshader`, aditiva, sem textura) em x = 4 m, de ponta a ponta do mapa: forte até ~8 m, com uma borda clara, faixas correndo e um brilho subindo. Você não passa dela (o andador para em 3,4 m e avisa). As pipas voam por cima e brigam no céu.
+- Pontos: corte no time de lá vale 1 (`placar_times`); corte num parceiro é "fogo amigo" e não vale. Quem chegar a 50 primeiro ganha (`META_CAMPEONATO`); depois disso o placar para.
+- Bots: só miram pipas do time de lá (o alvo preferido "você" só para o time vermelho; o "doido" deixa de mirar ao acaso). Mesmos comandos do jogador.
+- Uniformes: os bots do azul de jaqueta Azul Royal, os do vermelho de Rubro e Preto; você com a sua roupa.
+- Placar no alto, no meio (painel da D-296): SEU TIME AZUL × VERMELHO, META 50; pisca quando alguém pontua.
+- Fim: tela CAMPEÃO! (ou FIM DO CAMPEONATO) com o placar e VOLTAR AO LOBBY. Prêmio (uma vez): campeão 3.000 Kcoins + 1 troféu + a pipa exclusiva "Taça de Ouro 1,2 m" (dourada e preta, coroa, rabiola de 25 m, a mais forte); quem perde 300 Kcoins por jogar até o fim. O Perfil mostra "Troféus" no lugar de "Missões" (as missões estão na aba MISSÕES). A Taça de Ouro aparece na loja como "SÓ PARA CAMPEÃO" (não se compra; não vem no kit).
+- No celular a partida passa a ter 10 pipeiros (o livre começa com 7); o limite de avoadas da D-298 segura a física.
+- Física, controles e mecânica não mudaram. Testes: `test_d301_campeonato.gd` (times e lados, bots só atacam o outro time, placar e vencedor, prêmio e pipa exclusiva, partida com a parede).
+
 ### D-300 — Rabiola inteira de longe; pipas de volta ao tamanho de antes (2026-12-21)
 
 O Lucas corrigiu: "era para ser rabiolas de tamanhos verdadeiros; os tamanhos das pipas estavam bons". A pipa volta a ser desenhada 30% maior (D-176, `ESCALA_DESENHO = 1.3`; desfaz essa parte da D-299).

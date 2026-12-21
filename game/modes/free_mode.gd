@@ -67,6 +67,81 @@ const CAIDA_RELANCA := 16.0      ## s com a pipa do bot no chão (tentando tirar
 ## "respawn" (s até a pipa nova; < 0 = voando)}
 var players: Array = []
 var world: SimWorld
+
+# ---------------- D-301: Campeonato 5 contra 5 ----------------
+## Dois times de 5 (você e 4 bots no AZUL, 5 bots no VERMELHO). O mapa é
+## dividido no meio (x = MEIO_X) por uma parede de luz azul que os pipeiros
+## não atravessam; as pipas voam por cima e brigam no céu. Corte no time de
+## lá vale 1 ponto; quem chegar a META_CAMPEONATO primeiro ganha. Sem tempo.
+## Os bots só atacam o time de lá (mesmos comandos do jogador; só muda o alvo).
+const META_CAMPEONATO := 50
+const MEIO_X := 4.0
+const JOGADORES_CAMPEONATO := 10
+var campeonato := false
+var placar_times := [0, 0]      ## [azul, vermelho]
+var vencedor_campeonato := -1   ## -1 jogando; 0 azul; 1 vermelho
+
+
+## Time do pipeiro i (0 azul, 1 vermelho); -1 fora do campeonato.
+func time_de(i: int) -> int:
+	if not campeonato or i < 0 or i >= players.size():
+		return -1
+	return int(players[i].get("time", -1))
+
+
+func aliados(a: int, b: int) -> bool:
+	return campeonato and a >= 0 and b >= 0 and time_de(a) >= 0 and time_de(a) == time_de(b)
+
+
+## Começa o campeonato: 10 pipeiros (você + 9 bots), time pelo lado do mapa
+## (os pares no azul, do lado de x < MEIO_X; os ímpares no vermelho), placar
+## zerado, os bots que andavam no chão ficam na laje (não cruzam a parede).
+func iniciar_campeonato() -> void:
+	while players.size() < JOGADORES_CAMPEONATO and add_bot():
+		pass
+	while players.size() > JOGADORES_CAMPEONATO and remove_bot():
+		pass
+	campeonato = true
+	placar_times = [0, 0]
+	vencedor_campeonato = -1
+	bots_no_chao = false
+	_andadores.clear()
+	for i in players.size():
+		var p: Dictionary = players[i]
+		p["time"] = i % 2
+		p["cuts"] = 0
+		p["catches"] = 0
+		p["losses"] = 0
+		p["streak"] = 0
+		p["alvo"] = -1
+		p["humor_t"] = 0.0
+	realinhar_lajes()
+	_messages.append("CAMPEONATO! Time AZUL × time VERMELHO: quem cortar %d primeiro ganha." % META_CAMPEONATO)
+
+
+func encerrar_campeonato() -> void:
+	campeonato = false
+	for p in players:
+		(p as Dictionary).erase("time")
+
+
+## Um corte valendo no campeonato (autor e vítima de times diferentes).
+func _ponto_do_campeonato(autor: int, vitima: int) -> void:
+	if not campeonato or vencedor_campeonato >= 0 or autor < 0 or vitima < 0:
+		return
+	if aliados(autor, vitima):
+		_messages.append("Fogo amigo! %s cortou um parceiro: não vale ponto." % _nome(autor))
+		return
+	var t := time_de(autor)
+	if t < 0:
+		return
+	placar_times[t] = int(placar_times[t]) + 1
+	screen_events.append({"type": "ponto_time", "time": t, "placar": placar_times.duplicate()})
+	if int(placar_times[t]) >= META_CAMPEONATO:
+		vencedor_campeonato = t
+		_messages.append("FIM DO CAMPEONATO! Time %s ganhou de %d a %d." % ["AZUL" if t == 0 else "VERMELHO", placar_times[t], placar_times[1 - t]])
+		screen_events.append({"type": "campeonato_fim", "vencedor": t, "placar": placar_times.duplicate()})
+
 var _messages: Array[String] = []
 var _remocoes: Array = []        ## [Flyer, instante (s)]
 var _rng := RandomNumberGenerator.new()
@@ -824,16 +899,16 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	if humor == "ataque":
 		# D-185: você é o alvo preferido (o caçador quase sempre; os outros, metade das vezes)
 		var vc: Flyer = players[0]["flyer"]
-		var voce_no_alto := vc != null and not vc.cut and i != 0
+		var voce_no_alto := vc != null and not vc.cut and i != 0 and not aliados(i, 0)   # D-301: parceiro não ataca você
 		if voce_no_alto and _rng.randf() < (0.95 if perfil == "cacador" else 0.75):   # D-202: era 0,8 / 0,5
 			alvo = 0
-		elif perfil == "doido":
+		elif perfil == "doido" and not campeonato:
 			alvo = _rng.randi_range(0, players.size() - 1)
 		else:
 			var melhor := INF
 			for k in players.size():
 				var o: Flyer = players[k]["flyer"]
-				if k == i or o == null or o.cut:
+				if k == i or o == null or o.cut or aliados(i, k):   # D-301: só o time de lá
 					continue
 				var d := o.kite.position.distance_to(f.kite.position) * _rng.randf_range(0.8, 1.25)
 				if d < melhor:
@@ -1591,6 +1666,7 @@ func _evento(e: Dictionary) -> void:
 				ev["ren_vitima"] = e["ren_vitima"]
 			screen_events.append(ev)
 			if autor >= 0 and autor != vitima:
+				_ponto_do_campeonato(autor, vitima)   # D-301
 				players[autor]["cuts"] = int(players[autor]["cuts"]) + 1
 				players[autor]["streak"] = int(players[autor]["streak"]) + 1
 				_messages.append("%s cortou %s!" % [_nome(autor), _nome_obj(vitima)])

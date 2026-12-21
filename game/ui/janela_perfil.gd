@@ -45,7 +45,7 @@ var _salvar: Button
 var _titulo_janela: Label
 
 const NUMEROS := [
-	["t:corte", "Cortes"], ["t:aparar", "Aparadas"], ["t:pegar", "Avoadas pegas"], ["f", "Missões"],
+	["t:corte", "Cortes"], ["t:aparar", "Aparadas"], ["t:pegar", "Avoadas pegas"], ["c", "Troféus"],   # D-301: troféus de campeão (as missões estão na aba MISSÕES)
 	["t:tempo_no_alto", "Tempo no alto"], ["m:linha_m", "Maior linha"], ["k", "Kcoins ganhos"], ["e:melhor_sequencia", "Melhor sequência"],
 ]
 
@@ -394,6 +394,8 @@ func _atualizar_numeros() -> void:
 			txt = Economia.kc(int(est.get(k.substr(2), 0)))
 		elif k == "k" and eco != null:
 			txt = Economia.kc(int(eco.get("ganhos_total")))
+		elif k == "c" and eco != null:
+			txt = str(int(eco.get("trofeus")))
 		elif k == "f" and ms != null:
 			txt = str((ms.get("feitas") as Dictionary).size())
 		(_numeros[k] as Label).text = txt

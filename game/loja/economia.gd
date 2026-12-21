@@ -59,6 +59,8 @@ var carretilha := 0              ## a equipada
 var estoque: Dictionary = {}     ## D-274: índice da linha -> jardas na mochila
 var carretel_tipo := -1          ## a linha que está na carretilha (-1 = vazia)
 var carretel_jd := 0.0           ## jardas na carretilha (contando as que estão no ar)
+var trofeus := 0                 ## D-301: campeonatos ganhos (o perfil mostra)
+var campeonatos := 0             ## D-301: campeonatos jogados até o fim
 var _arquivo := ARQUIVO
 
 
@@ -95,6 +97,18 @@ static func categoria_pipa(i: int) -> String:
 	return "basica"
 
 
+## D-301: a pipa do campeão (não se compra; vem com o título do Campeonato).
+static func exclusiva(i: int) -> bool:
+	return i >= 0 and i < Estilos.ESTILOS.size() and bool((Estilos.ESTILOS[i] as Dictionary).get("exclusiva", false))
+
+
+static func pipa_exclusiva() -> int:
+	for i in Estilos.ESTILOS.size():
+		if exclusiva(i):
+			return i
+	return -1
+
+
 static func preco_pipa(i: int) -> int:
 	match categoria_pipa(i):
 		"grande":
@@ -119,6 +133,8 @@ static func preco_rabiola(k: int) -> int:
 static func kit_pipas() -> Array:
 	var por := {"basica": [], "bonita": [], "grande": []}
 	for i in Estilos.ESTILOS.size():
+		if exclusiva(i):
+			continue   # D-301: a do campeão não vem no kit
 		(por[categoria_pipa(i)] as Array).append(i)
 	var kit: Array = []
 	for par in [["basica", KIT_BASICAS], ["bonita", KIT_BONITAS], ["grande", KIT_GRANDES]]:
@@ -202,6 +218,8 @@ static func preco_cheio(tipo: String, i: int) -> int:
 
 ## Compra (ou já tem). Retorna "" se deu certo, ou o motivo.
 func comprar(tipo: String, i: int) -> String:
+	if tipo == "pipa" and exclusiva(i) and not tem_pipa(i):
+		return "Só para quem ganha o Campeonato"   # D-301
 	var p := preco(tipo, i)
 	if p == 0:
 		if not tem(tipo, i):
@@ -395,7 +413,8 @@ func salvar_agora() -> void:
 	f.store_string(JSON.stringify({"versao": VERSAO, "xp": xp, "kcoins": kcoins, "pipas": pipas.keys(), "linhas": linhas.keys(),
 		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes, "ultimo_dia": ultimo_dia,
 		"carretilhas": carretilhas.keys(), "carretilha": carretilha, "estoque": estoque,
-		"carretel_tipo": carretel_tipo, "carretel_jd": carretel_jd, "ganhos_total": ganhos_total}))
+		"carretel_tipo": carretel_tipo, "carretel_jd": carretel_jd, "ganhos_total": ganhos_total,
+		"trofeus": trofeus, "campeonatos": campeonatos}))
 
 
 func carregar() -> void:
@@ -461,6 +480,8 @@ func carregar() -> void:
 			estoque[int(k)] = int(d["estoque"][k])
 	carretel_tipo = int(d.get("carretel_tipo", -1))
 	ganhos_total = int(d.get("ganhos_total", 0))
+	trofeus = int(d.get("trofeus", 0))
+	campeonatos = int(d.get("campeonatos", 0))
 	carretel_jd = float(d.get("carretel_jd", 0.0))
 
 
@@ -483,3 +504,23 @@ static func som_plim(notas := [880.0, 1318.5], dur := 0.11) -> AudioStreamWAV:
 	w.stereo = false
 	w.data = dados
 	return w
+
+
+# ---------------- D-301: prêmio do Campeonato ----------------
+const PREMIO_CAMPEAO := 3000
+const PREMIO_PARTICIPOU := 300
+
+## Fim do campeonato: quem ganhou leva os Kcoins, o troféu e a pipa
+## exclusiva; quem perdeu leva um agrado por ter jogado até o fim. Devolve os
+## Kcoins dados.
+func premiar_campeonato(ganhou: bool) -> int:
+	campeonatos += 1
+	var q := PREMIO_CAMPEAO if ganhou else PREMIO_PARTICIPOU
+	if ganhou:
+		trofeus += 1
+		var ex := pipa_exclusiva()
+		if ex >= 0:
+			pipas[ex] = true
+	ganhar(q)
+	salvar()
+	return q

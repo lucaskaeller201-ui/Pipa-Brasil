@@ -439,6 +439,10 @@ func _cartao(i: int, equipado: int) -> Control:
 	elif tem and not (loja and aba == "linha"):
 		b.text = "EQUIPAR"
 		E.pintar(b, true)
+	elif aba == "pipa" and Economia.exclusiva(i):
+		b.text = "SÓ PARA CAMPEÃO"   # D-301: vem com o título do Campeonato
+		b.disabled = true
+		faz = ""
 	else:
 		var falta := eco != null and eco.kcoins < p
 		b.text = ("COMPRAR ROLO  %s" if tem else "COMPRAR  %s") % Economia.kc(p) if not falta else "FALTAM %s" % Economia.kc(p - eco.kcoins)

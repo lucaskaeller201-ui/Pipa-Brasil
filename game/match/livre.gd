@@ -2505,6 +2505,7 @@ func _andar(delta: float) -> void:
 	if _primeira_pessoa or modo.you_on_hand:
 		_andador.afastar_da_frente(Vector2(frente.x, frente.z))   # D-246: mãos e pipa não entram na parede
 	_nao_atravessa_veiculo()
+	_parede_do_campeonato()
 	var nova := _andador.pos
 	modo.players[0]["base"] = nova
 	var eu := modo.you()
@@ -4418,6 +4419,7 @@ func _desenhar_sobreposicao_tudo() -> void:
 		_desenhar_mini_mapa(c)
 	_desenhar_resto_sobreposicao(c, tela, fonte)
 	_desenhar_hud(c, tela)
+	_desenhar_placar_campeonato(c, tela)   # D-301
 	_desenhar_placar_relo(c, tela)   # D-281: por cima de tudo
 
 
@@ -5336,6 +5338,11 @@ func _tratar_acontecimentos() -> void:
 					_mostrar_banner("AVOOU! Sua linha foi cortada.")
 					_estatisticas["perdidas"] = int(_estatisticas["perdidas"]) + 1
 					_salvar_estatisticas()
+			"ponto_time":
+				_ponto_t = Time.get_ticks_msec() / 1000.0   # D-301: o placar pisca
+				_ponto_time = int(e["time"])
+			"campeonato_fim":
+				_fim_do_campeonato(int(e["vencedor"]), e["placar"])
 			"fatia":
 				if int(e.get("autor", -1)) == 0:
 					missoes.notar("fatia")   # D-181
@@ -6857,6 +6864,8 @@ func _atualizar_lobby() -> void:
 func _trocar_mapa() -> void:
 	var i := Bairro.MAPAS.find(_mapa)
 	_mapa = String(Bairro.MAPAS[(i + 1) % Bairro.MAPAS.size()])
+	if _campeonato and _mapa == "campo":
+		_mapa = String(Bairro.MAPAS[(i + 2) % Bairro.MAPAS.size()])   # D-301: o campeonato é nas lajes
 	_montar_cenario()
 	_salvar_preferencias()
 	_atualizar_lobby()
@@ -7006,6 +7015,8 @@ func _comecar_partida() -> void:
 	_fps_descanso()   # D-202
 	_inicio_jogo = modo.world.time
 	_lobby.visible = false
+	if _campeonato:
+		_iniciar_campeonato()   # D-301
 	_posicionar_camera(true)
 
 
@@ -7574,3 +7585,182 @@ func _usar(tipo: String, i: int) -> void:
 	_salvar_preferencias()
 	if _lobby != null and _lobby.has_method("atualizar"):
 		_lobby.call("atualizar")
+
+
+
+# ---------------- D-301: Campeonato 5 contra 5 ----------------
+## O Lucas: "um time de 5 pra cada lado, divide o mapa no meio para não
+## atravessar, com uma luz azul; o time que cortar 50 primeiro ganha", sem
+## tempo; prêmio: Kcoins, troféu no perfil e uma pipa exclusiva.
+var _campeonato := false
+var _muro: MeshInstance3D
+var _fim_camp: CanvasLayer
+var _premio_camp := -1        ## Kcoins dados no fim (-1 ainda não)
+var _ponto_t := -10.0
+var _ponto_time := -1
+var _aviso_parede_t := -10.0
+const COR_AZUL_TIME := Color(0.25, 0.6, 1.0)
+const COR_VERMELHO_TIME := Color(1.0, 0.3, 0.25)
+
+
+func _trocar_modo_jogo() -> void:
+	_campeonato = not _campeonato
+	if _campeonato and _mapa == "campo":
+		_mapa = "bairro"   # nas lajes, um time de cada lado
+		_montar_cenario()
+		_salvar_preferencias()
+	_atualizar_lobby()
+
+
+func _iniciar_campeonato() -> void:
+	modo.iniciar_campeonato()
+	_sincronizar_corpos()
+	# os bots com o uniforme do time (jaqueta azul ou vermelha); você com a sua
+	for i in range(1, mini(_corpos.size(), modo.players.size())):
+		var c: Node = _corpos[i]
+		if is_instance_valid(c) and c.has_method("vestir"):
+			c.call("vestir", Anime.SOBRETUDOS.size() + (0 if modo.time_de(i) == 0 else 1))
+	_criar_muro()
+	_atualizar_controle_bots()
+	_premio_camp = -1
+	_mostrar_banner("CAMPEONATO! 50 cortes ganha")
+
+
+## A parede de luz azul no meio do mapa (de ponta a ponta, do chão para cima).
+func _criar_muro() -> void:
+	if _muro != null and is_instance_valid(_muro):
+		return
+	var ymin := INF
+	var ymax := -INF
+	for l in Bairro.LAJES:
+		ymin = minf(ymin, (l as Vector3).y)
+		ymax = maxf(ymax, (l as Vector3).y)
+	var fundo := ymin - 14.0
+	var alto := ymax + 16.0 - fundo
+	_muro = MeshInstance3D.new()
+	_muro.name = "MuroDeLuz"
+	var q := QuadMesh.new()
+	q.size = Vector2(240.0, alto)
+	_muro.mesh = q
+	_muro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://game/world/shaders/muro_luz.gdshader")
+	m.set_shader_parameter("altura", alto)
+	m.set_shader_parameter("base_y", 13.0 / alto)   # o chão (as lajes ficam acima)
+	_muro.material_override = m
+	add_child(_muro)
+	_muro.rotation.y = PI * 0.5
+	_muro.position = Vector3(FreeMode.MEIO_X, fundo + alto * 0.5, -40.0)
+
+
+## Você não passa para o lado do outro time.
+func _parede_do_campeonato() -> void:
+	if not modo.campeonato or _andador == null:
+		return
+	var lim := FreeMode.MEIO_X - 0.6
+	if _andador.pos.x > lim:
+		var p := _andador.pos
+		p.x = lim
+		_andador.pos = p
+		var agora := Time.get_ticks_msec() / 1000.0
+		if agora - _aviso_parede_t > 4.0:
+			_aviso_parede_t = agora
+			_avisar("A luz azul divide os times: o lado de lá é do time vermelho.")
+
+
+## O placar no alto, no meio: AZUL × VERMELHO e a meta.
+func _desenhar_placar_campeonato(c: Control, tela: Vector2) -> void:
+	if not modo.campeonato or _no_lobby:
+		return
+	var w := 380.0
+	var r := Rect2(Vector2(tela.x * 0.5 - w * 0.5, 12.0), Vector2(w, 58.0))
+	Visual.painel(c, r, Visual.AMARELO_HUD, false, 1.0, 12.0)
+	var agora := Time.get_ticks_msec() / 1000.0
+	var pisca := clampf(1.0 - (agora - _ponto_t) / 0.8, 0.0, 1.0)
+	var meio := r.position + Vector2(w * 0.5 - 6.0, 0.0)
+	# as duas metades com a cor de cada time
+	c.draw_rect(Rect2(r.position + Vector2(0, 0), Vector2(8, r.size.y - 3)), COR_AZUL_TIME)
+	c.draw_rect(Rect2(r.position + Vector2(w - 26.0, 0), Vector2(8, r.size.y - 3)), COR_VERMELHO_TIME)
+	var pa := int(modo.placar_times[0])
+	var pv := int(modo.placar_times[1])
+	var ca := COR_AZUL_TIME.lerp(Color.WHITE, pisca if _ponto_time == 0 else 0.0)
+	var cv := COR_VERMELHO_TIME.lerp(Color.WHITE, pisca if _ponto_time == 1 else 0.0)
+	Visual.rotulo(c, r.position + Vector2(20.0, 26.0), "SEU TIME", 15, Color(1, 1, 1, 0.8))
+	Visual.rotulo(c, r.position + Vector2(20.0, 50.0), "AZUL", 17, COR_AZUL_TIME)
+	var ta := str(pa)
+	Visual.rotulo(c, meio + Vector2(-16.0 - Visual.largura_rotulo(ta, 40), 46.0), ta, 40, ca)
+	Visual.rotulo(c, meio + Vector2(-6.0, 42.0), "×", 26, Color(1, 1, 1, 0.7))
+	Visual.rotulo(c, meio + Vector2(16.0, 46.0), str(pv), 40, cv)
+	var tv := "VERMELHO"
+	Visual.rotulo(c, Vector2(r.end.x - 34.0 - Visual.largura_rotulo(tv, 17), r.position.y + 50.0), tv, 17, COR_VERMELHO_TIME)
+	var tm := "META %d" % FreeMode.META_CAMPEONATO
+	Visual.rotulo(c, Vector2(r.end.x - 34.0 - Visual.largura_rotulo(tm, 15), r.position.y + 26.0), tm, 15, Color(1, 1, 1, 0.8))
+
+
+## Fim: o prêmio (uma vez) e a tela do resultado.
+func _fim_do_campeonato(vencedor: int, placar: Array) -> void:
+	var ganhou := vencedor == 0
+	if _premio_camp < 0 and economia != null:
+		_premio_camp = economia.premiar_campeonato(ganhou)
+		economia.salvar_agora()
+	if _fim_camp != null and is_instance_valid(_fim_camp):
+		return
+	var camada := CanvasLayer.new()
+	camada.name = "FimCampeonato"
+	camada.layer = 60
+	add_child(camada)
+	var fundo := ColorRect.new()
+	fundo.color = Color(0, 0, 0, 0.55)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	camada.add_child(fundo)
+	var caixa := VBoxContainer.new()
+	caixa.name = "Resultado"
+	caixa.set_anchors_preset(Control.PRESET_CENTER)
+	caixa.custom_minimum_size = Vector2(560, 0)
+	caixa.position = Vector2(-280, -190)
+	caixa.add_theme_constant_override("separation", 10)
+	fundo.add_child(caixa)
+	var titulo := Label.new()
+	titulo.text = "CAMPEÃO!" if ganhou else "FIM DO CAMPEONATO"
+	titulo.add_theme_font_override("font", Visual.fonte_rotulo())
+	titulo.add_theme_font_size_override("font_size", 64 if ganhou else 48)
+	titulo.add_theme_color_override("font_color", Visual.AMARELO_HUD if ganhou else Color.WHITE)
+	titulo.add_theme_color_override("font_outline_color", Color(0.3, 0.1, 0.0))
+	titulo.add_theme_constant_override("outline_size", 10)
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa.add_child(titulo)
+	var pl := Label.new()
+	pl.text = "AZUL %d × %d VERMELHO" % [int(placar[0]), int(placar[1])]
+	pl.add_theme_font_override("font", Visual.fonte_rotulo())
+	pl.add_theme_font_size_override("font_size", 36)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa.add_child(pl)
+	var pr := Label.new()
+	if ganhou:
+		pr.text = "Seu time ganhou!\n+%s Kcoins  ·  troféu no perfil  ·  pipa Taça de Ouro liberada na mochila" % Economia.kc(_premio_camp)
+	else:
+		pr.text = "O time vermelho chegou a %d primeiro.\n+%s Kcoins por jogar até o fim. Na próxima é sua!" % [FreeMode.META_CAMPEONATO, Economia.kc(_premio_camp)]
+	pr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pr.add_theme_font_size_override("font_size", 22)
+	caixa.add_child(pr)
+	var b := Button.new()
+	b.name = "VoltarLobby"
+	b.text = "VOLTAR AO LOBBY"
+	b.custom_minimum_size = Vector2(0, 64)
+	b.add_theme_font_override("font", Visual.fonte_rotulo())
+	b.add_theme_font_size_override("font_size", 28)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1.0, 0.62, 0.12)
+	sb.set_corner_radius_all(10)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_color", Color(0.15, 0.07, 0.0))
+	b.pressed.connect(func() -> void:
+		_salvar_preferencias()
+		if get_tree().current_scene == self:
+			get_tree().call_deferred("reload_current_scene"))
+	caixa.add_child(b)
+	_fim_camp = camada
+	if ganhou:
+		_estouro_em(modo.you().kite.position if modo.you() != null else Vector3.INF, {"vitima": -1})

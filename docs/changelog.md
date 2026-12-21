@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.122.0 — 2026-12-21
+
+- Campeonato 5 contra 5 (D-301): seu time azul contra o time vermelho, o mapa dividido por uma parede de luz azul, 50 cortes ganha. Prêmio: 3.000 Kcoins, troféu no perfil e a pipa exclusiva Taça de Ouro.
+
 ## 0.121.1 — 2026-12-21
 
 - Rabiola inteira de longe (D-300): as fitas sumiam a mais de ~65 m e a rabiola de 15 a 25 m parecia ter 5 m. Agora aparece do tamanho de verdade.
