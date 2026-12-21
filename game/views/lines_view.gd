@@ -176,15 +176,17 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 			# mais de ~65 m) e só o pedaço de rabiola mais perto aparecia: a de
 			# 15 a 25 m parecia ter 5 m. Agora, de longe, fica uma fita a cada
 			# `pula`, maior na mesma proporção (o tamanho na tela não cai de
-			# ~6 pontos): a rabiola aparece inteira, com o mesmo custo.
+			# ~6 pontos, até o limite da D-048): a rabiola aparece inteira,
+			# com o mesmo custo.
 			var cresce := 1.0
 			if tam < 6.4:
 				var pula := mini(ceili(6.4 / maxf(tam, 0.5)), 8)
 				if k % pula != 0:
 					k += 1
 					continue
-				cresce = minf(6.4 / maxf(tam, 0.5), 4.0)
-				tam = 6.4
+				# D-048: de longe a fita não pode ficar maior que a pipa: cresce
+				# no máximo 20% (fita de ~50 cm); fica pequena, mas aparece
+				cresce = minf(6.4 / maxf(tam, 0.5), 1.2)
 			# D-162 (FPS): fita pequena na tela tem menos pedaços; bem pequena,
 			# metade das fitas (a rabiola de longe parece igual)
 			var n := 1 if tam < 22.0 else (2 if tam < 45.0 else (4 if tam < 90.0 else 6))

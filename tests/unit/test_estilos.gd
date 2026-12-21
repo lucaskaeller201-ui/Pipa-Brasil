@@ -76,7 +76,8 @@ func test_rabiola_tem_fitinhas() -> void:
 	l.free()
 
 
-## D-048: de longe as fitinhas somem (tamanho de verdade) e fica o barbante.
+## D-048: de longe as fitinhas não engrossam (tamanho de verdade).
+## D-300: mas aparecem (sumiam, e a rabiola parecia curta).
 func test_rabiola_de_longe_nao_engrossa() -> void:
 	var l: MeshInstance3D = LinesView.new()
 	l.set("camera_position", Vector3(0.0, 0.0, 120.0))
@@ -91,7 +92,14 @@ func test_rabiola_de_longe_nao_engrossa() -> void:
 	if im.get_surface_count() > 0:
 		var vertices: PackedVector3Array = im.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		n = vertices.size()
-	assert_eq(n, 0, "a 120 m as fitinhas não aparecem maiores que a pipa")
+	# D-300: as fitas aparecem (antes sumiam e a rabiola parecia curta), mas
+	# continuam menores que a pipa (D-048)
+	assert_true(n > 0, "a 120 m a rabiola aparece")
+	var lado := 0.0
+	if im.get_surface_count() > 0:
+		for v in im.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lado = maxf(lado, Vector2((v as Vector3).x, (v as Vector3).z).length())
+	assert_true(lado < 0.6, "a 120 m as fitinhas não aparecem maiores que a pipa (%.2f m)" % lado)
 	l.free()
 
 
