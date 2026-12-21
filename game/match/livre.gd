@@ -216,6 +216,8 @@ var _meu_time := 0   ## D-224: camisa de time do seu pipeiro (Camisas.TIMES; 0 =
 var _botao_time: Button
 ## D-226: o visual do seu pipeiro (Pessoa.BONES / CORDOES / TONS)
 var _meu_bone := 1
+## D-295: o Lucas pediu sem boné e sem cordão (no seu pipeiro e nos bots)
+const SEM_BONE_E_CORDAO := true
 var _meu_cordao := 0
 var _minha_pele := 2
 var _botao_bone: Button
@@ -5172,6 +5174,8 @@ func _animar_bonecos(delta: float) -> void:
 		var posa := (perfil_aberto or _vitrine_lobby()) and not is_inf(_giro_antes_perfil)
 		if i == 0:
 			corpo.set("posando", posa)
+			if corpo.has_method("aura_visivel"):
+				corpo.call("aura_visivel", posa or not _corpo_em_1p())
 		if i == 0 and posa:
 			# D-281: no Perfil e no "Seu pipeiro" ele posa para a câmera, braços
 			# soltos do lado do corpo. Antes o corpo continuava virando para o
@@ -5845,17 +5849,17 @@ func _criar_corpo(i: int) -> void:
 		# D-112: boné medido na cabeça (no GLB) em 2 de cada 3 pipeiros
 		if i == 0:
 			# D-277: o boneco escolhido no Perfil
-			corpo.call("construir_modelo", Pessoa.arquivo_do_boneco(_meu_boneco), true, CORES[2].darkened(0.2))
+			corpo.call("construir_modelo", Pessoa.arquivo_do_boneco(_meu_boneco), not SEM_BONE_E_CORDAO, CORES[2].darkened(0.2))
 		elif Pessoa.MODELOS[i % Pessoa.MODELOS.size()] == Pessoa.arquivo_do_boneco(_meu_boneco):
-			corpo.call("construir_pessoa", i + 1, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))   # sem gêmeo do seu
+			corpo.call("construir_pessoa", i + 1, i % 3 != 2 and not SEM_BONE_E_CORDAO, CORES[(i + 2) % CORES.size()].darkened(0.2))   # sem gêmeo do seu
 		else:
-			corpo.call("construir_pessoa", i, i % 3 != 2, CORES[(i + 2) % CORES.size()].darkened(0.2))
+			corpo.call("construir_pessoa", i, i % 3 != 2 and not SEM_BONE_E_CORDAO, CORES[(i + 2) % CORES.size()].darkened(0.2))
 		corpo.call("vestir", _time_de(i))   # D-224: camisa de time, short preto e chinelo
 		if i > 0 and i % 4 == 3:
 			corpo.call("vestir_agasalho")   # D-280: um em cada 4 bots de agasalho preto
 		if i == 0:
 			_vestir_meu(corpo)   # D-226: boné, cordão e pele escolhidos no lobby
-		elif i % 3 == 1:
+		elif i % 3 == 1 and not SEM_BONE_E_CORDAO:
 			corpo.call("usar_cordao", 1 + (i / 3) % 2)   # alguns bots de cordão
 	else:
 		corpo.call("construir", PELES[i % PELES.size()], CORES[i % CORES.size()].darkened(0.15), BERMUDAS[i % BERMUDAS.size()], i % 3 != 2)
@@ -6653,15 +6657,19 @@ func _time_de(i: int) -> int:
 func _vestir_meu(corpo: Node) -> void:
 	if corpo == null or not corpo.has_method("usar_bone"):
 		return
+	if "com_aura" in corpo:
+		corpo.set("com_aura", true)   # D-294: a aura do sobretudo só no seu pipeiro
 	# D-280: agasalho preto (sempre nas pipeiras; nos pipeiros, se escolhido)
 	if corpo.has_method("vestir_agasalho"):
 		if _de_agasalho():
 			corpo.call("vestir_agasalho")
 		elif String(corpo.get("roupa")) == "agasalho" or int(corpo.get("time")) != _meu_time:
 			corpo.call("vestir", _meu_time)
-	corpo.call("usar_bone", _meu_bone)
-	corpo.call("usar_cordao", _meu_cordao)
+	corpo.call("usar_bone", 0 if SEM_BONE_E_CORDAO else _meu_bone)
+	corpo.call("usar_cordao", 0 if SEM_BONE_E_CORDAO else _meu_cordao)
 	corpo.call("tom_de_pele", _minha_pele)
+	if corpo.has_method("_atualizar_aura"):
+		corpo.call("_atualizar_aura")
 
 
 ## D-280: o seu boneco está de agasalho preto?

@@ -75,32 +75,36 @@ func test_bambu_pega_a_rabiola_alta_e_traz_para_a_mao() -> void:
 	raiz.free()
 
 
+## D-295: sem boné e sem cordão (pedido do Lucas); o tom de pele continua.
 func test_bone_cordao_e_pele_no_lobby() -> void:
 	var raiz := _cena()
 	# D-279: a página PIPEIRO mostra as escolhas à vista (bolinhas)
 	raiz.set("_meu_boneco", 0)
+	raiz.set("_meu_bone", 2)
+	raiz.set("_meu_cordao", 1)
 	var lobby: Control = raiz.get("_lobby")
 	lobby.call("mostrar", "pipeiro")
-	for nome in ["Bones", "Cordoes", "Tons", "Times"]:
+	for nome in ["Tons", "Times"]:
 		assert_not_null(lobby.find_child(nome, true, false), "escolhas de %s no lobby" % nome)
+	for nome in ["Bones", "Cordoes"]:
+		assert_null(lobby.find_child(nome, true, false), "sem escolha de %s" % nome)
 	var corpo: Node = (raiz.get("_corpos") as Array)[0]
-	var c0 := int(raiz.get("_meu_cordao"))
-	var c1 := (c0 + 1) % Pessoa.CORDOES.size()
-	if c1 == 0:
-		c1 = 1
-	(lobby.find_child("Cordoes%d" % c1, true, false) as Button).pressed.emit()
-	assert_eq(int(raiz.get("_meu_cordao")), c1)
+	raiz.call("_vestir_meu", corpo)
 	if Pessoa.disponivel():
-		assert_not_null(corpo.get("_cordao_no"), "cordão no pescoço")
+		assert_null(corpo.get("_cordao_no"), "sem cordão no pescoço")
+		for b in corpo.find_children("bone_cap*", "MeshInstance3D", true, false):
+			assert_false((b as MeshInstance3D).visible, "sem boné")
+		for i in range(1, (raiz.get("_corpos") as Array).size()):
+			var bot: Node = (raiz.get("_corpos") as Array)[i]
+			if bot.has_method("usar_cordao"):
+				assert_null(bot.get("_cordao_no"), "bot %d sem cordão" % i)
 	var p1 := (int(raiz.get("_minha_pele")) + 1) % Pessoa.TONS.size()
 	(lobby.find_child("Tons%d" % p1, true, false) as Button).pressed.emit()
 	assert_eq(int(corpo.get("tom")), int(raiz.get("_minha_pele")), "pele trocada no corpo")
 	assert_eq(int(raiz.get("_minha_pele")), p1)
-	(lobby.find_child("Bones2", true, false) as Button).pressed.emit()
-	assert_eq(int(raiz.get("_meu_bone")), 2)
 	var f := FileAccess.open("user://preferencias.json", FileAccess.READ)
 	var txt := f.get_as_text()
-	assert_true(txt.contains('"bone"') and txt.contains('"cordao"') and txt.contains('"pele"'), "fica salvo")
+	assert_true(txt.contains('"pele"'), "fica salvo")
 	raiz.free()
 
 

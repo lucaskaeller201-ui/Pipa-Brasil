@@ -41,6 +41,15 @@ uniform vec4 meia : source_color = vec4(0.0);
 uniform float peito_nu = 0.0;
 uniform float faixa_braco = 0.0;
 uniform float musculos = 0.0;   // D-289: traços de músculo (peitoral, gomos, clavícula)
+// D-293: as roupas novas (1 moletom, 2 jaqueta, 3 colegial, 4 ninja)
+uniform int modelo_roupa = 0;
+uniform vec3 cor_a : source_color = vec3(0.12, 0.12, 0.16);   // corpo da roupa
+uniform vec3 cor_b : source_color = vec3(0.12, 0.12, 0.16);   // mangas
+uniform vec3 cor_c : source_color = vec3(0.1, 0.1, 0.12);     // calça
+uniform vec3 cor_d : source_color = vec3(0.9, 0.9, 0.9);      // punhos, golas, barras
+uniform vec3 cor_e : source_color = vec3(1.0, 0.5, 0.1);      // estampa, botões, cordões
+uniform float barra_s = -0.06;                                 // altura da barra de baixo
+uniform float brilho_enfeite = 0.0;   // D-294: o enfeite do sobretudo brilha (pulsando)
 
 
 
@@ -151,6 +160,211 @@ vec3 _estampa(vec2 uv, float t, bool no_tronco) {
 	return camisa;
 }
 
+
+
+// D-294: o emblema do sobretudo nas costas (um círculo com a pipa e duas asas)
+// e as três listras das dragonas no ombro. uv.y >= 1: a volta (uv.y - 1).
+float _emblema(int parte, vec2 uv, float t) {
+	if (uv.y < 1.0) {
+		return 0.0;
+	}
+	float volta = uv.y - 1.0;
+	if (parte == 20) {
+		vec2 q = vec2((volta - 0.5) * 6.2831853 * 12.0, (t - 0.66) * 62.0) / 8.0;
+		float anel = 1.0 - smoothstep(0.08, 0.12, abs(length(q) - 1.0));
+		float pipa = step(abs(q.x) * 1.25 + abs(q.y + 0.05), 0.62);
+		float vara = (_linha(q.x, 0.035) + _linha(q.y + 0.18, 0.035)) * pipa;
+		// asas: dois arcos para os lados
+		vec2 qa = vec2(abs(q.x) - 1.35, q.y - 0.1);
+		float asa = (1.0 - smoothstep(0.06, 0.1, abs(length(qa / vec2(1.0, 0.55)) - 0.45))) * step(0.0, qa.y + 0.05) * step(1.0, abs(q.x));
+		return clamp(max(max(anel, asa), pipa - vara), 0.0, 1.0);
+	}
+	if (parte == 22 && t < 0.22) {
+		float fora = abs(fract(volta + 0.5) - 0.5);   // 0 do lado de fora
+		if (fora < 0.16) {
+			float k = fract(t * 22.0);
+			return step(0.55, k) * smoothstep(0.16, 0.12, fora);
+		}
+	}
+	return 0.0;
+}
+
+// D-294: onde o enfeite brilha (a faixa, o fio, o emblema e as dragonas)
+float brilho_roupa(vec2 uv, vec2 uv2) {
+	int parte = int(uv2.x + 0.5);
+	if (brilho_enfeite <= 0.0 || (parte != 20 && parte != 22)) {
+		return 0.0;
+	}
+	float d = uv.x;
+	float faixa = 1.0 - smoothstep(2.0, 2.2, d);
+	float fio = _linha(d - 3.4, 0.28);
+	return max(max(faixa, fio), _emblema(parte, uv, uv2.y));
+}
+
+// D-293: as roupas novas
+float _dobra(float a, float lado) {
+	// dobras de pano (traços curtos) na dobra do cotovelo/joelho, na frente
+	float d = 0.0;
+	if (abs(a - 1.0) < 0.12 && lado > 0.2) {
+		d = max(d, _linha(fract((a - 1.0) * 14.0 + lado * 0.6) - 0.5, 0.05) * smoothstep(0.12, 0.04, abs(a - 1.0)));
+	}
+	return d;
+}
+
+vec3 cor_roupa_nova(int parte, vec2 uv, float t) {
+	if (parte == 34) {
+		return cor_e;
+	}
+	if (parte == 33) {
+		vec3 g = cor_d;
+		if (modelo_roupa == 1 || modelo_roupa == 4) { g = cor_a; }
+		if (modelo_roupa == 3) { g = cor_a; }
+		// barra da gola (jaqueta: listras)
+		if (modelo_roupa == 2) {
+			g = mix(g, cor_a, _linha(fract(uv.y * 0.5) - 0.5, 0.12));
+		}
+		return g;
+	}
+	if (parte == 30) {
+		float th = uv.x * 6.2831853;
+		float x = sin(th);
+		float frente = cos(th);
+		vec3 c = cor_a;
+		float costura = 0.0;
+		// a barra de baixo (ribana)
+		if (t < barra_s + 0.06 && modelo_roupa != 3 && modelo_roupa != 4) {
+			c = modelo_roupa == 2 ? cor_d : cor_a * 0.85;
+			c = mix(c, c * 0.75, _linha(fract(uv.x * 90.0) - 0.5, 0.12));
+			if (modelo_roupa == 2) {
+				c = mix(c, cor_b, _linha(t - barra_s - 0.03, 0.006));
+			}
+			costura = _linha(t - barra_s - 0.06, 0.004);
+		}
+		if (modelo_roupa == 1 && frente > 0.2) {
+			// bolso canguru e a estampa da pipa no peito
+			float y0 = barra_s + 0.09;
+			float y1 = barra_s + 0.3;
+			float larg = 0.36 - (t - y0) * 0.5;
+			if (t > y0 && t < y1 && abs(x) < larg) {
+				c = c * 0.93;
+			}
+			costura = max(costura, _linha(t - y1, 0.004) * step(abs(x), 0.36 - (y1 - y0) * 0.5));
+			costura = max(costura, _linha(abs(x) - larg, 0.012) * step(y0, t) * step(t, y1));
+			vec2 q = vec2(x / 0.16, (t - 0.68) / 0.085);
+			float pipa = step(abs(q.x) + abs(q.y), 1.0);
+			c = mix(c, cor_e, pipa);
+			c = mix(c, c * 0.5, _linha(abs(q.x) + abs(q.y) - 1.0, 0.06) + pipa * (_linha(q.x, 0.05) + _linha(q.y + 0.2, 0.05)));
+			float rabo = step(abs(x - sin((t - 0.6) * 60.0) * 0.02), 0.012) * step(0.5, t) * step(t, 0.6);
+			c = mix(c, cor_e, rabo);
+		}
+		if (modelo_roupa == 2) {
+			// a camiseta por baixo na abertura, botões de pressão e o "P" no peito
+			if (uv.y < 2.2) {
+				// a carcela com os botões de pressão
+				c = cor_d;
+				float bp = length(vec2((uv.y - 1.1) / 0.55, (fract(t * 9.0) - 0.5) / 0.18));
+				c = mix(c, cor_b * 0.8, 1.0 - smoothstep(0.85, 1.0, bp));
+			}
+			costura = max(costura, _linha(uv.y - 2.2, 0.12));
+			vec2 q = vec2((x + 0.5) / 0.15, (t - 0.72) / 0.07);
+			float r = length(q);
+			if (frente > 0.2 && r < 1.0) {
+				c = cor_d;
+				// o escudo: uma pipa no meio do círculo
+				vec2 l = q * 1.6;
+				float pipa2 = step(abs(l.x) * 1.3 + abs(l.y), 0.95);
+				c = mix(c, cor_e, pipa2);
+				c = mix(c, cor_d, (_linha(l.x, 0.06) + _linha(l.y + 0.15, 0.06)) * pipa2);
+				costura = max(costura, _linha(r - 1.0, 0.06));
+			}
+		}
+		if (modelo_roupa == 3 && frente > 0.2) {
+			// a costura do meio e os botões dourados
+			costura = max(costura, _linha(x, 0.004));
+			for (int k = 0; k < 5; k++) {
+				float yk = 0.88 - float(k) * 0.17;
+				float b = length(vec2(x / 0.05, (t - yk) / 0.03));
+				c = mix(c, vec3(0.95, 0.78, 0.3), 1.0 - smoothstep(0.8, 1.0, b));
+				c = mix(c, vec3(0.6, 0.45, 0.1), _linha(b - 0.9, 0.12));
+			}
+			// bolsos com tampa nos dois lados
+			if (abs(abs(x) - 0.5) < 0.17 && abs(t - 0.05) < 0.012) { costura = 1.0; }
+		}
+		if (modelo_roupa == 4) {
+			// gola cruzada (pano por cima, da esquerda para a direita) e a faixa
+			float diag = (t - 0.95) + (x + 0.05) * 1.45;
+			if (frente > 0.0 && abs(diag) < 0.045 && t > 0.3) {
+				c = cor_d;
+			}
+			costura = max(costura, _linha(abs(diag) - 0.045, 0.004) * step(0.0, frente) * step(0.3, t));
+			if (t > 0.03 && t < 0.13) {
+				c = cor_e;
+				costura = max(costura, _linha(t - 0.13, 0.004) + _linha(t - 0.03, 0.004));
+			}
+		}
+		// dobras do pano dos lados da cintura
+		float lado2 = abs(x);
+		if (lado2 > 0.7 && t > barra_s + 0.06 && t < 0.4) {
+			costura = max(costura, 0.5 * _linha(fract(t * 9.0 + lado2) - 0.5, 0.03) * smoothstep(0.7, 0.9, lado2));
+		}
+		return mix(c, c * 0.35, clamp(costura, 0.0, 1.0));
+	}
+	if (parte == 31) {
+		vec3 c = cor_b;
+		float fim = uv.y;   // cm até o punho
+		float lado = cos(uv.x * 6.2831853 + 3.1416);
+		float costura = _dobra(t, lado);
+		if (fim < 5.0 && modelo_roupa != 3) {
+			c = modelo_roupa == 2 ? cor_d : cor_b * 0.85;
+			c = mix(c, c * 0.75, _linha(fract(uv.x * 30.0) - 0.5, 0.12));
+			if (modelo_roupa == 2) {
+				c = mix(c, cor_a, _linha(fim - 2.5, 0.35));
+			}
+			costura = max(costura, _linha(fim - 5.0, 0.12));
+		}
+		if (modelo_roupa == 3 && fim < 8.0) {
+			costura = max(costura, _linha(fim - 7.0, 0.1));
+			float b = length(vec2((fract(uv.x) - 0.5) / 0.06, (fim - 3.5) / 0.9));
+			c = mix(c, vec3(0.95, 0.78, 0.3), 1.0 - smoothstep(0.8, 1.0, b));
+		}
+		// costura do ombro
+		costura = max(costura, 0.5 * _linha(t - 0.08, 0.004));
+		return mix(c, c * 0.35, clamp(costura, 0.0, 1.0));
+	}
+	if (parte == 32) {
+		vec3 c = cor_c;
+		float fim = uv.y;
+		float lado = cos(uv.x * 6.2831853 + 3.1416);   // 1 na frente
+		float costura = _dobra(t, lado);
+		// po: 0 no lado de fora da perna (a volta começa lá)
+		float po = abs(fract(uv.x + 0.5) - 0.5);
+		costura = max(costura, 0.6 * _linha(po, 0.006));
+		if (modelo_roupa == 1 && fim < 5.0) {
+			c = cor_c * 0.85;
+			c = mix(c, c * 0.75, _linha(fract(uv.x * 30.0) - 0.5, 0.12));
+			costura = max(costura, _linha(fim - 5.0, 0.12));
+		}
+		if (modelo_roupa == 1) {
+			// listra do lado
+			c = mix(c, cor_e, (1.0 - smoothstep(0.03, 0.04, po)) * step(5.0, fim));
+		}
+		if (modelo_roupa == 2) {
+			// bolso cargo do lado da coxa, com tampa
+			if (po < 0.11 && t > 0.35 && t < 0.72) {
+				c = c * 0.92;
+				costura = max(costura, _linha(po - 0.11, 0.008) + _linha(t - 0.72, 0.006) + _linha(t - 0.62, 0.006) * step(po, 0.11));
+			}
+		}
+		if (modelo_roupa == 4 && t > 1.12) {
+			// a canela enfaixada
+			c = mix(cor_d, cor_d * 0.7, _linha(fract(t * 10.0 + uv.x) - 0.5, 0.07));
+			costura = max(costura, _linha(t - 1.12, 0.01));
+		}
+		return mix(c, c * 0.35, clamp(costura, 0.0, 1.0));
+	}
+	return cor_a;
+}
+
 // cor da roupa/pele no ponto. borda: 1 perto da costura (fica escura)
 vec3 cor_roupa(vec2 uv, vec2 uv2) {
 	int parte = int(uv2.x + 0.5);
@@ -165,6 +379,9 @@ vec3 cor_roupa(vec2 uv, vec2 uv2) {
 		float fio = _linha(d - 3.4, 0.28);
 		c = mix(c, detalhe, max(faixa, fio));
 		costura = _linha(d - 2.0, 0.12) * 0.6;
+		// D-294: o emblema nas costas e as dragonas nos ombros
+		float em = _emblema(parte, uv, t);
+		c = mix(c, detalhe, em);
 		return mix(c, c * 0.35, clamp(costura, 0.0, 1.0));
 	}
 	if (parte == 21) {
@@ -181,6 +398,9 @@ vec3 cor_roupa(vec2 uv, vec2 uv2) {
 			q = mix(q, q * 0.35, _linha(uv.y, 0.4));
 		}
 		return q;
+	}
+	if (parte >= 30 && parte <= 34) {
+		return cor_roupa_nova(parte, uv, t);
 	}
 	if (parte == 29) {
 		return obi * 0.75;

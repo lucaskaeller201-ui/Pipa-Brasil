@@ -170,28 +170,28 @@ func test_sobretudo_na_malha_do_corpo() -> void:
 	p.free()
 
 
-## D-288: o samurai (outra malha do corpo, trocada ao vestir): quimono com
-## estampa, faixa com as pontas soltas, mangas largas e hakama.
-func test_samurai() -> void:
+## D-293: a jaqueta de time com a calça cargo (outra malha do corpo, trocada
+## ao vestir). O samurai saiu da lista de roupas (D-294).
+func test_jaqueta_de_time() -> void:
 	if not Pessoa.disponivel() or not Pessoa.ANIME:
 		return
-	assert_eq(Pessoa.n_visuais(), Anime.SOBRETUDOS.size() + Anime.SAMURAIS.size(), "sobretudos e samurais para escolher")
+	assert_eq(Pessoa.n_visuais(), Anime.SOBRETUDOS.size() + Anime.JAQUETAS.size(), "sobretudos e jaquetas para escolher")
 	var p := _pessoa("Male_Adult_01")
 	var corpo := p.find_child("anime_corpo", true, false) as MeshInstance3D
 	var antes := corpo.mesh
-	assert_true(bool(p.call("vestir", Anime.SOBRETUDOS.size() + 2)), "veste o samurai")
+	assert_true(bool(p.call("vestir", Anime.SOBRETUDOS.size() + 2)), "veste a jaqueta")
 	assert_true(corpo.mesh != antes, "a malha do corpo trocou")
 	var m := corpo.material_override as ShaderMaterial
-	assert_eq(m.get_shader_parameter("quimono"), Anime.SAMURAIS[2][1], "cor do quimono")
-	assert_eq(int(m.get_shader_parameter("padrao")), int(Anime.SAMURAIS[2][3]), "a estampa")
+	assert_eq(m.get_shader_parameter("cor_a"), Anime.JAQUETAS[2][1], "cor da jaqueta")
+	assert_eq(float(m.get_shader_parameter("brilho_enfeite")), 0.0, "a jaqueta não brilha")
 	var uv2: PackedVector2Array = corpo.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
-	var conta := {Anime.QUIMONO: 0, Anime.OBI: 0, Anime.HAKAMA: 0, Anime.MANGA_QUIMONO: 0, Anime.CASACO: 0}
+	var conta := {Anime.ROUPA_TRONCO: 0, Anime.ROUPA_MANGA: 0, Anime.ROUPA_CALCA: 0, Anime.CASACO: 0}
 	for x in uv2:
 		var k := int(round(x.x))
 		if conta.has(k):
 			conta[k] += 1
-	for k in [Anime.QUIMONO, Anime.OBI, Anime.HAKAMA, Anime.MANGA_QUIMONO]:
-		assert_true(int(conta[k]) > 50, "parte %d do samurai (%d)" % [k, conta[k]])
+	for k in [Anime.ROUPA_TRONCO, Anime.ROUPA_MANGA, Anime.ROUPA_CALCA]:
+		assert_true(int(conta[k]) > 50, "parte %d da jaqueta (%d)" % [k, conta[k]])
 	assert_eq(int(conta[Anime.CASACO]), 0, "sem o sobretudo")
 	var tris := corpo.mesh.get_faces().size() / 3
 	assert_true(tris < 22000, "leve (%d triângulos)" % tris)
@@ -202,4 +202,35 @@ func test_samurai() -> void:
 	# de volta ao sobretudo
 	p.call("vestir", 0)
 	assert_eq(corpo.mesh, antes, "volta a malha do sobretudo")
+	assert_true(float(m.get_shader_parameter("brilho_enfeite")) > 0.0, "o enfeite do sobretudo brilha")
+	p.free()
+
+
+## D-294: a aura do sobretudo (fogo, faíscas) só no pipeiro que pede, troca
+## com a roupa e some na primeira pessoa. Partículas leves (CPU, poucas).
+func test_aura_do_sobretudo() -> void:
+	if not Pessoa.disponivel() or not Pessoa.ANIME:
+		return
+	for i in Anime.SOBRETUDOS.size():
+		assert_true(Anime.efeito_de(i) != "", "sobretudo %d tem efeito" % i)
+	assert_eq(Anime.efeito_de(Anime.SOBRETUDOS.size()), "", "jaqueta sem efeito")
+	var bot := _pessoa("Male_Adult_01")
+	bot.call("vestir", 0)
+	assert_true(bot.find_child("Aura", true, false) == null, "bot sem aura")
+	bot.free()
+	var p := _pessoa("Male_Adult_01")
+	p.set("com_aura", true)
+	p.call("vestir", 0)
+	var aura := p.find_child("Aura", true, false) as Node3D
+	assert_true(aura != null, "o seu pipeiro tem aura")
+	assert_eq(Anime.efeito_de(0), "fogo", "o primeiro é de fogo")
+	assert_true(aura.find_child("Chamas", true, false) != null, "chamas no fogo")
+	var total := 0
+	for c in aura.get_children():
+		total += (c as CPUParticles3D).amount
+	assert_true(total <= 80, "poucas partículas (%d)" % total)
+	p.call("aura_visivel", false)
+	assert_false(aura.visible, "some na primeira pessoa")
+	p.call("vestir", Anime.SOBRETUDOS.size())
+	assert_true(p.get("_aura") == null, "a jaqueta tira a aura")
 	p.free()

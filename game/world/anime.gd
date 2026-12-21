@@ -38,6 +38,14 @@ const OBI := 25           ## a faixa da cintura (e as pontas soltas)
 const HAKAMA := 26        ## a calça larga de samurai
 const MANGA_QUIMONO := 28 ## as mangas largas do quimono
 const OBI_AVESSO := 29    ## o avesso das pontas da faixa (sem contorno)
+## D-293: as roupas novas (moletom, jaqueta, colegial, ninja) pintadas pelo
+## mesmo shader, com estas partes
+const ROUPA_TRONCO := 30
+const ROUPA_MANGA := 31
+const ROUPA_CALCA := 32
+const ROUPA_CAPUZ := 33
+const ROUPA_PECA := 34    ## cordões e botões (uma cor só)
+const ESTILOS_NOVOS := ["moletom", "jaqueta", "colegial", "ninja"]
 
 const COR_TRACO := Color(0.09, 0.06, 0.07)
 const PRETO := Color(0.06, 0.06, 0.07)
@@ -248,7 +256,7 @@ const BRACO_M := [[0.0, 6.6], [0.15, 6.9], [0.32, 6.0], [0.52, 6.3], [0.85, 4.6]
 const PERNA_M := [[0.0, 9.4], [0.3, 8.7], [0.8, 6.3], [1.0, 5.6], [1.12, 5.8], [1.3, 6.3], [1.55, 5.4], [1.85, 4.0], [2.0, 3.8]]
 const PERNA_F := [[0.0, 8.4], [0.3, 7.6], [0.8, 5.2], [1.0, 4.5], [1.12, 4.6], [1.3, 4.9], [1.55, 4.2], [1.85, 3.0], [2.0, 2.9]]
 ## pé (calçado): [s (0 calcanhar, 1 ponta), meia largura, altura] em cm
-const PE_TAB := [[0.0, 3.3, 7.4], [0.15, 3.8, 7.8], [0.35, 4.0, 7.2], [0.55, 4.3, 5.8], [0.78, 4.6, 4.3], [0.92, 4.1, 3.6], [1.0, 3.0, 3.0]]
+const PE_TAB := [[0.0, 3.6, 9.0], [0.15, 4.0, 9.4], [0.35, 4.1, 8.0], [0.55, 4.3, 5.8], [0.78, 4.6, 4.3], [0.92, 4.1, 3.6], [1.0, 3.0, 3.0]]
 
 static var _cache := {}
 
@@ -343,7 +351,7 @@ static func _assinatura(esq: Skeleton3D) -> String:
 static func preparar(esq: Skeleton3D, nome: String) -> void:
 	dados(nome, esq)
 	corpo_roupa(nome, esq, "sobretudo")
-	corpo_roupa(nome, esq, "samurai")
+	corpo_roupa(nome, esq, "jaqueta")   # D-294: o samurai saiu da lista
 
 
 ## D-287/D-288: a malha do corpo com a roupa (tipo: "sobretudo" ou "samurai").
@@ -443,7 +451,7 @@ static func corpo_roupa(nome: String, esq: Skeleton3D, tipo: String) -> Array:
 			BRACO, ANTEBRACO, fora, -0.04, 2.04)
 		_membro(c, [P[lado + " thigh"], P[lado + " calf"], P[lado + " foot"]],
 			[o[lado + " thigh"], o[lado + " calf"], o[lado + " foot"]], PERNA_F if menina else PERNA_M, u,
-			COXA, CANELA, fora, -0.14, 2.06)
+			COXA, CANELA, fora, -0.14, 2.2)   # D-294: entra mais no sapato (sem vão no tornozelo)
 		_mao_dedos(c, esq, lado, fora, esc_braco * u)
 		_pe(c, o[lado + " foot"], P[lado + " foot"], P[lado + " toe0"], (0.9 if menina else 1.0) * u)
 	if tipo == "sobretudo":
@@ -486,7 +494,7 @@ static func corpo_roupa(nome: String, esq: Skeleton3D, tipo: String) -> Array:
 					var th := g + uu * (TAU - 2.0 * g)
 					var d := minf(th - g, TAU - g - th) * 11.0 * u
 					var pw: Array = pesos_y.call(p.y)
-					return [Vector2(d, 0.0), Vector2(FORRO if virar else CASACO, s), pw[0], pw[1]],
+					return [Vector2(d, 1.0 + th / TAU), Vector2(FORRO if virar else CASACO, s), pw[0], pw[1]],
 				virar)
 		# gola alta (mais alta atrás), aberta na frente
 		var pesc_p: Vector3 = P["neck"]
@@ -561,6 +569,8 @@ static func corpo_roupa(nome: String, esq: Skeleton3D, tipo: String) -> Array:
 					virar)
 	elif tipo == "samurai":
 		_samurai(c, esq, o, P, menina, u, ombro, pescoco_y, tab, s0, s1, f_tronco, centro_x, pesos_y, esc_braco)
+	elif tipo in ESTILOS_NOVOS:
+		_estilo_novo(c, o, P, menina, u, pescoco_y, s0, s1, f_tronco, centro_x, pesos_y, esc_braco, tipo)
 	var r := [c.malha(), c.skin(esq)]
 	_cache_corpo[chave] = r
 	return r
@@ -679,6 +689,145 @@ static func _samurai(c: Construtor, esq: Skeleton3D, o: Dictionary, P: Dictionar
 				COXA, CANELA, fora2, -0.1, 1.86, 0.0, FORRO if virar else HAKAMA, larga, virar, 0.0, 18, 10 if virar else 14)
 
 
+## D-293: as roupas novas, peça por peça.
+static func _estilo_novo(c: Construtor, o: Dictionary, P: Dictionary, menina: bool, u: float, pescoco_y: float,
+		s0: float, s1: float, f_tronco: Callable, centro_x: Callable, pesos_y: Callable, esc_braco: float, tipo: String) -> void:
+	var f_s := func(uu: float, s: float) -> Vector3:
+		return f_tronco.call(uu, (s - s0) / (s1 - s0))
+	var n_s := func(uu: float, s: float) -> Vector3:
+		var e := 0.002
+		var p: Vector3 = f_s.call(uu, s)
+		var du: Vector3 = (f_s.call(uu + e, s) as Vector3) - p
+		var dv: Vector3 = (f_s.call(uu, s + e) as Vector3) - p
+		var nn := du.cross(dv).normalized()
+		if nn.dot(p - Vector3(float(centro_x.call(p.y)), p.y, 0.0)) < 0.0:
+			nn = -nn
+		return nn
+	var esp := 0.6 * u
+	# o corpo da roupa: casca em volta do tronco (abre: o meio da frente aberto)
+	var casca := func(s_a: float, s_b: float, off: float, abre_graus: float, virar_tambem: bool) -> void:
+		for virar in ([false, true] if virar_tambem else [false]):
+			var o_l: float = off - (esp if virar else 0.0)
+			c.grade(28, 18, func(uu: float, vv: float) -> Vector3:
+					var s := lerpf(s_a, s_b, vv)
+					var g := deg_to_rad(abre_graus)
+					var th := g + uu * (TAU - 2.0 * g)
+					return (f_s.call(th / TAU, s) as Vector3) + (n_s.call(th / TAU, s) as Vector3) * o_l,
+				func(_uu: float, vv: float) -> Vector3:
+					var y := lerpf(s_a, s_b, vv) * pescoco_y
+					return Vector3(float(centro_x.call(y)), y, 0.0),
+				func(uu: float, vv: float, p: Vector3) -> Array:
+					var s := lerpf(s_a, s_b, vv)
+					var g := deg_to_rad(abre_graus)
+					var th := g + uu * (TAU - 2.0 * g)
+					var d := minf(th - g, TAU - g - th) * 11.0 * u if abre_graus > 0.1 else 99.0
+					var pw: Array = pesos_y.call(p.y)
+					return [Vector2(th / TAU, d), Vector2(FORRO if virar else ROUPA_TRONCO, s), pw[0], pw[1]],
+				virar)
+	var mangas := func(a1: float, folga: Callable) -> void:
+		for lado in ["l", "r"]:
+			var fora := Vector3(0, 0, 1.0 if lado == "r" else -1.0)
+			_membro(c, [P[lado + " upperarm"], P[lado + " forearm"], P[lado + " hand"]],
+				[o[lado + " upperarm"], o[lado + " forearm"], o[lado + " hand"]], BRACO_M, esc_braco * u,
+				BRACO, ANTEBRACO, fora, -0.05, a1, 0.0, ROUPA_MANGA, folga, false, 0.0, 30, 14)
+	var calcas := func(l1: float, folga: Callable) -> void:
+		for lado in ["l", "r"]:
+			var fora2 := Vector3(0, 0, 1.0 if lado == "r" else -1.0)
+			_membro(c, [P[lado + " thigh"], P[lado + " calf"], P[lado + " foot"]],
+				[o[lado + " thigh"], o[lado + " calf"], o[lado + " foot"]], PERNA_F if menina else PERNA_M, u,
+				COXA, CANELA, fora2, -0.1, l1, 0.0, ROUPA_CALCA, folga, false, 0.0, 30, 14)
+	var pesc: Vector3 = P["neck"]
+	var gola := func(alto: float, r0: float, r1: float, abre_g: float, parte: int) -> void:
+		var y0 := 0.93 * pescoco_y - 1.0 * u
+		for virar in [false, true]:
+			var dr: float = -esp if virar else 0.0
+			c.grade(18, 3, func(uu: float, vv: float) -> Vector3:
+					var g := deg_to_rad(abre_g)
+					var th := g + uu * (TAU - 2.0 * g)
+					var rx := lerpf(r0 * 0.85, r1 * 0.85, vv) * u + dr
+					var rz := lerpf(r0, r1, vv) * u + dr
+					return Vector3(pesc.x + 0.3 * u + rx * cos(th), y0 + alto * u * vv, rz * sin(th)),
+				func(_uu: float, vv: float) -> Vector3: return Vector3(pesc.x, y0 + alto * u * vv, 0.0),
+				func(uu: float, vv: float, _p: Vector3) -> Array:
+					return [Vector2(uu, (1.0 - vv) * alto), Vector2(FORRO if virar else parte, 1.0), [o["spine2"], o["neck"]], [0.4, 0.6]],
+				virar)
+	match tipo:
+		"moletom":
+			casca.call(-0.06, 0.985, 1.8 * u, 0.0, false)
+			mangas.call(1.97, func(a: float) -> float: return (0.7 + 1.0 * smoothstep(0.05, 0.4, a) - 1.0 * smoothstep(1.84, 1.97, a)) * u)
+			calcas.call(1.93, func(l: float) -> float: return (1.5 + 0.4 * smoothstep(0.3, 1.2, l) - 1.4 * smoothstep(1.78, 1.9, l)) * u)
+			# o capuz deitado nas costas e os dois cordões na frente
+			var cc := pesc + Vector3(-6.5 * u, 0.5 * u, 0.0)
+			for virar in [false, true]:
+				var k: float = 1.0 if not virar else 0.88
+				c.grade(16, 10, func(uu: float, vv: float) -> Vector3:
+						var th := lerpf(-PI * 0.5, PI * 0.5, uu)
+						var fi := vv * PI * 0.62
+						var d := Vector3(-sin(fi) * 0.9 - 0.1, cos(fi) * 0.35 - 0.2 * sin(fi), sin(th) * 0.0)
+						var lado := sin(th)
+						return cc + Vector3((-sin(fi) * 7.0 - 1.0) * u * k, (cos(fi) * 5.5 - sin(fi) * 6.0) * u * k, lado * (8.5 - 2.5 * sin(fi)) * u * k) + d * 0.0,
+					func(_uu: float, _vv: float) -> Vector3: return cc + Vector3(2.0 * u, -2.0 * u, 0.0),
+					func(uu: float, vv: float, _p: Vector3) -> Array: return [Vector2(uu, vv), Vector2(FORRO if virar else ROUPA_CAPUZ, 0.0), [o["spine2"], o["neck"]], [0.6, 0.4]],
+					virar)
+			for sz in [-1.0, 1.0]:
+				var a := pesc + Vector3(6.2 * u, -1.5 * u, sz * 3.2 * u)
+				c.grade(6, 6, func(uu: float, vv: float) -> Vector3:
+						var th := uu * TAU
+						return a + Vector3(0.6 * u * vv + cos(th) * 0.45 * u, -14.0 * u * vv, sin(th) * 0.45 * u),
+					func(_uu: float, vv: float) -> Vector3: return a + Vector3(0.6 * u * vv, -14.0 * u * vv, 0.0),
+					func(_uu: float, _vv: float, _p: Vector3) -> Array: return [Vector2(0, 0), Vector2(ROUPA_PECA, 0.0), [o["spine2"]], [1.0]])
+		"jaqueta":
+			casca.call(-0.04, 0.965, 2.1 * u, 9.0, true)
+			gola.call(3.5, 7.4, 7.8, 24.0, ROUPA_CAPUZ)
+			mangas.call(1.97, func(a: float) -> float: return (0.8 + 1.2 * smoothstep(0.05, 0.4, a) - 1.3 * smoothstep(1.84, 1.97, a)) * u)
+			calcas.call(1.95, func(l: float) -> float: return (1.9 + 0.3 * smoothstep(0.2, 1.0, l)) * u)
+		"colegial":
+			casca.call(-0.13, 0.975, 1.5 * u, 0.0, false)
+			gola.call(4.6, 7.0, 7.2, 14.0, ROUPA_CAPUZ)
+			mangas.call(1.96, func(a: float) -> float: return (0.7 + 0.8 * smoothstep(0.05, 0.4, a) - 0.3 * smoothstep(1.8, 1.96, a)) * u)
+			calcas.call(1.95, func(l: float) -> float: return (1.5 + 0.4 * smoothstep(0.6, 1.6, l)) * u)
+		"ninja":
+			casca.call(0.0, 0.965, 1.4 * u, 0.0, false)
+			calcas.call(1.88, func(l: float) -> float: return ((2.2 + 3.2 * smoothstep(0.15, 1.1, l)) * (1.0 - smoothstep(1.15, 1.4, l)) + 0.9 * smoothstep(1.15, 1.4, l)) * u)
+			# o capuz levantado (cobre o cabelo; o rosto fica de fora) e a gola
+			# de pano no pescoço
+			var cab: Vector3 = P["head"]
+			var cab_c := cab + Vector3(4.2, 9.2, 0.0) * u
+			var med := _medidas_cabeca(menina, u)
+			for virar in [false, true]:
+				var off: float = 2.6 - (0.6 if virar else 0.0)
+				c.grade(34, 18, func(uu: float, vv: float) -> Vector3:
+						# a volta toda menos o rosto: th de 50° a 310° em volta, e por
+						# cima da testa
+						var th := lerpf(deg_to_rad(48.0), deg_to_rad(312.0), uu)
+						var fi := vv * deg_to_rad(128.0)
+						var p := Vector3(sin(fi) * cos(th), cos(fi), sin(fi) * sin(th))
+						return cab_c + _cabeca_pos(p, med) + _cabeca_normal(p, med) * off * u,
+					func(_uu: float, _vv: float) -> Vector3: return cab_c,
+					func(uu: float, vv: float, _p: Vector3) -> Array: return [Vector2(uu, vv), Vector2(FORRO if virar else ROUPA_CAPUZ, 0.0), [o["head"]], [1.0]],
+					virar)
+				# a aba por cima da testa
+				c.grade(14, 6, func(uu: float, vv: float) -> Vector3:
+						var th := lerpf(deg_to_rad(-52.0), deg_to_rad(52.0), uu)
+						var fi := lerpf(deg_to_rad(10.0), deg_to_rad(52.0), vv)
+						var p := Vector3(sin(fi) * cos(th), cos(fi), sin(fi) * sin(th))
+						return cab_c + _cabeca_pos(p, med) + _cabeca_normal(p, med) * off * u,
+					func(_uu: float, _vv: float) -> Vector3: return cab_c,
+					func(uu: float, vv: float, _p: Vector3) -> Array: return [Vector2(uu, vv), Vector2(FORRO if virar else ROUPA_CAPUZ, 0.0), [o["head"]], [1.0]],
+					virar)
+			var n0 := pesc + Vector3(0.0, -1.0 * u, 0.0)
+			var n1 := cab + (cab_c - cab) * 0.25
+			var r_g := (6.8 if not menina else 6.0) * u
+			c.grade(18, 5, func(uu: float, vv: float) -> Vector3:
+					var th := uu * TAU
+					var r := r_g * lerpf(1.25, 1.0, vv)
+					return n0.lerp(n1, vv) + Vector3(cos(th) * r * 0.9, 0.0, sin(th) * r),
+				func(_uu: float, vv: float) -> Vector3: return n0.lerp(n1, vv),
+				func(uu: float, vv: float, _p: Vector3) -> Array:
+					var k := smoothstep(0.3, 1.0, vv) * 0.6
+					return [Vector2(uu, vv), Vector2(ROUPA_CAPUZ, 0.0), [o["neck"], o["head"]], [1.0 - k, k]])
+
+
 static func _esfera(uu: float, vv: float) -> Vector3:
 	var th := uu * TAU
 	var fi := clampf(vv, 0.0, 1.0) * PI
@@ -786,7 +935,7 @@ static func _membro(c: Construtor, pts: Array, ossos: Array, raios: Array, esc: 
 			pw = [1.0 - k2, k2]
 		if parte_fixa == MANGA_CASACO:
 			# manga do casaco: UV.x = distância (cm) até o punho (a barra)
-			return [Vector2((a1 - a) * C.distance_to(B), 0.0), Vector2(parte_fixa, t), ob, pw]
+			return [Vector2((a1 - a) * C.distance_to(B), 1.0 + uu), Vector2(parte_fixa, t), ob, pw]
 		if parte_fixa >= 0:
 			# D-288: manga do quimono e hakama: UV.x = a volta (estampa e pregas),
 			# UV.y = distância (cm) até a barra
@@ -1270,21 +1419,46 @@ const SAMURAIS := [
 ]
 
 
+## D-294: o efeito de cada sobretudo (o Lucas: "mais detalhes, com efeitos,
+## saindo fogo, faíscas"): fogo, faíscas douradas, raios, folhas ou pétalas.
+const EFEITOS_SOBRETUDO := ["fogo", "ouro", "raio", "fogo", "folhas", "raio", "rosa", "ouro", "raio", "fogo", "rosa", "ouro"]
+const COR_EFEITO := {"fogo": Color(1.0, 0.45, 0.08), "ouro": Color(1.0, 0.82, 0.25), "raio": Color(0.35, 0.8, 1.0),
+	"folhas": Color(0.45, 1.0, 0.4), "rosa": Color(1.0, 0.45, 0.8)}
+## D-294: as jaquetas de time com calça cargo (o Lucas escolheu nas fotos).
+## [nome, a corpo, b mangas, c calça, d punhos e gola, e escudo, camisa, tênis, sola]
+const JAQUETAS := [
+	["Azul Royal", Color(0.08, 0.14, 0.36), Color(0.95, 0.93, 0.88), Color(0.3, 0.32, 0.25), Color(0.95, 0.93, 0.88), Color(0.08, 0.14, 0.36), Color(0.1, 0.1, 0.12), Color(0.95, 0.95, 0.95), Color(0.1, 0.1, 0.12)],
+	["Rubro e Preto", Color(0.6, 0.06, 0.1), Color(0.08, 0.08, 0.1), Color(0.12, 0.12, 0.14), Color(0.98, 0.8, 0.2), Color(0.6, 0.06, 0.1), Color(0.97, 0.97, 0.97), Color(0.08, 0.08, 0.1), Color(0.97, 0.97, 0.97)],
+	["Verde Bandeira", Color(0.06, 0.36, 0.22), Color(0.95, 0.93, 0.88), Color(0.25, 0.3, 0.45), Color(1.0, 0.82, 0.1), Color(0.06, 0.36, 0.22), Color(0.97, 0.97, 0.97), Color(0.97, 0.97, 0.97), Color(0.06, 0.36, 0.22)],
+	["Preto e Ouro", Color(0.07, 0.07, 0.09), Color(0.07, 0.07, 0.09), Color(0.2, 0.2, 0.22), Color(0.95, 0.75, 0.25), Color(0.95, 0.75, 0.25), Color(0.95, 0.75, 0.25), Color(0.07, 0.07, 0.09), Color(0.95, 0.75, 0.25)],
+	["Roxo Neon", Color(0.38, 0.14, 0.6), Color(0.1, 0.1, 0.12), Color(0.15, 0.15, 0.18), Color(0.3, 0.95, 0.85), Color(0.38, 0.14, 0.6), Color(0.1, 0.1, 0.12), Color(0.3, 0.95, 0.85), Color(0.1, 0.1, 0.12)],
+	["Laranja Pipa", Color(0.95, 0.45, 0.1), Color(0.97, 0.97, 0.95), Color(0.3, 0.32, 0.25), Color(0.08, 0.08, 0.1), Color(0.95, 0.45, 0.1), Color(0.08, 0.08, 0.1), Color(0.97, 0.97, 0.95), Color(0.95, 0.45, 0.1)],
+	["Céu e Branco", Color(0.4, 0.68, 0.95), Color(0.97, 0.97, 0.97), Color(0.2, 0.22, 0.3), Color(0.08, 0.14, 0.36), Color(0.4, 0.68, 0.95), Color(0.97, 0.97, 0.97), Color(0.97, 0.97, 0.97), Color(0.4, 0.68, 0.95)],
+	["Vinho", Color(0.4, 0.06, 0.12), Color(0.85, 0.8, 0.7), Color(0.35, 0.28, 0.2), Color(0.85, 0.8, 0.7), Color(0.4, 0.06, 0.12), Color(0.85, 0.8, 0.7), Color(0.35, 0.22, 0.14), Color(0.85, 0.8, 0.7)],
+]
+
+
 static func n_visuais() -> int:
-	return SOBRETUDOS.size() + SAMURAIS.size()
+	return SOBRETUDOS.size() + JAQUETAS.size()
 
 
-## [nome, cor 1, cor 2] da roupa número i (os sobretudos e depois os samurais)
+## [nome, cor 1, cor 2] da roupa número i (os sobretudos e depois as jaquetas)
 static func visual(i: int) -> Array:
 	var k := posmod(i, n_visuais())
 	if k < SOBRETUDOS.size():
 		return [SOBRETUDOS[k][0], SOBRETUDOS[k][1], SOBRETUDOS[k][2]]
-	var t: Array = SAMURAIS[k - SOBRETUDOS.size()]
+	var t: Array = JAQUETAS[k - SOBRETUDOS.size()]
 	return [t[0], t[1], t[2]]
 
 
 static func tipo_de_roupa(i: int) -> String:
-	return "sobretudo" if posmod(i, n_visuais()) < SOBRETUDOS.size() else "samurai"
+	return "sobretudo" if posmod(i, n_visuais()) < SOBRETUDOS.size() else "jaqueta"
+
+
+## o efeito da roupa número i ("" sem efeito: as jaquetas)
+static func efeito_de(i: int) -> String:
+	var k := posmod(i, n_visuais())
+	return String(EFEITOS_SOBRETUDO[k]) if k < SOBRETUDOS.size() else ""
 
 
 static func nome_sobretudo(i: int) -> String:
@@ -1309,12 +1483,60 @@ static func vestir_visual(e: Dictionary, i: int) -> void:
 	if k < SOBRETUDOS.size():
 		vestir_sobretudo(e, k)
 	else:
-		vestir_samurai(e, k - SOBRETUDOS.size())
+		var j: Array = JAQUETAS[k - SOBRETUDOS.size()]
+		vestir_estilo(e, "jaqueta", {"a": j[1], "b": j[2], "c": j[3], "d": j[4], "e": j[5], "camisa": j[6], "sapato": j[7], "sola": j[8]})
+		(e["mat_corpo"] as ShaderMaterial).set_shader_parameter("brilho_enfeite", 0.0)
 	e["visual"] = k
+	e["efeito"] = efeito_de(k)
 
+
+## D-293: as roupas novas para o Lucas escolher (moletom, jaqueta, colegial,
+## ninja). cores: a (corpo), b (mangas), c (calça), d (punhos/golas), e
+## (estampa/botões), sapato, sola, camisa (a de baixo).
+static func vestir_estilo(e: Dictionary, tipo: String, cores: Dictionary) -> void:
+	_malha_do_tipo(e, tipo)
+	var m := e["mat_corpo"] as ShaderMaterial
+	var menina := bool((e["dados"] as Dictionary).get("menina", false))
+	m.set_shader_parameter("modelo_roupa", ESTILOS_NOVOS.find(tipo) + 1)
+	for k in ["a", "b", "c", "d", "e"]:
+		m.set_shader_parameter("cor_" + k, cores.get(k, Color(0.12, 0.12, 0.16)))
+	m.set_shader_parameter("forro", (cores.get("a", Color.BLACK) as Color).darkened(0.4))
+	m.set_shader_parameter("barra_s", -0.13 if tipo == "colegial" else (-0.04 if tipo == "jaqueta" else -0.06))
+	m.set_shader_parameter("camisa", cores.get("camisa", Color(0.95, 0.95, 0.93)))
+	m.set_shader_parameter("estilo", 0)
+	m.set_shader_parameter("bermuda", cores.get("c", Color.BLACK))
+	m.set_shader_parameter("perna", 2.2)
+	m.set_shader_parameter("manga", 2.2 if tipo != "ninja" else 0.0)
+	m.set_shader_parameter("bota", 9.0)
+	m.set_shader_parameter("gola_alta", 0.0)
+	m.set_shader_parameter("peito_nu", 0.0)
+	m.set_shader_parameter("musculos", 0.0 if menina else 1.0)
+	m.set_shader_parameter("luva", Color(0, 0, 0, 0))
+	m.set_shader_parameter("faixa_braco", 1.0 if tipo == "ninja" else 0.0)
+	m.set_shader_parameter("enfaixe", cores.get("d", Color.WHITE))
+	if tipo == "ninja":
+		m.set_shader_parameter("chinelo", 1.0)
+		m.set_shader_parameter("meia", cores.get("c", Color.BLACK))
+		m.set_shader_parameter("calcado", Color(0.55, 0.42, 0.25))
+	else:
+		m.set_shader_parameter("chinelo", 0.0)
+		m.set_shader_parameter("meia", Color(0, 0, 0, 0))
+		m.set_shader_parameter("calcado", cores.get("sapato", Color(0.95, 0.95, 0.95)))
+		m.set_shader_parameter("sola", cores.get("sola", Color(0.15, 0.15, 0.17)))
+	# o ninja de capuz e máscara: sem o cabelo
+	(e["cabelo"] as MeshInstance3D).visible = tipo != "ninja"
+	(e["mat_rosto"] as ShaderMaterial).set_shader_parameter("mascara", 1.0 if tipo == "ninja" else 0.0)
+	(e["mat_rosto"] as ShaderMaterial).set_shader_parameter("cor_mascara", cores.get("a", Color.BLACK))
+
+
+static func _sem_roupa_nova(e: Dictionary) -> void:
+	(e["mat_corpo"] as ShaderMaterial).set_shader_parameter("modelo_roupa", 0)
+	(e["cabelo"] as MeshInstance3D).visible = true
+	(e["mat_rosto"] as ShaderMaterial).set_shader_parameter("mascara", 0.0)
 
 static func vestir_samurai(e: Dictionary, i: int) -> void:
 	_malha_do_tipo(e, "samurai")
+	_sem_roupa_nova(e)
 	var t: Array = SAMURAIS[posmod(i, SAMURAIS.size())]
 	var m := e["mat_corpo"] as ShaderMaterial
 	m.set_shader_parameter("quimono", t[1])
@@ -1353,6 +1575,7 @@ static func roupa_do_dia(e: Dictionary) -> void:
 ## D-287: veste o sobretudo i (camisa de baixo de gola alta, calça, cinto, botas)
 static func vestir_sobretudo(e: Dictionary, i: int) -> void:
 	_malha_do_tipo(e, "sobretudo")
+	_sem_roupa_nova(e)
 	var t: Array = SOBRETUDOS[posmod(i, SOBRETUDOS.size())]
 	var m := e["mat_corpo"] as ShaderMaterial
 	m.set_shader_parameter("casaco", t[1])
@@ -1378,6 +1601,7 @@ static func vestir_sobretudo(e: Dictionary, i: int) -> void:
 	m.set_shader_parameter("peito_nu", 0.0)
 	m.set_shader_parameter("musculos", 0.0 if bool((e["dados"] as Dictionary).get("menina", false)) else 1.0)
 	m.set_shader_parameter("faixa_braco", 0.0)
+	m.set_shader_parameter("brilho_enfeite", 0.9)   # D-294: o enfeite brilha, pulsando
 	e["sobretudo"] = posmod(i, SOBRETUDOS.size())
 
 
@@ -1414,3 +1638,114 @@ static func material_bone(cor: Color) -> ShaderMaterial:
 	m.next_pass = contorno(COR_TRACO)
 	_mats_bone[k] = m
 	return m
+
+
+# ---------------------------------------------------------------------------
+# D-294: a aura do sobretudo (fogo subindo dos pés, faíscas, raios, folhas ou
+# pétalas em volta). Partículas de CPU (funcionam no iPhone), poucas, só no
+# seu pipeiro e fora da primeira pessoa.
+# ---------------------------------------------------------------------------
+
+static var _mats_aura := {}
+
+
+static func _mat_aura(suave: bool) -> StandardMaterial3D:
+	var k := "s" if suave else "f"
+	if _mats_aura.has(k):
+		return _mats_aura[k]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.disable_receive_shadows = true
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	if not suave:
+		g.add_point(0.35, Color(1, 1, 1, 0.9))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 64
+	t.height = 64
+	m.albedo_texture = t
+	_mats_aura[k] = m
+	return m
+
+
+static func aura(efeito: String) -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "Aura"
+	var cor: Color = COR_EFEITO.get(efeito, Color(1, 0.6, 0.2))
+	if efeito == "fogo":
+		# chamas subindo de um anel em volta dos pés
+		var p := CPUParticles3D.new()
+		p.name = "Chamas"
+		p.amount = 36
+		p.lifetime = 0.9
+		p.local_coords = false
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		p.emission_ring_axis = Vector3.UP
+		p.emission_ring_radius = 0.38
+		p.emission_ring_inner_radius = 0.2
+		p.emission_ring_height = 0.05
+		p.direction = Vector3.UP
+		p.spread = 12.0
+		p.initial_velocity_min = 0.5
+		p.initial_velocity_max = 1.1
+		p.gravity = Vector3(0, 1.2, 0)
+		p.scale_amount_min = 0.4
+		p.scale_amount_max = 0.85
+		var curva := Curve.new()
+		curva.add_point(Vector2(0, 0.6))
+		curva.add_point(Vector2(0.3, 1.0))
+		curva.add_point(Vector2(1, 0.0))
+		p.scale_amount_curve = curva
+		var g := Gradient.new()
+		g.set_color(0, Color(1.0, 0.95, 0.5, 0.9))
+		g.set_color(1, Color(0.8, 0.1, 0.02, 0.0))
+		g.add_point(0.4, Color(1.0, 0.5, 0.08, 0.8))
+		p.color_ramp = g
+		var q := QuadMesh.new()
+		q.size = Vector2(0.2, 0.28)
+		q.material = _mat_aura(true)
+		p.mesh = q
+		raiz.add_child(p)
+	# faíscas (em todos os efeitos): pontinhos que sobem rodando em volta
+	var f := CPUParticles3D.new()
+	f.name = "Faiscas"
+	f.amount = 22 if efeito == "fogo" else 30
+	f.lifetime = 1.6
+	f.local_coords = false
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	f.emission_sphere_radius = 0.55
+	f.position = Vector3(0, 0.9, 0)
+	f.direction = Vector3.UP
+	f.spread = 30.0
+	f.initial_velocity_min = 0.15
+	f.initial_velocity_max = 0.5
+	f.gravity = Vector3(0, 0.25 if efeito != "folhas" and efeito != "rosa" else -0.15, 0)
+	f.orbit_velocity_min = 0.08
+	f.orbit_velocity_max = 0.2
+	f.angular_velocity_min = -180.0
+	f.angular_velocity_max = 180.0
+	f.scale_amount_min = 0.5
+	f.scale_amount_max = 1.0
+	var g2 := Gradient.new()
+	g2.set_color(0, Color(cor.r, cor.g, cor.b, 0.0))
+	g2.add_point(0.15, Color(minf(cor.r * 1.3, 1.0), minf(cor.g * 1.3, 1.0), minf(cor.b * 1.3, 1.0), 1.0))
+	g2.set_color(1, Color(cor.r, cor.g, cor.b, 0.0))
+	f.color_ramp = g2
+	var q2 := QuadMesh.new()
+	var tam := 0.05 if efeito != "folhas" and efeito != "rosa" else 0.07
+	q2.size = Vector2(tam, tam * (1.0 if efeito != "raio" else 2.4))
+	q2.material = _mat_aura(false)
+	f.mesh = q2
+	raiz.add_child(f)
+	for n in raiz.get_children():
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return raiz

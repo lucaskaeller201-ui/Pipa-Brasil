@@ -69,6 +69,25 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-295 — Sem boné e sem cordão (2026-12-20)
+
+O Lucas pediu para tirar o boné e o cordão. `Livre.SEM_BONE_E_CORDAO := true`: o seu pipeiro e os bots não usam mais boné nem cordão, e a página Seu Pipeiro não mostra essas escolhas (o tom de pele continua). As peças continuam no código da `Pessoa` (para voltar, basta trocar a constante); a escolha antiga salva fica guardada, mas não é usada.
+
+### D-294 — Sobretudo com aura de fogo e faíscas, emblema nas costas e pés presos na perna (2026-12-20)
+
+Pedido do Lucas: manter o sobretudo, mas com mais detalhes e efeitos ("saindo fogo, faíscas"); os pés não estavam ligados na perna.
+
+- Cada um dos 12 sobretudos ganhou um efeito (fogo, ouro, raio, folhas, rosa) na cor do enfeite (`Anime.EFEITOS_SOBRETUDO`, `efeito_de`).
+- Aura (`Anime.aura`): `CPUParticles3D` com material aditivo sem luz (funciona no Compatibility do iPhone). Fogo: chamas subindo de um anel nos pés (36) e faíscas (22); os outros: 30 brilhos girando em volta do corpo. Só no seu pipeiro (`Pessoa.com_aura`), nunca nos bots, e some na primeira pessoa (`aura_visivel`). Total ≤ 80 partículas: custo pequeno na CPU, uma chamada de desenho por emissor.
+- No shader do corpo: emblema nas costas do sobretudo (anel, pipa e asas), dragonas listradas nos ombros, e o enfeite (barra, fio, emblema) brilha pulsando devagar (`brilho_enfeite`, `EMISSION`). Sem textura nova.
+- Pés: a perna entra mais no sapato (fim do tubo em 2,2 em vez de 2,06) e o calcanhar do sapato ficou mais alto (gola no tornozelo), sem vão.
+- O samurai saiu da lista de roupas (o código fica). Lista: 12 sobretudos + 8 jaquetas (D-293).
+- Física, controles e movimentos não mudaram.
+
+### D-293 — Jaqueta de time com calça cargo (2026-12-20)
+
+Das quatro roupas novas que mandei em foto (moletom, jaqueta, colegial, ninja), o Lucas escolheu a jaqueta de time com a calça cargo. Viraram 8 jaquetas (`Anime.JAQUETAS`: Azul Royal, Rubro e Preto, Verde Bandeira, Preto e Ouro, Roxo Neon, Laranja Pipa, Céu e Branco, Vinho) no lugar dos 8 samurais no Seu Pipeiro. Malha própria do corpo (jaqueta aberta com forro, gola, mangas, calça cargo com bolsos), desenho no shader (botões de pressão, escudo de pipa), sem textura.
+
 ### D-292 — Tela inicial no jeito das dos jogos de ação (2026-12-20)
 
 Pedido do Lucas (0.118.0): "lobby e botões no estilo anime… tente deixar

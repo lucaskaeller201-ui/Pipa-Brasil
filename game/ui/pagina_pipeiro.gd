@@ -157,11 +157,12 @@ func atualizar() -> void:
 	var bones: Array = []
 	for i in Pessoa.BONES.size():
 		bones.append([String(Pessoa.BONES[i][0]), Pessoa.BONES[i][1]])
-	_bolinhas("Boné", "Bones", bones, int(host.get("_meu_bone")), "bone")
 	var cordoes: Array = []
 	for i in Pessoa.CORDOES.size():
 		cordoes.append([String(Pessoa.CORDOES[i][0]), Pessoa.CORDOES[i][1]])
-	_bolinhas("Cordão", "Cordoes", cordoes, int(host.get("_meu_cordao")), "cordao")
+	if not bool(host.get("SEM_BONE_E_CORDAO")):   # D-295: sem boné e sem cordão
+		_bolinhas("Boné", "Bones", bones, int(host.get("_meu_bone")), "bone")
+		_bolinhas("Cordão", "Cordoes", cordoes, int(host.get("_meu_cordao")), "cordao")
 	if true:   # D-280: o tom de pele vale para todos
 		var tons: Array = []
 		for i in Pessoa.TONS.size():

@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.119.0 — 2026-12-20
+
+- Sobretudo com efeitos (D-294): aura de fogo, faíscas, raios, folhas ou pétalas saindo do seu pipeiro; emblema nas costas, dragonas nos ombros e enfeite que brilha pulsando. Pés presos na perna (sem vão no tornozelo).
+- Jaqueta de time com calça cargo (D-293): 8 jaquetas no lugar dos samurais.
+- Sem boné e sem cordão (D-295), no seu pipeiro e nos bots.
+
 ## 0.118.0 — 2026-12-20
 
 - Tela inicial nova (D-292): o pipeiro no meio, de frente; menu da esquerda em botões largos; missão do dia em cima; escolhas à direita; botão JOGAR amarelo inclinado; paleta grafite com laranja e amarelo em todo o lobby.

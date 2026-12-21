@@ -16,7 +16,9 @@ uniform float olho_y = -0.12;
 uniform float olho_x = 0.37;
 uniform float olho_tam = 1.0;
 uniform float bravo = 1.0;      // sobrancelha descendo para o meio (cara de decidido)
-uniform float serio = 1.0;      // D-289: olho estreito e afiado, boca reta (sem "carinha feliz")
+uniform float serio = 1.0;
+uniform float mascara = 0.0;    // D-293: o ninja: pano do nariz para baixo
+uniform vec3 cor_mascara : source_color = vec3(0.08, 0.08, 0.1);      // D-289: olho estreito e afiado, boca reta (sem "carinha feliz")
 
 float aa(float d) {
 	float f = fwidth(d) + 1e-5;
@@ -93,6 +95,16 @@ void fragment() {
 		float boch = (1.0 - smoothstep(0.0, 1.0, length((vec2(sx, f.y) - vec2(0.5, -0.42)) / vec2(0.13, 0.07))));
 		c = mix(c, vec3(0.95, 0.5, 0.5), boch * 0.35 * menina);
 		c = mix(pele, c, smoothstep(0.25, 0.4, frente));
+	}
+	if (mascara > 0.5) {
+		// o pano cobre do meio do nariz para baixo, com umas dobras
+		float borda = -0.36 + 0.06 * abs(UV.x);
+		if (UV.y < borda) {
+			vec3 m = cor_mascara;
+			m = mix(m, m * 0.6, aa(abs(fract(UV.y * 9.0 + abs(UV.x) * 2.0) - 0.5) - 0.06) * 0.6);
+			c = m;
+		}
+		c = mix(c, vec3(0.05), aa(abs(UV.y - borda) - 0.012));
 	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

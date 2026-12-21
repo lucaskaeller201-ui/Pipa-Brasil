@@ -70,6 +70,10 @@ const Anime := preload("res://game/world/anime.gd")
 ## D-286: personagens anime (malha feita em código sobre o mesmo esqueleto)
 const ANIME := true
 var _anime := {}
+## D-294: a aura do sobretudo (fogo, faíscas): só no seu pipeiro
+var com_aura := false
+var _aura: Node3D
+var _aura_tipo := ""
 const PASTA := "res://assets/personagens/"
 
 var _modelo: Node3D
@@ -361,6 +365,7 @@ func vestir(i: int) -> bool:
 		Anime.vestir_time(_anime, i)
 		time = i
 		roupa = ""
+		_atualizar_aura()
 		return true
 	# D-280: a camisa de time só nos pipeiros (o mapa de roupa das mulheres é outro)
 	if _modelo == null or not Camisas.PELES.has(_nome_modelo) or not veste_time(_nome_modelo):
@@ -1190,3 +1195,25 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	# D-112: mão da linha fechada; a outra fecha mais quando abraça
 	_fechar_dedos("r", 1.15)
 	_fechar_dedos("l", lerpf(0.6, 1.1, _abraco))
+
+
+## D-294: põe (ou tira) a aura do efeito da roupa vestida
+func _atualizar_aura() -> void:
+	var ef := String(_anime.get("efeito", "")) if com_aura else ""
+	if ef == _aura_tipo:
+		return
+	_aura_tipo = ef
+	if _aura != null:
+		_aura.queue_free()
+		_aura = null
+	if ef != "":
+		_aura = Anime.aura(ef)
+		add_child(_aura)
+
+
+## D-294: some na primeira pessoa (passaria na frente da câmera)
+func aura_visivel(v: bool) -> void:
+	if _aura != null and _aura.visible != v:
+		_aura.visible = v
+		for p in _aura.get_children():
+			(p as CPUParticles3D).emitting = v
