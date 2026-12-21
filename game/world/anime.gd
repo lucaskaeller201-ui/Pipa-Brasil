@@ -1649,30 +1649,20 @@ static func material_bone(cor: Color) -> ShaderMaterial:
 static var _mats_aura := {}
 
 
-static func _mat_aura(suave: bool) -> StandardMaterial3D:
-	var k := "s" if suave else "f"
+## D-299: o material das partículas: chama (forma 0) ou brilho (forma 1),
+## feitos no shader (sem textura). Antes um degradê redondo num quadrado, que
+## no iPhone aparecia como quadradinhos.
+static func _mat_aura(_suave: bool) -> Material:
+	return _mat_fogo(1)
+
+
+static func _mat_fogo(forma: int) -> Material:
+	var k := "fogo%d" % forma
 	if _mats_aura.has(k):
 		return _mats_aura[k]
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	m.disable_receive_shadows = true
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	if not suave:
-		g.add_point(0.35, Color(1, 1, 1, 0.9))
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(1.0, 0.5)
-	t.width = 64
-	t.height = 64
-	m.albedo_texture = t
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://game/world/shaders/fogo.gdshader")
+	m.set_shader_parameter("forma", forma)
 	_mats_aura[k] = m
 	return m
 
@@ -1685,34 +1675,35 @@ static func aura(efeito: String) -> Node3D:
 		# chamas subindo de um anel em volta dos pés
 		var p := CPUParticles3D.new()
 		p.name = "Chamas"
-		p.amount = 36
-		p.lifetime = 0.9
+		p.amount = 28
+		p.lifetime = 0.75
 		p.local_coords = false
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 		p.emission_ring_axis = Vector3.UP
-		p.emission_ring_radius = 0.38
-		p.emission_ring_inner_radius = 0.2
+		p.emission_ring_radius = 0.36
+		p.emission_ring_inner_radius = 0.16
 		p.emission_ring_height = 0.05
+		p.position = Vector3(0, 0.26, 0)
 		p.direction = Vector3.UP
-		p.spread = 12.0
-		p.initial_velocity_min = 0.5
-		p.initial_velocity_max = 1.1
-		p.gravity = Vector3(0, 1.2, 0)
-		p.scale_amount_min = 0.4
-		p.scale_amount_max = 0.85
+		p.spread = 8.0
+		p.initial_velocity_min = 0.35
+		p.initial_velocity_max = 0.75
+		p.gravity = Vector3(0, 0.9, 0)
+		p.anim_offset_max = 1.0   # D-299: semente de cada chama (o shader lê)
+		p.scale_amount_min = 0.7
+		p.scale_amount_max = 1.15
 		var curva := Curve.new()
-		curva.add_point(Vector2(0, 0.6))
-		curva.add_point(Vector2(0.3, 1.0))
-		curva.add_point(Vector2(1, 0.0))
+		curva.add_point(Vector2(0, 0.55))
+		curva.add_point(Vector2(0.35, 1.0))
+		curva.add_point(Vector2(1, 0.35))
 		p.scale_amount_curve = curva
 		var g := Gradient.new()
-		g.set_color(0, Color(1.0, 0.95, 0.5, 0.9))
-		g.set_color(1, Color(0.8, 0.1, 0.02, 0.0))
-		g.add_point(0.4, Color(1.0, 0.5, 0.08, 0.8))
+		g.set_color(0, Color(1.0, 0.9, 0.7, 1.0))
+		g.set_color(1, Color(1.0, 0.6, 0.4, 1.0))
 		p.color_ramp = g
 		var q := QuadMesh.new()
-		q.size = Vector2(0.2, 0.28)
-		q.material = _mat_aura(true)
+		q.size = Vector2(0.34, 0.56)
+		q.material = _mat_fogo(0)
 		p.mesh = q
 		raiz.add_child(p)
 	# faíscas (em todos os efeitos): pontinhos que sobem rodando em volta

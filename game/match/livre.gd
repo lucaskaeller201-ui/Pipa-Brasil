@@ -647,6 +647,22 @@ const ALVO_QUALIDADE := 30.0   ## D-251: FPS abaixo do qual (×0,8) a economia c
 
 ## D-233: degraus de economia por calor (0 = normal, 1 = sombra curta, 2 = sem sombra)
 var _degrau_calor := 0
+var _fis_media := 0.0   ## D-298: física por quadro (média suave, ms)
+
+## D-298: relatório do Lucas (iPhone, Praia): com 9 pipas no ar e 12 avoadas
+## a física chegou a 57 ms por quadro (13 FPS). Cada avoada tem pipa e linha
+## inteiras na física. Quando a física pesa (média > 12 ms por quadro), o
+## limite de avoadas fora da sua mão cai de 5 para 3; volta abaixo de 7 ms.
+func _ajustar_avoadas(fisica_ms: float) -> void:
+	if modo == null or not ("max_avoadas" in modo):
+		return
+	_fis_media = lerpf(_fis_media, fisica_ms, 0.35)
+	var leve: int = modo.MAX_AVOADAS_LEVE
+	var normal: int = modo.MAX_AVOADAS
+	if _fis_media > 12.0 and int(modo.max_avoadas) != leve:
+		modo.max_avoadas = leve
+	elif _fis_media < 7.0 and int(modo.max_avoadas) != normal:
+		modo.max_avoadas = normal
 var _lento_s := 0.0
 var _folga_s := 0.0
 const CALOR_LENTO_S := 8.0    ## s seguidos abaixo de 80% do limite de FPS para descer um degrau
@@ -1637,6 +1653,7 @@ func _process(delta: float) -> void:
 		for k0 in ["linhas", "bonecos", "vistas", "câmera", "textos", "tela", "folhas", "som", "trafego", "natureza"]:
 			jogo_ms += int(_tempos.get(k0, 0)) / q0 / 1000.0
 		var fisica_ms := int(_tempos.get("passo", 0)) / q0 / 1000.0
+		_ajustar_avoadas(fisica_ms)
 		_tempo_quadros = 0.0
 		if not _no_lobby:
 			_amostra_diag(Engine.get_frames_per_second(), quadro_ms, jogo_ms, fisica_ms)
@@ -5389,7 +5406,8 @@ func _efeitos_por_quadro(eu: Flyer, delta: float) -> void:
 	var fx := _garantir_efeitos()
 	fx.set("cor_rastro", _cor_do_meu_efeito())
 	var pipa := Vector3.INF
-	if eu != null and not eu.cut and not modo.you_on_hand and not _no_lobby:
+	# D-299: o Lucas pediu para tirar o rastro de luz da pipa (RASTRO_PIPA)
+	if RASTRO_PIPA and eu != null and not eu.cut and not modo.you_on_hand and not _no_lobby:
 		pipa = eu.kite.position
 	fx.call("atualizar", pipa, _camera.global_position, delta)
 
@@ -6033,6 +6051,7 @@ const Carretel := preload("res://game/ui/carretel.gd")
 const Efeitos := preload("res://game/world/efeitos.gd")   ## D-297
 const Anime := preload("res://game/world/anime.gd")
 var _efeitos: Node3D
+const RASTRO_PIPA := false   ## D-299: sem o rastro de luz atrás da pipa
 
 
 ## D-078: arrastar o dedo rola a lista de pipas/linhas (o iPhone não rolava:

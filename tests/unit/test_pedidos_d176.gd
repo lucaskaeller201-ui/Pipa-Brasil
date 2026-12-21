@@ -6,13 +6,14 @@ const KiteView := preload("res://game/views/kite_view.gd")
 
 
 ## D-176: a pipa desenhada 30% maior, em volta do cabresto (a física igual).
+## D-299: o Lucas pediu "tamanhos verdadeiros": volta ao tamanho da física.
 func test_pipa_maior_so_no_desenho() -> void:
 	var def := KiteDefinition.pipa_rio()
 	var v: Node3D = KiteView.new()
 	v.call("construir", def, Estilos.ESTILOS[0])
 	var vela: Node3D = v.get_node("Vela")
 	assert_near(vela.transform.basis.get_scale().x, KiteView.ESCALA_DESENHO, 1e-4, "a vela cresce")
-	assert_true(KiteView.ESCALA_DESENHO >= 1.25, "maior")
+	assert_eq(KiteView.ESCALA_DESENHO, 1.0, "tamanho de verdade (D-299)")
 	var tow: Vector3 = vela.transform * def.tow_point
 	assert_true(tow.distance_to(def.tow_point) < 1e-4, "o cabresto (onde a linha prende) fica no lugar")
 	assert_near((v.call("no_desenho", def.tow_point) as Vector3).distance_to(def.tow_point), 0.0, 1e-5)

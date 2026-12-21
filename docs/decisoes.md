@@ -69,6 +69,26 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-299 — Chamas de verdade, sem rastro na pipa, pipas no tamanho real (2026-12-21)
+
+Pedido do Lucas: "tire esse efeito que sai da pipa", "chamas realistas (hoje parecem pixeladas, cubos de Minecraft)", "pipas com tamanhos verdadeiros" e "rabiola mais leve".
+
+- Rastro de luz da pipa (D-297) desligado (`Livre.RASTRO_PIPA := false`; o código fica). O estouro do corte continua.
+- Chamas: novo `game/world/shaders/fogo.gdshader`. As partículas eram um quadrado com degradê redondo (no iPhone, quadradinhos). Agora a forma vem do shader, sem textura: a chama é uma gota que afina para a ponta, treme e se desfaz em línguas (ruído subindo, diferente em cada chama pela semente da partícula), com miolo amarelo-claro, corpo laranja e borda vermelha. Faíscas, riscos e o clarão do corte usam a forma "brilho" (ponto quente com halo). Contas simples, sem luz (Compatibility do iPhone). As chamas ficaram 28 (eram 36), maiores.
+- Tamanho real: a pipa era desenhada 30% maior que a da física (D-176). Volta ao tamanho de verdade (`KiteView.ESCALA_DESENHO = 1.0`): 60 cm, e a rabiola de 15 m (25 m nas gigantes) fica 25 a 40 vezes maior que a pipa, como na rua. Medido: na física a rabiola tem o comprimento todo (15 m → 16 a 17 m de ponta a ponta no ar, esticada pelo vento); o desenho usa todos os pontos.
+- Rabiola mais leve: testado e NÃO aplicado (falta o Lucas decidir). Com `RABIOLA_LEVE` 0,65 → 0,45 (rabiola de 15 m: 9,3 → 6,4 g), no vento firme a pipa voa igual (34,2 m de altura, mesmo giro) e a rabiola fica mais deitada no vento (85° → 87° da vertical). Mas na partida, com bots, em 6 sementes × 4 pipeiros × 120 s, o tempo com a pipa caída ou baixa subiu de 266 s para 465 s (+75%): a rabiola é o que segura a pipa, e mais leve ela segura menos. `test_quatro_pipeiros_dois_minutos_sem_tempo_limite` falhou (a sua pipa ficou no chão). Fica 0,65.
+- Física, controles e mecânica não mudaram. Testes: `test_sem_rastro_e_fogo_no_shader_d299`; `test_pedidos_d176` atualizado.
+
+### D-298 — Física leve com muitas avoadas: as caídas contam no limite (2026-12-21)
+
+Relatório do Lucas (0.119.0, iPhone, Praia de noite, Ultra eficiente): os FPS caíram de 36 para 13–25 em 10 minutos. A física foi de 4 para 57 ms por quadro enquanto as pipas no jogo subiam de 6 para 21, sendo 12 delas avoadas (o desenho e o jogo continuaram leves). Cada avoada tem pipa e linha inteiras na física. O limite de 5 (D-169) não contava as caídas no chão, que ficavam 25 s cada.
+
+- As caídas no chão passam a contar no limite. Passando dele, saem primeiro as caídas mais longe de você e depois as soltas mais velhas.
+- A caída a mais de 80 m de você sai em 5 s (não daria para ir xepar). Perto de você continuam os 25 s (D-119).
+- Quando a física pesa (média acima de 12 ms por quadro), o limite cai de 5 para 3; volta a 5 abaixo de 7 ms (`Livre._ajustar_avoadas`, `FreeMode.max_avoadas`).
+- As avoadas com você (no seu aparo, embolada na sua linha, na sua mão) continuam nunca saindo. A física das pipas, os bots e os controles não mudaram.
+- Testes: `test_caidas_contam_no_limite_d298`, `test_limite_baixa_com_fisica_pesada_d298`.
+
 ### D-297 — Efeitos: estouro no corte, rastro da pipa e aura mais forte (2026-12-21)
 
 Pedido do Lucas ("mais efeitos"): efeito ao cortar, aura mais forte, rastro.

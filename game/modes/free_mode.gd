@@ -24,6 +24,14 @@ const RAIO_MAXIMO := 450.0
 ## tempo sem ninguém aparar, ela sai; e há um limite de avoadas soltas.
 const PARADA_SOME := 20.0      ## D-169: s presa/parada (fio, telhado, laje) até sair (era 40)
 const MAX_AVOADAS := 5         ## D-169: avoadas no jogo, contando as do aparo dos bots (era 8, só as soltas)
+## D-298: o limite vale para TODAS as avoadas fora da sua mão (soltas,
+## presas e caídas no chão); a partida baixa para MAX_AVOADAS_LEVE quando a
+## física fica pesada no celular. Caída longe de você sai logo (não dá para
+## ir xepar a tempo); perto de você continua os 25 s.
+var max_avoadas := MAX_AVOADAS
+const MAX_AVOADAS_LEVE := 3
+const PERDIDA_PERTO := 80.0      ## m: caída mais perto que isso fica SOME_PERDIDA
+const SOME_PERDIDA_LONGE := 5.0  ## s: caída longe de você
 const PARADA_RAIO := 3.0       ## D-169: m — balançando no vento sem sair deste raio conta como parada
 var _parada := {}                 ## avoada -> s parada
 var _parada_em := {}              ## D-169: avoada -> onde ficou parada
@@ -401,7 +409,9 @@ func update(dt: float) -> void:
 		if fl.captured:
 			_remocoes.append([fl, world.time + SOME_APARADA])
 		elif fl.lost:
-			_remocoes.append([fl, world.time + SOME_PERDIDA])
+			var eu_p := you()
+			var perto := eu_p != null and fl.kite.position.distance_to(eu_p.hand_position) < PERDIDA_PERTO
+			_remocoes.append([fl, world.time + (SOME_PERDIDA if perto else SOME_PERDIDA_LONGE)])   # D-298
 		elif Vector2(fl.kite.position.x, fl.kite.position.z).length() > RAIO_MAXIMO:
 			_remocoes.append([fl, world.time])
 	# D-164: avoadas paradas saem; e no máximo MAX_AVOADAS soltas (as mais
@@ -433,9 +443,24 @@ func update(dt: float) -> void:
 			_parada_em[fl] = fl.kite.position
 			_parada.erase(fl)
 		soltas.append(fl)
-	if soltas.size() > MAX_AVOADAS:
+	# D-298: as caídas no chão (já marcadas para sair) também contam no
+	# limite; passando dele, saem primeiro as caídas (a mais longe de você
+	# primeiro) e depois as soltas mais velhas
+	var caidas: Array = []
+	for r in _remocoes:
+		var fr: Flyer = r[0]
+		if fr.lost and not fr.captured and not _com_voce(fr, eu_av) and float(r[1]) > world.time:
+			caidas.append(r)
+	var sobra := soltas.size() + caidas.size() - max_avoadas
+	if sobra > 0 and not caidas.is_empty():
+		var ref := eu_av.hand_position if eu_av != null else Vector3.ZERO
+		caidas.sort_custom(func(a, b): return (a[0] as Flyer).kite.position.distance_to(ref) > (b[0] as Flyer).kite.position.distance_to(ref))
+		for k in mini(sobra, caidas.size()):
+			caidas[k][1] = world.time
+		sobra -= mini(sobra, caidas.size())
+	if sobra > 0:
 		soltas.sort_custom(func(a, b): return (a as Flyer).cut_age > (b as Flyer).cut_age)
-		for k in soltas.size() - MAX_AVOADAS:
+		for k in sobra:
 			_remocoes.append([soltas[k], world.time])
 	for fl_p in _parada.keys():
 		if not world.flyers.has(fl_p):

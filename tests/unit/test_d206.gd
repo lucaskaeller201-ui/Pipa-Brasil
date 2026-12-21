@@ -36,7 +36,7 @@ func test_rabiola_desembola_no_ar() -> void:
 func test_rabiola_mais_leve_e_estabilizador_igual() -> void:
 	var d := KiteDefinition.pipa_rio()
 	FreeMode.rabiola_comprida(d, 10.0)
-	assert_near(d.tail_mass, (0.012 + 0.001) * 0.65, 1e-6, "rabiola de 10 m 35% mais leve")
+	assert_near(d.tail_mass, (0.012 + 0.001) * FreeMode.RABIOLA_LEVE, 1e-6, "rabiola de 10 m 35% mais leve")
 	# pipa sem rabiola: o estabilizador invisível com o peso de antes
 	for i in Estilos.ESTILOS.size():
 		if float((Estilos.ESTILOS[i] as Dictionary).get("rabiola", 5)) <= 0.0:

@@ -6,6 +6,7 @@ extends "res://tests/test_case.gd"
 
 const Efeitos := preload("res://game/world/efeitos.gd")
 const Visual := preload("res://game/ui/visual.gd")
+const Anime := preload("res://game/world/anime.gd")
 
 
 func test_estouro_aparece_e_some() -> void:
@@ -73,3 +74,26 @@ func test_estouro_no_corte_da_partida() -> void:
 	assert_not_null(fx, "os efeitos ficam na partida")
 	assert_eq(int(fx.call("n_estouros")), 1, "estourou no corte")
 	raiz.free()
+
+
+## D-299: sem o rastro de luz atrás da sua pipa (pedido do Lucas); as
+## partículas usam o shader de fogo (sem quadradinhos).
+func test_sem_rastro_e_fogo_no_shader_d299() -> void:
+	var raiz := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	tree.root.add_child(raiz)
+	assert_false(bool(raiz.get("RASTRO_PIPA")), "rastro desligado")
+	raiz.call("_garantir_efeitos")
+	var fx: Node3D = raiz.get("_efeitos")
+	for k in 40:
+		raiz.call("_efeitos_por_quadro", raiz.get("modo").you(), 1.0 / 60.0)
+	assert_eq(float(fx.call("forca_rastro")), 0.0, "sem rastro na partida")
+	raiz.free()
+	var aura: Node3D = Anime.aura("fogo")
+	var chamas := aura.find_child("Chamas", false, false) as CPUParticles3D
+	var m := (chamas.mesh as QuadMesh).material as ShaderMaterial
+	assert_not_null(m, "chama no shader")
+	assert_eq(int(m.get_shader_parameter("forma")), 0, "forma de chama")
+	assert_true(chamas.anim_offset_max > 0.0, "cada chama com sua semente")
+	for n in aura.get_children():
+		assert_true((n as CPUParticles3D).mesh.surface_get_material(0) is ShaderMaterial or ((n as CPUParticles3D).mesh as PrimitiveMesh).material is ShaderMaterial, "%s no shader" % n.name)
+	aura.free()

@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.121.0 — 2026-12-21
+
+- Chamas de verdade na aura de fogo (D-299): feitas no shader, tremendo e se desfazendo em línguas; sem os quadradinhos.
+- Sem o rastro de luz atrás da pipa (D-299).
+- Pipas no tamanho real (eram desenhadas 30% maiores): a rabiola de 15 a 25 m aparece com o tamanho de verdade (D-299).
+- Menos queda de FPS com o tempo (D-298): as avoadas caídas no chão contam no limite, as caídas longe de você saem logo, e o limite cai para 3 quando a física pesa.
+
 ## 0.120.0 — 2026-12-21
 
 - Tela da partida no jeito da tela inicial (D-296): painéis grafite inclinados com beirada laranja, anel do XP, botões com aro, PUXAR em destaque, a carretilha de verdade girando no canto.

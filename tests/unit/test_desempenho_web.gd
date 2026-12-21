@@ -277,3 +277,55 @@ func test_morro_desce_a_rua_so_um_trecho() -> void:
 	var beira := Bairro.ajustar_morro(Vector2(80.0, -120.0))
 	assert_true(beira.distance_to(Vector2(80.0, -76.0)) < 0.01, "fora do platô fica na beira mais perto (%s)" % beira)
 	Bairro.no_morro = antes
+
+
+## D-298: as caídas no chão também contam no limite (saem primeiro as mais
+## longe de você); a caída longe sai logo; a perto fica para xepar.
+func test_caidas_contam_no_limite_d298() -> void:
+	var modo := FreeMode.new(1, 7, false)
+	for k in 60:
+		modo.update(1.0 / 60.0)
+	var eu: Flyer = modo.you()
+	var caidas: Array = []
+	for k in FreeMode.MAX_AVOADAS + 4:
+		# metade perto de você (20 m), metade longe (150 m)
+		var dist := 20.0 if k % 2 == 0 else 150.0
+		var av := modo.world.add_flyer(KiteDefinition.pipa_rio(), eu.hand_position + Vector3(dist, 0.0, 3.0 * k), 20.0)
+		av.tag = -1
+		av.cut_line(2)
+		av.lost = true
+		caidas.append(av)
+	for k in 30:
+		modo.update(1.0 / 60.0)
+	var ficaram := 0
+	var perto_ficaram := 0
+	for av in caidas:
+		if modo.world.flyers.has(av):
+			ficaram += 1
+			if (av as Flyer).kite.position.distance_to(eu.hand_position) < FreeMode.PERDIDA_PERTO:
+				perto_ficaram += 1
+	print("      [avoadas] caídas: %d de %d ficaram (%d perto)" % [ficaram, caidas.size(), perto_ficaram])
+	assert_true(ficaram <= FreeMode.MAX_AVOADAS, "caídas contam no limite")
+	assert_true(perto_ficaram >= 3, "as perto de você ficam para xepar")
+	# física pesada: o limite cai para 3
+	modo.max_avoadas = FreeMode.MAX_AVOADAS_LEVE
+	for k in 30:
+		modo.update(1.0 / 60.0)
+	ficaram = 0
+	for av in caidas:
+		if modo.world.flyers.has(av):
+			ficaram += 1
+	assert_true(ficaram <= FreeMode.MAX_AVOADAS_LEVE, "limite leve (%d)" % ficaram)
+
+
+func test_limite_baixa_com_fisica_pesada_d298() -> void:
+	var raiz := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	tree.root.add_child(raiz)
+	var modo = raiz.get("modo")
+	for k in 10:
+		raiz.call("_ajustar_avoadas", 30.0)
+	assert_eq(int(modo.max_avoadas), FreeMode.MAX_AVOADAS_LEVE, "física pesada: limite 3")
+	for k in 20:
+		raiz.call("_ajustar_avoadas", 3.0)
+	assert_eq(int(modo.max_avoadas), FreeMode.MAX_AVOADAS, "física leve: volta a 5")
+	raiz.free()
