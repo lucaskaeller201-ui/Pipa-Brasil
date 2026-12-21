@@ -5,7 +5,7 @@ extends Node3D
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 
 var _cabresto: ImmediateMesh
-const ESCALA_DESENHO := 1.0   ## D-299: tamanho de verdade (D-176 desenhava 30% maior; o Lucas agora pediu "tamanhos verdadeiros")
+const ESCALA_DESENHO := 1.3   ## D-176: a pipa desenhada 30% maior que a da física (só visual); D-300: o Lucas confirmou que o tamanho das pipas estava bom
 var _tow := Vector3.ZERO
 
 

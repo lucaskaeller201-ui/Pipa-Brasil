@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.121.1 — 2026-12-21
+
+- Rabiola inteira de longe (D-300): as fitas sumiam a mais de ~65 m e a rabiola de 15 a 25 m parecia ter 5 m. Agora aparece do tamanho de verdade.
+- As pipas voltam ao tamanho de antes (o Lucas confirmou que estava bom).
+
 ## 0.121.0 — 2026-12-21
 
 - Chamas de verdade na aura de fogo (D-299): feitas no shader, tremendo e se desfazendo em línguas; sem os quadradinhos.

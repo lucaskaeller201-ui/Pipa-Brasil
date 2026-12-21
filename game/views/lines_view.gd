@@ -172,13 +172,23 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 			# de longe a fita some (fica só o barbante), como na vida real
 			var px := min_width_per_meter * 0.5 * para_camera.length()
 			var tam := 2.0 * comp / maxf(px, 1e-6)   # tamanho da fita na tela (em "pontos")
+			# D-300: de longe as fitas sumiam (abaixo de ~6 pontos na tela, a
+			# mais de ~65 m) e só o pedaço de rabiola mais perto aparecia: a de
+			# 15 a 25 m parecia ter 5 m. Agora, de longe, fica uma fita a cada
+			# `pula`, maior na mesma proporção (o tamanho na tela não cai de
+			# ~6 pontos): a rabiola aparece inteira, com o mesmo custo.
+			var cresce := 1.0
 			if tam < 6.4:
-				k += 1
-				continue
+				var pula := mini(ceili(6.4 / maxf(tam, 0.5)), 8)
+				if k % pula != 0:
+					k += 1
+					continue
+				cresce = minf(6.4 / maxf(tam, 0.5), 4.0)
+				tam = 6.4
 			# D-162 (FPS): fita pequena na tela tem menos pedaços; bem pequena,
 			# metade das fitas (a rabiola de longe parece igual)
 			var n := 1 if tam < 22.0 else (2 if tam < 45.0 else (4 if tam < 90.0 else 6))
-			if n == 1 and k % 2 == 1:
+			if n == 1 and cresce <= 1.0 and k % 2 == 1:
 				k += 1
 				continue
 			var lado := dir.cross(para_camera)
@@ -194,7 +204,7 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 			var metade := -1.0 if k % 2 == 0 else 1.0
 			# D-236: fina de perto (1 cm), mas nunca menor que ~1 ponto na tela,
 			# senão de longe a fita vira poeira e a rabiola some
-			_fita(c, dir, lado * metade, normal, 2.0 * comp * (0.85 + 0.3 * h), cf, tempo, k, n, maxf(MEIA_LARGURA_FITA, px * 0.9))
+			_fita(c, dir, lado * metade, normal, 2.0 * comp * cresce * (0.85 + 0.3 * h), cf, tempo, k, n, maxf(MEIA_LARGURA_FITA, px * 0.9))
 			k += 1
 		falta -= (seg - andou)
 

@@ -69,6 +69,12 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-300 — Rabiola inteira de longe; pipas de volta ao tamanho de antes (2026-12-21)
+
+O Lucas corrigiu: "era para ser rabiolas de tamanhos verdadeiros; os tamanhos das pipas estavam bons". A pipa volta a ser desenhada 30% maior (D-176, `ESCALA_DESENHO = 1.3`; desfaz essa parte da D-299).
+
+Achado o motivo da rabiola "de 5 m": na física ela tem o comprimento todo, mas o desenho tirava as fitas que ficavam menores que ~6 pontos na tela, o que acontece a mais de ~65 m da câmera. Como a rabiola se estende para longe de quem solta (vento abaixo), só o pedaço mais perto passava do limite: o resto sumia (ficava só o barbante, quase invisível). Agora, de longe, fica uma fita a cada `pula` (até 8), maior na mesma proporção (até 4×), sem cair abaixo de ~6 pontos: a rabiola aparece inteira com o mesmo custo (rabiola de 20 m a 150 m: 56 triângulos). Só desenho. Teste: `test_rabiola_inteira_de_longe` (a 80, 120 e 150 m eram 0 m de fitas; agora 20 m).
+
 ### D-299 — Chamas de verdade, sem rastro na pipa, pipas no tamanho real (2026-12-21)
 
 Pedido do Lucas: "tire esse efeito que sai da pipa", "chamas realistas (hoje parecem pixeladas, cubos de Minecraft)", "pipas com tamanhos verdadeiros" e "rabiola mais leve".
