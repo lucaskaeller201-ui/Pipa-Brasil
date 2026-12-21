@@ -69,6 +69,20 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-297 — Efeitos: estouro no corte, rastro da pipa e aura mais forte (2026-12-21)
+
+Pedido do Lucas ("mais efeitos"): efeito ao cortar, aura mais forte, rastro.
+
+- `game/world/efeitos.gd` (nó `Efeitos` na partida): só enfeite, lê posições que a simulação já calculou e não muda nada nela.
+- Estouro: quando você corta, na pipa cortada: clarão na cor do seu efeito, 40 faíscas e 24 papelzinhos coloridos caindo e girando. Quando você apara: clarão dourado e faíscas na sua pipa. No máximo 4 ao mesmo tempo; somem sozinhos em ~2 s. De longe ficam maiores (mesmo tamanho na tela).
+- Rastro: uma fita de luz atrás da sua pipa quando ela corre (acima de 5 m/s), na cor do efeito do sobretudo (laranja com a jaqueta); acende rápido e apaga devagar; um único desenho (`ImmediateMesh`), engrossa com a distância.
+- Aura: + 16 riscos de energia subindo em volta do corpo. Um brilho no chão foi testado e tirado (estourava em branco).
+- Tudo com partículas na CPU e material aditivo sem luz (Compatibility do iPhone). Física, controles e movimentos não mudaram.
+
+### D-296 — Tela da partida no jeito da tela inicial (2026-12-21)
+
+Os painéis do HUD (nível, Kcoins, vento, medidor da carretilha, missão, avisos, dica) passaram do azul-marinho arredondado para o painel da tela inicial (D-292): grafite, canto de baixo cortado, beirada colorida (`Visual.painel`). O nível ganhou o anel laranja do XP. Botões de cima: quadrados grafite com aro amarelo (como a engrenagem do lobby). Botões de ação: grafite com aro na cor do botão; o PUXAR com aro amarelo-laranja grosso. Mini mapa com aro laranja. A carretilha de madeira do canto (3ª pessoa) virou a sua carretilha de verdade (o desenho da lateral girando com a linha). Mesmos lugares, tamanhos e toques: nada mudou no controle.
+
 ### D-295 — Sem boné e sem cordão (2026-12-20)
 
 O Lucas pediu para tirar o boné e o cordão. `Livre.SEM_BONE_E_CORDAO := true`: o seu pipeiro e os bots não usam mais boné nem cordão, e a página Seu Pipeiro não mostra essas escolhas (o tom de pele continua). As peças continuam no código da `Pessoa` (para voltar, basta trocar a constante); a escolha antiga salva fica guardada, mas não é usada.

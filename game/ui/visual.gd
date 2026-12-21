@@ -89,6 +89,32 @@ static func cartao(c: CanvasItem, r: Rect2, cor := CARTAO, raio := 14) -> void:
 	c.draw_style_box(sb, r)
 
 
+## D-296: painel do HUD no jeito da tela inicial (D-292): grafite escuro,
+## o canto de baixo à direita cortado (inclinado), sombra e a beirada colorida
+## embaixo (laranja) ou do lado esquerdo (barra_esq).
+const PAINEL := Color(0.03, 0.04, 0.07, 0.8)
+const LARANJA := Color(1.0, 0.45, 0.18)
+const LARANJA_CLARO := Color(1.0, 0.62, 0.12)
+const VERMELHO_HUD := Color(0.95, 0.36, 0.33)
+
+static func painel(c: CanvasItem, r: Rect2, acento := LARANJA_CLARO, barra_esq := false, alfa := 1.0, corte := -1.0) -> void:
+	var w := r.size.x
+	var h := r.size.y
+	var k := corte if corte >= 0.0 else minf(16.0, h * 0.32)
+	var o := r.position
+	var sombra := PackedVector2Array([o + Vector2(3, 4), o + Vector2(w + 3, 4), o + Vector2(w - k + 3, h + 4), o + Vector2(3, h + 4)])
+	c.draw_colored_polygon(sombra, Color(0, 0, 0, 0.3 * alfa))
+	var forma := PackedVector2Array([o, o + Vector2(w, 0), o + Vector2(w - k, h), o + Vector2(0, h)])
+	c.draw_colored_polygon(forma, Color(PAINEL, PAINEL.a * alfa))
+	# brilho fino em cima (vidro)
+	c.draw_line(o + Vector2(1, 1), o + Vector2(w - 1, 1), Color(1, 1, 1, 0.08 * alfa), 1.0)
+	var a := Color(acento, acento.a * alfa)
+	if barra_esq:
+		c.draw_rect(Rect2(o, Vector2(4.0, h)), a)
+	else:
+		c.draw_rect(Rect2(o + Vector2(0, h - 3.0), Vector2(w - k, 3.0)), a)
+
+
 ## Rótulo em Anton (maiúsculas), com contorno escuro opcional.
 static func rotulo(c: CanvasItem, pos: Vector2, s: String, tamanho: int, cor := BRANCO, contorno := 0) -> void:
 	var f := fonte_rotulo()

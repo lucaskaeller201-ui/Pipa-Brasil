@@ -228,7 +228,7 @@ func test_aura_do_sobretudo() -> void:
 	var total := 0
 	for c in aura.get_children():
 		total += (c as CPUParticles3D).amount
-	assert_true(total <= 80, "poucas partículas (%d)" % total)
+	assert_true(total <= 100, "poucas partículas (%d)" % total)
 	p.call("aura_visivel", false)
 	assert_false(aura.visible, "some na primeira pessoa")
 	p.call("vestir", Anime.SOBRETUDOS.size())

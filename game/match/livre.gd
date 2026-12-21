@@ -1814,6 +1814,7 @@ func _process(delta: float) -> void:
 	tq = _medir_tempo("linhas", tq)
 	var eu := modo.you()
 	_tratar_acontecimentos()
+	_efeitos_por_quadro(eu, delta)
 	var agora_real := Time.get_ticks_msec() / 1000.0
 	if Engine.time_scale < 1.0 and agora_real > _lenta_ate:
 		Engine.time_scale = 1.0
@@ -4432,7 +4433,7 @@ func _desenhar_mini_mapa(c: Control) -> void:
 	var R := MAPA_RAIO
 	# sombra e fundo
 	c.draw_circle(C + Vector2(0.0, 3.0), R + 5.0, Color(0.0, 0.0, 0.0, 0.28))
-	c.draw_circle(C, R + 3.0, Color(0.05, 0.07, 0.1, 0.92))
+	c.draw_circle(C, R + 3.0, Color(1.0, 0.55, 0.15, 0.9))   # D-296: aro laranja
 	c.draw_circle(C, R, Color(0.11, 0.15, 0.19, 0.9))
 	c.draw_arc(C, 20.0 * k, 0.0, TAU, 48, Color(1, 1, 1, 0.06), 1.0, true)   # 20 m
 	var lote := _lote_mapa   # D-164: ruas e casas num desenho só
@@ -4549,15 +4550,38 @@ func _desenhar_mini_mapa(c: Control) -> void:
 
 
 func _desenhar_carretilha(c: Control, tela: Vector2) -> void:
-	var centro := Vector2(110.0, tela.y - 110.0)
-	c.draw_circle(centro, 86.0, Color(0.42, 0.25, 0.12, 0.92))
-	c.draw_circle(centro, 70.0, Color(0.93, 0.92, 0.88, 0.95))
-	c.draw_circle(centro, 22.0, Color(0.42, 0.25, 0.12, 1.0))
-	for k in 4:
-		var a := _giro_carretilha + k * PI / 2.0
-		c.draw_line(centro + Vector2.from_angle(a) * 24.0, centro + Vector2.from_angle(a) * 68.0, Color(0.6, 0.55, 0.5, 0.8), 3.0)
-	var cabo := centro + Vector2.from_angle(_giro_carretilha) * 58.0
-	c.draw_circle(cabo, 11.0, Color(0.25, 0.15, 0.08))
+	# D-296: a sua carretilha de verdade (o desenho da lateral, girando com a
+	# linha) num círculo grafite com o aro laranja, no jeito da tela inicial
+	var centro := Vector2(104.0, tela.y - 104.0)
+	var R := 78.0
+	c.draw_circle(centro + Vector2(0.0, 4.0), R + 6.0, Color(0, 0, 0, 0.3))
+	c.draw_circle(centro, R + 6.0, Color(1.0, 0.55, 0.15, 0.95))
+	c.draw_circle(centro, R + 2.0, Color(0.03, 0.04, 0.07, 0.9))
+	# a linha enrolada (anel com a cor da linha)
+	var cor_l: Color = Estilos.LINHAS[modo.you_line]["cor"]
+	c.draw_arc(centro, R - 4.0, 0.0, TAU, 64, cor_l, 6.0, true)
+	var m := int(Estilos.LINHAS[modo.you_line].get("carretilha", 0))
+	var tex := Carretel._textura(m)
+	if tex != null:
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for k in 48:
+			var a := TAU * k / 48.0
+			var q := Vector2(cos(a), sin(a))
+			pts.append(centro + q * (R - 9.0))
+			uvs.append(Vector2(0.5, 0.5) + q.rotated(-_giro_carretilha) * 0.5)
+		c.draw_colored_polygon(pts, Color.WHITE, uvs, tex)
+	else:
+		c.draw_circle(centro, R - 9.0, Color(0.18, 0.19, 0.24))
+		for k in 4:
+			var a := _giro_carretilha + k * PI / 2.0
+			c.draw_line(centro + Vector2.from_angle(a) * 22.0, centro + Vector2.from_angle(a) * (R - 12.0), Color(1, 1, 1, 0.35), 3.0)
+	# o eixo e a manivela
+	c.draw_circle(centro, 13.0, Color(0.12, 0.12, 0.14))
+	c.draw_circle(centro, 8.0, Color(0.78, 0.8, 0.84))
+	var cabo := centro + Vector2.from_angle(_giro_carretilha) * (R - 22.0)
+	c.draw_circle(cabo, 11.0, Color(0.06, 0.06, 0.08))
+	c.draw_circle(cabo, 7.0, Visual.AMARELO_HUD)
 
 
 var _fatias: Array = []   ## D-162: [posição, quando] dos últimos fatiados
@@ -4615,14 +4639,18 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
 	# D-264: o mesmo azul-marinho translúcido dos botões redondos de cima
 	# (antes era cinza com aro claro)
+	# D-296: grafite com o aro na cor do botão (como a tela inicial)
 	var e := StyleBoxFlat.new()
-	e.bg_color = Color(0.02, 0.05, 0.12, 0.6)
+	e.bg_color = Color(0.03, 0.04, 0.07, 0.62)
 	e.set_corner_radius_all(60)
-	e.border_color = Color(1, 1, 1, 0.1)
-	e.set_border_width_all(1)
+	e.border_color = Color(cor, 0.85)
+	e.set_border_width_all(3)
 	e.anti_aliasing = true
+	e.shadow_color = Color(0, 0, 0, 0.3)
+	e.shadow_size = 4
+	e.shadow_offset = Vector2(0, 3)
 	var e2 := e.duplicate() as StyleBoxFlat
-	e2.bg_color = Color(0.15, 0.22, 0.4, 0.82)
+	e2.bg_color = Color(cor.darkened(0.45), 0.85)
 	for st in ["normal", "hover", "focus"]:
 		b.add_theme_stylebox_override(st, e)
 	b.add_theme_stylebox_override("pressed", e2)
@@ -4631,6 +4659,8 @@ func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
 	b.add_theme_font_size_override("font_size", tam)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, cor)
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	b.add_theme_constant_override("outline_size", 4)
 
 
 ## D-244: título de cada rival (fixo pelo nome): os títulos dos níveis do jogo.
@@ -4729,10 +4759,13 @@ func _criar_interface() -> void:
 	var epx := StyleBoxFlat.new()
 	# D-244: círculo escuro translúcido com o texto amarelo (como o SUBIR dos
 	# jogos de pipa de celular)
-	epx.bg_color = Color(0.03, 0.04, 0.08, 0.42)
+	# D-296: aro amarelo-laranja grosso (o botão principal, como o JOGAR)
+	epx.bg_color = Color(0.03, 0.04, 0.07, 0.55)
 	epx.set_corner_radius_all(75)
-	epx.border_color = Color(1.0, 0.85, 0.3, 0.3)
-	epx.set_border_width_all(3)
+	epx.border_color = Color(1.0, 0.72, 0.15, 0.9)
+	epx.set_border_width_all(5)
+	epx.shadow_color = Color(1.0, 0.55, 0.1, 0.35)
+	epx.shadow_size = 8
 	epx.anti_aliasing = true
 	_botao_puxar.add_theme_stylebox_override("panel", epx)
 	var lpx := Label.new()
@@ -4743,6 +4776,8 @@ func _criar_interface() -> void:
 	lpx.add_theme_font_override("font", Visual.fonte_rotulo())
 	lpx.add_theme_font_size_override("font_size", 32)
 	lpx.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36))
+	lpx.add_theme_color_override("font_outline_color", Color(0.35, 0.12, 0.0, 0.85))
+	lpx.add_theme_constant_override("outline_size", 6)
 	lpx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_botao_puxar.add_child(lpx)
 	_botao_puxar.visible = false
@@ -4811,7 +4846,7 @@ func _criar_interface() -> void:
 	# D-244: botões de ação no mesmo estilo (círculo escuro translúcido, letra
 	# condensada grossa)
 	_estilo_botao_hud(_botao_arrebentar, Color(1.0, 0.6, 0.55), 17)
-	_estilo_botao_hud(_botao_pular, Color(0.92, 0.94, 0.98), 22)
+	_estilo_botao_hud(_botao_pular, Visual.LARANJA_CLARO, 22)
 	for bt in [_botao_roubar, _botao_bambu, _botao_carinho]:
 		_estilo_botao_hud(bt, Color(1.0, 0.86, 0.36), 18)
 
@@ -5269,6 +5304,7 @@ func _tratar_acontecimentos() -> void:
 						"texto": FreeMode.placar_relo(cortei, float(e["relo_t"]), float(e["ren_autor"]), float(e["ren_vitima"])),
 						"desde": Time.get_ticks_msec() / 1000.0, "ate": Time.get_ticks_msec() / 1000.0 + PLACAR_RELO_S}
 				if int(e["autor"]) == 0:
+					_estouro_em(pc, e)   # D-297
 					missoes.notar("corte")   # D-181
 					_premio(20, 15)   # D-195/D-273
 					_tremor = 1.0
@@ -5308,9 +5344,54 @@ func _tratar_acontecimentos() -> void:
 					missoes.notar("pegar" if bool(e.get("xepa", false)) else "aparar")   # D-181
 					_premio(10 if bool(e.get("xepa", false)) else 15, 10 if bool(e.get("xepa", false)) else 12)   # D-195/D-273
 					# D-133: pegar avoada na mão (xepa) não é aparar
+					if not bool(e.get("xepa", false)) and modo.you() != null and not modo.you().cut:
+						_garantir_efeitos().estouro(modo.you().kite.position, Color(1.0, 0.82, 0.25), false)   # D-297
 					_mostrar_banner("PEGOU A AVOADA! Foi para o estoque." if bool(e.get("xepa", false)) else "APAROU! A pipa foi para o estoque.")
 					_estatisticas["aparadas"] = int(_estatisticas["aparadas"]) + 1
 					_salvar_estatisticas()
+
+
+## D-297: os efeitos de enfeite (estouro do corte, rastro da sua pipa).
+func _garantir_efeitos() -> Node3D:
+	if _efeitos == null or not is_instance_valid(_efeitos):
+		_efeitos = Efeitos.new()
+		_efeitos.name = "Efeitos"
+		add_child(_efeitos)
+	return _efeitos
+
+
+## A cor do seu efeito (a do sobretudo); laranja com a jaqueta.
+func _cor_do_meu_efeito() -> Color:
+	if not _corpos.is_empty() and is_instance_valid(_corpos[0]):
+		var an: Variant = (_corpos[0] as Node).get("_anime")
+		if an is Dictionary:
+			var ef := String((an as Dictionary).get("efeito", ""))
+			if ef != "":
+				return Anime.COR_EFEITO.get(ef, Visual.LARANJA)
+	return Visual.LARANJA
+
+
+func _estouro_em(pc: Vector3, e: Dictionary) -> void:
+	var onde := pc
+	var v := int(e.get("vitima", -1))
+	if v >= 0 and v < modo.players.size():
+		var fl: Flyer = modo.players[v].get("flyer")
+		if fl != null and fl.kite != null and fl.kite.position.is_finite():
+			onde = fl.kite.position   # na pipa cortada (é ela que se desfaz)
+	if not onde.is_finite():
+		return
+	_garantir_efeitos().estouro(onde, _cor_do_meu_efeito())
+
+
+func _efeitos_por_quadro(eu: Flyer, delta: float) -> void:
+	if _no_lobby and (_efeitos == null or not is_instance_valid(_efeitos)):
+		return
+	var fx := _garantir_efeitos()
+	fx.set("cor_rastro", _cor_do_meu_efeito())
+	var pipa := Vector3.INF
+	if eu != null and not eu.cut and not modo.you_on_hand and not _no_lobby:
+		pipa = eu.kite.position
+	fx.call("atualizar", pipa, _camera.global_position, delta)
 
 
 ## Sequência de cortes sem perder a pipa: 2 seguidos valem 2, 3 ou mais valem 3, 5 ou mais valem 5.
@@ -5450,17 +5531,17 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	var xp_txt := "%d / %d XP" % [xp_n, xp_t]
 	var w_cartao := maxf(Visual.largura_rotulo(titulo, 25) + Visual.largura_c(xp_txt, 17, 500) + 40.0, 250.0)
 	var rj := Rect2(Vector2(m, 14.0), Vector2(70.0 + w_cartao, 62.0))
-	Visual.cartao(c, rj)
+	Visual.painel(c, rj)   # D-296: no jeito da tela inicial
 	var cc := rj.position + Vector2(33.0, 31.0)
-	c.draw_circle(cc, 23.0, Visual.AMARELO_HUD)
-	c.draw_arc(cc, 23.0, 0.0, TAU, 40, Color(1.0, 0.93, 0.6), 2.0, true)
+	# D-296: o anel laranja do XP em volta do nível (como no lobby)
+	var f_xp := clampf(float(xp_n) / maxf(float(xp_t), 1.0), 0.0, 1.0)
+	c.draw_arc(cc, 22.0, 0.0, TAU, 48, Color(1, 1, 1, 0.14), 4.0, true)
+	c.draw_arc(cc, 22.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(f_xp, 0.02), 48, Visual.LARANJA, 4.0, true)
+	c.draw_circle(cc, 17.0, Visual.AMARELO_HUD)
 	var nv_txt := str(nv)
-	Visual.rotulo(c, cc + Vector2(-Visual.largura_rotulo(nv_txt, 24) * 0.5, 11.0), nv_txt, 24, Color(0.12, 0.09, 0.03))
-	Visual.rotulo(c, rj.position + Vector2(66.0, 36.0), titulo, 25, Visual.BRANCO)
-	Visual.texto_c(c, Vector2(rj.end.x - 14.0 - Visual.largura_c(xp_txt, 17, 500), rj.position.y + 33.0), xp_txt, 17, Color(1, 1, 1, 0.85), 500)
-	var rb_xp := Rect2(rj.position + Vector2(66.0, 44.0), Vector2(rj.size.x - 80.0, 7.0))
-	Visual.cartao(c, rb_xp, Color(1, 1, 1, 0.16), 4)
-	Visual.cartao(c, Rect2(rb_xp.position, Vector2(rb_xp.size.x * clampf(float(xp_n) / maxf(float(xp_t), 1.0), 0.0, 1.0), rb_xp.size.y)), Visual.AMARELO_HUD, 4)
+	Visual.rotulo(c, cc + Vector2(-Visual.largura_rotulo(nv_txt, 22) * 0.5, 10.0), nv_txt, 22, Color(0.12, 0.09, 0.03))
+	Visual.rotulo(c, rj.position + Vector2(66.0, 32.0), titulo, 25, Visual.BRANCO)
+	Visual.texto_c(c, rj.position + Vector2(66.0, 52.0), xp_txt, 16, Visual.LARANJA, 600)
 	# cortes | sequência (tocar abre o placar completo)
 	# D-284: tela limpa: cortes e sequência saíram do alto (estão na Pausa);
 	# tocar no cartão do nível abre o placar
@@ -5470,8 +5551,8 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 
 	# D-273: os Kcoins do lado (a moeda e o saldo)
 	var kc_txt := Economia.kc(economia.kcoins)
-	var rk := Rect2(Vector2(r.end.x + 10.0, 14.0), Vector2(58.0 + Visual.largura_rotulo(kc_txt, 26), 46.0))
-	Visual.cartao(c, rk)
+	var rk := Rect2(Vector2(r.end.x + 10.0, 14.0), Vector2(66.0 + Visual.largura_rotulo(kc_txt, 26), 46.0))
+	Visual.painel(c, rk, Visual.AMARELO_HUD)
 	var tex_k := Vitrine.kcoin()
 	if tex_k != null:
 		c.draw_texture_rect(tex_k, Rect2(rk.position + Vector2(8.0, 7.0), Vector2(32.0, 32.0)), false)
@@ -5486,13 +5567,13 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	var alt_v := ref.y - (modo.players[0]["base"] as Vector3).y
 	var onde := "a %d m" % roundi(maxf(alt_v, 0.0))
 	var rv := Rect2(Vector2(m, 84.0), Vector2(rj.size.x, 50.0))
-	Visual.cartao(c, rv)
+	Visual.painel(c, rv, Color(0.45, 0.75, 1.0))
 	Visual.icone(c, "vento", rv.position + Vector2(26.0, 25.0), 14.0, Visual.BRANCO)
 	Visual.rotulo(c, rv.position + Vector2(52.0, 33.0), "VENTO", 17, Color(1, 1, 1, 0.92))
 	var xv := rv.position.x + 52.0 + Visual.largura_rotulo("VENTO", 17) + 10.0
 	Visual.rotulo(c, Vector2(xv, rv.position.y + 34.0), vtxt, 22, Visual.AMARELO_HUD)
-	Visual.texto_c(c, Vector2(rv.end.x - 66.0 - Visual.largura_c(onde, 17, 500), rv.position.y + 32.0), onde, 17, Color(1, 1, 1, 0.85), 500)
-	var pc := Vector2(rv.end.x - 30.0, rv.position.y + 25.0)
+	Visual.texto_c(c, Vector2(rv.end.x - 74.0 - Visual.largura_c(onde, 17, 500), rv.position.y + 32.0), onde, 17, Color(1, 1, 1, 0.85), 500)
+	var pc := Vector2(rv.end.x - 38.0, rv.position.y + 25.0)
 	c.draw_circle(pc, 17.0, Color(1, 1, 1, 0.14))
 	c.draw_line(pc - dir * 9.0, pc + dir * 6.0, Visual.AMARELO_HUD, 3.0, true)
 	c.draw_colored_polygon(PackedVector2Array([pc + dir * 12.0, pc + dir * 4.0 + dir.orthogonal() * 6.0, pc + dir * 4.0 - dir.orthogonal() * 6.0]), Visual.AMARELO_HUD)
@@ -5516,7 +5597,7 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 		var prog := missoes.texto_progresso(mi)
 		var wm := maxf(Visual.largura_c(mtxt, 25, 500) + 16.0 + Visual.largura_c(prog, 25, 700), Visual.largura_rotulo("MISSÃO DO DIA", 17)) + 36.0
 		var rm := Rect2(Vector2(tela.x - m - wm, 90.0), Vector2(wm, 72.0))
-		Visual.cartao(c, rm)
+		Visual.painel(c, rm, Color(0.3, 0.88, 0.55), true)
 		Visual.rotulo(c, rm.position + Vector2(18.0, 28.0), "MISSÃO DO DIA", 17, Visual.AMARELO_HUD)
 		Visual.texto_c(c, rm.position + Vector2(18.0, 59.0), mtxt, 25, Visual.BRANCO, 500)
 		Visual.texto_c(c, Vector2(rm.end.x - 18.0 - Visual.largura_c(prog, 25, 700), rm.position.y + 59.0), prog, 25, Visual.BRANCO, 700)
@@ -5535,7 +5616,7 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 		larg += 30.0 if String(pt[3]) != "" else (Visual.largura_rotulo(String(pt[0]), int(pt[2])) if pt[1] == Visual.AMARELO else Visual.largura_c(String(pt[0]), int(pt[2]), 600))
 	var rb := Rect2(Vector2((tela.x - larg) * 0.5, tela.y - 66.0), Vector2(larg, 48.0))
 	if not _no_lobby and not partes.is_empty():
-		Visual.cartao(c, rb)
+		Visual.painel(c, rb, Visual.VERMELHO_HUD)
 		var x := rb.position.x + 18.0
 		for pt in partes:
 			if String(pt[3]) != "":
@@ -5552,14 +5633,14 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 		# D-264: no estilo dos outros cartões do HUD (Roboto condensada)
 		var wd := Visual.largura_c(_dica.text, 19, 500) + 40.0
 		var rd := Rect2(Vector2((tela.x - wd) * 0.5, tela.y - 116.0), Vector2(wd, 38.0))
-		Visual.cartao(c, rd, Color(0.03, 0.06, 0.13, 0.66), 19)
-		Visual.texto_c(c, rd.position + Vector2(20.0, 26.0), _dica.text, 19, Color(0.9, 0.95, 1.0), 500)
+		Visual.painel(c, rd, Visual.LARANJA, true, 0.85, 12.0)
+		Visual.texto_c(c, rd.position + Vector2(20.0, 26.0), _dica.text, 19, Color(0.92, 0.94, 0.98), 500)
 	# aviso curto (toast) no alto, no meio
 	if _aviso.visible and _aviso.text != "":
 		var wa := Visual.largura(_aviso.text, 20, 700) + 48.0
 		var ra := Rect2(Vector2((tela.x - wa) * 0.5, 90.0), Vector2(wa, 44.0))
-		Visual.pilula(c, ra, Visual.AZUL, Visual.AMARELO)
-		Visual.texto(c, ra.position + Vector2(24.0, 29.0), _aviso.text, 20, Visual.BRANCO, 700)
+		Visual.painel(c, ra, Visual.AMARELO_HUD)
+		Visual.texto(c, ra.position + Vector2(20.0, 29.0), _aviso.text, 20, Visual.BRANCO, 700)
 	# mensagem de combate: faixa de pincel, letra grossa amarela, entra e some
 	if agora < _banner_ate and _banner.text != "":
 		var t := agora - _banner_ini
@@ -5949,6 +6030,9 @@ var _rolou := false          ## D-078: o dedo arrastou a lista (não é escolha)
 var _rol_ini := Vector2.ZERO
 const PreviaPipa := preload("res://game/ui/previa_pipa.gd")
 const Carretel := preload("res://game/ui/carretel.gd")
+const Efeitos := preload("res://game/world/efeitos.gd")   ## D-297
+const Anime := preload("res://game/world/anime.gd")
+var _efeitos: Node3D
 
 
 ## D-078: arrastar o dedo rola a lista de pipas/linhas (o iPhone não rolava:
@@ -7325,8 +7409,8 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 	# D-284: a 2ª linha só com a pipa no alto (menos texto na tela)
 	var t2 := "NO AR %d jd" % roundi(no_ar) if no_ar >= 1.0 else ""
 	var w := 64.0 + maxf(Visual.largura_rotulo(t1, 22), Visual.largura_rotulo(t2, 15)) + 14.0
-	var r := Rect2(pos, Vector2(maxf(w, 190.0), 50.0))
-	Visual.cartao(c, r)
+	var r := Rect2(pos, Vector2(maxf(w, 190.0) + 12.0, 50.0))
+	Visual.painel(c, r, Visual.LARANJA)
 	# o carretel (miniatura) com o tanto de linha
 	var cc := r.position + Vector2(27.0, 25.0)
 	var cor_l: Color = Estilos.LINHAS[modo.you_line]["cor"]
@@ -7337,7 +7421,7 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 	Visual.rotulo(c, r.position + Vector2(54.0, 24.0), t1, 22, Color(1.0, 0.42, 0.38) if vazio else Visual.AMARELO_HUD)
 	Visual.rotulo(c, r.position + Vector2(54.0, 42.0), t2, 15, Color(1, 1, 1, 0.85))
 	# barra fina embaixo: no ar (amarelo) e na carretilha (branco)
-	var rb := Rect2(r.position + Vector2(10.0, r.size.y - 5.0), Vector2(r.size.x - 20.0, 3.0))
+	var rb := Rect2(r.position + Vector2(10.0, r.size.y - 9.0), Vector2(r.size.x - 40.0, 3.0))
 	c.draw_rect(rb, Color(1, 1, 1, 0.12))
 	var f_tem := clampf(tem / maxf(cap, 1.0), 0.0, 1.0)
 	var f_ar := clampf(no_ar / maxf(cap, 1.0), 0.0, 1.0)

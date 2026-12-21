@@ -1746,6 +1746,34 @@ static func aura(efeito: String) -> Node3D:
 	q2.material = _mat_aura(false)
 	f.mesh = q2
 	raiz.add_child(f)
+	# D-297: aura mais forte: riscos de energia subindo em volta do corpo
+	# (como o "carregar o poder" dos animes)
+	var r3 := CPUParticles3D.new()
+	r3.name = "Riscos"
+	r3.amount = 16
+	r3.lifetime = 0.7
+	r3.local_coords = false
+	r3.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	r3.emission_ring_axis = Vector3.UP
+	r3.emission_ring_radius = 0.5
+	r3.emission_ring_inner_radius = 0.38
+	r3.emission_ring_height = 0.6
+	r3.position = Vector3(0, 0.5, 0)
+	r3.direction = Vector3.UP
+	r3.spread = 4.0
+	r3.initial_velocity_min = 1.6
+	r3.initial_velocity_max = 2.6
+	r3.gravity = Vector3.ZERO
+	var g3 := Gradient.new()
+	g3.set_color(0, Color(1, 1, 1, 0.0))
+	g3.add_point(0.25, Color(minf(cor.r * 1.4, 1.0), minf(cor.g * 1.4, 1.0), minf(cor.b * 1.4, 1.0), 0.75))
+	g3.set_color(1, Color(cor.r, cor.g, cor.b, 0.0))
+	r3.color_ramp = g3
+	var q3 := QuadMesh.new()
+	q3.size = Vector2(0.035, 0.42)
+	q3.material = _mat_aura(false)
+	r3.mesh = q3
+	raiz.add_child(r3)
 	for n in raiz.get_children():
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return raiz

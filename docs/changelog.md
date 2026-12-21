@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.120.0 — 2026-12-21
+
+- Tela da partida no jeito da tela inicial (D-296): painéis grafite inclinados com beirada laranja, anel do XP, botões com aro, PUXAR em destaque, a carretilha de verdade girando no canto.
+- Efeitos (D-297): estouro de faíscas e papelzinhos quando você corta, clarão dourado quando apara, rastro de luz atrás da sua pipa quando ela corre, aura do sobretudo com riscos de energia.
+
 ## 0.119.0 — 2026-12-20
 
 - Sobretudo com efeitos (D-294): aura de fogo, faíscas, raios, folhas ou pétalas saindo do seu pipeiro; emblema nas costas, dragonas nos ombros e enfeite que brilha pulsando. Pés presos na perna (sem vão no tornozelo).
