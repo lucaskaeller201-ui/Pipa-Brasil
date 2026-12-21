@@ -278,7 +278,7 @@ class _Cor extends Button:
 		# D-282: bolinha em relevo (sombra embaixo e brilho em cima)
 		draw_circle(c + Vector2(0, 3), r, Color(0, 0, 0, 0.3))
 		if cor.a < 0.01:
-			draw_circle(c, r, Color(0.13, 0.36, 0.37))
+			draw_circle(c, r, Color(0.17, 0.18, 0.24))
 			draw_line(c + Vector2(-r * 0.6, r * 0.6), c + Vector2(r * 0.6, -r * 0.6), Color(0.95, 0.4, 0.35), 4.0, true)
 		else:
 			draw_circle(c, r, cor)

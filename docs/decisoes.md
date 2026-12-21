@@ -69,6 +69,28 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-292 — Tela inicial no jeito das dos jogos de ação (2026-12-20)
+
+Pedido do Lucas (0.118.0): "lobby e botões no estilo anime… tente deixar
+igual à tela inicial do Free Fire" (mandou um print). O jeito (a arrumação da
+tela) foi seguido; nada da marca, dos desenhos ou dos nomes desse jogo.
+
+- **O pipeiro no meio, de frente, posando** (`_vitrine_lobby`): a câmera da
+  aba JOGAR usa o enquadramento do Perfil (D-278) no meio da tela, achando um
+  lado sem parede; ao começar a partida ele volta a olhar o céu.
+- **Menu da esquerda em botões largos:** faixa escura de canto cortado,
+  beirada amarela, ícone e nome do lado; o escolhido em laranja. Nas outras
+  páginas volta a ser a coluna estreita (as páginas começam logo depois dela).
+- **Missão do dia** como o "banner" de cima à esquerda; **recorde** embaixo à
+  esquerda; **hora, câmera, gráficos e som** numa coluna à direita; o cartão do
+  mapa e o **JOGAR** amarelo, inclinado, com um brilho que passa, embaixo à
+  direita.
+- Barra de cima e laterais mais escuras; perfil, Kcoins e vento em faixas
+  escuras de canto cortado; a logo foi para a direita.
+- **Paleta do lobby:** grafite escuro com laranja e amarelo (era
+  verde-petróleo) em todas as páginas (loja, mochila, pipeiro, ajustes).
+- Teste: `tests/unit/test_d292_lobby.gd`; D-278 revisto (paleta).
+
 ### D-291 — Carretilhas com desenhos (tigre, leão, astronauta, caveira, dragão, fênix) (2026-12-20)
 
 Pedido do Lucas (0.117.0): "tem que adicionar desenhos fodas nas carretilhas,

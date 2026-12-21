@@ -8,8 +8,10 @@ const ARQ := "user://teste_carteira_d278.json"
 
 
 func test_paleta_propria() -> void:
-	# nada do azul-marinho com amarelo: painel esverdeado e destaque laranja
-	assert_true(E.FUNDO.g > E.FUNDO.r * 2.5 and E.FUNDO.g >= E.FUNDO.b * 0.9, "painel verde-petróleo")
+	# nada do azul-marinho com amarelo. D-292: o painel virou grafite escuro
+	# (o Lucas pediu a tela inicial no jeito dos jogos de ação); o destaque
+	# continua laranja
+	assert_true(E.FUNDO.get_luminance() < 0.08 and absf(E.FUNDO.r - E.FUNDO.g) < 0.03, "painel grafite escuro")
 	assert_true(E.ACENTO.r > 0.9 and E.ACENTO.g < 0.55 and E.ACENTO.b < 0.3, "destaque laranja")
 	var b := E.botao("X", true)
 	var sb := b.get_theme_stylebox("normal") as StyleBoxFlat

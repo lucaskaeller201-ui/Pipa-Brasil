@@ -34,12 +34,12 @@ const PaginaPipeiro := preload("res://game/ui/pagina_pipeiro.gd")   ## D-279
 var _pag_pipeiro: Control
 
 # D-277: painéis lisos (azul-marinho chapado, cantos pequenos), como os Ajustes e o Perfil
-const VIDRO := Color(0.043, 0.165, 0.173, 0.86)
-const VIDRO_FORTE := Color(0.043, 0.165, 0.173, 0.95)
+const VIDRO := Color(0.05, 0.055, 0.08, 0.86)   ## D-292: grafite (era verde-petróleo)
+const VIDRO_FORTE := Color(0.05, 0.055, 0.08, 0.95)
 const BORDA := Color(1, 1, 1, 0.06)
 const AMARELO := Color(1.0, 0.45, 0.18)
 const LARANJA := Color(1.0, 0.52, 0.1)
-const CINZA := Color(0.72, 0.84, 0.82)
+const CINZA := Color(0.78, 0.8, 0.86)
 const VERDE := Color(0.42, 0.95, 0.55)
 const AZUL_VIVO := Color(0.35, 0.72, 1.0)
 const MARINHO := Color(0.027, 0.106, 0.11)
@@ -231,10 +231,11 @@ func _folha(pg: Control, titulo: String, sub: String) -> Control:
 
 func _fundo() -> void:
 	# o cenário 3D (a sua laje) fica à mostra no meio; só escurece de leve as
-	# bordas, onde ficam os painéis
-	for lado in [[Vector2(0.0, 0.5), Vector2(0.32, 0.5)], [Vector2(0.5, 1.0), Vector2(0.5, 0.55)], [Vector2(0.5, 0.0), Vector2(0.5, 0.18)]]:
+	# bordas, onde ficam os painéis. D-292: faixa escura em cima (a barra do
+	# perfil e das moedas) e embaixo, como nas telas iniciais dos jogos de ação
+	for lado in [[Vector2(0.0, 0.5), Vector2(0.3, 0.5)], [Vector2(0.5, 1.0), Vector2(0.5, 0.7)], [Vector2(0.5, 0.0), Vector2(0.5, 0.2)], [Vector2(1.0, 0.5), Vector2(0.78, 0.5)]]:
 		var grad := Gradient.new()
-		grad.set_color(0, Color(0.0, 0.02, 0.08, 0.5))
+		grad.set_color(0, Color(0.0, 0.01, 0.04, 0.62))
 		grad.set_color(1, Color(0.0, 0.02, 0.08, 0.0))
 		var tex := GradientTexture2D.new()
 		tex.gradient = grad
@@ -265,7 +266,7 @@ func _topo() -> void:
 	chip_k.name = "Kcoins"
 	chip_k.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		chip_k.add_theme_stylebox_override(st, vidro(VIDRO if st == "normal" else Color(0.09, 0.29, 0.29, 0.8), 30, Color(1.0, 0.45, 0.18, 0.4)))
+		chip_k.add_theme_stylebox_override(st, _Estilo.faixa(Color(0.03, 0.04, 0.07, 0.82) if st == "normal" else Color(0.12, 0.1, 0.08, 0.9), Color(1.0, 0.82, 0.2)))   # D-292
 	chip_k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	ancorar(chip_k, "se", Vector2(392, 26), Vector2(210, 60))
 	chip_k.add_to_group("botao_livre")
@@ -290,12 +291,8 @@ func _topo() -> void:
 	# logo no meio, pequeno
 	var logo := HBoxContainer.new()
 	logo.name = "Logo"
-	logo.anchor_left = 0.5
-	logo.anchor_right = 0.5
-	logo.offset_left = -130.0
-	logo.offset_right = 130.0
-	logo.offset_top = 16.0
-	logo.offset_bottom = 70.0
+	# D-292: a logo no canto de cima à direita (do lado do vento)
+	ancorar(logo, "sd", Vector2(330, 18), Vector2(250, 56))
 	logo.alignment = BoxContainer.ALIGNMENT_CENTER
 	logo.add_theme_constant_override("separation", 8)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -316,7 +313,7 @@ func _topo() -> void:
 	aj.name = "Configuracoes"
 	aj.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		aj.add_theme_stylebox_override(st, vidro(VIDRO if st == "normal" else Color(0.09, 0.29, 0.29, 0.8), 30))
+		aj.add_theme_stylebox_override(st, vidro(Color(0.03, 0.04, 0.07, 0.82) if st == "normal" else Color(0.15, 0.12, 0.08, 0.9), 10, Color(1.0, 0.82, 0.2, 0.5)))   # D-292
 	aj.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	ancorar(aj, "sd", Vector2(20, 18), Vector2(60, 60))
 	aj.add_to_group("botao_livre")
@@ -328,7 +325,7 @@ func _topo() -> void:
 	add_child(aj)
 	var chip := PanelContainer.new()
 	chip.name = "Vento"
-	chip.add_theme_stylebox_override("panel", vidro(VIDRO, 30))
+	chip.add_theme_stylebox_override("panel", _Estilo.faixa(Color(0.03, 0.04, 0.07, 0.82), Color(0.35, 0.72, 1.0)))   # D-292
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ancorar(chip, "sd", Vector2(92, 18), Vector2(222, 60))
 	add_child(chip)
@@ -349,20 +346,42 @@ func _topo() -> void:
 	vv.add_child(_vento)
 
 
+var _trilho_no: VBoxContainer
+
+
 func _trilho() -> void:
 	var tr := VBoxContainer.new()
 	tr.name = "Trilho"
-	ancorar(tr, "se", Vector2(20, 112), Vector2(92, ABAS.size() * 90))
-	tr.add_theme_constant_override("separation", 2)
+	_trilho_no = tr
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tr)
 	for a in ABAS:
 		var b := _BotaoTrilho.new(String(a[1]), String(a[2]))
 		b.name = "Aba" + String(a[0]).capitalize()
-		b.custom_minimum_size = Vector2(92, 88)
 		b.pressed.connect(mostrar.bind(String(a[0])))
 		tr.add_child(b)
 		_botoes_aba[String(a[0])] = b
+	_arrumar_trilho(true)
+
+
+## D-292: na tela inicial o menu da esquerda é uma lista de botões largos
+## (ícone e nome, cantos cortados, como nos jogos de ação); nas outras
+## páginas volta a ser a coluna estreita de ladrilhos (as páginas começam
+## logo depois dela).
+func _arrumar_trilho(largo: bool) -> void:
+	if _trilho_no == null:
+		return
+	if largo:
+		ancorar(_trilho_no, "se", Vector2(20, 206), Vector2(250, ABAS.size() * 60))
+		_trilho_no.add_theme_constant_override("separation", 8)
+	else:
+		ancorar(_trilho_no, "se", Vector2(20, 112), Vector2(92, ABAS.size() * 90))
+		_trilho_no.add_theme_constant_override("separation", 2)
+	for b in _trilho_no.get_children():
+		var bt := b as _BotaoTrilho
+		bt.largo = largo
+		bt.custom_minimum_size = Vector2(250, 52) if largo else Vector2(92, 88)
+		bt.queue_redraw()
 
 
 func mostrar(qual: String) -> void:
@@ -382,6 +401,7 @@ func mostrar(qual: String) -> void:
 		if _metas.has("conquistas"):
 			(_metas["conquistas"] as Control).set("parte", "titulos")
 	aba = qual
+	_arrumar_trilho(qual == "jogar")
 	for k in _paginas:
 		(_paginas[k] as Control).visible = k == qual
 	for k in _botoes_aba:
@@ -424,15 +444,17 @@ func _pagina_jogar() -> Control:
 	ancorar(_jogar, "id", Vector2(24, 20), Vector2(largura, 104))
 	_jogar.pressed.connect(func() -> void: host.call("_jogar"))
 	pg.add_child(_jogar)
-	var pilulas := HBoxContainer.new()
+	# D-292: as escolhas (hora, câmera, gráficos, som) numa coluna à direita
+	var pilulas := VBoxContainer.new()
 	pilulas.name = "Escolhas"
-	ancorar(pilulas, "id", Vector2(24, 136), Vector2(largura, 54))
-	pilulas.add_theme_constant_override("separation", 8)
+	ancorar(pilulas, "sd", Vector2(20, 96), Vector2(170, 4 * 60))
+	pilulas.add_theme_constant_override("separation", 6)
 	pg.add_child(pilulas)
 	for par in [["Hora", "_trocar_hora", "sol"], ["Camera", "", "camera"], ["Graficos", "_trocar_graficos", "graficos"], ["Som", "_trocar_som", "som"]]:
 		var b := _Pilula.new(String(par[2]))
 		b.name = String(par[0])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var fn := String(par[1])
 		if fn == "":
 			b.pressed.connect(func() -> void:
@@ -453,7 +475,7 @@ func _pagina_jogar() -> Control:
 	card.flat = true
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		card.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	ancorar(card, "id", Vector2(24, 202), Vector2(largura, 210))
+	ancorar(card, "id", Vector2(24, 136), Vector2(largura, 210))
 	card.add_to_group("botao_livre")
 	card.pressed.connect(func() -> void: host.call("_trocar_mapa"))
 	pg.add_child(card)
@@ -486,8 +508,9 @@ func _pagina_jogar() -> Control:
 	# canto de baixo à esquerda: missão do dia e recorde
 	var mis := PanelContainer.new()
 	mis.name = "MissaoDoDia"
-	mis.add_theme_stylebox_override("panel", vidro(VIDRO, 18))
-	ancorar(mis, "ie", Vector2(128, 88), Vector2(380, 98))
+	mis.add_theme_stylebox_override("panel", _Estilo.faixa(Color(0.02, 0.03, 0.06, 0.82), Color(0.3, 0.88, 0.55)))
+	# D-292: a missão do dia vira o "banner" de cima, à esquerda
+	ancorar(mis, "se", Vector2(20, 104), Vector2(330, 92))
 	mis.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pg.add_child(mis)
 	var vm := VBoxContainer.new()
@@ -500,10 +523,10 @@ func _pagina_jogar() -> Control:
 	vm.add_child(_missao_dia)
 	_missao_barra = _barra(VERDE, 8)
 	vm.add_child(_missao_barra)
-	_recorde = _botao("MEU RECORDE", 18, vidro(VIDRO, 18), Color.WHITE)
+	_recorde = _botao("MEU RECORDE", 18, _Estilo.faixa(Color(0.02, 0.03, 0.06, 0.78), Color(1.0, 0.82, 0.2)), Color.WHITE)
 	_recorde.name = "Recorde"
 	_recorde.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ancorar(_recorde, "ie", Vector2(128, 22), Vector2(380, 56))
+	ancorar(_recorde, "ie", Vector2(20, 22), Vector2(330, 50))
 	_recorde.pressed.connect(func() -> void: abrir_perfil())   # D-279: os números estão no Perfil
 	pg.add_child(_recorde)
 	return pg
@@ -675,7 +698,29 @@ func _process(delta: float) -> void:
 
 ## O vidro escuro dos painéis (as classes de dentro também usam).
 class _Estilo:
-	static func vidro(cor := Color(0.043, 0.165, 0.173, 0.86), raio := 18, borda := Color(1, 1, 1, 0.06)) -> StyleBoxFlat:
+	## D-292: painel escuro de canto cortado com a beirada colorida à
+	## esquerda (o jeito dos painéis das telas iniciais dos jogos de ação)
+	static func faixa(cor: Color, beira: Color) -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = cor
+		sb.border_color = beira
+		sb.border_width_left = 5
+		sb.border_width_bottom = 2
+		sb.border_blend = false
+		sb.corner_radius_top_right = 2
+		sb.corner_radius_bottom_right = 2
+		sb.skew = Vector2(-0.18, 0.0)
+		sb.anti_aliasing = true
+		sb.shadow_color = Color(0, 0, 0, 0.3)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(2, 3)
+		sb.content_margin_left = 20
+		sb.content_margin_right = 16
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		return sb
+
+	static func vidro(cor := Color(0.05, 0.055, 0.08, 0.86), raio := 18, borda := Color(1, 1, 1, 0.06)) -> StyleBoxFlat:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = cor
 		# D-277: cantos pequenos nos painéis; pílulas e círculos continuam redondos
@@ -745,9 +790,12 @@ class _BotaoTrilho extends Button:
 	var icone := ""
 	var ativo := false
 	var alerta := 0   ## D-279: quantas conquistas prontas (bolinha com o número)
+	var largo := false   ## D-292: na tela inicial, botão largo com o nome do lado
 
 	func _fundo() -> Color:
-		return Color(1.0, 0.45, 0.18) if ativo else Color(0.1, 0.3, 0.31)
+		if largo:
+			return Color(1.0, 0.62, 0.12) if ativo else Color(0.03, 0.04, 0.07)
+		return Color(1.0, 0.45, 0.18) if ativo else Color(0.14, 0.15, 0.2)
 
 	func _init(p_rotulo: String, p_icone: String) -> void:
 		rotulo = p_rotulo
@@ -759,9 +807,39 @@ class _BotaoTrilho extends Button:
 		add_to_group("botao_livre")
 
 	func _draw() -> void:
+		var c := Vector2(size.x * 0.5, 34.0)
+		if largo:
+			# D-292: faixa escura de canto cortado, beirada laranja à esquerda,
+			# o ícone num quadradinho e o nome do lado (escolhido: laranja)
+			var w := size.x
+			var h := size.y
+			var corte := 14.0
+			var pts := PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w - corte, h), Vector2(0, h)])
+			draw_colored_polygon(PackedVector2Array([Vector2(3, 4), Vector2(w + 3, 4), Vector2(w - corte + 3, h + 4), Vector2(3, h + 4)]), Color(0, 0, 0, 0.35))
+			draw_colored_polygon(pts, _fundo() if ativo else Color(0.03, 0.04, 0.07, 0.78))
+			if ativo:
+				draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w - corte * 0.5, h * 0.5), Vector2(0, h * 0.5)]), Color(1, 1, 1, 0.16))
+			draw_rect(Rect2(0, 0, 5, h), Color(1.0, 0.82, 0.2) if not ativo else Color(0.55, 0.22, 0.02))
+			draw_polyline(PackedVector2Array([Vector2(w, 0), Vector2(w - corte, h)]), Color(1, 1, 1, 0.12), 1.0, true)
+			c = Vector2(34.0, h * 0.5)
+			var antes := ativo
+			_desenhar_icone(c, Color(0.06, 0.05, 0.08) if ativo else Color(1.0, 0.82, 0.2), 13.0)
+			ativo = antes
+			var fl := Visual.fonte_rotulo()
+			var tam := 22
+			var pt := Vector2(62.0, h * 0.5 + tam * 0.36)
+			if not ativo:
+				draw_string_outline(fl, pt, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 5, Color(0, 0, 0, 0.6))
+			draw_string(fl, pt, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0.06, 0.05, 0.08) if ativo else Color.WHITE)
+			if alerta > 0:
+				var cb2 := Vector2(w - corte - 16.0, h * 0.5)
+				draw_circle(cb2, 12.0, Color(0.93, 0.2, 0.25))
+				var sa2 := str(mini(alerta, 9))
+				var wa2 := fl.get_string_size(sa2, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+				draw_string(fl, cb2 + Vector2(-wa2 * 0.5, 6.0), sa2, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+			return
 		# D-282: ladrilho arredondado em relevo (beirada embaixo), maior; o
 		# escolhido laranja com brilho em volta
-		var c := Vector2(size.x * 0.5, 34.0)
 		var tile := Rect2(c - Vector2(33, 32), Vector2(66, 64))
 		if ativo:
 			var glow := StyleBoxFlat.new()
@@ -770,17 +848,33 @@ class _BotaoTrilho extends Button:
 			glow.shadow_color = Color(1.0, 0.5, 0.2, 0.55)
 			glow.shadow_size = 12
 			draw_style_box(glow, tile)
-		draw_style_box(E.caixa_botao(Color(1.0, 0.45, 0.18) if ativo else Color(0.1, 0.3, 0.31, 0.95), false, 20), tile)
+		draw_style_box(E.caixa_botao(Color(1.0, 0.45, 0.18) if ativo else Color(0.14, 0.15, 0.2, 0.95), false, 20), tile)
 		c.y -= 2.0
-		var cor_i := Color.WHITE
+		_desenhar_icone(c, Color.WHITE, 15.0)
+		var f := Visual.fonte_rotulo()
+		var w := f.get_string_size(rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var p := Vector2(size.x * 0.5 - w * 0.5, 86.0)
+		draw_string_outline(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(0, 0.02, 0.08, 0.7))
+		draw_string(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.55, 0.25) if ativo else Color.WHITE)
+		if alerta > 0:
+			var cb := c + Vector2(28.0, -26.0)
+			draw_circle(cb, 12.0, Color(0.93, 0.2, 0.25))
+			var sa := str(mini(alerta, 9))
+			var wa := f.get_string_size(sa, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			draw_string(f, cb + Vector2(-wa * 0.5, 6.0), sa, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+
+
+	## o desenho do ícone da aba (no ladrilho ou no botão largo)
+	func _desenhar_icone(c: Vector2, cor_i: Color, tam: float) -> void:
 		match icone:
 			"casa":
-				var r := 15.0
+				var r := tam
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, -r * 0.05), c + Vector2(-r, -r * 0.05)]), cor_i)
 				draw_rect(Rect2(c + Vector2(-r * 0.7, -r * 0.1), Vector2(r * 1.4, r * 0.95)), cor_i)
 				draw_rect(Rect2(c + Vector2(-r * 0.2, r * 0.3), Vector2(r * 0.4, r * 0.55)), _fundo())
 			"missao":
-				var r := 14.0
+				var r := tam * 0.94
 				var sb := StyleBoxFlat.new()
 				sb.bg_color = cor_i
 				sb.set_corner_radius_all(3)
@@ -793,7 +887,7 @@ class _BotaoTrilho extends Button:
 					draw_line(c + Vector2(r * 0.08, y), c + Vector2(r * 0.55, y), fundo, 2.0, true)
 			"loja":
 				# D-273: a lojinha (toldo listrado e a vitrine)
-				var r := 15.0
+				var r := tam
 				var fundo2 := _fundo()
 				draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.1), Vector2(r * 1.6, r)), cor_i)
 				for k in 4:
@@ -803,7 +897,7 @@ class _BotaoTrilho extends Button:
 				draw_rect(Rect2(c + Vector2(r * 0.15, r * 0.15), Vector2(r * 0.45, r * 0.4)), fundo2)
 			"mochila":
 				# D-273: mochila com bolso e alça
-				var r := 15.0
+				var r := tam
 				var fundo3 := _fundo()
 				draw_arc(c + Vector2(0, -r * 0.75), r * 0.35, PI, TAU, 16, cor_i, 3.0, true)
 				var sb2 := StyleBoxFlat.new()
@@ -817,18 +911,7 @@ class _BotaoTrilho extends Button:
 				draw_style_box(sb3, Rect2(c + Vector2(-r * 0.45, r * 0.1), Vector2(r * 0.9, r * 0.6)))
 				draw_line(c + Vector2(-r * 0.75, -r * 0.2), c + Vector2(r * 0.75, -r * 0.2), fundo3, 2.0)
 			_:
-				Visual.icone(self, icone, c, 15.0, cor_i)
-		var f := Visual.fonte_rotulo()
-		var w := f.get_string_size(rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var p := Vector2(size.x * 0.5 - w * 0.5, 86.0)
-		draw_string_outline(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(0, 0.02, 0.08, 0.7))
-		draw_string(f, p, rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.55, 0.25) if ativo else Color.WHITE)
-		if alerta > 0:
-			var cb := c + Vector2(28.0, -26.0)
-			draw_circle(cb, 12.0, Color(0.93, 0.2, 0.25))
-			var sa := str(mini(alerta, 9))
-			var wa := f.get_string_size(sa, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-			draw_string(f, cb + Vector2(-wa * 0.5, 6.0), sa, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+				Visual.icone(self, icone, c, tam, cor_i)
 
 
 ## Perfil no canto de cima: o nível num disco amarelo com o anel de XP em
@@ -848,7 +931,12 @@ class _Perfil extends Control:
 	func _draw() -> void:
 		# D-277: o avatar (ícone e cor escolhidos no Perfil) com o anel de XP e
 		# o nível; ao lado o nome, o título e o XP
-		draw_style_box(_Estilo.vidro(Color(0.043, 0.165, 0.173, 0.86), 42), Rect2(Vector2.ZERO, size))
+		# D-292: painel escuro de canto cortado, com a beirada laranja
+		var w0 := size.x
+		var h0 := size.y
+		draw_colored_polygon(PackedVector2Array([Vector2(3, 4), Vector2(w0 + 3, 4), Vector2(w0 - 18 + 3, h0 + 4), Vector2(3, h0 + 4)]), Color(0, 0, 0, 0.35))
+		draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w0, 0), Vector2(w0 - 18, h0), Vector2(0, h0)]), Color(0.03, 0.04, 0.07, 0.82))
+		draw_rect(Rect2(0, h0 - 3, w0 - 18, 3), Color(1.0, 0.62, 0.12))
 		var c := Vector2(size.y * 0.5, size.y * 0.5 - 2.0)
 		var r := size.y * 0.5 - 8.0
 		draw_arc(c, r, 0.0, TAU, 64, Color(1, 1, 1, 0.14), 5.0, true)
@@ -881,8 +969,8 @@ class _Pilula extends Button:
 	func _init(p_icone: String) -> void:
 		icone = p_icone
 		focus_mode = Control.FOCUS_NONE
-		var sb := _Estilo.vidro(Color(0.043, 0.165, 0.173, 0.9), 16)
-		var sb2 := _Estilo.vidro(Color(0.09, 0.29, 0.29, 0.82), 16)
+		var sb := _Estilo.faixa(Color(0.03, 0.04, 0.07, 0.8), Color(1.0, 0.62, 0.12))   # D-292
+		var sb2 := _Estilo.faixa(Color(0.12, 0.1, 0.08, 0.9), Color(1.0, 0.82, 0.2))
 		for st in ["normal", "focus"]:
 			add_theme_stylebox_override(st, sb)
 		for st in ["hover", "pressed", "hover_pressed"]:
@@ -896,15 +984,15 @@ class _Pilula extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
-		Visual.icone(self, icone, Vector2(22.0, size.y * 0.5), 10.0, Color(1.0, 0.45, 0.18))
+		Visual.icone(self, icone, Vector2(26.0, size.y * 0.5), 10.0, Color(1.0, 0.82, 0.2))
 		var f := Visual.fonte_rotulo()
-		draw_string(f, Vector2(38.0, 22.0), nome, HORIZONTAL_ALIGNMENT_LEFT, size.x - 42.0, 12, Color(0.72, 0.84, 0.82))
+		draw_string(f, Vector2(42.0, 22.0), nome, HORIZONTAL_ALIGNMENT_LEFT, size.x - 46.0, 12, Color(0.78, 0.8, 0.86))
 		# D-263: texto comprido ("DIA E NOITE") diminui a letra em vez de sair cortado
-		var cabe := size.x - 44.0
+		var cabe := size.x - 56.0
 		var tam := 16
 		while tam > 10 and f.get_string_size(valor, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > cabe:
 			tam -= 1
-		draw_string(f, Vector2(38.0, 42.0), valor, HORIZONTAL_ALIGNMENT_LEFT, size.x - 42.0, tam, Color.WHITE)
+		draw_string(f, Vector2(42.0, 42.0), valor, HORIZONTAL_ALIGNMENT_LEFT, size.x - 46.0, tam, Color.WHITE)
 
 
 ## O botão JOGAR: degradê do amarelo ao laranja, brilho por cima e um halo
@@ -920,60 +1008,56 @@ class _BotaoJogar extends Button:
 		add_to_group("botao_livre")
 
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		var halo := StyleBoxFlat.new()
-		halo.bg_color = Color(0, 0, 0, 0)
-		halo.set_corner_radius_all(26)
-		halo.shadow_color = Color(1.0, 0.45, 0.15, 0.25 + 0.3 * brilho)
-		halo.shadow_size = int(10.0 + 12.0 * brilho)
-		draw_style_box(halo, r)
+		# D-292: o botão de começar das telas iniciais dos jogos de ação:
+		# amarelo forte, de cantos cortados (inclinado), com um brilho que
+		# passa e o halo pulsando
+		var w := size.x
+		var h := size.y - 8.0
+		var corte := 26.0
 		var apertado := button_pressed or is_pressed()
-		var desce := 3.0 if apertado else 0.0
-		var sombra := StyleBoxFlat.new()
-		sombra.bg_color = Color(0.6, 0.18, 0.04)
-		sombra.set_corner_radius_all(24)
-		sombra.anti_aliasing = true
-		draw_style_box(sombra, Rect2(Vector2(0, 6), size - Vector2(0, 6)))
-		# degradê em faixas (de cima para baixo)
-		var faixas := 14
-		var corpo := Rect2(Vector2(0, desce), size - Vector2(0, 8))
+		var d := 3.0 if apertado else 0.0
+		var forma := func(dy: float, enc := 0.0) -> PackedVector2Array:
+			return PackedVector2Array([Vector2(corte + enc, dy + enc), Vector2(w - enc, dy + enc), Vector2(w - corte - enc, dy + h - enc), Vector2(enc, dy + h - enc)])
+		# halo
+		var halo_a := 0.18 + 0.22 * brilho
+		for k in 3:
+			var e := 6.0 + k * 5.0
+			draw_colored_polygon(PackedVector2Array([Vector2(corte - e, -e), Vector2(w + e, -e), Vector2(w - corte + e, h + e), Vector2(-e, h + e)]), Color(1.0, 0.75, 0.15, halo_a / (k + 1.5)))
+		# beirada de baixo (relevo)
+		draw_colored_polygon(forma.call(8.0), Color(0.62, 0.32, 0.02))
+		# corpo em degradê (amarelo em cima, laranja embaixo)
+		var faixas := 12
 		for k in faixas:
-			var t := float(k) / float(faixas - 1)
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(1.0, 0.62, 0.28).lerp(Color(0.93, 0.33, 0.1), t)
-			sb.anti_aliasing = true
-			var y0 := corpo.position.y + corpo.size.y * float(k) / faixas
-			var y1 := corpo.position.y + corpo.size.y * float(k + 1) / faixas
-			if k == 0:
-				sb.corner_radius_top_left = 24
-				sb.corner_radius_top_right = 24
-				y1 += 24.0
-			elif k == faixas - 1:
-				sb.corner_radius_bottom_left = 24
-				sb.corner_radius_bottom_right = 24
-				y0 -= 24.0
-			draw_style_box(sb, Rect2(Vector2(0, y0), Vector2(size.x, y1 - y0)))
-		# brilho de vidro em cima
-		var vid := StyleBoxFlat.new()
-		vid.bg_color = Color(1, 1, 1, 0.22)
-		vid.corner_radius_top_left = 22
-		vid.corner_radius_top_right = 22
-		vid.corner_radius_bottom_left = 40
-		vid.corner_radius_bottom_right = 40
-		vid.anti_aliasing = true
-		draw_style_box(vid, Rect2(Vector2(6, desce + 4), Vector2(size.x - 12, corpo.size.y * 0.42)))
+			var t0 := float(k) / faixas
+			var t1 := float(k + 1) / faixas
+			var y0 := d + h * t0
+			var y1 := d + h * t1
+			var x0a := corte * (1.0 - t0)
+			var x0b := corte * (1.0 - t1)
+			var cor := Color(1.0, 0.88, 0.22).lerp(Color(1.0, 0.6, 0.08), (t0 + t1) * 0.5)
+			draw_colored_polygon(PackedVector2Array([Vector2(x0a, y0), Vector2(w - corte * t0, y0), Vector2(w - corte * t1, y1 + 0.5), Vector2(x0b, y1 + 0.5)]), cor)
+		# brilho que passa (uma faixa inclinada clara)
+		var passe := fmod(Time.get_ticks_msec() / 1000.0 * 0.35, 1.6) - 0.3
+		var xb := passe * (w + 120.0) - 60.0
+		var faixa := PackedVector2Array()
+		for p in [Vector2(xb, d), Vector2(xb + 40.0, d), Vector2(xb + 40.0 - corte, d + h), Vector2(xb - corte, d + h)]:
+			faixa.append(Vector2(clampf(p.x, 0.0, w), p.y))
+		if xb > 0.0 and xb < w:
+			draw_colored_polygon(faixa, Color(1, 1, 1, 0.22))
+		# o contorno escuro
+		var contorno: PackedVector2Array = forma.call(d)
+		contorno.append(contorno[0])
+		draw_polyline(contorno, Color(0.35, 0.16, 0.0, 0.85), 3.0, true)
 		var f := Visual.fonte_rotulo()
 		var s := "JOGAR"
-		var tam := 58
-		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
-		var meio := corpo.position.y + corpo.size.y * 0.5
-		var p := Vector2(size.x * 0.5 - w * 0.5 - 22.0, meio + tam * 0.36)
-		draw_string(f, p + Vector2(0, 2), s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0.6, 0.25, 0.0, 0.35))
-		draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0.06, 0.08, 0.18))
-		# seta de "play" à direita do texto
-		var cp := Vector2(p.x + w + 40.0, meio)
-		draw_circle(cp, 20.0, Color(0.06, 0.08, 0.18))
-		draw_colored_polygon(PackedVector2Array([cp + Vector2(-6, -10), cp + Vector2(11, 0), cp + Vector2(-6, 10)]), Color(1.0, 0.45, 0.18))
+		var tam := 60
+		var tw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+		var meio := d + h * 0.5
+		var p := Vector2(w * 0.5 - tw * 0.5 - 22.0, meio + tam * 0.36)
+		draw_string(f, p + Vector2(0, 3), s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0.6, 0.3, 0.0, 0.4))
+		draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0.08, 0.06, 0.06))
+		var cp := Vector2(p.x + tw + 40.0, meio)
+		draw_colored_polygon(PackedVector2Array([cp + Vector2(-12, -18), cp + Vector2(16, 0), cp + Vector2(-12, 18)]), Color(0.08, 0.06, 0.06))
 
 
 ## O cartão do mapa: uma ilustração desenhada na hora (céu da hora

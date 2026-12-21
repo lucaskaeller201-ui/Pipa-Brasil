@@ -1,5 +1,7 @@
 extends RefCounted
 ## D-277/D-278: o estilo liso do lobby (Perfil, Ajustes, Loja, Mochila).
+## D-292: grafite escuro com laranja e amarelo (o Lucas pediu a tela inicial
+## no jeito das dos jogos de ação).
 ## Paleta nossa (D-278): verde-petróleo escuro nos painéis, laranja-pipa no
 ## que está escolhido e nos botões principais, turquesa nas barras e
 ## bordas; botões em pílula e cartões bem arredondados. Medidas em
@@ -7,22 +9,22 @@ extends RefCounted
 
 const Visual := preload("res://game/ui/visual.gd")
 
-const FUNDO := Color(0.043, 0.165, 0.173)         ## #0B2A2C: a janela (verde-petróleo)
-const COLUNA := Color(0.031, 0.125, 0.133)        ## #082022: a coluna das partes
-const CARTAO := Color(0.071, 0.224, 0.227)        ## #12393A: cartões e botões
-const CARTAO_CLARO := Color(0.094, 0.29, 0.29)    ## #184A4A: botão apertado
+const FUNDO := Color(0.05, 0.055, 0.08)           ## D-292: grafite escuro (era verde-petróleo)
+const COLUNA := Color(0.035, 0.04, 0.06)          ## a coluna das partes
+const CARTAO := Color(0.09, 0.095, 0.13)          ## cartões e botões
+const CARTAO_CLARO := Color(0.14, 0.145, 0.19)    ## botão apertado
 const ACENTO := Color(1.0, 0.45, 0.18)           ## #FF732E: laranja-pipa
 const AMARELO := ACENTO
-const MARINHO := Color(0.027, 0.106, 0.11)        ## texto escuro
+const MARINHO := Color(0.03, 0.03, 0.05)          ## texto escuro
 const BRANCO := Color(0.97, 0.98, 1.0)
-const CINZA := Color(0.72, 0.84, 0.82)
+const CINZA := Color(0.78, 0.8, 0.86)
 const VERDE := Color(0.3, 0.88, 0.55)
 const VERMELHO := Color(0.95, 0.36, 0.33)
 const RAIO := 18   ## D-282: era 14
-const TURQUESA := Color(0.24, 0.84, 0.78)
+const TURQUESA := Color(1.0, 0.78, 0.25)   ## D-292: as barras em amarelo (era turquesa)
 const OURO := Color(1.0, 0.84, 0.3)   ## só o Kcoin
 const ALTO_BOTAO := 60.0   ## D-282: botões maiores (era 52)
-const BOTAO_FUNDO := Color(0.13, 0.36, 0.37)   ## D-282: botão comum, em relevo
+const BOTAO_FUNDO := Color(0.17, 0.18, 0.24)   ## D-282: botão comum, em relevo (D-292: grafite)
 const LABIO := 6   ## D-282: px da "beirada" de baixo do botão (relevo)
 
 
@@ -130,10 +132,10 @@ static func pintar(b: Button, escolhido: bool, perigo := false) -> void:
 	b.add_theme_stylebox_override("hover", caixa_botao(cor2, false))
 	for st in ["pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, caixa_botao(cor2, true))
-	var tc := BRANCO if escolhido or perigo else Color(0.9, 0.97, 0.96)
+	var tc := BRANCO if escolhido or perigo else Color(0.94, 0.95, 0.98)
 	for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(fc, tc)
-	b.add_theme_color_override("font_outline_color", cor.darkened(0.55) if escolhido or perigo else Color(0.0, 0.08, 0.09, 0.55))
+	b.add_theme_color_override("font_outline_color", cor.darkened(0.55) if escolhido or perigo else Color(0.0, 0.0, 0.02, 0.55))
 	b.add_theme_color_override("font_disabled_color", tc.darkened(0.3))
 	b.set_meta("escolhido", escolhido)
 

@@ -22,8 +22,8 @@ const PreviaPipa := preload("res://game/ui/previa_pipa.gd")
 const Carretel := preload("res://game/ui/carretel.gd")
 const KCOIN := "res://assets/ui/kcoin.png"
 
-const CARTAO := Color(0.071, 0.224, 0.227, 0.92)
-const CARTAO_SEL := Color(0.094, 0.29, 0.29, 0.96)
+const CARTAO := Color(0.09, 0.095, 0.13, 0.92)
+const CARTAO_SEL := Color(0.14, 0.145, 0.19, 0.96)
 const CIANO := Color(0.24, 0.84, 0.78)
 const CORES_CAT := {"basica": Color(0.42, 0.95, 0.55), "bonita": Color(0.35, 0.72, 1.0), "grande": Color(1.0, 0.56, 0.1)}
 const NOMES_CAT := {"basica": "BÁSICA", "bonita": "COM ESTAMPA", "grande": "GRANDE · RABIOLA GRANDE"}
@@ -476,7 +476,7 @@ static var _caixas_cartao := {}
 func _pintar_cartao(c: Control, equipado: bool, marcado_: bool) -> void:
 	var chave := 2 if equipado else (1 if marcado_ else 0)
 	if not _caixas_cartao.has(chave):
-		var sb := E.caixa(Color(0.071, 0.224, 0.227), 20, E.ACENTO if equipado else (E.TURQUESA if marcado_ else Color(1, 1, 1, 0.07)), 3 if equipado or marcado_ else 2)
+		var sb := E.caixa(Color(0.09, 0.095, 0.13), 20, E.ACENTO if equipado else (E.TURQUESA if marcado_ else Color(1, 1, 1, 0.07)), 3 if equipado or marcado_ else 2)
 		sb.set_content_margin_all(12)
 		_caixas_cartao[chave] = sb
 	c.add_theme_stylebox_override("panel", _caixas_cartao[chave])

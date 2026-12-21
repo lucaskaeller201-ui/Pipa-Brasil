@@ -3417,6 +3417,7 @@ var _foco_andar := 0.0   ## D-118: 0 = câmera na pipa · 1 = atrás do pipeiro 
 
 ## D-122: o corpo do jogador inteiro (1), só a sombra (2).
 var _giro_antes_perfil := INF   ## D-278: para onde ele olhava antes do Perfil
+var _d_lado_livre := 0.0        ## D-292: a distância usada para achar o lado livre
 var _frente_perfil := Vector3.BACK
 var _luz_perfil: OmniLight3D
 
@@ -3471,19 +3472,33 @@ func _no_varal(p: Vector3) -> bool:
 
 ## D-277: no Perfil, a câmera olha o seu pipeiro de frente e o põe dentro
 ## do cartão da esquerda da janela (rect_boneco, em pixels da tela).
-func _camera_perfil(imediato: bool) -> void:
+## D-292: a tela inicial (aba JOGAR do lobby) mostra o pipeiro de frente
+func _vitrine_lobby() -> bool:
+	return _no_lobby and not perfil_aberto and _lobby != null and not _corpos.is_empty() \
+		and String(_lobby.get("aba")) == "jogar"
+
+
+func _camera_perfil(imediato: bool, rect := Rect2()) -> void:
+	if rect.size.x < 1.0:
+		rect = rect_boneco
 	var c: Node3D = _corpos[0]
 	var tela := get_viewport().get_visible_rect().size
 	var fov := 50.0
 	var tv := tan(deg_to_rad(fov) * 0.5)
 	var th := tv * tela.x / maxf(tela.y, 1.0)
 	var alto := 2.7   # o pipeiro com folga em cima e embaixo
-	var d := alto / maxf(2.0 * tv * rect_boneco.size.y / maxf(tela.y, 1.0), 0.05)
+	var d := alto / maxf(2.0 * tv * rect.size.y / maxf(tela.y, 1.0), 0.05)
 	# D-278: na primeira vez, escolhe um lado livre (sem parede, casa ou
 	# mureta entre a câmera e ele, da cabeça aos pés) e ele vira para lá
 	if is_inf(_giro_antes_perfil):
 		_giro_antes_perfil = c.rotation.y
 		_frente_perfil = _lado_livre(c.global_position, d)
+		_d_lado_livre = d
+	elif absf(d - _d_lado_livre) > 0.3:
+		# D-292: da tela inicial para o cartão a distância muda: procura de novo
+		# um lado sem parede para essa distância
+		_frente_perfil = _lado_livre(c.global_position, d)
+		_d_lado_livre = d
 	var frente := _frente_perfil
 	c.rotation.y = atan2(-frente.x, -frente.z)
 	var centro := c.global_position + Vector3.UP * 0.96
@@ -3501,8 +3516,8 @@ func _camera_perfil(imediato: bool) -> void:
 	_luz_perfil.global_position = centro + frente * 2.2 + Vector3.UP * 0.9
 	# D-278: o pipeiro vai para o cartão girando a câmera (sem h_offset, que
 	# a deslocava metros para o lado, às vezes para dentro de uma parede)
-	var fx := rect_boneco.get_center().x / maxf(tela.x, 1.0)
-	var fy := rect_boneco.get_center().y / maxf(tela.y, 1.0)
+	var fx := rect.get_center().x / maxf(tela.x, 1.0)
+	var fy := rect.get_center().y / maxf(tela.y, 1.0)
 	var b := Basis.looking_at(centro - olho, Vector3.UP)
 	b = Basis(Vector3.UP, atan((fx - 0.5) * 2.0 * th)) * b
 	b = b * Basis(Vector3.RIGHT, -atan((0.5 - fy) * 2.0 * tv))
@@ -3619,6 +3634,12 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 		_corpo_jogador(1)
 		if perfil_aberto and rect_boneco.size.x > 1.0 and not _corpos.is_empty():
 			_camera_perfil(imediato)
+			return
+		if _vitrine_lobby():
+			# D-292: na tela inicial o pipeiro fica no meio, de frente, posando
+			# (como nas telas iniciais dos jogos de ação)
+			var tl := get_viewport().get_visible_rect().size
+			_camera_perfil(imediato, Rect2(tl.x * 0.3, tl.y * 0.04, tl.x * 0.4, tl.y * 0.96))
 			return
 		if _luz_perfil != null:
 			_luz_perfil.visible = false
@@ -5148,9 +5169,10 @@ func _animar_bonecos(delta: float) -> void:
 				if vb.length() > 0.3 and (fl == null or fl.cut or fl.line == null):
 					corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4), base + vb.normalized() * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt_b)
 					continue
+		var posa := (perfil_aberto or _vitrine_lobby()) and not is_inf(_giro_antes_perfil)
 		if i == 0:
-			corpo.set("posando", perfil_aberto and not is_inf(_giro_antes_perfil))
-		if i == 0 and perfil_aberto and not is_inf(_giro_antes_perfil):
+			corpo.set("posando", posa)
+		if i == 0 and posa:
 			# D-281: no Perfil e no "Seu pipeiro" ele posa para a câmera, braços
 			# soltos do lado do corpo. Antes o corpo continuava virando para o
 			# céu (contra o giro da câmera) e a mão ia para o ponto de antes do
@@ -6861,6 +6883,12 @@ func _jogar() -> void:
 
 func _comecar_partida() -> void:
 	_no_lobby = false
+	# D-292: ele estava de frente para a câmera da tela inicial: volta a olhar o céu
+	if not is_inf(_giro_antes_perfil) and not _corpos.is_empty():
+		(_corpos[0] as Node3D).rotation.y = _giro_antes_perfil
+		_giro_antes_perfil = INF
+	if _luz_perfil != null:
+		_luz_perfil.visible = false
 	economia.adiar = true   # D-285: na partida junta as gravações
 	_estat_inicio = _estatisticas.duplicate()   # D-264: os números da Pausa são desta partida
 	_xp_inicio = int(economia.xp) if economia != null else 0

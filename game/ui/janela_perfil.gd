@@ -491,5 +491,5 @@ class _Bolinha extends Button:
 			if escolhida:
 				draw_arc(c, r + 1.0, 0.0, TAU, 48, Color(1, 1, 1), 4.0, true)
 		else:
-			draw_circle(c, r, cor if escolhida else Color(0.071, 0.224, 0.227))
+			draw_circle(c, r, cor if escolhida else Color(0.09, 0.095, 0.13))
 			Visual.icone(self, icone, c, r * 0.45, Color(0.027, 0.106, 0.11) if escolhida else Color(0.85, 0.9, 0.96))

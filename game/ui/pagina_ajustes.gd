@@ -354,7 +354,7 @@ class _BotaoParte extends Button:
 
 	func _draw() -> void:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1.0, 0.45, 0.18) if ativo else (Color(0.12, 0.34, 0.34) if is_hovered() else Color(0.094, 0.29, 0.29))
+		sb.bg_color = Color(1.0, 0.45, 0.18) if ativo else (Color(0.18, 0.19, 0.25) if is_hovered() else Color(0.14, 0.145, 0.19))
 		sb.set_corner_radius_all(24)
 		sb.anti_aliasing = true
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))

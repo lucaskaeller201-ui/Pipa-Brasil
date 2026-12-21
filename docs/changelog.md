@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.118.0 — 2026-12-20
+
+- Tela inicial nova (D-292): o pipeiro no meio, de frente; menu da esquerda em botões largos; missão do dia em cima; escolhas à direita; botão JOGAR amarelo inclinado; paleta grafite com laranja e amarelo em todo o lobby.
+
 ## 0.117.0 — 2026-12-20
 
 - Carretilhas com desenhos (D-291): Tigre, Leão Rei, Astronauta, Caveira, Dragão e a nova Fênix Real (3500 jardas), com as laterais tiradas da imagem que o Lucas mandou.
