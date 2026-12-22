@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.122.1 — 2026-12-21
+
+- Campeonato: parceiro não corta parceiro (D-302). As linhas do mesmo time passam uma pela outra.
+
 ## 0.122.0 — 2026-12-21
 
 - Campeonato 5 contra 5 (D-301): seu time azul contra o time vermelho, o mapa dividido por uma parede de luz azul, 50 cortes ganha. Prêmio: 3.000 Kcoins, troféu no perfil e a pipa exclusiva Taça de Ouro.

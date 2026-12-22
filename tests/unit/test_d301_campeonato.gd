@@ -118,3 +118,58 @@ func test_partida_de_campeonato() -> void:
 	assert_eq(int(eco.trofeus), t0 + 1, "um troféu")
 	assert_not_null(raiz.find_child("VoltarLobby", true, false), "botão para voltar")
 	raiz.free()
+
+
+## D-302: parceiro não corta parceiro. As linhas de quem está em voo no mesmo
+## time passam uma pela outra (não se encostam, não gastam, não laçam); do
+## outro time continuam brigando.
+func _cruzar(fa: Flyer, fb: Flyer) -> void:
+	for par in [[fa, Vector3(-5, 1, 0), Vector3(5, 20, -20)], [fb, Vector3(5, 1, 0), Vector3(-5, 20, -20)]]:
+		var f: Flyer = par[0]
+		var n := f.line.pos.size()
+		for k in n:
+			var p: Vector3 = (par[1] as Vector3).lerp(par[2], float(k) / float(n - 1))
+			f.line.pos[k] = p
+			f.line.prev[k] = p
+
+
+func test_parceiro_nao_corta_parceiro() -> void:
+	var m := _modo()
+	for k in 60:
+		m.update(1.0 / 60.0)
+	var fa: Flyer = m.players[2]["flyer"]
+	var fb: Flyer = m.players[4]["flyer"]
+	var fv: Flyer = m.players[1]["flyer"]
+	assert_eq(fa.equipe, 0, "azul")
+	assert_eq(fb.equipe, 0, "azul")
+	assert_eq(fv.equipe, 1, "vermelho")
+	var cs = m.world.combat
+	_cruzar(fa, fb)
+	cs.solve([fa, fb], [], 1.0 / 120.0)
+	assert_eq(int(cs.contacts_last_step), 0, "parceiros: as linhas não se encostam")
+	_cruzar(fa, fv)
+	cs.solve([fa, fv], [], 1.0 / 120.0)
+	assert_true(int(cs.contacts_last_step) > 0, "time de lá: as linhas se encostam (briga)")
+	# uma pipa nova (relançada) entra no time
+	m._lancar(2, 30.0)
+	assert_eq((m.players[2]["flyer"] as Flyer).equipe, 0, "relançou no mesmo time")
+	# fora do campeonato tudo volta a se encostar
+	m.encerrar_campeonato()
+	assert_eq(fb.equipe, -1, "sem time")
+
+
+## Muitos minutos de campeonato: nenhum corte entre parceiros.
+func test_campeonato_sem_fogo_amigo() -> void:
+	var m := _modo()
+	var amigos := 0
+	var cortes := 0
+	for k in 120 * 150:
+		m.update(1.0 / 120.0)
+		for e in m.world.combat.events:
+			pass
+		for msg in m.take_messages() if m.has_method("take_messages") else []:
+			if String(msg).begins_with("Fogo amigo"):
+				amigos += 1
+	cortes = int(m.placar_times[0]) + int(m.placar_times[1])
+	print("      [campeonato] 150 s: %d pontos (azul %d × %d vermelho), fogo amigo %d" % [cortes, m.placar_times[0], m.placar_times[1], amigos])
+	assert_eq(amigos, 0, "parceiro nunca corta parceiro")

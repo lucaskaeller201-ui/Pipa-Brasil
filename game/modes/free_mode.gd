@@ -115,6 +115,9 @@ func iniciar_campeonato() -> void:
 		p["streak"] = 0
 		p["alvo"] = -1
 		p["humor_t"] = 0.0
+		var fp: Flyer = p["flyer"]
+		if fp != null:
+			fp.equipe = i % 2   # D-302
 	realinhar_lajes()
 	_messages.append("CAMPEONATO! Time AZUL × time VERMELHO: quem cortar %d primeiro ganha." % META_CAMPEONATO)
 
@@ -123,6 +126,9 @@ func encerrar_campeonato() -> void:
 	campeonato = false
 	for p in players:
 		(p as Dictionary).erase("time")
+		var fp: Flyer = (p as Dictionary).get("flyer")
+		if fp != null:
+			fp.equipe = -1
 
 
 ## Um corte valendo no campeonato (autor e vítima de times diferentes).
@@ -1624,6 +1630,7 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 	if LINHA_ESTICADA != 1.0:
 		esticar_linha(f, LINHA_ESTICADA)
 	f.tag = i
+	f.equipe = time_de(i)   # D-302: parceiro não corta parceiro
 	p["flyer"] = f
 	p["respawn"] = -1.0
 

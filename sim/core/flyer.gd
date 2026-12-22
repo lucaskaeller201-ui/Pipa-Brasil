@@ -9,6 +9,10 @@ const GROUND_KITE_DAMPING := 0.9  ## atrito simples da pipa encostada no chão
 var id := 0
 ## Marca livre para o jogo (por exemplo, o índice do jogador dono da pipa).
 var tag := -1
+## D-302: time no Campeonato (-1 = sem time). As linhas e as rabiolas de quem
+## está em voo no mesmo time não se encostam (passam uma pela outra): parceiro
+## não corta parceiro.
+var equipe := -1
 var kite: KiteBody
 var line: ParticleChain          ## linha presa à mão; depois de cortada, o pedaço que ficou na mão
 var tail: ParticleChain          ## null se a pipa estiver sem rabiola

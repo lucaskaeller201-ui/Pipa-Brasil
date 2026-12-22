@@ -69,6 +69,12 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-302 — Campeonato: parceiro não corta parceiro (2026-12-21)
+
+O Lucas: "o cara do meu próprio time me corta". Na D-301 só o alvo dos bots mudou; as linhas do mesmo time ainda se encostavam quando cruzavam e cortavam (só não valia ponto). Agora `Flyer.equipe` (o time no campeonato, -1 fora dele) entra no combate: em voo, as cadeias (linha e rabiola) do mesmo time ficam no mesmo grupo de contato (`KiteCombatSystem.GRUPO_EQUIPE - equipe`), como as cadeias de um mesmo pipeiro: passam uma pela outra, sem encostar, gastar, laçar nem cortar. Avoada (cortada) volta ao grupo dela, então dá para aparar a avoada de qualquer um. Pipa relançada entra no time. Fora do campeonato nada muda (o grupo continua o id do pipeiro).
+
+Testes: `test_parceiro_nao_corta_parceiro` (linhas cruzadas em X: parceiros 0 contatos, times diferentes encostam), `test_campeonato_sem_fogo_amigo` (150 s de campeonato com bots: 0 fogo amigo).
+
 ### D-301 — Campeonato 5 contra 5 (2026-12-21)
 
 Pedido do Lucas: "um time de 5 pra cada lado, divide o mapa no meio para não atravessar com uma luz azul; o time que cortar 50 primeiro ganha", sem tempo; prêmio: Kcoins, troféu no perfil e pipa exclusiva.

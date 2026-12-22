@@ -40,6 +40,7 @@ const RENOVA_TAU := 0.2         ## D-281: s, média da linha renovada (o ponto t
 const RENOVA_PULO := 40.0       ## D-281: m/s acima disso foi pulo do ponto, não renovação
 
 var enabled := true
+const GRUPO_EQUIPE := -1000000   ## D-302: grupo das linhas de um time (bem longe dos ids e dos pedaços)
 var wear_rate := 1.0           ## desgaste por (N · m/s · s), no ponto de contato
 ## Eventos desde o último `take_events()`: dicionários com "type" e dados.
 var events: Array = []
@@ -158,10 +159,13 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 	_groups.clear()
 	for f in flyers:
 		var fl: Flyer = f
+		# D-302: em voo, o mesmo time é um grupo só (as linhas não se encostam);
+		# avoada (cortada) volta a ser dela mesma (dá para aparar)
+		var grupo := fl.id if (fl.equipe < 0 or fl.cut) else GRUPO_EQUIPE - fl.equipe
 		for c in fl.chains():
 			_chains.append(c)
 			_owners.append(fl)
-			_groups.append(fl.id)
+			_groups.append(grupo)
 	for c in loose:
 		_chains.append(c)
 		_owners.append(null)
