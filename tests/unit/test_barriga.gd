@@ -200,8 +200,11 @@ func test_linha_inteira_sem_barriga_d245() -> void:
 		var r: Dictionary = par[1]
 		print("      [barriga D-245] %-6s barriga %.2f%% · tensão %.2f N · elevação %.1f° · linha %.1f m · dobra no cabresto %.0f°" % [
 			par[0], r["barriga"], r["tensao"], r["elev"], r["linha"], r["dobra"]])
-	assert_true(nova["barriga"] < 2.0, "linha quase reta (era %.1f%%)" % velha["barriga"])
-	assert_true(nova["barriga"] < velha["barriga"] * 0.5, "menos da metade da barriga de antes")
+	# D-319: com a rabiola de 30 m, aqui (vento fraco, a pipa a 17°) a ponta
+	# dela arrasta no chão e a linha balança mais: a D-245 ainda tira ~40% da
+	# barriga (5,4% → 3,2%); com a de 15 m eram 1,5%
+	assert_true(nova["barriga"] < 3.6, "linha quase reta (era %.1f%%)" % velha["barriga"])
+	assert_true(nova["barriga"] < velha["barriga"] * 0.7, "bem menos barriga que antes")
 	assert_true(absf(nova["tensao"] - velha["tensao"]) < 0.05 * velha["tensao"] + 0.1, "mesma tensão")
 	assert_true(absf(nova["elev"] - velha["elev"]) < 2.0, "mesma altura da pipa")
 	assert_true(absf(nova["linha"] - velha["linha"]) < 0.5, "mesmo comprimento de linha")

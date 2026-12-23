@@ -488,7 +488,7 @@ func solve_max_reach() -> void:
 			pos[i] = anchor + d * (limit / dist)
 
 
-const RABIOLA_ESCORREGA := 0.9   ## D-318: quanto do movimento a rabiola mantém no chão
+const RABIOLA_ESCORREGA := 0.98   ## D-318 (0,9), D-319 (0,98): quanto do movimento a rabiola mantém no chão
 
 
 func solve_ground(terreno: Terreno = null) -> void:

@@ -1518,8 +1518,8 @@ static func rabiola_longa(d: KiteDefinition, m: float, gigante := false) -> void
 	d.rebuild()
 
 
-const RABIOLA_LONGA_PONTOS := 40          ## D-318: 50 m
-const RABIOLA_LONGA_PONTOS_GIGANTE := 64  ## D-318: 100 m
+const RABIOLA_LONGA_PONTOS := 30          ## D-318/D-319: 30 m (um ponto por metro)
+const RABIOLA_LONGA_PONTOS_GIGANTE := 40  ## D-318/D-319: 40 m
 
 
 static func rabiola_comprida(d: KiteDefinition, r: float) -> void:
@@ -1641,7 +1641,7 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		rabiola_comprida(def, maxf(rabiola_bots_min, RABIOLA_BOTS))
 		if def.tail_length > RABIOLA_VOO_IGUAL:
 			rabiola_voo_igual(def, def.tail_length)
-		rabiola_longa(def, Estilos.RABIOLA_COMUM_M)   # D-318: os bots também com 50 m
+		rabiola_longa(def, Estilos.RABIOLA_COMUM_M)   # D-318: os bots também (D-319: 30 m)
 	if i == 0:
 		def = kite_for(you_style)
 		def.spin_give_rate_deg = your_spin_rate * def.spin_give_rate_deg / KiteDefinition.pipa_rio().spin_give_rate_deg

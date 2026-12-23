@@ -18,7 +18,7 @@ topo da seção correspondente. A especificação original fica em
 | 2026-12-22 | Aparar | Sem cola (D-304): encostou, engancha; pode embolar e rodar quantas vezes quiser, cada volta segura mais; sem aviso para mandar linha |
 | 2026-12-23 | Aparar | ENROLAR (devagar) não fatia; PUXAR por uns 3 s fatia a pipa do aparo (D-307) |
 | 2026-12-23 | Carretilha | A linha enrolada volta por volta, com a cor de cada linha; a da avoada fica até ir embora (D-309) |
-| 2026-12-23 | Rabiola | 50 m nas pipas comuns e 100 m nas grandes, voando como antes (D-318) |
+| 2026-12-23 | Rabiola | 30 m nas pipas comuns e 40 m nas grandes (D-319; 50/100 da D-318 ficou grande demais) |
 | 2026-12-22 | Rabiola | Tem que parecer do tamanho escrito (15, 20 m): balança nos redemoinhos e aparece inteira (D-310; a D-305 foi desfeita na D-306) |
 | 2026-11-23 | Aparar | Só embola girando em contato; puxada rápida decepa a linha solta ou a rabiola; devagar traz rebocada até a mão, para o estoque |
 | 2026-11-23 | Mandar linha e desbico | Mandar linha = deslizar para cima (a carretilha embala); desbico = a pipa se endireita, bico para cima (não vira para um lado) |
@@ -73,6 +73,10 @@ Pedido do Lucas (0.69.0):
   0,8 da tela (era 0,9; ~20% menos pontos) e a sombra em 1024 (era 2048); no
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
+
+### D-319 — Rabiola de 30 m (comuns) e 40 m (grandes) (2026-12-23)
+
+O Lucas, depois da D-318: "agora acho que as rabiolas estão grandes demais. Talvez deixar apenas 30 e 40 metros". `Estilos.RABIOLA_COMUM_M = 30`, `RABIOLA_GIGANTE_M = 40`. Pontos: um por metro (30 e 40); os bots, 30 m com 16 pontos no celular. O resto da D-318 continua (mesmo peso e arrasto no total). A rabiola escorrega ainda mais no chão (0,98 do movimento, era 0,9): no vento fraco, com a pipa baixa, a ponta da de 30 m arrastando no chão sacudia a linha (dobra de 38° perto do cabresto; agora 33°). Medido: bico ±3,0° com 30 m e ±0,7° com 40 m; a pipa a 43 e 49 m. No `test_barriga` (vento fraco, pipa a 17°) a barriga da linha com a D-245 fica em 3,2% (era 1,5% com a rabiola de 15 m; sem a D-245, 5,4%): o limite do teste foi para 3,6% e 70% da de antes.
 
 ### D-318 — Rabiola de 50 m (comuns) e 100 m (grandes) (2026-12-23)
 

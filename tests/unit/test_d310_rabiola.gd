@@ -41,7 +41,7 @@ func test_rabiola_balanca_de_lado_e_a_pipa_fica_firme() -> void:
 	var com := _voar(0.2)   # D-315: o valor do jogo
 	print("      [rabiola 15 m] fora da reta %.2f m → %.2f m; giro da pipa %.0f → %.0f°/s" % [sem["lat"], com["lat"], sem["giro"], com["giro"]])
 	assert_true(com["finito"])
-	assert_near(float(com["comp"]), 50.0, 0.01)   # D-318
+	assert_near(float(com["comp"]), 30.0, 0.01)   # D-319
 	assert_true(float(com["lat"]) > 0.25, "a rabiola balança de lado (S de verdade)")
 	assert_true(float(com["lat"]) > float(sem["lat"]) + 0.15)
 	assert_true(float(com["giro"]) < float(sem["giro"]) + 8.0, "a pipa continua firme")

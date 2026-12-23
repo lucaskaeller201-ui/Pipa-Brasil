@@ -404,8 +404,9 @@ static func tem_aro(estilo: Dictionary) -> bool:
 ## D-318: o tamanho de verdade da rabiola (o Lucas: "pipas menores com 50 m,
 ## maiores com 100"). O número "rabiola" do catálogo continua dizendo o tamanho
 ## da pipa grande (e 0 = sem rabiola).
-const RABIOLA_COMUM_M := 50.0
-const RABIOLA_GIGANTE_M := 100.0
+## D-319: 50/100 ficou grande demais (o Lucas): 30 m e 40 m.
+const RABIOLA_COMUM_M := 30.0
+const RABIOLA_GIGANTE_M := 40.0
 
 
 static func rabiola_m(estilo: Dictionary) -> float:

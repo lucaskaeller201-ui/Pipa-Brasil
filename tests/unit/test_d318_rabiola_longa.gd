@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
-## D-318: rabiola de 50 m nas pipas comuns e 100 m nas grandes (o Lucas),
-## voando firme como antes.
+## D-318/D-319: rabiola de 30 m nas pipas comuns e 40 m nas grandes (o
+## Lucas; eram 50 e 100), voando firme como antes.
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 const DT := 1.0 / 60.0
 
@@ -13,8 +13,8 @@ func _gigante() -> int:
 
 
 func test_tamanhos() -> void:
-	assert_near(FreeMode.kite_for(0).tail_length, 50.0, 1e-6, "comum: 50 m")
-	assert_near(FreeMode.kite_for(_gigante()).tail_length, 100.0, 1e-6, "grande: 100 m")
+	assert_near(FreeMode.kite_for(0).tail_length, 30.0, 1e-6, "comum: 30 m")
+	assert_near(FreeMode.kite_for(_gigante()).tail_length, 40.0, 1e-6, "grande: 40 m")
 	for i in Estilos.ESTILOS.size():
 		var e: Dictionary = Estilos.ESTILOS[i]
 		if int(e["rabiola"]) <= 0:

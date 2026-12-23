@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.125.1 — 2026-12-23
+
+- Rabiolas de 30 m nas pipas comuns e 40 m nas grandes (eram 50 e 100) (D-319).
+
 ## 0.125.0 — 2026-12-23
 
 - Rabiolas de 50 m nas pipas comuns e de 100 m nas grandes, também nos bots, voando como antes (D-318).
