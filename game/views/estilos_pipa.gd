@@ -112,11 +112,11 @@ const ESTILOS := [
 	{"nome": "Arraia Pintada", "m": [64, 54, 54, 27, 0, 37], "padrao": "listras_v",
 		"cores": [Color(1.0, 0.5, 0.1), BRANCO, PRETO, Color(1.0, 0.5, 0.1)], "fitas": [Color(1.0, 0.5, 0.1), BRANCO], "velocidade": 55, "forca": 81, "rabiola": 15},
 	# D-150: rabiolas gigantes (10, 20 e 25 m) — a rabiola inteira vai para a física
-	{"nome": "Rabiolão 15 m", "estampa": "res://assets/pipas/lobo_azul.png", "m": [70, 60, 60, 26, 18, 26], "padrao": "borda", "gigante": true,
+	{"nome": "Rabiolão Lobo", "estampa": "res://assets/pipas/lobo_azul.png", "m": [70, 60, 60, 26, 18, 26], "padrao": "borda", "gigante": true,
 		"cores": [VERDE, AMARELO, AZUL, VERDE], "fitas": [VERDE, AMARELO], "velocidade": 50, "forca": 130, "rabiola": 15},
-	{"nome": "Rabiolão 20 m", "m": [86, 82, 82, 43, 0, 43], "padrao": "raios", "gigante": true,
+	{"nome": "Rabiolão Raios", "m": [86, 82, 82, 43, 0, 43], "padrao": "raios", "gigante": true,
 		"cores": [VERMELHO, BRANCO, AZUL, VERMELHO], "fitas": [VERMELHO, BRANCO], "velocidade": 46, "forca": 145, "rabiola": 20},
-	{"nome": "Rabiolão 25 m", "estampa": "res://assets/pipas/por_do_sol_tropical.png", "m": [94, 86, 84, 37, 20, 37], "padrao": "estrela", "gigante": true,
+	{"nome": "Rabiolão Pôr do Sol", "estampa": "res://assets/pipas/por_do_sol_tropical.png", "m": [94, 86, 84, 37, 20, 37], "padrao": "estrela", "gigante": true,
 		"cores": [ROXO, AMARELO, PRETO, ROXO], "fitas": [ROXO, AMARELO, BRANCO], "velocidade": 44, "forca": 156, "rabiola": 25},
 	# D-162: as pipas da tabela da Escola de Pipeiros (medidas em cm, enviadas
 	# pelo Lucas), pipas de 1 m ou mais (com rabiola grande), laminadas,
@@ -401,6 +401,19 @@ static func tem_aro(estilo: Dictionary) -> bool:
 ## D-162: material: "seda" (padrão), "laminado" (brilho metálico) ou
 ## "transparente" (plástico que deixa ver o céu).
 ## D-203: a imagem da estampa (alta resolução), ou "" para as pintadas por cores.
+## D-318: o tamanho de verdade da rabiola (o Lucas: "pipas menores com 50 m,
+## maiores com 100"). O número "rabiola" do catálogo continua dizendo o tamanho
+## da pipa grande (e 0 = sem rabiola).
+const RABIOLA_COMUM_M := 50.0
+const RABIOLA_GIGANTE_M := 100.0
+
+
+static func rabiola_m(estilo: Dictionary) -> float:
+	if float(estilo.get("rabiola", 15)) <= 0.0:
+		return 0.0
+	return RABIOLA_GIGANTE_M if bool(estilo.get("gigante", false)) else RABIOLA_COMUM_M
+
+
 static func estampa(estilo: Dictionary) -> String:
 	return String(estilo.get("estampa", ""))
 

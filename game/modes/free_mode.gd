@@ -1505,6 +1505,23 @@ static func rabiola_voo_igual(d: KiteDefinition, r: float) -> void:
 static var RABIOLA_AO_LONGO := 1.0
 
 
+## D-318: estica a rabiola até `m` metros com o mesmo peso e o mesmo arrasto
+## no total (a pipa voa igual; cada metro fica mais leve e com menos arrasto,
+## como fita fina comprida). Pontos: um a cada ~1,25 m (as comuns) ou ~1,6 m
+## (as grandes).
+static func rabiola_longa(d: KiteDefinition, m: float, gigante := false) -> void:
+	if m <= d.tail_length:
+		return
+	d.tail_drag_coefficient *= d.tail_length / m
+	d.tail_length = m
+	d.tail_segments = RABIOLA_LONGA_PONTOS_GIGANTE if gigante else RABIOLA_LONGA_PONTOS
+	d.rebuild()
+
+
+const RABIOLA_LONGA_PONTOS := 40          ## D-318: 50 m
+const RABIOLA_LONGA_PONTOS_GIGANTE := 64  ## D-318: 100 m
+
+
 static func rabiola_comprida(d: KiteDefinition, r: float) -> void:
 	d.tail_length = r
 	d.tail_arrasto_ao_longo = RABIOLA_AO_LONGO
@@ -1542,6 +1559,11 @@ static func kite_for(estilo_i: int) -> KiteDefinition:
 		d.rebuild()
 	if not gigante and r > RABIOLA_VOO_IGUAL:
 		rabiola_voo_igual(d, r)
+	# D-318: a rabiola de verdade fica com 50 m (as comuns) e 100 m (as
+	# grandes), voando como antes (o mesmo peso e o mesmo arrasto no total da
+	# rabiola de antes, espalhados no comprimento todo)
+	if r_cat > 0.0:
+		rabiola_longa(d, Estilos.rabiola_m(e), gigante)
 	if r_cat <= 0.0:
 		d.tail_mass /= RABIOLA_LEVE   # D-206: o estabilizador invisível continua com o peso de antes (D-202)
 	if gigante and r > 8.0:
@@ -1619,6 +1641,7 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		rabiola_comprida(def, maxf(rabiola_bots_min, RABIOLA_BOTS))
 		if def.tail_length > RABIOLA_VOO_IGUAL:
 			rabiola_voo_igual(def, def.tail_length)
+		rabiola_longa(def, Estilos.RABIOLA_COMUM_M)   # D-318: os bots também com 50 m
 	if i == 0:
 		def = kite_for(you_style)
 		def.spin_give_rate_deg = your_spin_rate * def.spin_give_rate_deg / KiteDefinition.pipa_rio().spin_give_rate_deg

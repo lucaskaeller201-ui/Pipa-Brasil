@@ -18,6 +18,7 @@ topo da seção correspondente. A especificação original fica em
 | 2026-12-22 | Aparar | Sem cola (D-304): encostou, engancha; pode embolar e rodar quantas vezes quiser, cada volta segura mais; sem aviso para mandar linha |
 | 2026-12-23 | Aparar | ENROLAR (devagar) não fatia; PUXAR por uns 3 s fatia a pipa do aparo (D-307) |
 | 2026-12-23 | Carretilha | A linha enrolada volta por volta, com a cor de cada linha; a da avoada fica até ir embora (D-309) |
+| 2026-12-23 | Rabiola | 50 m nas pipas comuns e 100 m nas grandes, voando como antes (D-318) |
 | 2026-12-22 | Rabiola | Tem que parecer do tamanho escrito (15, 20 m): balança nos redemoinhos e aparece inteira (D-310; a D-305 foi desfeita na D-306) |
 | 2026-11-23 | Aparar | Só embola girando em contato; puxada rápida decepa a linha solta ou a rabiola; devagar traz rebocada até a mão, para o estoque |
 | 2026-11-23 | Mandar linha e desbico | Mandar linha = deslizar para cima (a carretilha embala); desbico = a pipa se endireita, bico para cima (não vira para um lado) |
@@ -72,6 +73,17 @@ Pedido do Lucas (0.69.0):
   0,8 da tela (era 0,9; ~20% menos pontos) e a sombra em 1024 (era 2048); no
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
+
+### D-318 — Rabiola de 50 m (comuns) e 100 m (grandes) (2026-12-23)
+
+O Lucas: "coloca rabiola de 50 metros então, 100 metros", e na pergunta: "pipas menores com 50 m, maiores com 100".
+
+- `Estilos.rabiola_m`: 50 m nas pipas comuns com rabiola, 100 m nas grandes (gigante), 0 nas sem rabiola. O número "rabiola" do catálogo continua decidindo o tamanho da pipa grande (D-151). A Loja e a ficha da pipa mostram os 50/100 m. As três "Rabiolão 15/20/25 m" viraram Rabiolão Lobo, Raios e Pôr do Sol.
+- Voando como antes (`FreeMode.rabiola_longa`): a mesma massa e o mesmo arrasto no total da rabiola de antes, espalhados pelos 50 ou 100 m (cada metro mais leve, como fita fina comprida). Pontos: 40 nos 50 m, 64 nos 100 m; os bots, 50 m com 20 pontos no celular (eram 15 m com 12).
+- A rabiola escorrega no chão e nos telhados (`ParticleChain.RABIOLA_ESCORREGA = 0,9` do movimento; a linha continua com 0,5): com 50 m, a ponta agarrada no chão segurava a pipa baixa (no teste de 4 pipeiros, a sua ficou 30 s abaixo de 8 m).
+- Medido: bico ±2,1° (firme) e a pipa a 44 m (50 m de rabiola) e 51 m (100 m).
+
+Testes: `test_d318_rabiola_longa`; `test_rabiola_gigante`, `test_estilos`, `test_d206` e `test_d310_rabiola` com os tamanhos novos.
 
 ### D-317 — Sem coice: rabiola fatiada e rajada (2026-12-23)
 

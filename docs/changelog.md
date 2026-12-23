@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.125.0 — 2026-12-23
+
+- Rabiolas de 50 m nas pipas comuns e de 100 m nas grandes, também nos bots, voando como antes (D-318).
+- A rabiola escorrega no chão e nos telhados em vez de agarrar (D-318).
+
 ## 0.124.2 — 2026-12-23
 
 - A pipa equipada voltou a aparecer na mão (D-316).

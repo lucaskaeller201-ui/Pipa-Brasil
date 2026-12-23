@@ -488,7 +488,13 @@ func solve_max_reach() -> void:
 			pos[i] = anchor + d * (limit / dist)
 
 
+const RABIOLA_ESCORREGA := 0.9   ## D-318: quanto do movimento a rabiola mantém no chão
+
+
 func solve_ground(terreno: Terreno = null) -> void:
+	# D-318: a rabiola (fitas de plástico) escorrega no chão; com a de 50 a
+	# 100 m, o fim dela arrastando agarrado no chão segurava a pipa baixa
+	var atr := GROUND_FRICTION if kind != Kind.TAIL else RABIOLA_ESCORREGA
 	if terreno != null:
 		# D-152: chão em declive (morro): mesma regra, na altura do terreno
 		var teto := terreno.mais_alto
@@ -499,13 +505,13 @@ func solve_ground(terreno: Terreno = null) -> void:
 			var g := terreno.altura(p.x, p.z)
 			if p.y < g:
 				var q := prev[i]
-				pos[i] = Vector3(q.x + (p.x - q.x) * GROUND_FRICTION, g, q.z + (p.z - q.z) * GROUND_FRICTION)
+				pos[i] = Vector3(q.x + (p.x - q.x) * atr, g, q.z + (p.z - q.z) * atr)
 		return
 	for i in pos.size():
 		var p := pos[i]
 		if p.y < 0.0:
 			var q := prev[i]
-			pos[i] = Vector3(q.x + (p.x - q.x) * GROUND_FRICTION, 0.0, q.z + (p.z - q.z) * GROUND_FRICTION)
+			pos[i] = Vector3(q.x + (p.x - q.x) * atr, 0.0, q.z + (p.z - q.z) * atr)
 
 
 ## D-079: não atravessa casas, postes, árvores (ver Obstacles).

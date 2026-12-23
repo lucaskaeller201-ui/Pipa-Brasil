@@ -11,8 +11,9 @@ func test_rabiolas_gigantes_sobem_e_ficam_estaveis() -> void:
 		if not bool(e.get("gigante", false)):
 			continue
 		var d := FreeMode.kite_for(i)
-		assert_true(absf(d.tail_length - maxf(float(e["rabiola"]), FreeMode.RABIOLA_MIN)) < 0.01, "%s: rabiola inteira" % e["nome"])
-		assert_true(d.tail_segments >= 28 and d.tail_length / d.tail_segments < 0.45, "%s: pedaços curtos (rabiola molenga)" % e["nome"])
+		# D-318: as grandes com rabiola de 100 m (pontos a cada ~1,6 m)
+		assert_true(absf(d.tail_length - Estilos.rabiola_m(e)) < 0.01, "%s: rabiola inteira" % e["nome"])
+		assert_true(d.tail_segments >= 28 and d.tail_length / d.tail_segments < 1.7, "%s: pedaços curtos (rabiola molenga)" % e["nome"])
 		var modo := FreeMode.new(1, 3, false)
 		modo.put_you_on_hand()
 		modo.launch_you(i, 2)
@@ -50,7 +51,7 @@ func test_rabiolas_gigantes_saem_da_mao() -> void:
 				maior = maxf(maior, p.distance_to(eu.kite.position))
 		print("      [rabiola] %s: no alto em %.1f s" % [Estilos.ESTILOS[i]["nome"], t])
 		assert_true(modo.world.is_finite_state(), "física estável na largada")
-		assert_true(maior < float(Estilos.ESTILOS[i]["rabiola"]) * 1.5 + 5.0, "a rabiola não estoura")
+		assert_true(maior < Estilos.rabiola_m(Estilos.ESTILOS[i]) * 1.5 + 5.0, "a rabiola não estoura")
 		assert_eq(r, 1, "chegou no alto")
 		assert_true(t < 15.0, "sobe em pouco tempo")
 

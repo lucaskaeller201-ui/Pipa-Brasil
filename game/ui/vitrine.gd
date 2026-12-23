@@ -404,7 +404,7 @@ func _cartao(i: int, equipado: int) -> Control:
 	match aba:
 		"pipa":
 			var e: Dictionary = Estilos.ESTILOS[i]
-			sub = {"basica": "Básica", "bonita": "Com estampa", "grande": "Grande"}[Economia.categoria_pipa(i)] + (" · rabiola %d m" % int(e["rabiola"]) if int(e["rabiola"]) > 0 else " · sem rabiola")
+			sub = {"basica": "Básica", "bonita": "Com estampa", "grande": "Grande"}[Economia.categoria_pipa(i)] + (" · rabiola %d m" % int(Estilos.rabiola_m(e)) if int(e["rabiola"]) > 0 else " · sem rabiola")
 		"linha":
 			sub = "Rolo de %s jd" % Economia.kc(Economia.ROLO_JD)
 			if tem:

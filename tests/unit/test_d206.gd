@@ -93,6 +93,6 @@ func test_rabiola_de_15_voa_como_a_de_10() -> void:
 	var d15 := FreeMode.kite_for(i15)
 	var d10 := KiteDefinition.pipa_rio()
 	FreeMode.rabiola_comprida(d10, 10.0)
-	assert_near(d15.tail_length, 15.0, 1e-6, "rabiola de 15 m")
+	assert_near(d15.tail_length, 50.0, 1e-6, "rabiola de 50 m (D-318)")
 	assert_true(d15.tail_mass <= d10.tail_mass * 1.12, "quase o peso da de 10 m (%.4f × %.4f kg)" % [d15.tail_mass, d10.tail_mass])
-	assert_near(d15.tail_drag_coefficient * 15.0, d10.tail_drag_coefficient * 10.0, 1e-6, "o mesmo arrasto total")
+	assert_near(d15.tail_drag_coefficient * d15.tail_length, d10.tail_drag_coefficient * 10.0, 1e-6, "o mesmo arrasto total")

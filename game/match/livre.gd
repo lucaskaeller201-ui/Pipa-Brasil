@@ -321,7 +321,7 @@ func _ready() -> void:
 	# D-142: cada pipa num núcleo do processador (no navegador não há núcleos extras)
 	modo.world.paralelo = not OS.has_feature("web") and OS.get_processor_count() > 2
 	modo.world.medir = true   # D-086: detalhe do tempo no canto da tela
-	modo.rabiola_bots = 12    # D-083: rabiola dos bots com metade dos pontos (são vistos de longe)
+	modo.rabiola_bots = 20    # D-083: rabiola dos bots com menos pontos (são vistos de longe); D-318: 20 para os 50 m
 	modo.segmento_bots = 2.5  # D-143: linha dos bots com metade dos pontos (física de cada rival pela metade)
 	modo.passadas_bots = 1   # D-143: rivais com 1 passada extra (a sua continua com 4)
 	modo.passadas_extras = 5  # D-245: com a linha resolvida inteira (Flyer.passadas_diretas), 5 bastam também no computador (era 10): barriga 1,5% e menos conta; D-206: no celular 5 (a linha mais leve estica com menos passadas; era 7); D-157: no celular um pouco menos (FPS); D-086: linha firme como na referência (sem barriga nem "V"); D-155: a sua mais esticada, mais perto da física de referência (era 4)
@@ -6566,10 +6566,10 @@ func _marcar_sem_toque(i: int) -> void:
 		for o in Estilos.ESTILOS:
 			vmax = maxf(vmax, float(o["velocidade"]))
 			fmax = maxf(fmax, float(o["forca"]))
-			rmax = maxf(rmax, float(o["rabiola"]))
+			rmax = maxf(rmax, Estilos.rabiola_m(o))
 		_barra("Velocidade", float(e["velocidade"]) / vmax, "%d km" % int(e["velocidade"]))
 		_barra("Força", float(e["forca"]) / fmax, "%d g" % int(e["forca"]))
-		_barra("Rabiola", float(e["rabiola"]) / rmax, "%d m" % int(e["rabiola"]) if int(e["rabiola"]) > 0 else "sem")
+		_barra("Rabiola", Estilos.rabiola_m(e) / rmax, "%d m" % int(Estilos.rabiola_m(e)) if int(e["rabiola"]) > 0 else "sem")
 	else:
 		var l: Dictionary = Estilos.LINHAS[i]
 		grande = Carretel.new()
