@@ -1522,8 +1522,8 @@ var _botao_toque_solta: Button
 
 func _texto_controles() -> void:
 	if _dica != null:
-		_dica.text = ("Deslize ↑ manda linha · segure PUXAR · toque: tenteio · 2 toques: vira · segure 1 s: puxão" if puxar_com_botao
-			else "Deslize ↑ manda linha · ↓ puxa · toque: tenteio · 2 toques: vira · segure 1 s: puxão")
+		_dica.text = ("Deslize ↑ manda linha · segure PUXAR (ENROLAR: devagar) · toque: tenteio · 2 toques: vira" if puxar_com_botao
+			else "Deslize ↑ manda linha · ↓ puxa · ENROLAR: devagar · toque: tenteio · 2 toques: vira")
 	if _botao_modo_puxar != null:
 		_botao_modo_puxar.text = "Puxar com: " + ("Botão PUXAR" if puxar_com_botao else "Deslizar para baixo")
 	if _botao_toque_solta != null:
@@ -4855,14 +4855,10 @@ func _criar_interface() -> void:
 	_botao_amarrar.offset_right = 170.0
 	_botao_amarrar.offset_top = -190.0
 	_botao_amarrar.offset_bottom = -130.0
-	_botao_amarrar.add_theme_font_size_override("font_size", 20)
-	_botao_amarrar.add_theme_color_override("font_color", Color(0.05, 0.08, 0.12))
-	var ea := StyleBoxFlat.new()
-	ea.bg_color = Color(1.0, 0.84, 0.22, 0.92)
-	ea.set_corner_radius_all(20)
-	_botao_amarrar.add_theme_stylebox_override("normal", ea)
-	_botao_amarrar.add_theme_stylebox_override("hover", ea)
-	_botao_amarrar.add_theme_stylebox_override("pressed", ea)
+	# D-313: no mesmo jeito dos outros (vidro escuro, aro e brilho amarelos)
+	_estilo_botao_hud(_botao_amarrar, Color(1.0, 0.84, 0.22), 21)
+	for st_a in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		(_botao_amarrar.get_theme_stylebox(st_a) as StyleBoxFlat).set_corner_radius_all(30)
 	_botao_amarrar.add_to_group("botao_livre")
 	_botao_amarrar.visible = false
 	_botao_amarrar.pressed.connect(_amarrar_avoada)
@@ -6114,6 +6110,7 @@ func _criar_corpo(i: int) -> void:
 			corpo.call("vestir_agasalho")   # D-280: um em cada 4 bots de agasalho preto
 		if i == 0:
 			_vestir_meu(corpo)   # D-226: boné, cordão e pele escolhidos no lobby
+			corpo.set("com_poeira", true)   # D-314: poeirinha correndo
 		elif i % 3 == 1 and not SEM_BONE_E_CORDAO:
 			corpo.call("usar_cordao", 1 + (i / 3) % 2)   # alguns bots de cordão
 	else:

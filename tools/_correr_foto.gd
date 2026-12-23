@@ -26,6 +26,7 @@ func _initialize() -> void:
 		c.position = Vector3(0.0, 0.0, -float(k) * 1.6)
 		c.rotation.y = -PI * 0.5   # olhando para +x
 		c.set("sem_linha", true)
+		c.set("com_poeira", true)
 		corpos.append(c)
 	cam = Camera3D.new(); r.add_child(cam); cam.fov = 40
 

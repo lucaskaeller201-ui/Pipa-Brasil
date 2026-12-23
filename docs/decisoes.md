@@ -73,6 +73,14 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-314 — Passinhos girando, poeira correndo, AMARRAR no estilo novo (2026-12-23)
+
+Continuação do pedido do Lucas ("o boneco meio que desliza", "animações não naturais", "botões modernos"):
+
+- Girando parado, o boneco dá passinhos no lugar (antes girava com os pés grudados, como um pião deslizando).
+- Correndo, sobe uma poeirinha de onde cada pé pousa (só o seu boneco; 2 emissores de 5 partículas).
+- AMARRAR NA MINHA LINHA no mesmo jeito dos outros botões (vidro escuro, aro e brilho amarelos), e a dica de baixo fala do ENROLAR.
+
 ### D-313 — Botões de ação mais modernos (2026-12-23)
 
 O Lucas: "melhore os botões, deixe mais moderno e bonito". Os botões redondos da partida (ARREBENTAR, PULAR, PEGAR A PIPA, BAMBU, CARINHO, PUXAR e o novo ENROLAR) ganharam vidro escuro, aro com degradê para dentro (`border_blend`) e um brilho na cor do botão em volta. Apertando, o botão acende, o brilho cresce e ele encolhe um pouco e volta com um pulinho (`_apertar_anima`, `_pulsar`).

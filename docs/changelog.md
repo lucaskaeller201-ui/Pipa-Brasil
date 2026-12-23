@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.124.1 — 2026-12-23
+
+- Girando parado, o boneco dá passinhos no lugar; correndo, levanta poeira dos pés (D-314).
+- Botão AMARRAR no estilo novo; a dica mostra o ENROLAR (D-314).
+
 ## 0.124.0 — 2026-12-23
 
 - A pipa não fica mais virando de lado nem girando na puxada (D-306).

@@ -878,6 +878,10 @@ var _fase := 0.0
 var _anda := 0.0              ## 0 parado .. 1 andando (suave)
 var _planta := 0.0            ## D-312: amplitude do passo (cai só parado)
 var _parado_t := 0.0
+var _yaw_ant := INF           ## D-314: para os passinhos girando parado
+var _gira_passo := 0.0        ## D-314: 0..1 girando no lugar (pisa no lugar)
+var _poeira: CPUParticles3D   ## D-314: poeirinha dos pés correndo
+var com_poeira := false
 var sem_linha := false
 ## D-145: conversando na rua: 0 = não; > 0 = parado conversando. `falando`
 ## (0..1) = está com a palavra (gesticula com as mãos; ouvindo, mexe pouco).
@@ -1042,11 +1046,21 @@ func _pernas() -> void:
 			_ik(_ossos["coxa_" + l], _ossos["joelho_" + l], _ossos["pe_" + l], inv * pe, inv * polo)
 		return
 	var v := _vel_andar.length()
+	# D-314: girando parado, o boneco dá passinhos no lugar (antes girava
+	# deslizando, com os pés grudados no chão como num pião)
+	var dt_p := maxf(get_process_delta_time(), 1e-3)
+	if is_finite(_yaw_ant):
+		var w := absf(wrapf(rotation.y - _yaw_ant, -PI, PI)) / dt_p
+		var quer_g := 1.0 if (w > 0.9 and v < 0.15 and agachar < 0.01) else 0.0
+		_gira_passo = move_toward(_gira_passo, quer_g, dt_p * (6.0 if quer_g > 0.0 else 2.5))
+		if _gira_passo > 0.0 and v < 0.15:
+			_fase = fmod(_fase + dt_p * 9.0 * _gira_passo, TAU)
+	_yaw_ant = rotation.y
 	var correndo := clampf((v - 1.9) / 4.9, 0.0, 1.0)
 	# quadril desce um pouco andando (os joelhos dobram) e sobe e desce no passo
 	# D-312: correndo, o corpo sobe no voo (os dois pés no ar) e desce no apoio
 	_modelo.position.y = -_anda * (0.03 + 0.04 * correndo) - _anda * absf(cos(_fase)) * (0.02 + 0.02 * correndo) + _anda * correndo * 0.05 * absf(sin(_fase))
-	if _anda < 0.02 and _planta < 0.02:
+	if _anda < 0.02 and _planta < 0.02 and _gira_passo < 0.02:
 		return
 	var dir := (_vel_andar / v) if v > 0.05 else -global_basis.z
 	var direita := global_basis.x
@@ -1076,7 +1090,11 @@ func _pernas() -> void:
 		else:
 			avanco = meia * (1.0 - 2.0 * (fm - PI) / PI)
 		avanco *= _planta   # D-312: não encolhe com o _anda (o pé patinava)
-		var alto := maxf(0.0, sin(fm)) * levanta * _anda
+		avanco *= 1.0 - _gira_passo   # D-314: girando parado, pisa no lugar
+		var alto := maxf(0.0, sin(fm)) * levanta * maxf(_anda, _gira_passo * 0.5)
+		# D-314: correndo, poeirinha quando o pé pousa
+		if com_poeira and correndo > 0.5 and fm >= PI and fm < PI + 0.35 and _anda > 0.5:
+			_soltar_poeira(base + dir * avanco, dir, float(par[1]))
 		var alvo := base + dir * avanco
 		var chao := global_position.y
 		if chao_em.is_valid():
@@ -1240,3 +1258,68 @@ func aura_visivel(v: bool) -> void:
 		_aura.visible = v
 		for p in _aura.get_children():
 			(p as CPUParticles3D).emitting = v
+
+
+
+## D-314: correndo, uma poeirinha sobe de onde o pé pousa (uma por passo).
+var _ultimo_pe := -1.0
+var _poeiras: Array = []
+
+
+func _soltar_poeira(onde: Vector3, dir: Vector3, qual: float) -> void:
+	if qual == _ultimo_pe:
+		return
+	_ultimo_pe = qual
+	if _poeiras.is_empty():
+		var q := QuadMesh.new()
+		q.size = Vector2(0.3, 0.3)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.vertex_color_use_as_albedo = true
+		var g := GradientTexture2D.new()
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		g.gradient = gr
+		g.fill = GradientTexture2D.FILL_RADIAL
+		g.fill_from = Vector2(0.5, 0.5)
+		g.fill_to = Vector2(1.0, 0.5)
+		m.albedo_texture = g
+		q.material = m
+		var cr := Gradient.new()
+		cr.set_color(0, Color(0.82, 0.76, 0.66, 0.6))
+		cr.set_color(1, Color(0.8, 0.74, 0.64, 0.0))
+		var sc := Curve.new()
+		sc.add_point(Vector2(0, 0.5))
+		sc.add_point(Vector2(1, 1.7))
+		for k in 2:
+			var p := CPUParticles3D.new()
+			p.name = "Poeira%d" % k
+			p.emitting = false
+			p.one_shot = true
+			p.amount = 5
+			p.explosiveness = 1.0
+			p.lifetime = 0.55
+			p.local_coords = false
+			p.gravity = Vector3(0, -0.4, 0)
+			p.damping_min = 2.0
+			p.damping_max = 3.0
+			p.spread = 70.0
+			p.initial_velocity_min = 0.4
+			p.initial_velocity_max = 1.0
+			p.mesh = q
+			p.color_ramp = cr
+			p.scale_amount_curve = sc
+			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			p.top_level = true
+			add_child(p)
+			_poeiras.append(p)
+	var chao := onde.y
+	if chao_em.is_valid():
+		chao = float(chao_em.call(onde.x, onde.z, global_position.y + 0.3))
+	var pz: CPUParticles3D = _poeiras[0 if qual < 1.0 else 1]
+	pz.global_position = Vector3(onde.x, chao + 0.04, onde.z)
+	pz.direction = (-dir * 0.8 + Vector3.UP * 0.5).normalized()
+	pz.restart()
