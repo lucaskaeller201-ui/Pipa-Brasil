@@ -648,22 +648,18 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				poses["d"] = {"default_pose": 0.55, "grip": 0.45}
 				poses["e"] = {"default_pose": 0.55, "grip": 0.45}
 			"marimba":
-				# D-320: a esquerda segura a lata da marimba; a direita pega a
-				# linha perto da lata. Apertando JOGAR ela vai para trás (armando),
-				# solta a pedra para a frente e, puxando, puxa a linha mão a mão.
+				# D-320: a esquerda segura a lata da marimba; a direita fica na
+				# linha (o ponto "mao_d", que o livre.gd move: girando a pedra,
+				# jogando, dando voltas em volta da lata para enrolar)
 				var lata_m: Vector3 = estado.get("lata", Vector3(-0.15, -0.26, -0.42))
-				var arma := clampf(float(estado.get("arma", 0.0)), 0.0, 1.0)
+				var md: Vector3 = estado.get("mao_d", lata_m + Vector3(0.22, 0.05, 0.0))
 				var joga := clampf(float(estado.get("joga", 0.0)), 0.0, 1.0)
 				alvo["e"] = Transform3D(_rot(20.0, -10.0, 70.0), lata_m + Vector3(-0.045, -0.02, 0.03))
-				var pd_m := lata_m + Vector3(0.2, 0.03 + respira, -0.02)
-				pd_m += Vector3(0.05, 0.1, 0.16) * arma + Vector3(-0.02, 0.06, -0.2) * joga
-				if bool(estado.get("puxando", false)):
-					var vai := sin(_t * TAU * 1.6)
-					pd_m += Vector3(0.0, 0.04 * vai, 0.1 * vai)
-				alvo["d"] = Transform3D(_rot(30.0 - 50.0 * joga, 15.0, -25.0), pd_m)
+				var bd_m := _rot(30.0 - 50.0 * joga, 15.0, -25.0)
+				alvo["d"] = Transform3D(bd_m, md - bd_m * (_off["d"] as Vector3))
 				poses["d"] = {"pinch_tight": 1.0 - joga, "default_pose": joga}
 				poses["e"] = {"grip": 1.0}
-				_rapido = joga > 0.0
+				_rapido = true
 			"bambu":
 				# D-227: as duas mãos fechadas na vara de bambu: a direita embaixo,
 				# a esquerda mais acima (como quem levanta uma vara comprida)

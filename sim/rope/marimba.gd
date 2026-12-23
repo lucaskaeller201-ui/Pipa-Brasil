@@ -22,7 +22,7 @@ const MASSA_POR_METRO := 0.0006  ## kg/m da linha
 const VEL_MIN := 9.0             ## m/s com a barrinha no fraco
 const VEL_MAX := 26.0            ## m/s com a barrinha no forte (~60 m de alcance)
 const PEGA := 0.35               ## m: a linha encostou nisso, enroscou
-const RECOLHE := 4.0             ## m/s: puxando, a linha volta para a lata
+const RECOLHE := 9.0             ## m/s: puxando, a linha volta para a lata (D-320: era 4, demorava)
 const CHEGOU := 1.8              ## m da mão: a avoada chegou
 const SUBPASSOS := 3
 const PASSADAS := 6
@@ -193,14 +193,19 @@ func _enroscar(avoadas: Array) -> bool:
 			if c == null:
 				continue
 			var ch: ParticleChain = c
-			for j in ch.size():
-				var q := ch.pos[j]
-				if not caixa.has_point(q):
+			# D-320: segmento contra segmento (a linha dela cruzando a da
+			# marimba entre dois pontos também enrosca; ponto contra linha
+			# deixava passar o cruzamento no meio de um pedaço)
+			for j in range(1, ch.size()):
+				var q0 := ch.pos[j - 1]
+				var q1 := ch.pos[j]
+				if not caixa.has_point(q0) and not caixa.has_point(q1):
 					continue
-				var dq := _dist_linha(q)
+				var dq := _dist_segmento(q0, q1)
 				if dq.x < melhor:
 					melhor = dq.x
-					achou = {"av": av, "cadeia": ch, "idx": j, "k": n - 1 - int(dq.y), "tipo": "linha" if ch == av.trailing_line else "rabiola"}
+					var jj := j if dq.z > 0.5 else j - 1
+					achou = {"av": av, "cadeia": ch, "idx": jj, "k": n - 1 - int(dq.y), "tipo": "linha" if ch == av.trailing_line else "rabiola"}
 	if achou.is_empty():
 		return false
 	alvo = achou
@@ -210,6 +215,26 @@ func _enroscar(avoadas: Array) -> bool:
 	linha.pos[_k()] = ca.pos[int(achou["idx"])]
 	estado = Estado.PRESA
 	return true
+
+
+## Distância do segmento q0-q1 até a linha da marimba (x), o ponto da marimba
+## mais perto (y) e onde no segmento (z, 0 a 1).
+func _dist_segmento(q0: Vector3, q1: Vector3) -> Vector3:
+	var melhor := INF
+	var k := 0
+	var u_q := 0.0
+	var dq := q1 - q0
+	var lq := maxf(dq.length_squared(), 1e-9)
+	for i in range(1, linha.size()):
+		var par := Geometry3D.get_closest_points_between_segments(linha.pos[i - 1], linha.pos[i], q0, q1)
+		var d := (par[0] as Vector3).distance_to(par[1])
+		if d < melhor:
+			melhor = d
+			var ab := linha.pos[i] - linha.pos[i - 1]
+			var u := (par[0] - linha.pos[i - 1]).dot(ab) / maxf(ab.length_squared(), 1e-9)
+			k = i if u > 0.5 else i - 1
+			u_q = clampf((par[1] - q0).dot(dq) / lq, 0.0, 1.0)
+	return Vector3(melhor, maxf(k, 1), u_q)
 
 
 ## Distância de `q` até a linha da marimba (x) e o ponto dela mais perto (y).

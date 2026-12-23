@@ -413,6 +413,7 @@ func update(dt: float) -> void:
 			if p["profile"] == "fujao" and _lacado(f) and int(p.get("encara", 0)) == 0:
 				f.input.haul_speed = -2.0
 	_mao_na_linha()   # D-133: a ponta da linha da avoada que você segura
+	_trazer_pela_marimba(dt)   # D-320: a avoada presa vindo até a mão
 	world.step(dt)
 	_passo_marimba(dt)   # D-320
 	_aparar_rabiolas()
@@ -1834,12 +1835,23 @@ var marimba: Marimba = null
 var marimba_mao := Vector3.ZERO
 var marimba_puxando := false
 var marimba_eventos: Array = []
+## D-320: a linha da marimba chegou à mão com a avoada presa: segurando PUXAR,
+## a linha (ou a rabiola) dela vem até a mão, a pipa chega e vai para o
+## estoque. {av, cadeia, idx, w}
+var marimba_trazendo := {}
+const MARIMBA_TRAZ := 6.0      ## m/s: puxando, a avoada vem pela linha/rabiola dela
+const MARIMBA_NA_MAO := 1.5    ## m: a pipa chegou na mão (vai para o estoque)
+
+
+## Marimba fora da lata: voando, presa ou trazendo uma avoada.
+func marimba_ativa() -> bool:
+	return marimba != null or not marimba_trazendo.is_empty()
 
 
 ## Joga a marimba da mão (força de 0 a 1). Só com a mão livre (sem pipa no
 ## alto, sem segurar linha ou rabiola).
 func jogar_marimba(mao: Vector3, dir: Vector3, forca: float) -> bool:
-	if _you_bot or marimba != null:
+	if _you_bot or marimba_ativa():
 		return false
 	var eu := you()
 	if eu != null and not eu.cut:
@@ -1856,6 +1868,7 @@ func guardar_marimba() -> void:
 	if marimba != null:
 		marimba.largar()
 	marimba = null
+	_soltar_trazendo()
 	marimba_puxando = false
 
 
@@ -1874,29 +1887,67 @@ func _passo_marimba(dt: float) -> void:
 			marimba = null
 			marimba_eventos.append(ev)
 		"chegou":
-			marimba_eventos.append("pegou:" + _trazer_da_marimba())
-			marimba = null
+			_comecar_a_trazer()
 
 
-## A avoada presa na marimba chegou na mão: o mesmo que pegar com a mão (ou
-## com o bambu) ali: a linha dela na sua mão (sem pipa no alto), a rabiola, ou
-## a pipa para o estoque.
-func _trazer_da_marimba() -> String:
+## O ponto preso da avoada chegou na mão: a marimba volta para a lata e a mão
+## segura ali; puxando, o resto vem (ver `_trazer_pela_marimba`).
+func _comecar_a_trazer() -> void:
 	var al: Dictionary = marimba.alvo.duplicate()
 	marimba.largar()
-	var av: Flyer = al["av"]
-	if not _avoada_livre(av):
-		return ""
+	marimba = null
+	var av: Flyer = al.get("av")
+	if av == null or not _avoada_livre(av):
+		marimba_eventos.append("soltou")
+		return
 	var c: ParticleChain = al["cadeia"]
 	var idx := int(al["idx"])
-	if c == av.trailing_line and you() == null and you_on_hand and linha_na_mao.is_empty() and idx < c.size() - 2:
-		_segurar_linha(av, c, idx, marimba_mao)
-		return "segurou"
-	if c == av.tail and not av.kite.definition.tail_hidden and rabiola_na_mao.is_empty():
-		_pegar_pela_rabiola(av, idx, marimba_mao)
-		return "rabiola"
-	_xepa(av)
-	return "xepa"
+	marimba_trazendo = {"av": av, "cadeia": c, "idx": idx, "w": c.inv_mass[idx]}
+	marimba_eventos.append("chegou")
+
+
+func _soltar_trazendo() -> void:
+	if marimba_trazendo.is_empty():
+		return
+	var c: ParticleChain = marimba_trazendo["cadeia"]
+	var idx := int(marimba_trazendo["idx"])
+	if c != null and idx < c.size() and float(marimba_trazendo["w"]) > 0.0:
+		c.inv_mass[idx] = float(marimba_trazendo["w"])
+	marimba_trazendo = {}
+
+
+## Como a rabiola segura na mão (D-221): o ponto preso fica na mão e, puxando,
+## os pedaços entre ele e a pipa encolhem (a linha passa pela mão para a
+## lata): a pipa vem de verdade, arrastada pela linha dela.
+func _trazer_pela_marimba(dt: float) -> void:
+	if marimba_trazendo.is_empty():
+		return
+	var av: Flyer = marimba_trazendo["av"]
+	var c: ParticleChain = marimba_trazendo["cadeia"]
+	if not world.flyers.has(av) or not _avoada_livre(av) or (c != av.trailing_line and c != av.tail) or c.size() < 2:
+		_soltar_trazendo()
+		marimba_eventos.append("soltou")
+		return
+	var idx := mini(int(marimba_trazendo["idx"]), c.size() - 1)
+	c.pos[idx] = marimba_mao
+	c.prev[idx] = marimba_mao
+	c.vel[idx] = Vector3.ZERO
+	c.inv_mass[idx] = 0.0
+	# a pipa fica na ponta da linha dela e no começo da rabiola
+	var ponta := c.size() - 1 if c == av.trailing_line else 0
+	var a := mini(idx, ponta)
+	var b := maxi(idx, ponta)
+	if marimba_puxando and b > a:
+		var junta := MARIMBA_TRAZ * dt / float(b - a)
+		for i in range(a, b):
+			c.rest[i] = maxf(c.rest[i] - junta, 0.01)
+	var resta := 0.0
+	for i in range(a, b):
+		resta += c.rest[i]
+	if av.kite.position.distance_to(marimba_mao) < MARIMBA_NA_MAO or resta < 0.4:
+		_soltar_trazendo()
+		_xepa(av)
+		marimba_eventos.append("pegou:xepa")
 
 
 func _avoada_livre(f: Flyer) -> bool:

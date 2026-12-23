@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.126.1 — 2026-12-23
+
+- Marimba na mão: a pedra fica pendurada na mão direita e a lata na esquerda, com a linha entre elas. Segurando JOGAR, você gira a pedra em roda (mais força, mais rápido) e uma mira pontilhada mostra o ângulo: a pedra vai para onde você olha (D-321).
+- A linha volta para a lata mais que o dobro de rápido, com a mão dando voltas em volta da lata enquanto enrola (D-321).
+- Enroscou na linha, na rabiola ou na pipa: puxando, a avoada vem até você e vai para o estoque (D-321).
+- A pedra e a linha aparecem melhor de longe (D-321).
+
 ## 0.126.0 — 2026-12-23
 
 - Marimba: botão MARIMBA ao lado do BAMBU. Na mão vem a lata com a linha enrolada e o réu amarrado. Segure JOGAR MARIMBA: a barrinha de força sobe e desce; solte, e quanto mais forte, mais longe a pedra vai. A linha enrosca na linha, na rabiola ou na pipa de uma avoada; segure PUXAR para trazer (D-320).

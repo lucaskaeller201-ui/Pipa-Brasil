@@ -4114,8 +4114,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		estado = {"modo": "bambu", "base": BAMBU_NA_TELA + _bambu_balanco, "dir": _camera.global_transform.basis.inverse() * _dir_bambu}
 	if _com_marimba:
 		# D-320: a lata na mão esquerda, a direita na linha
-		estado = {"modo": "marimba", "lata": LATA_NA_TELA + _bambu_balanco, "puxando": modo.marimba_puxando,
-			"arma": clampf(_marimba_t * 3.0, 0.0, 1.0) if _dedo_marimba != -99 and modo.marimba == null else 0.0,
+		estado = {"modo": "marimba", "lata": LATA_NA_TELA + _bambu_balanco, "mao_d": _mao_d_tela(),
 			"joga": clampf(1.0 - _marimba_jogou_t / 0.35, 0.0, 1.0)}
 	_mostrar_pipa_carregada(String(estado.get("modo", "")) == "andar" and bool(estado.get("uma_mao", false)) and _lanc_fase == 0)
 	_maos.call("atualizar", _camera, estado, delta)
@@ -8014,8 +8013,13 @@ var _lata_marimba: Node3D
 var _reu_vista: MeshInstance3D
 var _pipa_escondida_marimba := false
 var _marimba_jogou_t := 9.0      ## segundos desde que jogou (o braço vai para a frente)
+var _giro_marimba := 0.0         ## rad: a pedra girando na mão antes de jogar
+var _enrola_marimba := 0.0       ## rad: a mão dando voltas em volta da lata (enrolando)
+const GIRO_RAIO := 0.32          ## m: a pedra gira a isso da mão (1ª pessoa)
+const GIRO_RAIO_3P := 0.55
+const MIRA_S := 0.9              ## s de trajetória mostrados na mira (pontilhado)
 const MARIMBA_BARRA_HZ := 0.8    ## a barra de força sobe e desce 0,8 vez por segundo
-const LATA_NA_TELA := Vector3(-0.15, -0.26, -0.42)   ## 1ª pessoa, no espaço da câmera
+const LATA_NA_TELA := Vector3(-0.25, -0.3, -0.46)   ## 1ª pessoa, no espaço da câmera
 const COR_LINHA_MARIMBA := Color(0.93, 0.91, 0.84)
 
 
@@ -8037,20 +8041,74 @@ func _forca_marimba() -> float:
 	return 0.5 - 0.5 * cos(_marimba_t * TAU * MARIMBA_BARRA_HZ)
 
 
-func _mao_da_marimba() -> Vector3:
+## A lata (mão esquerda), no mundo.
+func _lata_pos() -> Vector3:
 	if _primeira_pessoa and _camera != null:
 		return _camera.global_transform * (LATA_NA_TELA + _bambu_balanco)
 	var base: Vector3 = modo.players[0]["base"]
 	var yaw := deg_to_rad(_olhar_yaw)
 	var frente := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var direita := Vector3(cos(yaw), 0.0, -sin(yaw))
-	return base + Vector3(0.0, 1.25, 0.0) + direita * 0.25 + frente * 0.2
+	return base + Vector3(0.0, 1.1, 0.0) - direita * 0.22 + frente * 0.25
 
 
-## Para onde a pedra vai: para onde você olha, um pouco mais para cima
-## (jogada de arco, como se joga a marimba).
+## A mão direita (de onde a linha sai) no espaço da câmera, 1ª pessoa: parada
+## perto da lata, erguida girando a pedra, para a frente depois de jogar, e
+## dando voltas em volta da lata enrolando.
+func _mao_d_tela() -> Vector3:
+	var lata := LATA_NA_TELA + _bambu_balanco
+	var jogada: bool = modo != null and modo.marimba_ativa()
+	if jogada and _dedo_marimba != -99:
+		return lata + Vector3(cos(_enrola_marimba) * 0.1, 0.04, sin(_enrola_marimba) * 0.1)
+	if not jogada and _dedo_marimba != -99:
+		return Vector3(0.2, -0.1, -0.46)
+	var base := Vector3(0.1, -0.19, -0.44) if not jogada else Vector3(0.12, -0.17, -0.5)
+	var joga := clampf(1.0 - _marimba_jogou_t / 0.4, 0.0, 1.0)
+	return base.lerp(Vector3(0.14, -0.1, -0.62), joga)
+
+
+## De onde a linha sai: a mão direita (no mundo).
+func _mao_da_marimba() -> Vector3:
+	if _primeira_pessoa and _camera != null:
+		return _camera.global_transform * _mao_d_tela()
+	var base: Vector3 = modo.players[0]["base"]
+	var yaw := deg_to_rad(_olhar_yaw)
+	var frente := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var direita := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var jogada: bool = modo.marimba_ativa()
+	if jogada and _dedo_marimba != -99:
+		return _lata_pos() + (direita * cos(_enrola_marimba) + frente * sin(_enrola_marimba)) * 0.14 + Vector3(0.0, 0.05, 0.0)
+	if not jogada and _dedo_marimba != -99:
+		return base + Vector3(0.0, 1.55, 0.0) + direita * 0.35 + frente * 0.1
+	return base + Vector3(0.0, 1.15, 0.0) + direita * 0.28 + frente * 0.3
+
+
+## A pedra antes de jogar: pendurada na mão, ou girando em roda (como se gira
+## a marimba para tacar: quanto mais força, mais rápido gira).
+func _reu_na_mao() -> Vector3:
+	var mao := _mao_da_marimba()
+	var segurando := _dedo_marimba != -99
+	var cima := Vector3.UP
+	var frente := Vector3.FORWARD
+	var raio := GIRO_RAIO_3P
+	if _primeira_pessoa and _camera != null:
+		var bc := _camera.global_transform.basis
+		cima = bc.y
+		frente = (bc * Vector3(0.45, 0.0, -1.0)).normalized()
+		raio = GIRO_RAIO
+	else:
+		var yaw := deg_to_rad(_olhar_yaw)
+		frente = Vector3(-sin(yaw), 0.0, -cos(yaw))
+	if segurando:
+		return mao + (cima * cos(_giro_marimba) + frente * sin(_giro_marimba)) * raio
+	var balanca := sin(Time.get_ticks_msec() * 0.004) * 0.025
+	return mao + Vector3(0.0, -0.14, 0.0) + frente * balanca
+
+
+## Para onde a pedra vai: para onde você olha (o ângulo da mira), um pouco
+## mais para cima: olhando mais para o alto, sobe mais e cai mais perto.
 func _direcao_marimba() -> Vector3:
-	var pitch := deg_to_rad(clampf(_olhar_pitch + 22.0, 18.0, 70.0))
+	var pitch := deg_to_rad(clampf(_olhar_pitch + 10.0, 5.0, 75.0))
 	var yaw := deg_to_rad(_olhar_yaw)
 	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)).normalized()
 
@@ -8065,9 +8123,9 @@ func _soltar_botao_marimba() -> void:
 	_dedo_marimba = -99
 	if not estava or modo == null:
 		return
-	if modo.marimba == null and _com_marimba:
+	if not modo.marimba_ativa() and _com_marimba:
 		var f := _forca_marimba()
-		if modo.jogar_marimba(_mao_da_marimba(), _direcao_marimba(), f):
+		if modo.jogar_marimba(_reu_na_mao(), _direcao_marimba(), f):
 			Input.vibrate_handheld(40)
 			_marimba_jogou_t = 0.0
 	_marimba_t = 0.0
@@ -8080,7 +8138,7 @@ func _atualizar_marimba(delta: float) -> void:
 		_com_marimba = false   # a pipa subiu, foi guardar ou pegou com a marimba
 		modo.guardar_marimba()
 		_dedo_marimba = -99
-	var jogada: bool = modo.marimba != null
+	var jogada: bool = modo.marimba_ativa()
 	_botao_marimba.text = "GUARDAR\nMARIMBA" if _com_marimba else "MARIMBA"
 	_botao_jogar_marimba.visible = _com_marimba
 	if not _com_marimba and _dedo_marimba != -99:
@@ -8091,6 +8149,11 @@ func _atualizar_marimba(delta: float) -> void:
 	var segurando := _dedo_marimba != -99
 	if segurando and not jogada:
 		_marimba_t += delta
+		_giro_marimba = fmod(_giro_marimba + delta * TAU * (1.0 + 2.2 * _forca_marimba()), TAU)
+	elif not segurando:
+		_giro_marimba = 0.0
+	if segurando and jogada:
+		_enrola_marimba = fmod(_enrola_marimba + delta * TAU * 2.2, TAU)
 	_barra_marimba.visible = _com_marimba and not jogada and segurando
 	if _barra_marimba.visible:
 		var f := _forca_marimba()
@@ -8114,10 +8177,12 @@ func _atualizar_marimba(delta: float) -> void:
 			_avisar("Enroscou! Segure PUXAR.")
 		elif e == "soltou":
 			_avisar("Desenroscou…")
+		elif e == "chegou":
+			Input.vibrate_handheld(40)
+			_avisar("Na mão! Segure PUXAR para trazer a pipa.")
 		elif e.begins_with("pegou:"):
 			Input.vibrate_handheld(60)
-			_avisar("Pegou com a marimba!")
-			_com_marimba = false
+			_avisar("Pegou com a marimba! Pipa para o estoque.")
 	modo.marimba_eventos.clear()
 	# a pipa da mão fica guardada enquanto a lata está na mão
 	if _com_marimba and is_instance_valid(_pipa_mao) and _pipa_mao.visible:
@@ -8129,7 +8194,8 @@ func _atualizar_marimba(delta: float) -> void:
 			_pipa_mao.visible = true
 
 
-## A lata na mão, a pedra (o réu) e a linha da marimba.
+## A lata na mão, a pedra (o réu) e a linha da marimba: da lata para a mão
+## direita e dela para a pedra (na mão, girando ou voando).
 func _desenhar_marimba() -> void:
 	if not _com_marimba or modo == null:
 		if _lata_marimba != null:
@@ -8142,31 +8208,64 @@ func _desenhar_marimba() -> void:
 		add_child(_lata_marimba)
 		_reu_vista = MeshInstance3D.new()
 		var esf := SphereMesh.new()
-		esf.radius = 0.035
-		esf.height = 0.06
-		esf.radial_segments = 8
-		esf.rings = 4
+		esf.radius = 0.045
+		esf.height = 0.075
+		esf.radial_segments = 10
+		esf.rings = 5
 		_reu_vista.mesh = esf
 		var mp := StandardMaterial3D.new()
-		mp.albedo_color = Color(0.45, 0.43, 0.4)
+		mp.albedo_color = Color(0.36, 0.34, 0.32)
 		mp.roughness = 0.95
 		_reu_vista.material_override = mp
+		_reu_vista.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_reu_vista)
+	var lata := _lata_pos()
 	var mao := _mao_da_marimba()
 	var b := Basis.IDENTITY
 	if _camera != null:
 		b = _camera.global_transform.basis * Basis(Vector3.RIGHT, 0.35)
-	_lata_marimba.global_transform = Transform3D(b, mao)
+	_lata_marimba.global_transform = Transform3D(b, lata)
 	_lata_marimba.visible = true
 	var mr: Marimba = modo.marimba
-	if mr == null:
-		_reu_vista.visible = false   # o réu fica dentro da lata
-		return
-	_reu_vista.visible = true
-	_reu_vista.global_position = mr.reu()
-	var pts := mr.linha.pos.duplicate()
-	pts[0] = mao
-	_linhas.call("desenhar_cadeia", pts, COR_LINHA_MARIMBA, 0.0009, 1.0, 2)
+	# a linha enrolada na lata engrossa conforme volta
+	var fora := mr.comprimento() / Marimba.LINHA_MAX if mr != null else 0.0
+	var rolo := _lata_marimba.get_child(1) as Node3D
+	if rolo != null:
+		rolo.scale = Vector3(1.0, lerpf(1.0, 0.25, clampf(fora, 0.0, 1.0)), 1.0)
+	var pts := PackedVector3Array([lata, mao])
+	var reu := Vector3.ZERO
+	var ver_reu := true
+	if mr != null:
+		for i in range(1, mr.linha.size()):
+			pts.append(mr.linha.pos[i])
+		reu = mr.reu()
+	elif modo.marimba_ativa():
+		ver_reu = false   # a pedra voltou; a linha da avoada sai da mão
+	else:
+		reu = _reu_na_mao()
+		pts.append(reu)
+	_linhas.call("desenhar_cadeia", pts, COR_LINHA_MARIMBA, 0.0012, 1.0, 2)
+	_reu_vista.visible = ver_reu
+	if ver_reu:
+		_reu_vista.global_position = reu
+		# de longe a pedrinha some na tela: o desenho cresce um pouco com a
+		# distância (só o desenho; a física é a pedra de verdade)
+		var dist := reu.distance_to(_camera.global_position) if _camera != null else 1.0
+		_reu_vista.scale = Vector3.ONE * maxf(1.0, dist * 0.02)
+	# a mira: o comecinho do arco que a pedra vai fazer, pontilhado
+	if _dedo_marimba != -99 and mr == null and not modo.marimba_ativa():
+		var v := _direcao_marimba() * lerpf(Marimba.VEL_MIN, Marimba.VEL_MAX, _forca_marimba())
+		var g := Vector3(0.0, -9.81, 0.0)
+		var p0 := mao
+		var passos := 18
+		for k in passos:
+			var t0 := MIRA_S * float(k) / float(passos)
+			var t1 := t0 + MIRA_S * 0.5 / float(passos)
+			if k % 2 == 1:
+				continue
+			var a0 := p0 + v * t0 + g * (0.5 * t0 * t0)
+			var a1 := p0 + v * t1 + g * (0.5 * t1 * t1)
+			_linhas.call("desenhar_cadeia", PackedVector3Array([a0, a1]), Color(1.0, 0.95, 0.6, 0.9), 0.003, 1.0, 1)
 
 
 ## Lata de leite em pó, a linha enrolada em volta.
@@ -8175,9 +8274,9 @@ func _criar_lata() -> Node3D:
 	raiz.name = "LataMarimba"
 	var lata := MeshInstance3D.new()
 	var cil := CylinderMesh.new()
-	cil.top_radius = 0.05
-	cil.bottom_radius = 0.05
-	cil.height = 0.12
+	cil.top_radius = 0.042
+	cil.bottom_radius = 0.042
+	cil.height = 0.1
 	cil.radial_segments = 14
 	cil.rings = 1
 	lata.mesh = cil
@@ -8189,9 +8288,9 @@ func _criar_lata() -> Node3D:
 	raiz.add_child(lata)
 	var rolo := MeshInstance3D.new()
 	var cr := CylinderMesh.new()
-	cr.top_radius = 0.054
-	cr.bottom_radius = 0.054
-	cr.height = 0.07
+	cr.top_radius = 0.046
+	cr.bottom_radius = 0.046
+	cr.height = 0.06
 	cr.radial_segments = 14
 	cr.rings = 1
 	rolo.mesh = cr

@@ -74,6 +74,38 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-321 — Marimba: pedra na mão girando, mira, enrolar rápido e estoque (2026-12-23)
+
+Pedido do Lucas depois da 0.126.0: a pedra e a linha não apareciam; a linha e
+a pedra devem estar na mão do personagem, girando para tacar, e tem o ângulo;
+enrolar demorava e não tinha o movimento de enrolar na lata; enroscou na
+linha, rabiola ou pipa, puxando ela vem e entra no estoque.
+
+Decisões:
+
+- Antes de jogar, a pedra fica pendurada na mão direita (a linha vai da lata,
+  na mão esquerda, até a mão direita e dela até a pedra). Segurando JOGAR, a
+  mão sobe e a pedra gira em roda (de 1 a 3,2 voltas por segundo, conforme a
+  barrinha); soltando, a pedra sai de onde está na roda. O giro é só o
+  desenho da mão; a jogada (velocidade, direção, voo) continua sendo a física
+  da `sim/rope/marimba.gd`.
+- O ângulo: a pedra sai para onde você olha, 10° mais para cima (entre 5° e
+  75°). Enquanto segura, uma mira pontilhada mostra o primeiro 0,9 s do arco
+  (só gravidade; a linha freia depois).
+- RECOLHE de 4 para 9 m/s. Puxando, a mão direita dá voltas em volta da lata e
+  a linha enrolada na lata engrossa.
+- Enroscar segmento contra segmento (`Geometry3D`): a linha da avoada cruzando
+  a da marimba no meio de um pedaço também pega (antes só os pontos).
+- Chegou na mão o ponto enroscado: a mão segura ali (como a rabiola, D-221) e,
+  segurando PUXAR, os pedaços entre esse ponto e a pipa encolhem 6 m/s: a pipa
+  vem arrastada pela própria linha (ou rabiola) e, a 1,5 m da mão, vai para o
+  estoque (xepa, com a linha dela para a mochila, D-283). Antes, pela linha ela
+  ficava segurada na mão e pela rabiola vinha sozinha.
+- A pedra é desenhada um pouco maior de longe (só o desenho) e a linha com a
+  mesma largura das outras.
+- Testes atualizados: a avoada enroscada vem e o estoque sobe 1; sem pegar, a
+  pedra volta em 4,7 s puxando (menos de 6 s).
+
 ### D-320 — Marimba (2026-12-23)
 
 Pedido do Lucas: botão igual ao do bambu, escrito MARIMBA; o personagem pega a

@@ -50,6 +50,7 @@ func test_enrosca_na_avoada_e_traz() -> void:
 	var dir := (plano + Vector3.UP).normalized()
 	var v := sqrt((dist + 5.0) * 9.81)
 	var forca := clampf((v - Marimba.VEL_MIN) / (Marimba.VEL_MAX - Marimba.VEL_MIN), 0.0, 1.0)
+	var estoque0 := int(m.players[0]["stock"])
 	assert_true(m.jogar_marimba(mao, dir, forca))
 	var enroscou := false
 	var pegou := ""
@@ -63,11 +64,12 @@ func test_enrosca_na_avoada_e_traz() -> void:
 			if (e as String).begins_with("pegou:"):
 				pegou = (e as String).substr(6)
 		m.marimba_eventos.clear()
-		if pegou != "" or m.marimba == null:
+		if pegou != "" or not m.marimba_ativa():
 			break
 	print("      [marimba] avoada a %.1f m; enroscou %s; trouxe: %s" % [dist, enroscou, pegou])
 	assert_true(enroscou, "a linha da marimba enroscou na avoada")
-	assert_true(pegou != "", "puxando, trouxe a avoada até a mão")
+	assert_eq(pegou, "xepa", "puxando, a avoada veio até a mão")
+	assert_eq(int(m.players[0]["stock"]), estoque0 + 1, "e foi para o estoque")
 	assert_true(m.world.is_finite_state())
 
 
@@ -79,7 +81,10 @@ func test_sem_pegar_volta_para_a_lata() -> void:
 	assert_true(m.jogar_marimba(mao, Vector3(0, 1, -1).normalized(), 0.4))
 	assert_false(m.jogar_marimba(mao, Vector3.FORWARD, 0.4), "uma marimba só")
 	var voltou := false
+	var t_puxando := 0.0
 	for i in roundi(40.0 / DT):
+		if i * DT > 3.0:
+			t_puxando += DT
 		m.marimba_mao = mao
 		m.marimba_puxando = i * DT > 3.0
 		m.update(DT)
@@ -87,3 +92,5 @@ func test_sem_pegar_volta_para_a_lata() -> void:
 			voltou = true
 			break
 	assert_true(voltou and m.marimba == null, "puxando, a pedra volta para a lata")
+	print("      [marimba] voltou para a lata em %.1f s puxando" % t_puxando)
+	assert_true(t_puxando < 6.0, "enrola rápido (antes demorava)")
