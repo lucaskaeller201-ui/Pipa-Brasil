@@ -78,6 +78,7 @@ func _ready() -> void:
 	_voltar.pressed.connect(fechar)
 	_coluna.add_child(_voltar)
 	_rol = ScrollContainer.new()
+	RolarArrastando.ligar(_rol)   # D-311: rolar arrastando o dedo
 	_rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_rol)
 	_lista = VBoxContainer.new()

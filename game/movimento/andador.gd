@@ -13,7 +13,7 @@ const DEGRAU := 0.24          ## sobe sozinho até isso (a mureta baixa tem 0,25
 const GRAVIDADE := 18.0
 const ANDAR_LENTO := 1.0      ## m/s com o dedo pouco empurrado
 const ANDAR := 1.9            ## caminhada rápida
-const CORRER := 5.2           ## dedo no limite
+const CORRER := 6.8           ## dedo no limite (D-312: era 5,2; o Lucas quer correr mais)
 const ACELERA := 9.0          ## m/s²
 const FREIA := 14.0           ## m/s² (soltou: para logo, sem deslizar)
 const PASSO_MAX := 0.08       ## m por sub-passo (não atravessa parede)
@@ -43,7 +43,7 @@ static func velocidade_para(forca: float) -> float:
 		return 0.0
 	if f < 0.55:
 		return lerpf(ANDAR_LENTO, ANDAR, (f - 0.08) / 0.47)
-	return lerpf(ANDAR, CORRER, smoothstep(0.55, 1.0, f))
+	return lerpf(ANDAR, CORRER, smoothstep(0.55, 0.85, f))   # D-312: corre a partir de 85% do dedo (era 100%)
 
 
 ## direcao: no plano xz (x, z), comprimento = força do dedo (0..1).

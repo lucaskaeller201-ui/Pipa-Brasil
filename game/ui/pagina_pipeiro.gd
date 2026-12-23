@@ -39,6 +39,7 @@ func _ready() -> void:
 	s.position = Vector2(30, 62)
 	_painel.add_child(s)
 	_rol = ScrollContainer.new()
+	RolarArrastando.ligar(_rol)   # D-311: rolar arrastando o dedo
 	_rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_painel.add_child(_rol)
 	_lista = VBoxContainer.new()

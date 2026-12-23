@@ -14,6 +14,8 @@ const ESPESSURA := 0.005
 
 var _gira: Node3D
 var _mat_linha: ShaderMaterial
+var _cil_linha: CylinderMesh   ## D-309: a linha enrolada (o raio muda com o quanto tem)
+const RAIO_MIOLO := 0.03       ## D-309: m, o carretel vazio
 var giro := 0.0:
 	set(v):
 		giro = v
@@ -72,6 +74,7 @@ func _init(modelo := 0, cor_linha := Color(0.9, 0.9, 0.9)) -> void:
 	cl.height = LARGURA - 0.004
 	cl.radial_segments = 28
 	linha.mesh = cl
+	_cil_linha = cl
 	# D-209: fios finos, áspera, com pontinhos brilhantes (shader)
 	_mat_linha = ShaderMaterial.new()
 	_mat_linha.shader = preload("res://game/views/shaders/linha_enrolada.gdshader")
@@ -130,6 +133,22 @@ func mudar_linha(cor: Color, cores: Array = []) -> void:
 		if cores.size() > 1:
 			_mat_linha.set_shader_parameter("cor2", cores[1])
 			_mat_linha.set_shader_parameter("cor3", cores[2] if cores.size() > 2 else cores[0])
+
+
+## D-309: as voltas da linha que está na carretilha (Bobina.desenho()): a
+## camada de cima volta por volta, a de baixo ao lado, e o tanto de linha
+## (a carretilha esvazia mandando linha e enche recolhendo).
+func mostrar_bobina(d: Dictionary) -> void:
+	if _mat_linha == null:
+		return
+	mudar_linha(d["cor"], d["cores"])
+	_mat_linha.set_shader_parameter("cor_baixo", d["cor_baixo"])
+	_mat_linha.set_shader_parameter("cobre", float(d["cobre"]))
+	var cheia := clampf(float(d["cheia"]), 0.0, 1.0)
+	var r := sqrt(RAIO_MIOLO * RAIO_MIOLO + cheia * (RAIO_LINHA * RAIO_LINHA - RAIO_MIOLO * RAIO_MIOLO))
+	if _cil_linha != null and absf(_cil_linha.top_radius - r) > 0.0008:
+		_cil_linha.top_radius = r
+		_cil_linha.bottom_radius = r
 
 
 ## Disco no plano YZ (normal +X), com UV do círculo.

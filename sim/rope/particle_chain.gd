@@ -44,6 +44,14 @@ var drag_coefficient := 1.0
 ## normal), mas escorrega fácil no sentido do comprimento; com menos arrasto
 ## ao longo ela pende com o peso (curva de verdade) e balança no vento.
 var arrasto_ao_longo := 1.0
+## D-310: os redemoinhos pequenos do vento (de 8 a 30 m, levados pelo vento)
+## mexem a rabiola, que é leve; na pipa e na linha eles se anulam (são
+## pequenos perto do tamanho delas e da sua inércia). Intensidade relativa à
+## velocidade do vento (0 = sem, como antes; o jogo liga).
+static var turbulencia_rabiola := 0.0
+const _RED_K := [0.21, 0.42, 0.78]      ## rad/m (λ ≈ 30, 15 e 8 m)
+const _RED_A := [0.55, 0.35, 0.2]       ## peso de cada tamanho
+const _RED_F := [0.0, 2.1, 4.4]         ## fase
 ## Combate virtual: desgaste por ponto do material, em faixas de WEAR_BIN
 ## metros contadas a partir da ponta de fora (lado da pipa). Essa coordenada
 ## não muda quando a carretilha solta ou enrola linha (isso acontece na mão).
@@ -311,6 +319,8 @@ func compute_forces(wind: WindField, t: float) -> void:
 		var mid := (a + b) * 0.5
 		if not reusa:
 			_vento[i] = wind.sample(mid, t)
+			if kind == Kind.TAIL and turbulencia_rabiola > 0.0:
+				_vento[i] += _redemoinhos(_vento[i], mid, t)
 		var vrel := _vento[i] - (vel[i] + vel[i + 1]) * 0.5
 		var fd: Vector3
 		if kind == Kind.LINE:
@@ -336,6 +346,29 @@ func compute_forces(wind: WindField, t: float) -> void:
 
 
 var _h_ult := 1.0 / 180.0   ## D-260: o subpasso (para o limite do arrasto)
+
+
+## D-310: o vento dos redemoinhos num ponto (de lado e para cima/baixo),
+## "congelados" e levados pelo vento (a fase anda com a velocidade dele).
+static func _redemoinhos(v: Vector3, p: Vector3, t: float) -> Vector3:
+	var s := v.length()
+	if s < 0.5:
+		return Vector3.ZERO
+	var d := v / s
+	var lado := d.cross(Vector3.UP)
+	if lado.length_squared() < 1e-6:
+		return Vector3.ZERO
+	lado = lado.normalized()
+	var x := p.dot(d) - s * t
+	var y := p.dot(lado)
+	var lat := 0.0
+	var ver := 0.0
+	for i in 3:
+		var k: float = _RED_K[i]
+		var a: float = _RED_A[i]
+		lat += a * sin(k * x + 0.37 * k * y + float(_RED_F[i]))
+		ver += a * sin(k * x * 0.83 - 0.29 * k * y + float(_RED_F[i]) + 1.3)
+	return (lado * lat + Vector3.UP * (0.6 * ver)) * (turbulencia_rabiola * s)
 
 
 func integrate(h: float) -> void:

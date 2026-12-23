@@ -329,9 +329,10 @@ func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 			# (a envergadura): as pontas vão para trás do meio
 			p0.z = -0.004
 			p1.z = -0.004
-			if absf(a.y - b.y) < 0.01 and par.size() < 3:
-				p0.z -= p0.x * p0.x * 0.45
-				p1.z -= p1.x * p1.x * 0.45
+			# D-308: sem a curva fixa para trás: ela saía de trás do papel e,
+			# envergando, as pontas passavam da pipa nos lados (e de baixo
+			# parecia a vareta caída). O papel e a vareta envergam juntos
+			# (envergar_v), como na pipa de verdade, colados.
 			var d := (p1 - p0).normalized()
 			var lado := d.cross(Vector3.BACK).normalized() * r
 			var cima := Vector3.BACK * r
@@ -406,7 +407,9 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 	# que se vê da seda mole
 	var t_bate := Time.get_ticks_msec() / 1000.0
 	carga += clampf(_rajada, 0.0, 1.0) * 0.35
-	assimetria += sin(t_bate * (2.5 + _frouxa * 2.0) + _fase_bate) * (0.15 + 0.6 * _frouxa) * _mole * 0.8
+	# D-306: só a vela frouxa (sem carga) bate; puxando, a pipa fica firme e
+	# simétrica (o bater na puxada parecia a pipa virando de lado)
+	assimetria += sin(t_bate * (2.5 + _frouxa * 2.0) + _fase_bate) * 0.5 * _frouxa * _mole * (1.0 - clampf(carga, 0.0, 1.0))
 	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.52
 	# cede rápido e volta um pouco mais devagar (a fibra volta)
 	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)

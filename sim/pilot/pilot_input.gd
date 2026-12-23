@@ -14,6 +14,9 @@ var reel_in := false    ## Recolher: enrola linha (1,2 m/s, se a força deixar)
 ## Linha pela mão (m/s): + = puxa linha para si ("abraçar"), - = dá linha com a
 ## mão. É o gesto de deslizar o dedo; tem prioridade sobre a carretilha.
 var haul_speed := 0.0
+## D-307: ENROLAR (botão): recolhe linha devagar pela carretilha, com jeito:
+## a avoada no aparo vem sem ser fatiada (puxando com o PUXAR, fatia).
+var enrolar := false
 ## Lado do desbico (D-034): +1 = bico para a direita do pipeiro, -1 = esquerda.
 var kick_side := 1.0
 ## Volta com a pipa (D-039): se não for zero, o tenteio gira neste sentido fixo
@@ -37,6 +40,7 @@ func clear() -> void:
 	free_spool = false
 	reel_in = false
 	haul_speed = 0.0
+	enrolar = false
 
 
 func copy_from(other: PilotInput) -> void:
@@ -46,4 +50,5 @@ func copy_from(other: PilotInput) -> void:
 	free_spool = other.free_spool
 	reel_in = other.reel_in
 	haul_speed = other.haul_speed
+	enrolar = other.enrolar
 	linha_por_gesto = other.linha_por_gesto

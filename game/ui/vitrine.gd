@@ -173,6 +173,7 @@ func _montar() -> void:
 		_filtros.add_child(bf)
 		_botoes_filtro[String(par[0])] = bf
 	_rolagem = ScrollContainer.new()
+	RolarArrastando.ligar(_rolagem)   # D-311: rolar arrastando o dedo
 	_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_rolagem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

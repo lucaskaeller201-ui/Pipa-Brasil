@@ -16,7 +16,9 @@ topo da seção correspondente. A especificação original fica em
 | 2026-11-23 | Pipa do Rio | Com rabiola ("tabula"); dando linha ela gira num ritmo constante; um toque trava o giro e ela arranca reta |
 | 2026-11-23 | Giro | Mandando linha: 2 a 3 voltas por segundo (900°/s), imediato; puxando: trava seca. Valores ajustáveis na tela |
 | 2026-12-22 | Aparar | Sem cola (D-304): encostou, engancha; pode embolar e rodar quantas vezes quiser, cada volta segura mais; sem aviso para mandar linha |
-| 2026-12-22 | Rabiola | Tem que parecer do tamanho escrito (15, 20 m): pende como fita de verdade (D-305) |
+| 2026-12-23 | Aparar | ENROLAR (devagar) não fatia; PUXAR por uns 3 s fatia a pipa do aparo (D-307) |
+| 2026-12-23 | Carretilha | A linha enrolada volta por volta, com a cor de cada linha; a da avoada fica até ir embora (D-309) |
+| 2026-12-22 | Rabiola | Tem que parecer do tamanho escrito (15, 20 m): balança nos redemoinhos e aparece inteira (D-310; a D-305 foi desfeita na D-306) |
 | 2026-11-23 | Aparar | Só embola girando em contato; puxada rápida decepa a linha solta ou a rabiola; devagar traz rebocada até a mão, para o estoque |
 | 2026-11-23 | Mandar linha e desbico | Mandar linha = deslizar para cima (a carretilha embala); desbico = a pipa se endireita, bico para cima (não vira para um lado) |
 | 2026-11-23 | Relo | Linhas que se cruzam ficam laçadas até alguém cortar; quem está dando ou puxando linha leva vantagem sobre a linha parada |
@@ -70,6 +72,67 @@ Pedido do Lucas (0.69.0):
   0,8 da tela (era 0,9; ~20% menos pontos) e a sombra em 1024 (era 2048); no
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
+
+### D-313 — Botões de ação mais modernos (2026-12-23)
+
+O Lucas: "melhore os botões, deixe mais moderno e bonito". Os botões redondos da partida (ARREBENTAR, PULAR, PEGAR A PIPA, BAMBU, CARINHO, PUXAR e o novo ENROLAR) ganharam vidro escuro, aro com degradê para dentro (`border_blend`) e um brilho na cor do botão em volta. Apertando, o botão acende, o brilho cresce e ele encolhe um pouco e volta com um pulinho (`_apertar_anima`, `_pulsar`).
+
+### D-312 — Correr de verdade, sem patinar (2026-12-23)
+
+O Lucas: "o boneco desliza e não corre; quero mais rápido; as animações em 3ª pessoa não estão naturais".
+
+- Mais rápido: correndo, 6,8 m/s (era 5,2), e já com o dedo a 85% (antes só no limite). Andando continua 1,9 m/s (os bots usam isso).
+- Passada de corrida: até 1,3 m (era 0,95), joelho subindo até 34 cm, o corpo sobe no voo (os dois pés no ar) e desce no apoio, o tronco vai para a frente (até 0,22 rad) e os ombros giram contra o passo. Sem pipa, os braços bombeiam com o cotovelo dobrado.
+- Sem patinar: a amplitude do passo não encolhe mais junto com o "andando" suave (na arrancada e na freada o pé no chão escorregava). Ela só cai depois de 0,25 s parado.
+
+Testes: `test_d312_correr`. Conferido em quadros de lado (`tools/_correr_foto.gd`).
+
+### D-311 — Rolar a Mochila e a Loja arrastando o dedo (2026-12-23)
+
+O Lucas: "não consigo arrastar a tela para baixo na mochila e nem na loja, só com a barrinha do lado". Os cartões e botões seguravam o toque. `RolarArrastando` (em `game/ui/rolar_arrastando.gd`) vai em cada lista (Mochila e Loja, Ajustes, Pipeiro, Metas, escolha de pipa): arrastou mais de 14 pontos, rola (com embalo ao soltar) e o botão embaixo do dedo não dispara (ele "vê" o dedo saindo de cima).
+
+Testes: `test_d311_rolar`.
+
+### D-310 — Rabiola balançando nos redemoinhos (2026-12-23)
+
+O Lucas, depois da D-305: "as rabiolas ainda estão todas no mesmo tamanho, não mudou nada". Na foto do jogo (1ª pessoa, pipa a 90 m) dava para ver o porquê: a rabiola reta de 15 m saía da pipa para baixo na tela, exatamente por cima da linha (as duas vão para longe e para baixo, vistas de onde você está), e sumia nela.
+
+Física: os redemoinhos pequenos do vento (de 8 a 30 m, levados por ele) agora agem na rabiola (`ParticleChain.turbulencia_rabiola = 0.3` no jogo, `_redemoinhos`). A rabiola é leve e segue o ar: faz um S de verdade, até ~1,3 m para os lados, e aparece inteira, separada da linha. Na pipa e na linha esses redemoinhos se anulam (são pequenos perto delas). A pipa continua firme (giro médio 2 → 6°/s parada). De longe as fitas podem crescer até 80% (era 20%) para não virar poeira, ainda bem menores que a pipa (D-048).
+
+Testes: `test_d310_rabiola` (no lugar do `test_d305_rabiola`).
+
+### D-309 — A linha enrolada na carretilha, volta por volta (2026-12-23)
+
+O Lucas: "quando você dá o nó e enrola, a carretilha muda de cor toda de uma vez. Tem que ir mudando conforme a linha entra, volta por volta, da grossura da linha. E quando sai, a cor vai saindo. Depois que você puxa a pipa, a linha do nó some da carretilha: deixa lá até você avoar com ela".
+
+`Bobina` (em `game/match/bobina.gd`, só desenho e contagem; a física e as jardas não mudam) guarda as camadas de linha na carretilha, do fundo para cima, com a cor de cada uma, e a linha de fora, da mão até a pipa. Recolher põe por cima a linha que entra; mandar linha tira de cima. Deu o nó numa avoada: a linha de fora passa a ser a dela, e recolhendo as voltas dela entram por cima da sua. A pipa chegou na mão: a linha fica na carretilha. Subiu outra pipa: sai primeiro a de cima. Só some quando vai embora num corte.
+
+Desenho (`linha_enrolada.gdshader`, `Carretilha3D.mostrar_bobina`): 140 voltas de uma lateral à outra, cada uma redondinha com o vão escuro entre elas; as voltas de cima cobrem a camada de baixo só até onde chegaram (uma volta branca aparece como uma volta branca na preta), com um degrau de sombra na beirada. A carretilha também esvazia mandando linha e enche recolhendo (o raio da linha enrolada muda).
+
+Testes: `test_d309_bobina`.
+
+### D-308 — Varetas coladas no papel (2026-12-23)
+
+O Lucas: "algumas varetas estão erradas: a da Flechinha, a fibra envergada, está muito para baixo; outras passam da pipa nas laterais". As varetas atravessadas tinham uma curva fixa para trás (`z -= x²·0,45`) que o papel não tinha: envergando, as pontas delas giravam para fora do papel (passavam da pipa nos lados) e, vistas de baixo, a vareta aparecia caída abaixo do papel. Agora a vareta fica colada no papel e os dois envergam juntos (`envergar_v`), como na pipa de verdade. Conferido nas fotos de frente e de trás com a pipa envergada (`tools/_varetas_foto.gd`).
+
+### D-307 — ENROLAR e fatiar a pipa do aparo (2026-12-23)
+
+O Lucas: "não está dando para fatiar a pipa do aparo. Coloque uma opção de enrolar linha perto do puxar: enrolar vai ser mais devagar e não fatia; puxando com o PUXAR por uns 3 segundos, fatia".
+
+- Botão ENROLAR (segurar), à esquerda e acima do PUXAR, aro azul: a carretilha recolhe a 2 m/s com jeito (`PilotInput.enrolar`); a avoada do aparo vem e nunca é fatiada.
+- Puxando com força (a sua linha entrando a 3,5 m/s ou mais, o PUXAR dá 4) por 3 s seguidos, a linha da avoada é fatiada no aparo, por mais enrolada que esteja (`_puxa_aparo`, `FATIAR_APARO_S`). Soltou, o tempo volta. Na D-304 a firmeza das voltas subia o limite de decepar acima do PUXAR e nunca fatiava.
+- Os bots trazem a aparada enrolando (não fatiam as próprias).
+
+Testes: `test_d304_aparo` (`test_puxar_3s_fatia_o_aparo`: fatia em 3,0 s com três voltas; `test_enrolar_nao_fatia`).
+
+### D-306 — Pipa firme na puxada, pipa e carretilha na mão olhando para baixo (2026-12-23)
+
+O Lucas: "a pipa está dando zigue-zague, giros, virando de lado; se puxar ela vem rodando e fica de lado, segurando o PUXAR". Duas coisas da 0.123.0 mexiam nisso:
+
+- A vela mole (D-303) fazia as asas "baterem" (uma cede, depois a outra) sempre, e mais forte com a pipa envergada na puxada: parecia a pipa virando de um lado para o outro. Agora só a vela frouxa (sem carga) bate; puxando, a pipa fica firme e simétrica.
+- A rabiola com menos arrasto ao longo (D-305) puxava menos a pipa para trás: o giro médio na puxada quase dobrou nas medidas (`tools/_puxar_giro.gd`). Voltou ao arrasto de antes (`RABIOLA_AO_LONGO = 1`); a rabiola agora aparece inteira pelos redemoinhos (D-310).
+
+Também: com a pipa e a carretilha na mão, olhando para baixo além de 25°, as duas sumiam (as mãos davam lugar ao corpo). Agora continuam na mão.
 
 ### D-305 — Rabiola pendendo como fita de verdade (2026-12-22)
 

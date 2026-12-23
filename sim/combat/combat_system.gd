@@ -141,6 +141,9 @@ var _fatia_want := {}          ## pipa em voo -> [rabiola, segmento, quem] (nest
 var _fatia_acc := {}           ## pipa em voo -> m puxados rápido em cima da rabiola dela
 var _fatia_last := {}          ## pipa em voo -> [instante do último contato, rabiola, segmento, quem]
 var _cut_acc := {}             ## avoada -> m puxados rápido em contato
+var _puxa_aparo := {}          ## D-307: avoada -> s seguidos puxando com força no aparo
+const PUXA_FATIA_APARO := 3.5  ## D-307: m/s da sua linha entrando: puxando (o PUXAR dá 4)
+const FATIAR_APARO_S := 3.0    ## D-307: s puxando assim para fatiar a avoada do aparo
 var _solta_acc := {}           ## avoada -> s de tenteio de quem aparou
 var _chao := {}                ## avoada -> s com a pipa no chão
 var _snag_clock := 0.0
@@ -297,10 +300,27 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 				continue   # só onde as linhas andam rápido (puxada forte)
 			LineContact.solve_pair(_chains[p[0]], p[1], _chains[p[2]], p[3], CONTACT_RADIUS, h, 0.0)
 	# Puxada rápida com a avoada embolada: o embolo arrebenta.
+	# D-307: enrolando (botão ENROLAR) nunca fatia; puxando com o PUXAR
+	# (3,5 m/s ou mais) por uns 3 s seguidos, fatia a linha dela no aparo.
+	var puxou_agora := {}
 	for l in links:
 		var ct: Flyer = l["catcher"]
-		if not bool(l["captured"]) and ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK and ct.line_rate > decepar_rapido(l["avoada"]):
-			_cut_want[l["avoada"]] = [l["chain"], maxi(0, int(l["idx"]) - 1), ct]
+		if bool(l["captured"]) or ct.input.enrolar or ct.kite.spin_mode != KiteBody.SpinMode.SPIN_LOCK:
+			continue
+		var av_l: Flyer = l["avoada"]
+		if ct.line_rate > decepar_rapido(av_l):
+			_cut_want[av_l] = [l["chain"], maxi(0, int(l["idx"]) - 1), ct]
+		if ct.line_rate >= PUXA_FATIA_APARO and not puxou_agora.has(av_l) and av_l.cut_age > DECEPAR_GRACE:
+			puxou_agora[av_l] = true
+			_puxa_aparo[av_l] = float(_puxa_aparo.get(av_l, 0.0)) + h
+			if float(_puxa_aparo[av_l]) >= FATIAR_APARO_S:
+				_puxa_aparo.erase(av_l)
+				_pending_cuts.append([av_l, l["chain"], maxi(0, int(l["idx"]) - 1), ct])
+	for av_p in _puxa_aparo.keys():
+		if not puxou_agora.has(av_p):
+			_puxa_aparo[av_p] = float(_puxa_aparo[av_p]) - h
+			if float(_puxa_aparo[av_p]) <= 0.0:
+				_puxa_aparo.erase(av_p)
 	# Decepar (D-044): puxar devagar traz para a mão; puxar RÁPIDO e MUITOS
 	# metros (DECEPAR_METROS) arrebenta o embolo. Um tranco não decepa.
 	for av in _cut_acc.keys():
@@ -659,7 +679,7 @@ func esquecer(f: Flyer) -> void:
 	for c in f.chains():
 		cadeias[c] = true
 		ids[(c as Object).get_instance_id()] = true
-	for d in [_tangle, _embolo_formando, _pedaco_want, _pedaco_acc, _cut_want, _fatia_want, _fatia_acc, _fatia_last, _cut_acc, _solta_acc, _chao, _last_cut]:
+	for d in [_tangle, _embolo_formando, _pedaco_want, _pedaco_acc, _cut_want, _fatia_want, _fatia_acc, _fatia_last, _cut_acc, _solta_acc, _chao, _last_cut, _puxa_aparo]:
 		for k in (d as Dictionary).keys():
 			var fora := false
 			if k is Flyer or k is ParticleChain:
@@ -1062,6 +1082,7 @@ func forget(f: Flyer) -> void:
 		if e["a"] == f or e["b"] == f:
 			embolos.erase(e)
 	_cut_acc.erase(f)
+	_puxa_aparo.erase(f)
 	_fatia_acc.erase(f)
 	_fatia_last.erase(f)
 	_solta_acc.erase(f)

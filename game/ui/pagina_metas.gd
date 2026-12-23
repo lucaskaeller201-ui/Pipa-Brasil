@@ -46,6 +46,7 @@ func _ready() -> void:
 				atualizar())
 			_pilulas.add_child(b)
 	_rol = ScrollContainer.new()
+	RolarArrastando.ligar(_rol)   # D-311: rolar arrastando o dedo
 	_rol.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_rol)

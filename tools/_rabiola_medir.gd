@@ -51,6 +51,11 @@ func _process(_d: float) -> bool:
 		cena.call("_jogar")
 	if q == 80:
 		cena.call("_colocar_no_alto")
+		cena.call("_definir", "hora", "meio_dia")
+	if q > 120 and q < 420:
+		var fl: Flyer = cena.get("modo").call("you")
+		if fl != null and fl.line != null and fl.line.rest_total() < 90.0:
+			fl.line.change_length(0.25)
 	if q == 900:
 		_medir("1p")
 		cena.call("_definir", "camera", false)

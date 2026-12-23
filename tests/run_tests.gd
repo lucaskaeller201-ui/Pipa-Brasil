@@ -85,6 +85,7 @@ func _executar_arquivo(caminho: String) -> void:
 		if not nome.begins_with("test_"):
 			continue
 		caso.set("current_test", "%s::%s" % [caminho.get_file(), nome])
+		ParticleChain.turbulencia_rabiola = 0.0   # D-310: o jogo liga; cada teste começa sem
 		var falhas: Array = caso.get("failures")
 		var antes := falhas.size()
 		caso.call(nome)

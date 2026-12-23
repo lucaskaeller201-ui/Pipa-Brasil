@@ -317,6 +317,7 @@ func _ready() -> void:
 	modo.vento_do_jogo()   # D-247: 11 a 12 m/s, como no Manda Busca; avoada mais lenta
 	modo.world.substeps = 3
 	modo.world.leve = true
+	ParticleChain.turbulencia_rabiola = 0.3   # D-310: os redemoinhos balançam as rabiolas
 	# D-142: cada pipa num núcleo do processador (no navegador não há núcleos extras)
 	modo.world.paralelo = not OS.has_feature("web") and OS.get_processor_count() > 2
 	modo.world.medir = true   # D-086: detalhe do tempo no canto da tela
@@ -1406,6 +1407,7 @@ const LINHA_POR_GESTO := 2.0   ## D-196: era 1,35 (mais linha por gesto; o giro 
 func _ler_comandos(eu: Flyer, delta: float) -> void:
 	var e := eu.input
 	e.linha_por_gesto = LINHA_POR_GESTO
+	e.enrolar = false
 	var v := _velocidade_mao   # + = puxando (para baixo); - = mandando linha (para cima)
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_DOWN):
 		v = maxf(v, 3.0)
@@ -1440,6 +1442,11 @@ func _ler_comandos(eu: Flyer, delta: float) -> void:
 		e.haul_speed = v
 		return
 	e.haul_speed = clampf(v, -DAR_LINHA_MAX, forca_puxada)
+	# D-307: segurando o ENROLAR (e não o PUXAR, nem mandando linha), a
+	# carretilha recolhe devagar, com jeito (não fatia a avoada do aparo)
+	e.enrolar = _dedo_enrolar != -99 and _dedo_puxar == -99 and not mandando and v <= ENROLAR_VEL
+	if e.enrolar:
+		e.haul_speed = ENROLAR_VEL
 	# D-139: segurando a linha da avoada (sem nó), só manda linha até acabar a
 	# linha dela; depois só puxar (ou dar o nó na sua para mandar mais)
 	var limite: float = modo.limite_de_linha()
@@ -1746,6 +1753,7 @@ func _process(delta: float) -> void:
 	if _camera_fixa_ligada:
 		_camera.global_transform = _camera_fixa
 	_atualizar_maos(modo.you(), delta)
+	_atualizar_bobina(delta)   # D-309
 	_atualizar_carretilha_3d(delta)   # D-204
 	tq = _medir_tempo("câmera", tq)
 	_linhas.set("camera_position", _camera.global_position)
@@ -2839,12 +2847,33 @@ const LINHA_PIXELS := 1.2   ## D-240: largura mínima da linha na tela (era 2 pi
 var _botao_puxar: Panel
 var _dedo_puxar := -99            ## índice do dedo segurando o PUXAR (-99 = nenhum)
 const PUXAR_BOTAO_VEL := 4.0      ## m/s que a mão puxa segurando o botão (deslizando chega a 6)
+## D-307: ENROLAR (segurar), ao lado do PUXAR: a carretilha recolhe devagar e
+## com jeito; a avoada do aparo vem sem ser fatiada (com o PUXAR, uns 3 s
+## puxando fatiam a linha dela).
+var _botao_enrolar: Panel
+var _dedo_enrolar := -99
+const ENROLAR_VEL := 2.0          ## m/s
 ## D-235: o toque (tenteio/desbico) também solta um pouco de linha depois do
 ## tranco ("toque solta linha" em Configurações). D-237: desligado por padrão,
 ## o tenteio volta a ser exatamente como antes do D-235
 var toque_solta_linha := false
 const TOQUE_SOLTA_EMBALO := 2.4   ## m/s do embalo da carretilha depois do toque (some em EMBALO s)
 var _solta_pendente := false
+
+
+func _no_botao_enrolar(posicao: Vector2) -> bool:
+	return _botao_enrolar != null and _botao_enrolar.is_visible_in_tree() \
+		and posicao.distance_to(_botao_enrolar.get_global_rect().get_center()) <= _botao_enrolar.size.x * 0.5 + 10.0
+
+
+func _pintar_enrolar() -> void:
+	if _botao_enrolar == null:
+		return
+	var st := _botao_enrolar.get_theme_stylebox("panel") as StyleBoxFlat
+	if st != null:
+		st.bg_color = Color(0.2, 0.75, 0.95, 0.55) if _dedo_enrolar != -99 else Color(0.05, 0.06, 0.1, 0.62)
+	_botao_enrolar.pivot_offset = _botao_enrolar.size * 0.5
+	_pulsar(_botao_enrolar, 0.92 if _dedo_enrolar != -99 else 1.0)   # D-313
 
 
 func _no_botao_puxar(posicao: Vector2) -> bool:
@@ -2857,7 +2886,10 @@ func _pintar_puxar() -> void:
 		return
 	var st := _botao_puxar.get_theme_stylebox("panel") as StyleBoxFlat
 	if st != null:
-		st.bg_color = Color(0.95, 0.75, 0.15, 0.55) if _dedo_puxar != -99 else Color(0.25, 0.22, 0.05, 0.4)
+		st.bg_color = Color(0.95, 0.75, 0.15, 0.55) if _dedo_puxar != -99 else Color(0.05, 0.06, 0.1, 0.62)
+		st.shadow_size = 16 if _dedo_puxar != -99 else 8
+	_botao_puxar.pivot_offset = _botao_puxar.size * 0.5
+	_pulsar(_botao_puxar, 0.92 if _dedo_puxar != -99 else 1.0)   # D-313
 
 func _atualizar_arrebentar(delta: float) -> void:
 	if _botao_arrebentar == null:
@@ -2871,6 +2903,11 @@ func _atualizar_arrebentar(delta: float) -> void:
 		if not _botao_puxar.visible and _dedo_puxar != -99:
 			_dedo_puxar = -99
 			_pintar_puxar()
+	if _botao_enrolar != null:
+		_botao_enrolar.visible = pode
+		if not _botao_enrolar.visible and _dedo_enrolar != -99:
+			_dedo_enrolar = -99
+			_pintar_enrolar()
 	if _arrebentar_confirma > 0.0:
 		_arrebentar_confirma -= delta
 		if _arrebentar_confirma <= 0.0:
@@ -2897,6 +2934,7 @@ func _amarrar_avoada() -> void:
 	if _lata == null:
 		_lata = _nova_lata()
 		_lata_cor = Color(-1, -1, -1)
+		_lata_chave = ""
 		add_child(_lata)
 	_lata.visible = true
 	_mexer_lata()
@@ -2986,6 +3024,12 @@ var _lata_linha := -1
 var _lata_no_chao := 0.0   ## 0 = na mão, 1 = no chão (vai e volta suave)
 var _lata_chao_fixo := Vector3.INF
 var _lata_cor := Color(-1, -1, -1)   ## D-221
+var _lata_chave := ""   ## D-309
+## D-309: a linha na carretilha, volta por volta, e a de fora (da mão à pipa)
+var _bobina: Bobina = null
+var _bob_flyer: Flyer = null
+var _bob_L := 0.0
+var _bob_linha := -1
 var _catraca_giro := 0.0   ## D-213: o giro da carretilha no quadro anterior   ## D-206: onde a carretilha foi posta no chão
 
 
@@ -3000,6 +3044,54 @@ func _no_na_carretilha() -> bool:
 	var eu := modo.you()
 	return eu != null and not eu.cut and eu.line != null and not nd.is_empty() \
 		and nd.get("av") == eu and eu.line.rest_total() < float(nd["m"]) - 0.05
+
+
+## D-309: conta a linha que entra e sai da carretilha (camadas com a cor de
+## cada linha). Só desenho e contagem: a física e as jardas não mudam.
+func _atualizar_bobina(delta: float) -> void:
+	if _bobina == null or _bob_linha != modo.you_line:
+		var l: Dictionary = Estilos.LINHAS[modo.you_line]
+		var cap := 914.0
+		var tem := cap
+		if economia != null:
+			tem = clampf(float(economia.carretel_jd) * 0.9144, 0.0, 5000.0)
+			cap = maxf(cap, tem)
+		_bobina = Bobina.new(l["cor"], l.get("cores", []), tem, cap)
+		_bob_linha = modo.you_line
+		_bob_flyer = null
+	var eu := modo.you()
+	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
+	if eu == null or eu.line == null or segurando or not modo.world.flyers.has(eu):
+		if _bob_flyer != null:
+			_bobina.recolher_tudo()   # a pipa chegou na mão (ou a linha que sobrou foi enrolada)
+		_bob_flyer = null
+		return
+	var L := eu.line.rest_total()
+	if eu != _bob_flyer:
+		_bobina.recolher_tudo()
+		var nd: Dictionary = modo.no_da_linha
+		if not nd.is_empty() and nd.get("av") == eu:
+			# deu o nó numa avoada: a linha de fora é a dela
+			_bobina.amarrar(_cor_de.get(eu, Color(0.92, 0.92, 0.9)), [], L)
+		else:
+			_bobina.soltar(L)   # subiu uma pipa: a linha saiu da carretilha
+		_bob_flyer = eu
+		_bob_L = L
+		return
+	var d := L - _bob_L
+	if d > 0.0:
+		_bobina.soltar(d)
+	elif d < 0.0:
+		if -d > 8.0 * delta + 1.5:
+			_bobina.perder_alem_de(L)   # cortaram: o resto foi com a pipa
+		else:
+			_bobina.recolher(-d)
+	_bob_L = L
+	var fora := _bobina.do_lado_de_fora()
+	if fora < L - 0.5:
+		_bobina.soltar(L - fora)
+	elif fora > L + 0.5:
+		_bobina.perder_alem_de(L)
 
 
 func _atualizar_carretilha_3d(delta: float) -> void:
@@ -3017,6 +3109,7 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 			_lata.queue_free()
 		_lata = _nova_lata()
 		_lata_cor = Color(-1, -1, -1)
+		_lata_chave = ""
 		add_child(_lata)
 	_lata.visible = true
 	# D-205: na mão esquerda (segurando o cabo) enquanto voa; no chão na
@@ -3047,17 +3140,14 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 		var b := Basis(t_mao.basis.x.lerp(t_chao.basis.x, u), t_mao.basis.y.lerp(t_chao.basis.y, u), t_mao.basis.z.lerp(t_chao.basis.z, u))
 		_lata.global_transform = Transform3D(b, t_mao.origin.lerp(t_chao.origin, u))
 	_lata.set("giro", float(_maos.get("giro_carretilha")) if na_mao else _giro_carretilha)
-	# D-221: a linha por cima do carretel: a da avoada se o nó já entrou
-	var eu_c := modo.you()
-	var cor_carr: Color = Estilos.LINHAS[modo.you_line]["cor"]
-	var cores_carr: Array = Estilos.LINHAS[modo.you_line].get("cores", [])
-	if _no_na_carretilha():
-		cor_carr = _cor_de.get(eu_c, cor_carr)
-		cores_carr = []
-	var chave_cor := Color(cor_carr.r, cor_carr.g, cor_carr.b, 0.5 + cores_carr.size() * 0.1)
-	if chave_cor != _lata_cor:
-		_lata_cor = chave_cor
-		_lata.call("mudar_linha", cor_carr, cores_carr)   # D-227: com as 2–3 cores da linha
+	# D-309: a linha enrolada volta por volta (a da avoada entra por cima da
+	# sua conforme você recolhe, e sai primeiro quando manda linha)
+	if _bobina != null:
+		var dsn := _bobina.desenho()
+		var chave := "%s|%s|%.3f|%.3f|%d" % [str(dsn["cor"]), str(dsn["cor_baixo"]), float(dsn["cobre"]), float(dsn["cheia"]), (dsn["cores"] as Array).size()]
+		if chave != _lata_chave:
+			_lata_chave = chave
+			_lata.call("mostrar_bobina", dsn)
 	_som_catraca(na_mao, delta)
 
 
@@ -3871,7 +3961,9 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	# D-133: com a pipa na mão e nada para fazer, os braços ficam no corpo
 	# (antes as mãos apareciam segurando uma linha que não existia)
 	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
-	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut) or _carinho_ativo()
+	# D-306: com a pipa e a carretilha na mão, olhando para baixo elas
+	# continuam na mão (antes sumiam a partir de 25° para baixo)
+	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut) or _carinho_ativo() or modo.you_on_hand
 	# D-137: sem nada nas mãos, elas aparecem soltas (balançando ao andar),
 	# sem linha; olhando para os pés, vale o corpo (não as mãos da tela)
 	# D-139: no carro, em primeira pessoa, as mãos ficam no volante
@@ -4130,6 +4222,10 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 		_dedo_puxar = -99   # D-235: soltou o PUXAR
 		_pintar_puxar()
 		return
+	if not apertou and indice == _dedo_enrolar:
+		_dedo_enrolar = -99   # D-307: soltou o ENROLAR
+		_pintar_enrolar()
+		return
 	if apertou:
 		# D-275: na subida tentando, um toque (ou o PUXAR) e o controle é seu
 		if _lanc_fase == 4 and modo.subindo and modo.you() != null and modo.you().line_length() >= FreeMode.SUBIDA_LINHA:
@@ -4137,6 +4233,10 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 		if _no_botao_puxar(posicao):
 			_dedo_puxar = indice   # D-235: segurando o PUXAR
 			_pintar_puxar()
+			return
+		if _no_botao_enrolar(posicao):
+			_dedo_enrolar = indice   # D-307: segurando o ENROLAR
+			_pintar_enrolar()
 			return
 		if _sobre_botao(posicao):
 			return
@@ -4661,17 +4761,22 @@ func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
 	# D-264: o mesmo azul-marinho translúcido dos botões redondos de cima
 	# (antes era cinza com aro claro)
 	# D-296: grafite com o aro na cor do botão (como a tela inicial)
+	# D-313: mais moderno: vidro escuro, aro com degradê para dentro e brilho
+	# na cor do botão em volta; apertando, acende e encolhe um pouco
 	var e := StyleBoxFlat.new()
-	e.bg_color = Color(0.03, 0.04, 0.07, 0.62)
+	e.bg_color = Color(0.05, 0.06, 0.1, 0.68)
 	e.set_corner_radius_all(60)
-	e.border_color = Color(cor, 0.85)
+	e.border_color = Color(cor, 0.95)
 	e.set_border_width_all(3)
+	e.border_blend = true
 	e.anti_aliasing = true
-	e.shadow_color = Color(0, 0, 0, 0.3)
-	e.shadow_size = 4
-	e.shadow_offset = Vector2(0, 3)
+	e.shadow_color = Color(cor, 0.28)
+	e.shadow_size = 9
+	e.shadow_offset = Vector2(0, 0)
 	var e2 := e.duplicate() as StyleBoxFlat
-	e2.bg_color = Color(cor.darkened(0.45), 0.85)
+	e2.bg_color = Color(cor.darkened(0.35), 0.9)
+	e2.shadow_color = Color(cor, 0.55)
+	e2.shadow_size = 14
 	for st in ["normal", "hover", "focus"]:
 		b.add_theme_stylebox_override(st, e)
 	b.add_theme_stylebox_override("pressed", e2)
@@ -4682,6 +4787,24 @@ func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
 		b.add_theme_color_override(k, cor)
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	b.add_theme_constant_override("outline_size", 4)
+	_apertar_anima(b)
+
+
+## D-313: o botão encolhe um pouco ao apertar e volta com um pulinho.
+func _apertar_anima(c: Control) -> void:
+	c.resized.connect(func() -> void: c.pivot_offset = c.size * 0.5)
+	c.pivot_offset = c.size * 0.5
+	if c is BaseButton:
+		(c as BaseButton).button_down.connect(func() -> void: _pulsar(c, 0.9))
+		(c as BaseButton).button_up.connect(func() -> void: _pulsar(c, 1.0))
+
+
+func _pulsar(c: Control, alvo: float) -> void:
+	if not is_instance_valid(c):
+		return
+	var tw := c.create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "scale", Vector2.ONE * alvo, 0.12 if alvo < 1.0 else 0.22)
 
 
 ## D-244: título de cada rival (fixo pelo nome): os títulos dos níveis do jogo.
@@ -4781,7 +4904,8 @@ func _criar_interface() -> void:
 	# D-244: círculo escuro translúcido com o texto amarelo (como o SUBIR dos
 	# jogos de pipa de celular)
 	# D-296: aro amarelo-laranja grosso (o botão principal, como o JOGAR)
-	epx.bg_color = Color(0.03, 0.04, 0.07, 0.55)
+	epx.bg_color = Color(0.05, 0.06, 0.1, 0.62)
+	epx.border_blend = true   # D-313
 	epx.set_corner_radius_all(75)
 	epx.border_color = Color(1.0, 0.72, 0.15, 0.9)
 	epx.set_border_width_all(5)
@@ -4803,6 +4927,29 @@ func _criar_interface() -> void:
 	_botao_puxar.add_child(lpx)
 	_botao_puxar.visible = false
 	raiz.add_child(_botao_puxar)
+	# D-307: ENROLAR (segurar), menor, à esquerda do PUXAR, aro azul
+	_botao_enrolar = Panel.new()
+	_botao_enrolar.name = "Enrolar"
+	_botao_enrolar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_botao_enrolar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_botao_enrolar.offset_left = -420.0
+	_botao_enrolar.offset_right = -310.0
+	_botao_enrolar.offset_top = -310.0   # acima, à esquerda do PUXAR (embaixo ficava atrás da dica)
+	_botao_enrolar.offset_bottom = -200.0
+	var eer := epx.duplicate() as StyleBoxFlat
+	eer.set_corner_radius_all(55)
+	eer.border_color = Color(0.35, 0.85, 1.0, 0.9)
+	eer.set_border_width_all(4)
+	eer.shadow_color = Color(0.2, 0.7, 1.0, 0.3)
+	_botao_enrolar.add_theme_stylebox_override("panel", eer)
+	var ler := lpx.duplicate() as Label
+	ler.text = "ENROLAR"
+	ler.add_theme_font_size_override("font_size", 19)
+	ler.add_theme_color_override("font_color", Color(0.7, 0.93, 1.0))
+	ler.add_theme_color_override("font_outline_color", Color(0.0, 0.12, 0.25, 0.85))
+	_botao_enrolar.add_child(ler)
+	_botao_enrolar.visible = false
+	raiz.add_child(_botao_enrolar)
 	# D-121: botão de pular (some com a pipa no alto)
 	_botao_pular = Button.new()
 	_botao_pular.name = "Pular"
@@ -6182,6 +6329,7 @@ func _criar_selecao(raiz: Control) -> void:
 	_sel_equipar.pressed.connect(_equipar)
 	pv.add_child(_sel_equipar)
 	_sel_rolagem = ScrollContainer.new()
+	RolarArrastando.ligar(_sel_rolagem)   # D-311: rolar arrastando o dedo
 	_sel_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sel_rolagem.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sel_rolagem.size_flags_stretch_ratio = 1.2
@@ -7796,3 +7944,10 @@ func _desenhar_voltas(ct: Flyer) -> void:
 			var ang := TAU * n * u
 			pts.append(p + eixo * (u - 0.5) * comp + (e1 * cos(ang) + e2 * sin(ang)) * 0.006)
 		_linhas.call("desenhar_cadeia", pts, cor, 0.0012, 1.0, 1)
+
+
+
+## D-310: os redemoinhos das rabiolas são do jogo (a física dos testes começa
+## sem eles).
+func _exit_tree() -> void:
+	ParticleChain.turbulencia_rabiola = 0.0

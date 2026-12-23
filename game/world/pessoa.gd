@@ -876,6 +876,8 @@ func _fechar_dedos(lado: String, quanto: float) -> void:
 var _vel_andar := Vector3.ZERO
 var _fase := 0.0
 var _anda := 0.0              ## 0 parado .. 1 andando (suave)
+var _planta := 0.0            ## D-312: amplitude do passo (cai só parado)
+var _parado_t := 0.0
 var sem_linha := false
 ## D-145: conversando na rua: 0 = não; > 0 = parado conversando. `falando`
 ## (0..1) = está com a palavra (gesticula com as mãos; ouvindo, mexe pouco).
@@ -891,7 +893,17 @@ func andar(vel: Vector3, delta: float) -> void:
 	_anda = lerpf(_anda, 1.0 if v > 0.15 else 0.0, 1.0 - exp(-10.0 * delta))
 	# passo: meia passada de 0,65 m andando a 0,95 m correndo; a fase anda
 	# com a distância (o pé não desliza no chão)
-	var meia := lerpf(0.65, 0.95, clampf((v - 1.9) / 3.3, 0.0, 1.0))
+	var meia := lerpf(0.65, 1.3, clampf((v - 1.9) / 4.9, 0.0, 1.0))   # D-312: correndo, passada longa (1,3 m)
+	# D-312: o pé no chão não escorrega: a amplitude do passo só cai depois
+	# de parado um tempinho (antes encolhia junto com o _anda e o pé patinava
+	# na arrancada e na freada)
+	if v > 0.15:
+		_planta = 1.0
+		_parado_t = 0.0
+	else:
+		_parado_t += delta
+		if _parado_t > 0.25:
+			_planta = move_toward(_planta, 0.0, delta * 3.0)
 	_fase = fmod(_fase + v * delta / meia * PI, TAU)
 
 
@@ -1030,17 +1042,18 @@ func _pernas() -> void:
 			_ik(_ossos["coxa_" + l], _ossos["joelho_" + l], _ossos["pe_" + l], inv * pe, inv * polo)
 		return
 	var v := _vel_andar.length()
-	var correndo := clampf((v - 1.9) / 3.3, 0.0, 1.0)
+	var correndo := clampf((v - 1.9) / 4.9, 0.0, 1.0)
 	# quadril desce um pouco andando (os joelhos dobram) e sobe e desce no passo
-	_modelo.position.y = -_anda * (0.03 + 0.05 * correndo) - _anda * absf(cos(_fase)) * (0.02 + 0.03 * correndo)
-	if _anda < 0.02:
+	# D-312: correndo, o corpo sobe no voo (os dois pés no ar) e desce no apoio
+	_modelo.position.y = -_anda * (0.03 + 0.04 * correndo) - _anda * absf(cos(_fase)) * (0.02 + 0.02 * correndo) + _anda * correndo * 0.05 * absf(sin(_fase))
+	if _anda < 0.02 and _planta < 0.02:
 		return
 	var dir := (_vel_andar / v) if v > 0.05 else -global_basis.z
 	var direita := global_basis.x
 	# D-239: metade exata do que o corpo anda num apoio (andar() usa a mesma
 	# conta): o pé no chão volta na mesma velocidade em que o corpo vai, sem patinar
-	var meia := lerpf(0.65, 0.95, correndo) * 0.5
-	var levanta := lerpf(0.1, 0.22, correndo)
+	var meia := lerpf(0.65, 1.3, correndo) * 0.5
+	var levanta := lerpf(0.1, 0.34, correndo)   # D-312: correndo, o joelho sobe
 	# D-121: subindo ou descendo escada — joelho mais alto e o pé pisa no degrau
 	var inclinacao := 0.0
 	if chao_em.is_valid():
@@ -1062,7 +1075,7 @@ func _pernas() -> void:
 			avanco = -cos(fm) * meia
 		else:
 			avanco = meia * (1.0 - 2.0 * (fm - PI) / PI)
-		avanco *= _anda
+		avanco *= _planta   # D-312: não encolhe com o _anda (o pé patinava)
 		var alto := maxf(0.0, sin(fm)) * levanta * _anda
 		var alvo := base + dir * avanco
 		var chao := global_position.y
@@ -1107,18 +1120,25 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	# corpo debruça um pouco (dando linha longe) e balança ao puxar
 	var p := clampf(puxando, 0.0, 1.0)
 	if _ossos["coluna"] >= 0:
-		var ang := _inclinar + 0.08 * p + sin(_t * 1.7) * 0.012 + 0.45 * agachar
+		# D-312: correndo, o corpo vai para a frente e os ombros giram contra o
+		# passo (como gente correndo)
+		var corre_c := clampf((_vel_andar.length() - 1.9) / 4.9, 0.0, 1.0) * _anda
+		var ang := _inclinar + 0.08 * p + sin(_t * 1.7) * 0.012 + 0.45 * agachar + 0.05 * _anda + 0.22 * corre_c
 		_girar(_ossos["coluna"], Quaternion((ib * direita).normalized(), -ang))
+		if _anda > 0.05:
+			_girar(_ossos["coluna"], Quaternion((ib * Vector3.UP).normalized(), sin(_fase) * (0.06 + 0.12 * corre_c) * _anda))
 	# braço da linha (direito) até a mão da física
 	var ombro_d := global_transform * Vector3(0.18, 1.42, 0.0)
 	var polo_d := ombro_d + Vector3.DOWN * 0.6 + direita * 0.35 - frente * 0.1
 	var falta := 0.0
 	if sem_linha and _anda > 0.05:
 		# D-118: sem pipa no alto e andando, o braço balança ao lado do corpo
-		var corr := clampf((_vel_andar.length() - 1.9) / 3.3, 0.0, 1.0)
-		var bal := sin(_fase + PI) * lerpf(0.18, 0.35, corr)
+		var corr := clampf((_vel_andar.length() - 1.9) / 4.9, 0.0, 1.0)
+		var bal := sin(_fase + PI) * lerpf(0.18, 0.42, corr)
 		var parado := mao
-		mao = global_transform * Vector3(0.22, lerpf(0.92, 1.05, corr), bal * -1.0)
+		# D-312: correndo, cotovelo dobrado e a mão sobe na frente (bombeia)
+		mao = global_transform * Vector3(0.22 - 0.04 * corr, lerpf(0.92, 1.12, corr) + 0.08 * corr * maxf(0.0, -bal), bal * -1.0)
+		polo_d = global_transform * Vector3(0.45, lerpf(0.9, 1.0, corr), 0.35 * corr + 0.1)
 		mao = parado.lerp(mao, _anda)
 	if mao_alvo_local != Vector3.INF:
 		# D-157: braço à frente segurando a gaiola por baixo (sobe e desce um
@@ -1160,9 +1180,9 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	var vai := sin(_t * 9.0) * 0.16 * _abraco
 	var barriga := global_transform * Vector3(-0.05, 1.05 + vai * 0.4, -0.28 - vai)
 	if sem_linha and _anda > 0.05:
-		var corr2 := clampf((_vel_andar.length() - 1.9) / 3.3, 0.0, 1.0)
-		var bal2 := sin(_fase) * lerpf(0.18, 0.35, corr2)
-		barriga = barriga.lerp(global_transform * Vector3(-0.22, lerpf(0.92, 1.05, corr2), -bal2), _anda)
+		var corr2 := clampf((_vel_andar.length() - 1.9) / 4.9, 0.0, 1.0)
+		var bal2 := sin(_fase) * lerpf(0.18, 0.42, corr2)
+		barriga = barriga.lerp(global_transform * Vector3(-0.22 + 0.04 * corr2, lerpf(0.92, 1.12, corr2) + 0.08 * corr2 * maxf(0.0, -bal2), -bal2), _anda)
 	if conversando > 0.0:
 		var h1 := sin(_t * 2.8 + 0.7) * 0.5 + sin(_t * 4.9 + 2.2) * 0.5
 		var h2 := sin(_t * 3.4 + 1.5) * 0.5 + sin(_t * 1.9) * 0.5
@@ -1170,6 +1190,9 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		var ouvindo_e := global_transform * Vector3(-0.2, 0.9 + 0.02 * sin(_t * 0.9 + 1.0), -0.08)
 		barriga = ouvindo_e.lerp(falando_e, _fala_s * 0.8)
 	var polo_e := global_transform * Vector3(-0.6, 0.7, 0.1)
+	if sem_linha and _anda > 0.05:
+		var corr3 := clampf((_vel_andar.length() - 1.9) / 4.9, 0.0, 1.0)
+		polo_e = polo_e.lerp(global_transform * Vector3(-0.45, lerpf(0.9, 1.0, corr3), 0.35 * corr3 + 0.1), _anda)
 	if posando:
 		barriga = global_transform * Vector3(-0.29, 0.88, -0.02)
 		polo_e = global_transform * Vector3(-0.3, 1.05, 0.35)

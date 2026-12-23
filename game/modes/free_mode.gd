@@ -948,6 +948,7 @@ func _alvo_sumiu(p: Dictionary) -> bool:
 func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	var perfil := String(p["profile"])
 	var rajada := float(p.get("rajada", 0.0))
+	f.input.enrolar = f.holding > 0   # D-307: o bot traz a aparada enrolando (não fatia)
 	if f.holding > 0:
 		p["rajada"] = 0.0   # D-221: com avoada no aparo, traz (manda busca), sem rajada
 		rajada = 0.0
@@ -1498,11 +1499,10 @@ static func rabiola_voo_igual(d: KiteDefinition, r: float) -> void:
 	d.rebuild()
 
 
-## D-305: a rabiola é empurrada de lado pelo vento (fluxo cruzado) e escorrega
-## fácil ao longo: pende com o peso e aparece inteira (antes, com arrasto igual
-## em todas as direções, ficava reta como uma vara, na direção do vento, e de
-## frente para quem olha parecia ter 5 m).
-static var RABIOLA_AO_LONGO := 0.5
+## D-305: arrasto da rabiola ao longo dela (1 = igual em todas as direções).
+## D-306: de volta a 1 (com menos, a pipa ficava solta e girava na puxada);
+## a rabiola aparece inteira pelos redemoinhos (D-310).
+static var RABIOLA_AO_LONGO := 1.0
 
 
 static func rabiola_comprida(d: KiteDefinition, r: float) -> void:

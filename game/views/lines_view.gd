@@ -186,7 +186,7 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 					continue
 				# D-048: de longe a fita não pode ficar maior que a pipa: cresce
 				# no máximo 20% (fita de ~50 cm); fica pequena, mas aparece
-				cresce = minf(6.4 / maxf(tam, 0.5), 1.2)
+				cresce = minf(6.4 / maxf(tam, 0.5), 1.8)   # D-310: era 1,2 (de longe a fita some)
 			# D-162 (FPS): fita pequena na tela tem menos pedaços; bem pequena,
 			# metade das fitas (a rabiola de longe parece igual)
 			var n := 1 if tam < 22.0 else (2 if tam < 45.0 else (4 if tam < 90.0 else 6))

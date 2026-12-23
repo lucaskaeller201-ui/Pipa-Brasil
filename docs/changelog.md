@@ -1,5 +1,17 @@
 # Histórico de alterações
 
+## 0.124.0 — 2026-12-23
+
+- A pipa não fica mais virando de lado nem girando na puxada (D-306).
+- Botão ENROLAR: recolhe devagar e não fatia a avoada do aparo. Segurando o PUXAR uns 3 s, fatia (D-307).
+- Linha enrolada de verdade na carretilha: as voltas da linha da avoada entram por cima da sua, uma por uma, e ficam lá até ir embora (D-309).
+- Rabiolas balançam nos redemoinhos do vento e aparecem inteiras (D-310).
+- Pipa e carretilha não somem da mão olhando para baixo (D-306).
+- Varetas coladas no papel: não passam mais da pipa nos lados (D-308).
+- Mochila, Loja e listas rolam arrastando o dedo (D-311).
+- Boneco corre mais rápido (6,8 m/s), sem patinar, com passada, tronco e braços de corrida (D-312).
+- Botões de ação mais modernos, com brilho e animação ao apertar (D-313).
+
 ## 0.123.0 — 2026-12-22
 
 - Rabiola do tamanho de verdade (D-305): ela pende numa curva com o peso, como fita de verdade, em vez de ficar reta como uma vara apontada para o vento (de frente parecia ter 5 m). Na tela fica 40 a 50% maior.
