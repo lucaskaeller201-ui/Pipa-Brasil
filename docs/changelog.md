@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.124.2 — 2026-12-23
+
+- A pipa equipada voltou a aparecer na mão (D-316).
+- Menos tranco ao subir a pipa e depois do corte: as estampas e os efeitos carregam na tela de carregamento (D-316).
+- As pipas grandes são desenhadas no tamanho de verdade: a rabiola de 20 e 25 m não parece mais curta perto delas (D-315).
+- Rabiola fatiada não deixa mais a pipa dando coice e zigue-zague; a rajada não dá tranco no desenho da pipa (D-317).
+
 ## 0.124.1 — 2026-12-23
 
 - Girando parado, o boneco dá passinhos no lugar; correndo, levanta poeira dos pés (D-314).

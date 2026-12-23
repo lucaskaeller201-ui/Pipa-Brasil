@@ -73,6 +73,26 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-317 — Sem coice: rabiola fatiada e rajada (2026-12-23)
+
+O Lucas: "sinto a pipa ainda dando uns coices e uns zigue-zagues. Quando cortam nossa rabiola também fica assim".
+
+- Rabiola fatiada em voo: o pedaço que ficou passa a ter o arrasto da rabiola inteira (até 6 vezes o dele; `KiteCombatSystem.rabiola_fatiada`, `Flyer.escalar_arrasto_rabiola`). Medido: com a rabiola fatiada, o bico balançava ±26° (era ±2°); agora ±5°.
+- A rajada não dá mais tranco na envergadura da pipa desenhada (D-303 somava a rajada na carga) e o tremido dela ficou um terço.
+
+Testes: `test_d317_rabiola_fatiada`.
+
+### D-316 — Pipa equipada na mão de novo e sem tranco ao subir a pipa (2026-12-23)
+
+- Na 0.124 a pipa equipada sumia da mão (só a carretilha, segurando uma pipa invisível): a D-306 tinha posto a pipa na mão na conta do "ocupado", e quem está "ocupado" não carrega a pipa. Agora ela só entra na conta do que aparece olhando para baixo. Teste: `test_d316_pipa_na_mao`.
+- Trancos no celular ao subir a pipa e logo depois do corte: a primeira vez de cada coisa custa caro no celular. Montar o desenho de uma pipa leva ~1 ms, mas a primeira vez de cada estampa levava até 260 ms no computador (carregar a imagem). E quando a última pipa com aquela estampa sumia, a imagem saía da memória, e o bot que subia a pipa de novo depois do corte carregava tudo outra vez. Agora as estampas ficam guardadas (`KiteView.textura`). Na tela de carregamento, o jogo carrega as de todas as pipas da partida e faz um estouro e uma poeira bem longe, para o celular preparar o desenho deles (`_aquecer`).
+
+### D-315 — Rabiola de 20 m que parecia curta (2026-12-23)
+
+O Lucas, de novo, com foto: "uma pipa que era para ter 20 m de rabiola, vê se ela tem 20... não tem". Medido: a corrente da física tem os 20 m. Mas a rabiola de 20 m é só das pipas grandes (gigante, de 1,2 a 1,5 m de verdade na física), e elas ainda eram desenhadas 30% maiores (D-176, feito para as pequenas): na tela ficavam com ~2 m, e a rabiola parecia ter só 10 vezes o tamanho delas. Agora as pipas grandes são desenhadas no tamanho de verdade (`KiteView.escala_de`); as pequenas continuam 30% maiores (o Lucas gosta do tamanho).
+
+Também medido e deixado de fora: o arrasto de fita com o arrasto ao longo inteiro (para a rabiola pender numa curva) dobrava o balanço do bico (±3,7° → ±6,6°, e ±13° com os redemoinhos). Os redemoinhos da rabiola (D-310) ficam em 0,2 (com 0,3 o bico balançava um pouco mais) e são ligados a cada passo da física do jogo.
+
 ### D-314 — Passinhos girando, poeira correndo, AMARRAR no estilo novo (2026-12-23)
 
 Continuação do pedido do Lucas ("o boneco meio que desliza", "animações não naturais", "botões modernos"):

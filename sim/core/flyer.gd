@@ -494,3 +494,13 @@ func nose_angle_deg() -> float:
 
 func line_length() -> float:
 	return line.rest_total() if line != null else 0.0
+
+
+
+## D-317: multiplica o arrasto da rabiola (a de sempre, sem o giro).
+func escalar_arrasto_rabiola(fator: float) -> void:
+	if tail == null:
+		return
+	if _arrasto_rabiola >= 0.0 and _arrasto_linha >= 0.0:
+		_arrasto_rabiola *= fator
+	tail.drag_coefficient *= fator

@@ -7,12 +7,42 @@ const Estilos := preload("res://game/views/estilos_pipa.gd")
 var _cabresto: ImmediateMesh
 const ESCALA_DESENHO := 1.3   ## D-176: a pipa desenhada 30% maior que a da física (só visual); D-300: o Lucas confirmou que o tamanho das pipas estava bom
 var _tow := Vector3.ZERO
+## D-315: as pipas grandes (gigante, de 1,2 a 1,5 m, com rabiola de 20 e 25 m)
+## já têm o tamanho de verdade na física: desenhadas sem os 30% a mais (com
+## eles ficavam com ~2 m e a rabiola de 20 m parecia curta perto delas)
+var _escala := ESCALA_DESENHO
+
+
+## D-316: as estampas ficam guardadas depois da primeira vez (antes, quando
+## a última pipa com aquela estampa sumia, a imagem saía da memória e a
+## próxima pipa igual carregava de novo: um tranco no celular logo depois do
+## corte, quando o bot sobe outra pipa).
+static var _texturas := {}
+
+
+static func textura(arq: String) -> Texture2D:
+	if not _texturas.has(arq):
+		_texturas[arq] = load(arq)
+	return _texturas[arq]
+
+
+## D-316: carrega antes (na tela de carregamento) a estampa das pipas que vão
+## aparecer, para não dar tranco quando ela sobe.
+static func preparar(estilo: Dictionary) -> void:
+	var arq := Estilos.estampa(estilo) if not estilo.is_empty() else ""
+	if arq != "" and ResourceLoader.exists(arq):
+		textura(arq)
+
+
+## D-315: quanto a pipa cresce no desenho (as grandes, nada).
+static func escala_de(estilo: Dictionary) -> float:
+	return 1.0 if bool(estilo.get("gigante", false)) else ESCALA_DESENHO
 
 
 ## D-176: ponto do modelo da física já no tamanho desenhado (o cabresto fica
 ## no lugar; o resto cresce em volta dele).
 func no_desenho(p_local: Vector3) -> Vector3:
-	return _tow + (p_local - _tow) * ESCALA_DESENHO
+	return _tow + (p_local - _tow) * _escala
 
 
 ## D-255: a pipa na mão (carregada e na largada) tem o cabresto curto, como o
@@ -57,7 +87,7 @@ const MOLE := {"seda": 1.0, "transparente": 1.25, "laminado": 0.8, "plastico": 1
 const BOJO_MAX := 0.045       ## m de barriga no meio do painel (pipa de 60 cm)
 const TREMOR_BASE := 0.003    ## m de tremido com vento firme
 const TREMOR_MOLE := 0.014    ## m a mais com a vela frouxa (vento caindo)
-const TREMOR_RAJADA := 0.012  ## m a mais na rajada
+const TREMOR_RAJADA := 0.004  ## m a mais na rajada (D-317: era 0,012, parecia tranco)
 const PRESSAO_CHEIA := 9.0    ## m/s de vento na vela que a deixa bem cheia
 var _mat_vela: ShaderMaterial
 var _mole := 1.0
@@ -88,6 +118,7 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 		filho.queue_free()
 	_mats_enverga.clear()
 	flexibilidade = flexibilidade_de(estilo)
+	_escala = escala_de(estilo)
 	_meia = maxf(absf(def.corners[2].x), absf(def.corners[3].x))
 
 	var st := SurfaceTool.new()
@@ -115,7 +146,7 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	if arq_estampa != "" and ResourceLoader.exists(arq_estampa):
 		var ce := contorno(def, estilo)
 		var topo_papel: float = (ce[1] as Vector3).y if Estilos.aberto(estilo) else (ce[0] as Vector3).y
-		vela_material.set_shader_parameter("estampa", load(arq_estampa))
+		vela_material.set_shader_parameter("estampa", textura(arq_estampa))
 		vela_material.set_shader_parameter("usa_estampa", 1.0)
 		vela_material.set_shader_parameter("estampa_meia", maxf((ce[1] as Vector3).x, (ce[2] as Vector3).x))
 		vela_material.set_shader_parameter("estampa_topo", topo_papel)
@@ -243,7 +274,7 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	_tow = def.tow_point
 	_no_local = no_desenho(no)
 	_pegada_local = no_desenho(Vector3(0.0, lerpf(def.corners[1].y, def.corners[0].y, 0.25), 0.0))
-	var cresce := Transform3D(Basis.from_scale(Vector3.ONE * ESCALA_DESENHO), def.tow_point * (1.0 - ESCALA_DESENHO))
+	var cresce := Transform3D(Basis.from_scale(Vector3.ONE * _escala), def.tow_point * (1.0 - _escala))
 	for filho in get_children():
 		if not (filho as Node).is_queued_for_deletion() and filho is Node3D:
 			(filho as Node3D).transform = cresce * (filho as Node3D).transform
@@ -406,7 +437,7 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 	# trás e, frouxa, as asas "batem" (uma cede, depois a outra) — de longe é o
 	# que se vê da seda mole
 	var t_bate := Time.get_ticks_msec() / 1000.0
-	carga += clampf(_rajada, 0.0, 1.0) * 0.35
+	# D-317: a rajada não dá mais tranco na envergadura (parecia coice da pipa)
 	# D-306: só a vela frouxa (sem carga) bate; puxando, a pipa fica firme e
 	# simétrica (o bater na puxada parecia a pipa virando de lado)
 	assimetria += sin(t_bate * (2.5 + _frouxa * 2.0) + _fase_bate) * 0.5 * _frouxa * _mole * (1.0 - clampf(carga, 0.0, 1.0))

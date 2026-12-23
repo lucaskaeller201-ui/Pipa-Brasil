@@ -317,7 +317,7 @@ func _ready() -> void:
 	modo.vento_do_jogo()   # D-247: 11 a 12 m/s, como no Manda Busca; avoada mais lenta
 	modo.world.substeps = 3
 	modo.world.leve = true
-	ParticleChain.turbulencia_rabiola = 0.3   # D-310: os redemoinhos balançam as rabiolas
+	ParticleChain.turbulencia_rabiola = TURBULENCIA_RABIOLA   # D-310: os redemoinhos balançam as rabiolas
 	# D-142: cada pipa num núcleo do processador (no navegador não há núcleos extras)
 	modo.world.paralelo = not OS.has_feature("web") and OS.get_processor_count() > 2
 	modo.world.medir = true   # D-086: detalhe do tempo no canto da tela
@@ -1359,6 +1359,7 @@ func avancar(segundos: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	ParticleChain.turbulencia_rabiola = TURBULENCIA_RABIOLA   # D-315: sempre ligado no jogo
 	var eu := modo.you()
 	if _lanc_fase > 0:
 		_largada_passo(delta)   # a largada comanda; os dedos esperam
@@ -1968,7 +1969,7 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 		var cc: Array = KiteView.contorno(fl.kite.definition, est)
 		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
 			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
-			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point}
+			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point, "escala": KiteView.escala_de(est)}
 	var item := {"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
 		"estilo_i": Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0]))}
 	if sua:
@@ -2847,6 +2848,9 @@ const LINHA_PIXELS := 1.2   ## D-240: largura mínima da linha na tela (era 2 pi
 var _botao_puxar: Panel
 var _dedo_puxar := -99            ## índice do dedo segurando o PUXAR (-99 = nenhum)
 const PUXAR_BOTAO_VEL := 4.0      ## m/s que a mão puxa segurando o botão (deslizando chega a 6)
+## D-310: os redemoinhos nas rabiolas (D-315: 0,2; com 0,3 o bico da pipa
+## balançava mais, zigue-zague)
+const TURBULENCIA_RABIOLA := 0.2
 ## D-307: ENROLAR (segurar), ao lado do PUXAR: a carretilha recolhe devagar e
 ## com jeito; a avoada do aparo vem sem ser fatiada (com o PUXAR, uns 3 s
 ## puxando fatiam a linha dela).
@@ -3326,7 +3330,7 @@ func _volta_local(rab: Dictionary, i: int, n: int) -> Vector3:
 	# D-184: a pipa é desenhada 30% maior em volta do cabresto (D-176): as
 	# voltas vão no mesmo tamanho, senão ficavam na frente do papel
 	var tow: Vector3 = rab.get("tow", Vector3.ZERO)
-	return tow + (_volta_local_fisica(rab, i, n) - tow) * KiteView.ESCALA_DESENHO
+	return tow + (_volta_local_fisica(rab, i, n) - tow) * float(rab.get("escala", KiteView.ESCALA_DESENHO))   # D-315
 
 
 func _volta_local_fisica(rab: Dictionary, i: int, n: int) -> Vector3:
@@ -3961,15 +3965,17 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	# D-133: com a pipa na mão e nada para fazer, os braços ficam no corpo
 	# (antes as mãos apareciam segurando uma linha que não existia)
 	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
-	# D-306: com a pipa e a carretilha na mão, olhando para baixo elas
-	# continuam na mão (antes sumiam a partir de 25° para baixo)
-	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut) or _carinho_ativo() or modo.you_on_hand
+	var ocupado := _lanc_fase > 0 or _guardar_ativo() or _no_t >= 0.0 or segurando or (eu != null and not eu.cut) or _carinho_ativo()
 	# D-137: sem nada nas mãos, elas aparecem soltas (balançando ao andar),
 	# sem linha; olhando para os pés, vale o corpo (não as mãos da tela)
 	# D-139: no carro, em primeira pessoa, as mãos ficam no volante
 	var no_carro := _no_veiculo != null and String(_no_veiculo.get("tipo")) == "carro"
+	# D-306: com a pipa e a carretilha na mão, olhando para baixo elas
+	# continuam na mão (antes sumiam a partir de 25° para baixo). D-316: só na
+	# conta do que aparece; para o resto a pipa na mão não é "ocupado" (assim
+	# ela continua carregada na mão; na 0.124 ficava invisível)
 	var mostrar := _primeira_pessoa and not _no_lobby and (_no_veiculo == null or no_carro) \
-		and not (_olhando_os_pes() and not ocupado)
+		and not (_olhando_os_pes() and not ocupado and not modo.you_on_hand)
 	_maos.visible = mostrar
 	# D-164: com as mãos da tela aparecendo, as do corpo somem (eram 3 mãos)
 	if not _corpos.is_empty() and _corpos[0].has_method("esconder_bracos"):
@@ -7141,11 +7147,30 @@ func _jogar() -> void:
 	tela.etapa(0.6, "Esticando a linha...")
 	await RenderingServer.frame_post_draw
 	tela.etapa(0.8, "Chamando a galera das lajes...")
+	_aquecer()   # D-316: estampas e efeitos carregados agora, não no meio do jogo
 	await RenderingServer.frame_post_draw
 	tela.etapa(0.92, "Sentindo o vento...")
 	await RenderingServer.frame_post_draw
 	if is_instance_valid(tela):
 		tela.terminar()
+
+
+## D-316: tranco no celular ao subir a pipa e logo depois do corte: era a
+## primeira vez de cada coisa (a estampa da pipa que sobe, o estouro do
+## corte, a poeira). Na tela de carregamento: as estampas de todas as pipas
+## da partida e um estouro bem longe, na frente da câmera (o celular prepara o
+## desenho dele uma vez só).
+func _aquecer() -> void:
+	for p in modo.players:
+		var st := int((p as Dictionary).get("style", 0))
+		if st >= 0 and st < Estilos.ESTILOS.size():
+			KiteView.preparar(Estilos.ESTILOS[st])
+	KiteView.preparar(Estilos.ESTILOS[clampi(modo.you_style, 0, Estilos.ESTILOS.size() - 1)])
+	if _camera != null:
+		var frente := -_camera.global_transform.basis.z
+		_garantir_efeitos().estouro(_camera.global_position + frente * 400.0, Color(1, 1, 1, 0.0), true)
+		if not _corpos.is_empty() and _corpos[0].has_method("_soltar_poeira"):
+			_corpos[0].call("_soltar_poeira", _camera.global_position + frente * 400.0 + Vector3.DOWN * 50.0, Vector3.FORWARD, 9.0)
 
 
 func _comecar_partida() -> void:

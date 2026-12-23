@@ -38,10 +38,10 @@ func _voar(turb: float) -> Dictionary:
 
 func test_rabiola_balanca_de_lado_e_a_pipa_fica_firme() -> void:
 	var sem := _voar(0.0)
-	var com := _voar(0.3)
+	var com := _voar(0.2)   # D-315: o valor do jogo
 	print("      [rabiola 15 m] fora da reta %.2f m → %.2f m; giro da pipa %.0f → %.0f°/s" % [sem["lat"], com["lat"], sem["giro"], com["giro"]])
 	assert_true(com["finito"])
 	assert_near(float(com["comp"]), 15.0, 0.01)
-	assert_true(float(com["lat"]) > 0.3, "a rabiola balança de lado (S de verdade)")
-	assert_true(float(com["lat"]) > 3.0 * float(sem["lat"]))
+	assert_true(float(com["lat"]) > 0.25, "a rabiola balança de lado (S de verdade)")
+	assert_true(float(com["lat"]) > 2.0 * float(sem["lat"]))
 	assert_true(float(com["giro"]) < float(sem["giro"]) + 8.0, "a pipa continua firme")

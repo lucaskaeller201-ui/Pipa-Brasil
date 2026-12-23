@@ -364,8 +364,13 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 			var rab: ParticleChain = fw[0]
 			if rab == dono.tail and rab.size() >= 3 and _clock - float(_last_cut.get(dono, -10.0)) >= 0.5:
 				_last_cut[dono] = _clock
+				var antes_m := rab.rest_total()
 				var pedaco := rab.split(clampi(int(fw[1]), 0, rab.size() - 2))
 				_separar(rab, pedaco)
+				# D-317: o pedaço que ficou segura a pipa como a rabiola inteira
+				# (o mesmo arrasto no total): sem ela, a pipa ficava dando coice
+				# e zigue-zague depois de ter a rabiola fatiada
+				rabiola_fatiada(dono, antes_m)
 				loose.append(pedaco)
 				events.append({"type": "fatiou", "flyer": dono.id, "catcher": quem2.id, "tail": true, "voando": true})
 	_fatia_want.clear()
@@ -386,6 +391,14 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 ## Puxando forte e rápido (abraçando a linha): passa cortando o que encosta.
 static func abracando(ct: Flyer) -> bool:
 	return ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK and ct.line_rate > DECEPAR_RAPIDO
+
+
+## D-317: a rabiola de quem está voando foi fatiada (tinha `antes_m`): o
+## pedaço que ficou passa a ter o arrasto da inteira (até 6 vezes o dele).
+static func rabiola_fatiada(dono: Flyer, antes_m: float) -> void:
+	var rab := dono.tail
+	if rab != null and rab.rest_total() > 0.3:
+		dono.escalar_arrasto_rabiola(clampf(antes_m / rab.rest_total(), 1.0, 6.0))
 
 
 ## D-150: quem está abraçando decepa a avoada (solta ou no aparo de alguém),
