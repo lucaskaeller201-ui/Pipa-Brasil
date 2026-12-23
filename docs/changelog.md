@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.126.0 — 2026-12-23
+
+- Marimba: botão MARIMBA ao lado do BAMBU. Na mão vem a lata com a linha enrolada e o réu amarrado. Segure JOGAR MARIMBA: a barrinha de força sobe e desce; solte, e quanto mais forte, mais longe a pedra vai. A linha enrosca na linha, na rabiola ou na pipa de uma avoada; segure PUXAR para trazer (D-320).
+- Como na rua, a marimba só pega avoada (pipa cortada, caída ou presa), não pipa que está voando (D-320).
+
 ## 0.125.1 — 2026-12-23
 
 - Rabiolas de 30 m nas pipas comuns e 40 m nas grandes (eram 50 e 100) (D-319).

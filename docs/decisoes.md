@@ -74,6 +74,42 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-320 — Marimba (2026-12-23)
+
+Pedido do Lucas: botão igual ao do bambu, escrito MARIMBA; o personagem pega a
+lata com a linha enrolada e o réu amarrado; JOGAR MARIMBA com uma barrinha de
+força que sobe e desce, mais forte vai mais longe; a linha agarra na pipa, na
+rabiola ou na linha e o PUXAR traz. "Como na vida real."
+
+Na vida real (pesquisa): a marimba é um pedaço de linha com uma pedrinha (o
+réu) amarrada na ponta, enrolado numa lata; joga-se a pedra por cima da pipa
+presa em árvore, fio ou telhado (ou de uma avoada), a linha enrosca e puxa-se.
+Jogar marimba em pipa que ainda está voando é considerado errado na rua.
+
+Decisões:
+
+- Física em `sim/rope/marimba.gd` (RefCounted, passo fixo): uma `ParticleChain`
+  de linha (1 m por ponto, 45 m no máximo) presa na mão, com a pedra de 120 g na
+  ponta. A lata solta linha à vontade enquanto a pedra voa (a corrente nunca
+  segura a pedra) e a pedra cai com gravidade e arrasto de verdade. A força
+  (0 a 1) vira a velocidade de saída, de 9 a 26 m/s.
+- Enroscar: um ponto da linha da marimba passando a menos de 35 cm de um ponto
+  da linha, da rabiola ou da pipa de uma avoada prende ali (como a mão que
+  segura a rabiola, D-221); o ponto preso passa a pesar o tanto da avoada.
+- Só avoada (cortada, sem dono, não presa por aparo): pipa voando não enrosca.
+  A "perdida" (caída faz tempo) também pode ser pega.
+- PUXAR recolhe 4 m/s. Chegando à mão: pela linha vira "segurou" (você segura a
+  linha da avoada, como com a mão, D-119), pela rabiola vira "pegou pela
+  rabiola" e pela pipa, xepa. Sem nada preso, a pedra volta para a lata.
+- Tela: botão MARIMBA/GUARDAR MARIMBA ao lado do BAMBU (uma coisa de cada vez
+  na mão). Com a lata na mão aparece JOGAR MARIMBA (acima do BAMBU, para não
+  cobrir o Colocar no Alto e a dica) com a barrinha FORÇA ao lado (0,8 vez por
+  segundo); depois de jogar ele vira PUXAR. Em 1ª pessoa a mão esquerda segura a
+  lata e a direita a linha (arma para trás e joga). O réu é uma pedrinha cinza.
+- Testes: `tests/unit/test_d320_marimba.gd` — mais força vai mais longe (13,5 /
+  32,9 / 36,1 m); uma avoada caída a ~29 m enrosca e vem até a mão segurando a
+  linha; sem pegar nada, a pedra volta para a lata.
+
 ### D-319 — Rabiola de 30 m (comuns) e 40 m (grandes) (2026-12-23)
 
 O Lucas, depois da D-318: "agora acho que as rabiolas estão grandes demais. Talvez deixar apenas 30 e 40 metros". `Estilos.RABIOLA_COMUM_M = 30`, `RABIOLA_GIGANTE_M = 40`. Pontos: um por metro (30 e 40); os bots, 30 m com 16 pontos no celular. O resto da D-318 continua (mesmo peso e arrasto no total). A rabiola escorrega ainda mais no chão (0,98 do movimento, era 0,9): no vento fraco, com a pipa baixa, a ponta da de 30 m arrastando no chão sacudia a linha (dobra de 38° perto do cabresto; agora 33°). Medido: bico ±3,0° com 30 m e ±0,7° com 40 m; a pipa a 43 e 49 m. No `test_barriga` (vento fraco, pipa a 17°) a barriga da linha com a D-245 fica em 3,2% (era 1,5% com a rabiola de 15 m; sem a D-245, 5,4%): o limite do teste foi para 3,6% e 70% da de antes.

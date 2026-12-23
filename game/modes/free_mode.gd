@@ -414,6 +414,7 @@ func update(dt: float) -> void:
 				f.input.haul_speed = -2.0
 	_mao_na_linha()   # D-133: a ponta da linha da avoada que você segura
 	world.step(dt)
+	_passo_marimba(dt)   # D-320
 	_aparar_rabiolas()
 	_no_fraco_no_embolo(dt)
 	_ver_largada()
@@ -1825,6 +1826,79 @@ const AMARRA_ACIMA := 4.0     ## m da sua linha acima da mão onde a avoada fica
 
 
 ## Avoadas que dá para pegar com a mão (cortadas, sem dono, ainda no jogo).
+# ---------------- D-320: a marimba ----------------
+## A marimba jogada (null = na lata, ou guardada). `marimba_mao`: onde está a
+## lata (a sua mão); `marimba_puxando`: segurando o PUXAR. `marimba_eventos`:
+## "enroscou", "pegou:<o que fez>", "voltou", "soltou" (o jogo mostra).
+var marimba: Marimba = null
+var marimba_mao := Vector3.ZERO
+var marimba_puxando := false
+var marimba_eventos: Array = []
+
+
+## Joga a marimba da mão (força de 0 a 1). Só com a mão livre (sem pipa no
+## alto, sem segurar linha ou rabiola).
+func jogar_marimba(mao: Vector3, dir: Vector3, forca: float) -> bool:
+	if _you_bot or marimba != null:
+		return false
+	var eu := you()
+	if eu != null and not eu.cut:
+		return false
+	if not linha_na_mao.is_empty() or not rabiola_na_mao.is_empty():
+		return false
+	marimba_mao = mao
+	marimba = Marimba.new(mao, dir, forca)
+	return true
+
+
+## Guarda a marimba na lata (a linha enrola toda na hora).
+func guardar_marimba() -> void:
+	if marimba != null:
+		marimba.largar()
+	marimba = null
+	marimba_puxando = false
+
+
+func _passo_marimba(dt: float) -> void:
+	if marimba == null:
+		return
+	var avs: Array = []
+	for f in world.flyers:
+		if _avoada_livre(f):
+			avs.append(f)
+	var ev := marimba.passo(dt, world.wind, world.time, marimba_mao, marimba_puxando, avs, world.terreno, world.obstacles)
+	match ev:
+		"enroscou", "soltou":
+			marimba_eventos.append(ev)
+		"voltou":
+			marimba = null
+			marimba_eventos.append(ev)
+		"chegou":
+			marimba_eventos.append("pegou:" + _trazer_da_marimba())
+			marimba = null
+
+
+## A avoada presa na marimba chegou na mão: o mesmo que pegar com a mão (ou
+## com o bambu) ali: a linha dela na sua mão (sem pipa no alto), a rabiola, ou
+## a pipa para o estoque.
+func _trazer_da_marimba() -> String:
+	var al: Dictionary = marimba.alvo.duplicate()
+	marimba.largar()
+	var av: Flyer = al["av"]
+	if not _avoada_livre(av):
+		return ""
+	var c: ParticleChain = al["cadeia"]
+	var idx := int(al["idx"])
+	if c == av.trailing_line and you() == null and you_on_hand and linha_na_mao.is_empty() and idx < c.size() - 2:
+		_segurar_linha(av, c, idx, marimba_mao)
+		return "segurou"
+	if c == av.tail and not av.kite.definition.tail_hidden and rabiola_na_mao.is_empty():
+		_pegar_pela_rabiola(av, idx, marimba_mao)
+		return "rabiola"
+	_xepa(av)
+	return "xepa"
+
+
 func _avoada_livre(f: Flyer) -> bool:
 	return f.tag < 0 and f.cut and not f.captured and f.caught_by == null and players[0]["flyer"] != f
 

@@ -1809,6 +1809,7 @@ func _process(delta: float) -> void:
 				else:
 					_linhas.call("desenhar_fitinhas", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0)
 	_desenhar_soltos()
+	_desenhar_marimba()   # D-320
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform
@@ -2485,7 +2486,10 @@ func _andar(delta: float) -> void:
 		elif pegando and _com_bambu:
 			_com_bambu = false
 			_bambu_desce = maxf(_bambu_desce, BAMBU_GUARDA)
+		if _botao_marimba != null:
+			_botao_marimba.visible = _botao_bambu.visible
 	_atualizar_bambu(delta)
+	_atualizar_marimba(delta)   # D-320
 	if _no_veiculo != null:
 		return   # o andador acompanha o veículo (em _veiculos)
 	if not _sentado.is_empty():
@@ -3102,7 +3106,7 @@ func _atualizar_carretilha_3d(delta: float) -> void:
 	if _no_t >= 0.0:
 		return
 	var eu := modo.you()
-	var mostrar := _primeira_pessoa and _maos != null and _maos.visible and not _no_lobby and _no_veiculo == null and not _com_bambu and _bambu_desce <= 0.0 \
+	var mostrar := _primeira_pessoa and _maos != null and _maos.visible and not _no_lobby and _no_veiculo == null and not _com_bambu and _bambu_desce <= 0.0 and not _com_marimba \
 		and (_lanc_fase > 0 or (eu != null and not eu.cut) or modo.you_on_hand or modo.enrolando_avoou)
 	if not mostrar:
 		if _lata != null:
@@ -3411,6 +3415,8 @@ var _bambu: Node3D
 
 func _alternar_bambu() -> void:
 	_com_bambu = not _com_bambu
+	if _com_bambu and _com_marimba:
+		_alternar_marimba()   # D-320: uma coisa de cada vez na mão
 	if not _com_bambu:
 		_bambu_desce = 0.0   # baixar: guarda na hora
 
@@ -4106,6 +4112,11 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	if (_com_bambu or _bambu_desce > 0.0) and _bambu != null and _bambu.visible:
 		# D-227: as duas mãos na vara (a carretilha some)
 		estado = {"modo": "bambu", "base": BAMBU_NA_TELA + _bambu_balanco, "dir": _camera.global_transform.basis.inverse() * _dir_bambu}
+	if _com_marimba:
+		# D-320: a lata na mão esquerda, a direita na linha
+		estado = {"modo": "marimba", "lata": LATA_NA_TELA + _bambu_balanco, "puxando": modo.marimba_puxando,
+			"arma": clampf(_marimba_t * 3.0, 0.0, 1.0) if _dedo_marimba != -99 and modo.marimba == null else 0.0,
+			"joga": clampf(1.0 - _marimba_jogou_t / 0.35, 0.0, 1.0)}
 	_mostrar_pipa_carregada(String(estado.get("modo", "")) == "andar" and bool(estado.get("uma_mao", false)) and _lanc_fase == 0)
 	_maos.call("atualizar", _camera, estado, delta)
 
@@ -4119,7 +4130,7 @@ var _pipa_carregada_estilo := -1
 
 func _carregando_pipa() -> bool:
 	return modo != null and modo.you_on_hand and _lanc_fase == 0 and not _guardar_ativo() \
-		and not _com_bambu and _bambu_desce <= 0.0 and _sentado.is_empty() and _no_veiculo == null \
+		and not _com_bambu and _bambu_desce <= 0.0 and not _com_marimba and _sentado.is_empty() and _no_veiculo == null \
 		and (modo.linha_na_mao as Dictionary).is_empty() and not _no_lobby
 
 
@@ -4232,6 +4243,9 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 		_dedo_enrolar = -99   # D-307: soltou o ENROLAR
 		_pintar_enrolar()
 		return
+	if not apertou and indice == _dedo_marimba:
+		_soltar_botao_marimba()   # D-320: soltou: joga (ou para de puxar)
+		return
 	if apertou:
 		# D-275: na subida tentando, um toque (ou o PUXAR) e o controle é seu
 		if _lanc_fase == 4 and modo.subindo and modo.you() != null and modo.you().line_length() >= FreeMode.SUBIDA_LINHA:
@@ -4243,6 +4257,10 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 		if _no_botao_enrolar(posicao):
 			_dedo_enrolar = indice   # D-307: segurando o ENROLAR
 			_pintar_enrolar()
+			return
+		if _no_botao_jogar_marimba(posicao):
+			_dedo_marimba = indice   # D-320: segurando: a barra de força corre
+			_marimba_t = 0.0
 			return
 		if _sobre_botao(posicao):
 			return
@@ -5007,6 +5025,7 @@ func _criar_interface() -> void:
 	_botao_bambu.offset_bottom = -220.0
 	_botao_bambu.pressed.connect(_alternar_bambu)
 	raiz.add_child(_botao_bambu)
+	_criar_botoes_marimba(raiz)   # D-320
 	# D-179: fazer carinho no cachorro
 	_botao_carinho = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button   # sem copiar o "pegar a pipa"
 	_botao_carinho.name = "Carinho"
@@ -5019,6 +5038,7 @@ func _criar_interface() -> void:
 	_estilo_botao_hud(_botao_pular, Visual.LARANJA_CLARO, 22)
 	for bt in [_botao_roubar, _botao_bambu, _botao_carinho]:
 		_estilo_botao_hud(bt, Color(1.0, 0.86, 0.36), 18)
+	_estilo_botao_hud(_botao_marimba, Color(0.6, 0.92, 1.0), 16)
 
 	_sobreposicao = Control.new()
 	_sobreposicao.name = "Sobreposicao"
@@ -7973,3 +7993,293 @@ func _desenhar_voltas(ct: Flyer) -> void:
 ## sem eles).
 func _exit_tree() -> void:
 	ParticleChain.turbulencia_rabiola = 0.0
+
+
+# ---------------------------------------------------------------------------
+# D-320: marimba. Como na vida real: uma lata com a linha enrolada e um
+# "réu" (pedrinha) amarrado na ponta. Você joga por cima de uma avoada (a pipa
+# caída, presa ou cortada, a linha ou a rabiola dela), a linha enrosca e,
+# puxando, traz a avoada até a mão. Só pega avoada: jogar em pipa que está
+# voando não pega (na rua isso é feio). A física é a sim/rope/marimba.gd.
+
+var _botao_marimba: Button
+var _com_marimba := false
+var _botao_jogar_marimba: Panel
+var _rotulo_jogar_marimba: Label
+var _barra_marimba: Panel
+var _barra_marimba_cheia: Panel
+var _dedo_marimba := -99
+var _marimba_t := 0.0            ## segundos segurando JOGAR (a barra sobe e desce)
+var _lata_marimba: Node3D
+var _reu_vista: MeshInstance3D
+var _pipa_escondida_marimba := false
+var _marimba_jogou_t := 9.0      ## segundos desde que jogou (o braço vai para a frente)
+const MARIMBA_BARRA_HZ := 0.8    ## a barra de força sobe e desce 0,8 vez por segundo
+const LATA_NA_TELA := Vector3(-0.15, -0.26, -0.42)   ## 1ª pessoa, no espaço da câmera
+const COR_LINHA_MARIMBA := Color(0.93, 0.91, 0.84)
+
+
+func _alternar_marimba() -> void:
+	_com_marimba = not _com_marimba
+	if _com_marimba:
+		if _com_bambu:
+			_com_bambu = false
+			_bambu_desce = 0.0
+	elif modo != null:
+		modo.guardar_marimba()
+	_dedo_marimba = -99
+	_marimba_t = 0.0
+
+
+## A barra de força: de 0 (fraco, perto) a 1 (forte, longe), subindo e
+## descendo enquanto o botão fica apertado.
+func _forca_marimba() -> float:
+	return 0.5 - 0.5 * cos(_marimba_t * TAU * MARIMBA_BARRA_HZ)
+
+
+func _mao_da_marimba() -> Vector3:
+	if _primeira_pessoa and _camera != null:
+		return _camera.global_transform * (LATA_NA_TELA + _bambu_balanco)
+	var base: Vector3 = modo.players[0]["base"]
+	var yaw := deg_to_rad(_olhar_yaw)
+	var frente := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var direita := Vector3(cos(yaw), 0.0, -sin(yaw))
+	return base + Vector3(0.0, 1.25, 0.0) + direita * 0.25 + frente * 0.2
+
+
+## Para onde a pedra vai: para onde você olha, um pouco mais para cima
+## (jogada de arco, como se joga a marimba).
+func _direcao_marimba() -> Vector3:
+	var pitch := deg_to_rad(clampf(_olhar_pitch + 22.0, 18.0, 70.0))
+	var yaw := deg_to_rad(_olhar_yaw)
+	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)).normalized()
+
+
+func _no_botao_jogar_marimba(posicao: Vector2) -> bool:
+	return _botao_jogar_marimba != null and _botao_jogar_marimba.is_visible_in_tree() \
+		and posicao.distance_to(_botao_jogar_marimba.get_global_rect().get_center()) <= _botao_jogar_marimba.size.x * 0.5 + 12.0
+
+
+func _soltar_botao_marimba() -> void:
+	var estava := _dedo_marimba != -99
+	_dedo_marimba = -99
+	if not estava or modo == null:
+		return
+	if modo.marimba == null and _com_marimba:
+		var f := _forca_marimba()
+		if modo.jogar_marimba(_mao_da_marimba(), _direcao_marimba(), f):
+			Input.vibrate_handheld(40)
+			_marimba_jogou_t = 0.0
+	_marimba_t = 0.0
+
+
+func _atualizar_marimba(delta: float) -> void:
+	if _botao_jogar_marimba == null or modo == null:
+		return
+	if _com_marimba and (not _pode_andar() or _andar_guardando()):
+		_com_marimba = false   # a pipa subiu, foi guardar ou pegou com a marimba
+		modo.guardar_marimba()
+		_dedo_marimba = -99
+	var jogada: bool = modo.marimba != null
+	_botao_marimba.text = "GUARDAR\nMARIMBA" if _com_marimba else "MARIMBA"
+	_botao_jogar_marimba.visible = _com_marimba
+	if not _com_marimba and _dedo_marimba != -99:
+		_dedo_marimba = -99
+	_rotulo_jogar_marimba.text = "PUXAR" if jogada else "JOGAR\nMARIMBA"
+	_rotulo_jogar_marimba.add_theme_font_size_override("font_size", 30 if jogada else 20)
+	_marimba_jogou_t += delta
+	var segurando := _dedo_marimba != -99
+	if segurando and not jogada:
+		_marimba_t += delta
+	_barra_marimba.visible = _com_marimba and not jogada and segurando
+	if _barra_marimba.visible:
+		var f := _forca_marimba()
+		var h := _barra_marimba.size.y - 8.0
+		_barra_marimba_cheia.position = Vector2(4.0, 4.0 + h * (1.0 - f))
+		_barra_marimba_cheia.size = Vector2(_barra_marimba.size.x - 8.0, maxf(h * f, 2.0))
+		var st_b := _barra_marimba_cheia.get_theme_stylebox("panel") as StyleBoxFlat
+		if st_b != null:
+			st_b.bg_color = Color(0.35, 0.9, 0.45).lerp(Color(1.0, 0.35, 0.2), f)
+	var st := _botao_jogar_marimba.get_theme_stylebox("panel") as StyleBoxFlat
+	if st != null:
+		st.bg_color = Color(0.3, 0.8, 0.95, 0.5) if segurando else Color(0.05, 0.06, 0.1, 0.62)
+	_botao_jogar_marimba.pivot_offset = _botao_jogar_marimba.size * 0.5
+	_pulsar(_botao_jogar_marimba, 0.92 if segurando else 1.0)
+	modo.marimba_mao = _mao_da_marimba()
+	modo.marimba_puxando = jogada and segurando
+	for ev in modo.marimba_eventos:
+		var e := String(ev)
+		if e == "enroscou":
+			Input.vibrate_handheld(80)
+			_avisar("Enroscou! Segure PUXAR.")
+		elif e == "soltou":
+			_avisar("Desenroscou…")
+		elif e.begins_with("pegou:"):
+			Input.vibrate_handheld(60)
+			_avisar("Pegou com a marimba!")
+			_com_marimba = false
+	modo.marimba_eventos.clear()
+	# a pipa da mão fica guardada enquanto a lata está na mão
+	if _com_marimba and is_instance_valid(_pipa_mao) and _pipa_mao.visible:
+		_pipa_mao.visible = false
+		_pipa_escondida_marimba = true
+	elif not _com_marimba and _pipa_escondida_marimba:
+		_pipa_escondida_marimba = false
+		if is_instance_valid(_pipa_mao):
+			_pipa_mao.visible = true
+
+
+## A lata na mão, a pedra (o réu) e a linha da marimba.
+func _desenhar_marimba() -> void:
+	if not _com_marimba or modo == null:
+		if _lata_marimba != null:
+			_lata_marimba.visible = false
+		if _reu_vista != null:
+			_reu_vista.visible = false
+		return
+	if _lata_marimba == null:
+		_lata_marimba = _criar_lata()
+		add_child(_lata_marimba)
+		_reu_vista = MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.035
+		esf.height = 0.06
+		esf.radial_segments = 8
+		esf.rings = 4
+		_reu_vista.mesh = esf
+		var mp := StandardMaterial3D.new()
+		mp.albedo_color = Color(0.45, 0.43, 0.4)
+		mp.roughness = 0.95
+		_reu_vista.material_override = mp
+		add_child(_reu_vista)
+	var mao := _mao_da_marimba()
+	var b := Basis.IDENTITY
+	if _camera != null:
+		b = _camera.global_transform.basis * Basis(Vector3.RIGHT, 0.35)
+	_lata_marimba.global_transform = Transform3D(b, mao)
+	_lata_marimba.visible = true
+	var mr: Marimba = modo.marimba
+	if mr == null:
+		_reu_vista.visible = false   # o réu fica dentro da lata
+		return
+	_reu_vista.visible = true
+	_reu_vista.global_position = mr.reu()
+	var pts := mr.linha.pos.duplicate()
+	pts[0] = mao
+	_linhas.call("desenhar_cadeia", pts, COR_LINHA_MARIMBA, 0.0009, 1.0, 2)
+
+
+## Lata de leite em pó, a linha enrolada em volta.
+func _criar_lata() -> Node3D:
+	var raiz := Node3D.new()
+	raiz.name = "LataMarimba"
+	var lata := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.05
+	cil.bottom_radius = 0.05
+	cil.height = 0.12
+	cil.radial_segments = 14
+	cil.rings = 1
+	lata.mesh = cil
+	var ml := StandardMaterial3D.new()
+	ml.albedo_color = Color(0.78, 0.8, 0.82)
+	ml.metallic = 0.8
+	ml.roughness = 0.35
+	lata.material_override = ml
+	raiz.add_child(lata)
+	var rolo := MeshInstance3D.new()
+	var cr := CylinderMesh.new()
+	cr.top_radius = 0.054
+	cr.bottom_radius = 0.054
+	cr.height = 0.07
+	cr.radial_segments = 14
+	cr.rings = 1
+	rolo.mesh = cr
+	var mr := StandardMaterial3D.new()
+	mr.albedo_color = COR_LINHA_MARIMBA.darkened(0.08)
+	mr.roughness = 0.9
+	rolo.material_override = mr
+	raiz.add_child(rolo)
+	for n: MeshInstance3D in [lata, rolo]:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return raiz
+
+
+func _criar_botoes_marimba(raiz: Control) -> void:
+	_botao_marimba = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button
+	_botao_marimba.name = "Marimba"
+	_botao_marimba.text = "MARIMBA"
+	_botao_marimba.offset_left = -390.0
+	_botao_marimba.offset_right = -290.0
+	_botao_marimba.offset_top = -320.0
+	_botao_marimba.offset_bottom = -220.0
+	_botao_marimba.pressed.connect(_alternar_marimba)
+	_botao_marimba.visible = false
+	raiz.add_child(_botao_marimba)
+	# JOGAR MARIMBA / PUXAR: segurar (o toque é lido em _toque: vários dedos)
+	_botao_jogar_marimba = Panel.new()
+	_botao_jogar_marimba.name = "JogarMarimba"
+	_botao_jogar_marimba.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_botao_jogar_marimba.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	# acima do BAMBU (embaixo ficava em cima do "Colocar no Alto" e da dica)
+	_botao_jogar_marimba.offset_left = -310.0
+	_botao_jogar_marimba.offset_right = -170.0
+	_botao_jogar_marimba.offset_top = -480.0
+	_botao_jogar_marimba.offset_bottom = -340.0
+	var e := StyleBoxFlat.new()
+	e.bg_color = Color(0.05, 0.06, 0.1, 0.62)
+	e.border_blend = true
+	e.set_corner_radius_all(70)
+	e.border_color = Color(0.45, 0.88, 1.0, 0.9)
+	e.set_border_width_all(5)
+	e.shadow_color = Color(0.2, 0.7, 1.0, 0.35)
+	e.shadow_size = 8
+	e.anti_aliasing = true
+	_botao_jogar_marimba.add_theme_stylebox_override("panel", e)
+	_rotulo_jogar_marimba = Label.new()
+	_rotulo_jogar_marimba.text = "JOGAR\nMARIMBA"
+	_rotulo_jogar_marimba.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rotulo_jogar_marimba.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_jogar_marimba.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rotulo_jogar_marimba.add_theme_font_override("font", Visual.fonte_rotulo())
+	_rotulo_jogar_marimba.add_theme_font_size_override("font_size", 20)
+	_rotulo_jogar_marimba.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
+	_rotulo_jogar_marimba.add_theme_color_override("font_outline_color", Color(0.0, 0.12, 0.25, 0.85))
+	_rotulo_jogar_marimba.add_theme_constant_override("outline_size", 5)
+	_rotulo_jogar_marimba.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_botao_jogar_marimba.add_child(_rotulo_jogar_marimba)
+	_botao_jogar_marimba.visible = false
+	raiz.add_child(_botao_jogar_marimba)
+	# a barrinha de força, à esquerda do botão (sobe e desce)
+	_barra_marimba = Panel.new()
+	_barra_marimba.name = "ForcaMarimba"
+	_barra_marimba.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_barra_marimba.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_barra_marimba.offset_left = -350.0
+	_barra_marimba.offset_right = -322.0
+	_barra_marimba.offset_top = -480.0
+	_barra_marimba.offset_bottom = -330.0
+	var eb := StyleBoxFlat.new()
+	eb.bg_color = Color(0.05, 0.06, 0.1, 0.7)
+	eb.set_corner_radius_all(10)
+	eb.border_color = Color(1.0, 1.0, 1.0, 0.75)
+	eb.set_border_width_all(2)
+	eb.anti_aliasing = true
+	_barra_marimba.add_theme_stylebox_override("panel", eb)
+	_barra_marimba_cheia = Panel.new()
+	_barra_marimba_cheia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ec := StyleBoxFlat.new()
+	ec.bg_color = Color(0.35, 0.9, 0.45)
+	ec.set_corner_radius_all(7)
+	_barra_marimba_cheia.add_theme_stylebox_override("panel", ec)
+	_barra_marimba.add_child(_barra_marimba_cheia)
+	var lf := Label.new()
+	lf.text = "FORÇA"
+	lf.position = Vector2(-14.0, -24.0)
+	lf.add_theme_font_override("font", Visual.fonte_rotulo())
+	lf.add_theme_font_size_override("font_size", 14)
+	lf.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	lf.add_theme_constant_override("outline_size", 4)
+	_barra_marimba.add_child(lf)
+	_barra_marimba.visible = false
+	raiz.add_child(_barra_marimba)
