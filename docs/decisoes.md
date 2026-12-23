@@ -15,6 +15,8 @@ topo da seção correspondente. A especificação original fica em
 | 2026-11-23 | Pipa reta | A pipa não pode "dar de lado" (ficar pensa): com a linha esticada vai reta |
 | 2026-11-23 | Pipa do Rio | Com rabiola ("tabula"); dando linha ela gira num ritmo constante; um toque trava o giro e ela arranca reta |
 | 2026-11-23 | Giro | Mandando linha: 2 a 3 voltas por segundo (900°/s), imediato; puxando: trava seca. Valores ajustáveis na tela |
+| 2026-12-22 | Aparar | Sem cola (D-304): encostou, engancha; pode embolar e rodar quantas vezes quiser, cada volta segura mais; sem aviso para mandar linha |
+| 2026-12-22 | Rabiola | Tem que parecer do tamanho escrito (15, 20 m): pende como fita de verdade (D-305) |
 | 2026-11-23 | Aparar | Só embola girando em contato; puxada rápida decepa a linha solta ou a rabiola; devagar traz rebocada até a mão, para o estoque |
 | 2026-11-23 | Mandar linha e desbico | Mandar linha = deslizar para cima (a carretilha embala); desbico = a pipa se endireita, bico para cima (não vira para um lado) |
 | 2026-11-23 | Relo | Linhas que se cruzam ficam laçadas até alguém cortar; quem está dando ou puxando linha leva vantagem sobre a linha parada |
@@ -68,6 +70,33 @@ Pedido do Lucas (0.69.0):
   0,8 da tela (era 0,9; ~20% menos pontos) e a sombra em 1024 (era 2048); no
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
+
+### D-305 — Rabiola pendendo como fita de verdade (2026-12-22)
+
+O Lucas: "a rabiola não está do tamanho verdadeiro. Está escrito 20 metros ou 15, mas parece que tem 5 m". Medido em jogo (`tools/_rabiola_medir.gd`): a corrente da física tinha os 15 m inteiros (até esticada, 16 m), mas voava RETA como uma vara, quase na horizontal (caía 0,3 a 1 m em 15 m) e apontando para o vento, que é para onde quem olha da laje está olhando: de frente, encurtava na tela para um terço. O motivo era o arrasto da rabiola, igual em todas as direções (como uma fila de bolinhas): ela pendia um pouco e o vento a endireitava com força total.
+
+Agora a rabiola usa o arrasto de fita (princípio do fluxo cruzado, o mesmo da linha): de lado conta só a parte do vento que cruza a fita (`vn·|vn|`) e, ao longo dela, metade do arrasto (`ParticleChain.arrasto_ao_longo`, `KiteDefinition.tail_arrasto_ao_longo`, `FreeMode.RABIOLA_AO_LONGO = 0.5`; com 0,2 a pipa ficava mais solta e caía mais). O peso faz a rabiola pender numa curva, como as de verdade: a de 15 m cai 3,5 m com vento de 6 m/s e ~2 m com 11 m/s (antes 0,7 e 0,3 m), e na tela ela fica 40 a 50% maior. A pipa voa firme e um pouco mais alta (~50° em vez de 44°), porque a rabiola a puxa menos para trás. Só nas pipas do jogo (`FreeMode.kite_for`); as pipas de laboratório e as referências de trajetória (`tests/golden/`) não mudam.
+
+Testes: `test_d305_rabiola` (pende 2,5 vezes mais que antes com os mesmos 15 m; a pipa não gangorra, com vento de 6 e de 11 m/s). `test_barriga` passa a ignorar, na dobra perto do cabresto, a linha frouxa (tensão abaixo de 0,1 N) de pipa caindo, como já ignorava a pipa no chão (D-258).
+
+### D-304 — Aparar sem cola: enroscar de verdade (2026-12-22)
+
+O Lucas: "a mecânica de aparar ainda gruda. Não precisa aparecer a mensagem para mandar mais linha [...] pegou na linha ou na rabiola, a pessoa pode embolar, rodar, quantas vezes quiser, inclusive a linha pode ficar com várias voltas na própria linha". Antes (D-029, D-105, D-178) só embolava girando em contato e, embolada, a avoada ficava colada num ponto da sua linha (a 30 cm), descendo sozinha até a mão.
+
+- Encostou, enganchou: a linha (ou a rabiola) da avoada que cai na sua já fica por cima dela (meia volta), sem precisar girar (`TANGLE_TIME` 0,6 → 0,12 s). Sem os avisos "EMBOLOU! Mande linha..." e "EMBOLO FIRME!" para você (os dos bots continuam).
+- No lugar da cola: as voltas. Cada enganche conta as voltas que a linha dela deu em volta da sua (o giro dos dois lados do cruzamento em volta da sua linha, somado a cada passo; girando mandando linha também enrola). Pode dar quantas quiser (até 12), e elas aparecem desenhadas: uma espiral fininha da cor da linha dela em volta da sua (`_desenhar_voltas`).
+- Atrito de corda enrolada: a linha dela fica a 5 cm da sua (era 30 cm) e escorrega ao longo da sua quando puxa de lado mais do que o atrito segura (Coulomb no contato, μ = 0,6), e cada volta a mais segura muito mais (e^(0,3·θ), como corda num poste). Meia volta: puxando rápido ela escorrega até a sua pipa, mas não cai; três voltas: vem junto com a linha. Firmeza = 1 + voltas além da meia (decepar continua igual, pela firmeza).
+- Desenrolou (girou para o outro lado até sair de cima da sua linha): escapa. O tenteio continua soltando em ~3 s, mas só com menos de uma volta.
+- Atrito também no contato comum entre a linha da avoada e a sua (`LineContact.solve_pair`, parâmetro `atrito`); a linha da avoada no seu aparo não gasta a sua.
+- Linha toda recolhida com a avoada enrolada nela: aparada (a linha dela está na sua mão).
+
+Testes: `test_manda_busca` atualizado (`test_so_encostar_ja_engancha` inverte o antigo "só encostar não embola"; a avoada só "desce mais rápido que a puxada" saiu: agora escorrega ou vem junto conforme as voltas) e `test_d304_aparo` (girando dá voltas e firma; três voltas vêm junto sem escorregar; desenrolada escapa; voltas para o desenho).
+
+### D-303 — Seda e plástico mais moles no vento (2026-12-22)
+
+O Lucas: a seda e o plástico das pipas "mais soltos, mais leves, balançando mais com o vento, murchando mais". Só desenho, guiado pelo vento de verdade que bate na pipa (o voo não muda): `vela_mole.gdshaderinc` deforma a vela entre as varetas (presa nelas, solta no meio de cada painel). O vento aparente (vento − velocidade da pipa) contra a face enche a vela (até 4,5 cm de bojo, enche rápido e murcha devagar); com pouco vento ela murcha e tremula mais; a rajada dá um estalo. O plástico é 25% mais mole que a seda; o laminado, 20% mais duro. A envergadura das varetas também balança mais com a vela frouxa.
+
+Testes: `test_d303_vela_mole` (enche e murcha com o vento, a rajada estala, malha com UV2 e uniformes, plástico mais mole que seda).
 
 ### D-302 — Campeonato: parceiro não corta parceiro (2026-12-21)
 

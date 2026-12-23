@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.123.0 — 2026-12-22
+
+- Rabiola do tamanho de verdade (D-305): ela pende numa curva com o peso, como fita de verdade, em vez de ficar reta como uma vara apontada para o vento (de frente parecia ter 5 m). Na tela fica 40 a 50% maior.
+- Aparar sem cola (D-304): encostou na linha ou na rabiola, já enganchou, sem aviso. Dá para embolar e rodar quantas vezes quiser; cada volta aparece na linha e segura mais. Com pouca volta, puxando rápido ela escorrega pela sua linha; desenrolando, escapa.
+- Seda e plástico mais moles (D-303): a vela enche com o vento, murcha e tremula quando ele cai e estala na rajada; o plástico é o mais mole.
+
 ## 0.122.1 — 2026-12-21
 
 - Campeonato: parceiro não corta parceiro (D-302). As linhas do mesmo time passam uma pela outra.

@@ -20,6 +20,8 @@ uniform float estampa_alt = 0.5;    // altura do papel até a ponta de baixo
 varying vec3 local;
 varying float vareta;
 
+#include "res://game/world/shaders/vela_mole.gdshaderinc"
+
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -33,6 +35,18 @@ float ruido(vec2 p) {
 
 void vertex() {
 	local = VERTEX;
+	// D-303: a vela mole no vento (antes de envergar)
+	float tv = TIME;
+	float d0 = vela_desloc(UV2, VERTEX.y, tv);
+	if (d0 != 0.0) {
+		float e = 0.01;
+		float dx = vela_desloc(UV2 + vec2(e * sign(UV2.x + 1e-4), 0.0), VERTEX.y, tv) - d0;
+		float dy = vela_desloc(UV2, VERTEX.y + e, tv) - d0;
+		float w = max(meia_envergadura * 0.7, 0.05);
+		vec3 n2 = normalize(vec3(-dx / (e * w) * sign(UV2.x + 1e-4), -dy / e, 1.0));
+		NORMAL = normalize(NORMAL + (n2 - vec3(0.0, 0.0, 1.0)) * sign(NORMAL.z + 1e-4));
+		VERTEX.z += d0;
+	}
 	NORMAL = envergar_n(VERTEX, NORMAL);   // D-159
 	VERTEX = envergar_v(VERTEX);
 }

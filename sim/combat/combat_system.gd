@@ -46,7 +46,19 @@ var wear_rate := 1.0           ## desgaste por (N · m/s · s), no ponto de cont
 var events: Array = []
 
 const CAPTURE_DISTANCE := 3.0  ## m da mão em que a pipa enroscada é considerada aparada
-const TANGLE_TIME := 0.6       ## s girando em contato para embolar (D-029; D-178: era 0,25 — parecia ímã)
+const TANGLE_TIME := 0.12      ## s em contato para enganchar (D-029; D-178: 0,6 girando; D-304: encostou, engancha — sem girar, sem aviso)
+## D-304: o aparo sem cola. A linha (ou a rabiola) da avoada que encostou na
+## sua fica ENCOSTADA de verdade: escorrega com atrito, vem junto quando você
+## recolhe, e cada volta que ela dá em volta da sua linha aperta mais (atrito
+## de corda enrolada: cada volta segura muito mais). Com menos de meia volta
+## ela só está apoiada: se sair de cima da sua linha, escapa. Pode dar quantas
+## voltas quiser (embolar, rodar); as voltas aparecem desenhadas.
+const ATRITO_APARO := 0.6      ## atrito da linha da avoada na sua (no contato)
+const VOLTA_ANEL := 0.5        ## pegou: a linha dela fica por cima da sua (meia volta)
+const VOLTA_SOLTA := 0.05      ## desenrolou (virou para o outro lado da sua linha): escapa
+const ANEL := 0.05             ## m: a linha dela fica a no máximo isso da sua
+const CAPSTAN := 0.3           ## atrito por radiano a mais de volta (corda enrolada: e^(μθ))
+const VOLTAS_MAX := 12.0
 const GIRO_DA_AVOADA := 4.0    ## D-178: rad/s — avoada girando suspensa pela rabiola (enrosco de sorte)
 const TANGLE_GAP := 0.3        ## s: encostou há menos que isso ainda conta como "em contato"
 const DECEPAR_METROS := 3.0   ## m de linha puxada rápido em contato para decepar (D-044)
@@ -201,6 +213,8 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 	par_ok.resize(np)
 	var par_gasta := PackedByteArray()
 	par_gasta.resize(np)
+	var par_atrito := PackedByteArray()   # D-304: linha da avoada na de quem está voando
+	par_atrito.resize(np)
 	for k in np:
 		var p: Array = _pairs[k]
 		var a0: ParticleChain = _chains[p[0]]
@@ -217,6 +231,11 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		# Linhas laçadas: o desgaste é calculado no laço (quem corre gasta a outra).
 		# Rabiola não corta linha (só enrosca); linhas laçadas gastam no laço.
 		par_gasta[k] = 1 if (laco0 == null and a0.kind != ParticleChain.Kind.TAIL and b0.kind != ParticleChain.Kind.TAIL) else 0
+		par_atrito[k] = 1 if (_par_de_aparo(_owners[p[0]], a0, _owners[p[2]], b0) or _par_de_aparo(_owners[p[2]], b0, _owners[p[0]], a0)) else 0
+		# D-304: a linha da avoada no seu aparo encosta e escorrega na sua sem
+		# gastar (a sua aparada não briga com você)
+		if par_atrito[k] == 1 and ((_owners[p[0]] as Flyer).caught_by == _owners[p[2]] or (_owners[p[2]] as Flyer).caught_by == _owners[p[0]]):
+			par_gasta[k] = 0
 	# D-197: só as cadeias que estão em algum par medem o quanto andaram
 	var usadas := PackedByteArray()
 	usadas.resize(_chains.size())
@@ -236,7 +255,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 			var b: ParticleChain = _chains[p[2]]
 			var laco = par_laco[k]
 			var gasta := it == 0 and par_gasta[k] == 1
-			var force := LineContact.solve_pair(a, p[1], b, p[3], CONTACT_RADIUS, h, wear_rate if gasta else 0.0)
+			var force := LineContact.solve_pair(a, p[1], b, p[3], CONTACT_RADIUS, h, wear_rate if gasta else 0.0, ATRITO_APARO if par_atrito[k] == 1 else 0.0)
 			if laco != null and it == 0:
 				laco["f"] = maxf(float(laco["f"]), force)
 			if force > 0.0 and it == 0:
@@ -247,11 +266,14 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 				a.contato_resta = 1.0
 				b.contato_resta = 1.0
 				_maybe_snag(p[0], p[1], p[2], p[3])
+				if par_atrito[k] == 1:
+					_contato_do_aparo(p[0], p[1], p[2], p[3])
 				_maybe_engage(p[0], p[1], p[2], p[3])
 				_maybe_fatiar_solta(p[0], p[1], p[2], p[3])
 		_solve_links()
 		_solve_embolos()
 		_solve_engagements(h, wear_rate if it == 0 else 0.0, it == 0)
+	_voltas_e_deslize(h)
 	if CONTACT_EXTRA:
 		for ci in _chains.size():
 			if usadas[ci] == 1:
@@ -411,9 +433,8 @@ func _maybe_snag(ia: int, i: int, ib: int, j: int) -> void:
 		# nem com outro pipeiro.
 		if av.caught_by != null and (av.caught_by != ct or _tem_link(av, chain)):
 			continue
-		if not (_girando_para_embolar(ct) or (chain == av.tail and av.kite.angular_velocity.length() > GIRO_DA_AVOADA)):
-			return
-		# Encostou girando: o embolo começa (ou continua) a se formar.
+		# D-304: encostou, engancha (não precisa girar; antes D-178 pedia girar)
+		# Encostou: o enganche começa (ou continua) a se formar.
 		var chave := [av.get_instance_id(), ct.get_instance_id(), chain.get_instance_id()]
 		var st := LineContact.closest_params(chain.pos[av_seg], chain.pos[av_seg + 1], cchain.pos[ct_seg], cchain.pos[ct_seg + 1])
 		var t: Dictionary = _tangle.get(chave, {"t": 0.0})
@@ -438,9 +459,7 @@ func _advance_tangles(h: float) -> void:
 		# D-178: embolar é girar a sua pipa em volta (mandando linha ou
 		# desbicando para girar), não um toque; ou, de sorte, a rabiola da
 		# avoada enroscando na sua linha com ela girando suspensa por ela
-		var chain_t: ParticleChain = t["chain"]
-		var girando := _girando_para_embolar(ct) or (chain_t == av.tail and av.kite.angular_velocity.length() > GIRO_DA_AVOADA)
-		var ativo := _clock - float(t["last"]) < TANGLE_GAP and girando
+		var ativo := _clock - float(t["last"]) < TANGLE_GAP   # D-304: só encostar
 		t["t"] = float(t["t"]) + (h if ativo else -0.5 * h)   # D-178: parou de girar, desfaz (era −0,5)
 		var chain: ParticleChain = t["chain"]
 		if float(t["t"]) <= 0.0 or ct.cut or not av.cut \
@@ -454,7 +473,8 @@ func _advance_tangles(h: float) -> void:
 		if float(t["t"]) >= TANGLE_TIME:
 			_tangle.erase(chave)
 			links.append({"avoada": av, "chain": chain, "idx": clampi(int(t["idx"]), 0, chain.size() - 1),
-				"catcher": ct, "cchain": cchain, "m": float(t["m"]), "captured": false, "forca": 1.0})
+				"catcher": ct, "cchain": cchain, "m": float(t["m"]), "captured": false, "forca": 1.0,
+				"fisico": true, "voltas": VOLTA_ANEL, "angs": [INF, INF], "contato": _clock, "puxa": 0.0, "aperto": 0.0, "anel": ANEL})
 			av.caught_by = ct
 			ct.holding += 1
 			events.append({"type": "enroscou", "flyer": av.id, "catcher": ct.id, "by_tail": cchain == ct.tail})
@@ -485,14 +505,20 @@ func _apertar_e_descer(h: float) -> void:
 		var av: Flyer = l["avoada"]
 		if ct.cut:
 			continue
+		var fisico := bool(l.get("fisico", false))
 		if ct.kite.spin_mode == KiteBody.SpinMode.SPIN_GIVE:
 			var antes := firmeza(av)
-			l["forca"] = minf(float(l.get("forca", 1.0)) + APERTA_POR_S * h, FIRMEZA_MAX)
+			if fisico:
+				# D-304: girando (mandando linha) a linha dela vai dando voltas na sua
+				var vt := float(l.get("voltas", 0.0))
+				l["voltas"] = clampf(vt + (1.0 if vt >= 0.0 else -1.0) * APERTA_POR_S * h, -VOLTAS_MAX, VOLTAS_MAX)
+			else:
+				l["forca"] = minf(float(l.get("forca", 1.0)) + APERTA_POR_S * h, FIRMEZA_MAX)
 			if antes < FIRMEZA_AVISO and firmeza(av) >= FIRMEZA_AVISO:
 				events.append({"type": "embolo_firme", "flyer": av.id, "catcher": ct.id})
 		var cchain: ParticleChain = l["cchain"]
 		var puxando := ct.line_rate if ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK else 0.0
-		if cchain == ct.line:
+		if cchain == ct.line and not fisico:
 			var desce := (DESCE_BASE + DESCE_PUXANDO * puxando) * h
 			l["m"] = minf(float(l["m"]) + desce, cchain.rest_total() - 0.1)
 		if cchain == ct.line or cchain == ct.tail:
@@ -827,14 +853,15 @@ func _solve_links_uma() -> void:
 		var q := chain.pos[idx] if sa <= 0.0 else chain.pos[idx].lerp(chain.pos[i1], sa)
 		var d := q - p
 		var dist := d.length()
-		if dist < LINK_SLACK:
+		var folga := float(l.get("anel", LINK_SLACK))
+		if dist < folga:
 			continue
 		var n := d / dist
 		var wq := chain.inv_mass[idx] if sa <= 0.0 else chain.inv_mass[idx] * (1.0 - sa) * (1.0 - sa) + chain.inv_mass[i1] * sa * sa
 		var wp := cchain.inv_mass[seg] * (1.0 - s) * (1.0 - s) + cchain.inv_mass[seg + 1] * s * s
 		if wq + wp < 1e-12:
 			continue
-		var dl := -minf(dist - LINK_SLACK, 0.5) / (wq + wp)   # no máximo 0,5 m por passo
+		var dl := -minf(dist - folga, 0.5) / (wq + wp)   # no máximo 0,5 m por passo
 		if sa <= 0.0:
 			chain.pos[idx] += n * (wq * dl)
 		else:
@@ -842,6 +869,14 @@ func _solve_links_uma() -> void:
 			chain.pos[i1] += n * (chain.inv_mass[i1] * sa * dl)
 		cchain.pos[seg] -= n * (cchain.inv_mass[seg] * (1.0 - s) * dl)
 		cchain.pos[seg + 1] -= n * (cchain.inv_mass[seg + 1] * s * dl)
+		if bool(l.get("fisico", false)):
+			# o quanto a avoada puxa o anel ao longo da sua linha (para a mão +)
+			# (e o quanto aperta contra ela): atrito de Coulomb no anel
+			var para_mao := (cchain.pos[seg] - cchain.pos[seg + 1]).normalized()
+			var corr := n * (-dl) * wq
+			var par := corr.dot(para_mao)
+			l["puxa"] = float(l.get("puxa", 0.0)) + par
+			l["aperto"] = float(l.get("aperto", 0.0)) + (corr - para_mao * par).length()
 
 
 ## Pipa aparada (chegou na mão), pipa perdida (chão) e enroscos desfeitos.
@@ -871,7 +906,8 @@ func check_snags(flyers: Array) -> void:
 		# (todos os embolos da avoada; conta uma vez por avoada, D-061).
 		if not contadas.has(av):
 			contadas[av] = true
-			if ct.tenteio_age < 0.6:
+			# D-304: enrolada de verdade (uma volta ou mais) não sai no tenteio
+			if ct.tenteio_age < 0.6 and absf(float(l.get("voltas", 0.0))) < 1.0:
 				_solta_acc[av] = float(_solta_acc.get(av, 0.0)) + dt
 			else:
 				_solta_acc[av] = maxf(0.0, float(_solta_acc.get(av, 0.0)) - 0.5 * dt)
@@ -889,9 +925,15 @@ func check_snags(flyers: Array) -> void:
 		var na_mao := p.distance_to(ct.hand_position) < CAPTURE_DISTANCE
 		if cchain == ct.line and float(l["m"]) >= cchain.rest_total() - 0.3:
 			na_mao = true
+		# D-304: a linha toda recolhida (a pipa já perto da mão) e a avoada
+		# enrolada nela: chegou (escorregou até a sua pipa, vem com ela)
+		if cchain == ct.line and bool(l.get("fisico", false)) and cchain.rest_total() <= Pilot.MIN_LINE + 1.0:
+			na_mao = true
 		# D-167: presa pela linha dela, só é aparada quando a linha correu até
 		# a pipa (a pipa chega junto na mão)
-		if na_mao and l["chain"] == av.trailing_line and int(l["idx"]) < (l["chain"] as ParticleChain).size() - 2:
+		# D-304: enrolada na sua linha e ela na sua mão, a linha dela está na
+		# mão: aparada (não precisa esperar a linha correr até a pipa)
+		if na_mao and not bool(l.get("fisico", false)) and l["chain"] == av.trailing_line and int(l["idx"]) < (l["chain"] as ParticleChain).size() - 2:
 			na_mao = false
 		if na_mao:
 			# D-107: uma aparada é UMA pipa, mesmo embolada pela linha e pela
@@ -1280,3 +1322,128 @@ func _tem_link(av: Flyer, chain: ParticleChain) -> bool:
 		if l["avoada"] == av and l["chain"] == chain:
 			return true
 	return false
+
+
+
+# ---------------- D-304: o aparo sem cola ----------------
+## Par de contato entre a linha (ou rabiola) de uma avoada e a linha (ou
+## rabiola) de quem está voando: tem atrito.
+func _par_de_aparo(fa: Flyer, ca: ParticleChain, fb: Flyer, cb: ParticleChain) -> bool:
+	if fa == null or fb == null or fa == fb or not fa.cut or fa.lost or fb.cut:
+		return false
+	return (ca == fa.trailing_line or ca == fa.tail) and (cb == fb.line or cb == fb.tail)
+
+
+## Encostou: o enganche apoiado acompanha o ponto onde as linhas se tocam
+## (escorrega junto) e lembra quando encostou.
+func _contato_do_aparo(ia: int, i: int, ib: int, j: int) -> void:
+	for ordem in 2:
+		var av_idx := ia if ordem == 0 else ib
+		var ct_idx := ib if ordem == 0 else ia
+		var av: Flyer = _owners[av_idx]
+		var ct: Flyer = _owners[ct_idx]
+		if av == null or ct == null or av.caught_by != ct:
+			continue
+		var chain: ParticleChain = _chains[av_idx]
+		var cchain: ParticleChain = _chains[ct_idx]
+		var av_seg := i if ordem == 0 else j
+		var ct_seg := j if ordem == 0 else i
+		for l in links:
+			if l["avoada"] != av or l["chain"] != chain or l["cchain"] != cchain or not bool(l.get("fisico", false)) or bool(l["captured"]):
+				continue
+			l["contato"] = _clock
+
+
+## A cada subpasso: conta as voltas que a linha dela deu em volta da sua
+## (o ângulo dela em volta da sua linha, somado), solta a apoiada que saiu de
+## cima, e deixa a enrolada escorregar quando ela puxa mais do que as voltas
+## seguram.
+func _voltas_e_deslize(_h: float) -> void:
+	for l in links.duplicate():
+		if not bool(l.get("fisico", false)) or bool(l["captured"]):
+			continue
+		var av: Flyer = l["avoada"]
+		var ct: Flyer = l["catcher"]
+		var chain: ParticleChain = l["chain"]
+		var cchain: ParticleChain = l["cchain"]
+		if ct.cut or chain.size() < 2 or cchain.size() < 2:
+			continue
+		var loc := cchain.locate_material(float(l["m"]))
+		var seg := int(loc.x)
+		var p := cchain.pos[seg].lerp(cchain.pos[seg + 1], loc.y)
+		var tc := cchain.pos[seg + 1] - cchain.pos[seg]
+		if tc.length_squared() < 1e-10:
+			continue
+		tc = tc.normalized()
+		var idx := clampi(int(l["idx"]), 0, chain.size() - 1)
+		# a linha dela girando inteira em volta da sua (os dois lados do
+		# cruzamento juntos) é volta; um lado só balançando conta metade
+		var e1 := tc.cross(Vector3.UP)
+		if e1.length_squared() < 1e-6:
+			e1 = tc.cross(Vector3.RIGHT)
+		e1 = e1.normalized()
+		var e2 := tc.cross(e1)
+		var angs: Array = l.get("angs", [INF, INF])
+		var soma := 0.0
+		for lado in 2:
+			var viz := idx + (1 if lado == 0 else -1)
+			if viz < 0 or viz >= chain.size():
+				angs[lado] = INF
+				continue
+			var v := chain.pos[viz] - p
+			var vp := v - tc * v.dot(tc)
+			if vp.length_squared() < 0.0025:   # 5 cm do eixo: perto dele o ângulo não vale
+				angs[lado] = INF
+				continue
+			var ang := atan2(vp.dot(e2), vp.dot(e1))
+			var ant := float(angs[lado])
+			if is_finite(ant):
+				var dang := wrapf(ang - ant, -PI, PI)
+				if absf(dang) < 2.0:
+					soma += dang
+			angs[lado] = ang
+		l["angs"] = angs
+		l["voltas"] = clampf(float(l.get("voltas", 0.0)) + soma * 0.5 / TAU, -VOLTAS_MAX, VOLTAS_MAX)
+		var voltas := absf(float(l.get("voltas", 0.0)))
+		l["forca"] = 1.0 + maxf(voltas - VOLTA_ANEL, 0.0)
+		if voltas < VOLTA_SOLTA:
+			l["puxa"] = 0.0
+			l["aperto"] = 0.0
+			if true:
+				# desenrolou (girou para o outro lado): saiu de cima da sua linha
+				links.erase(l)
+				var ainda := false
+				for l2 in links:
+					if l2["avoada"] == av:
+						ainda = true
+				if not ainda:
+					av.caught_by = null
+				ct.holding = maxi(0, ct.holding - 1)
+				events.append({"type": "escapou", "flyer": av.id, "catcher": ct.id})
+			continue
+		# escorrega ao longo da sua linha quando ela puxa de lado mais do que o
+		# atrito segura; cada volta a mais segura muito mais (e^(μθ), como corda
+		# enrolada num poste). Meia volta: escorrega até a sua pipa se ela puxar
+		# para lá; duas voltas: não escorrega mais.
+		var puxa := float(l.get("puxa", 0.0))
+		var aperto := float(l.get("aperto", 0.0))
+		l["puxa"] = 0.0
+		l["aperto"] = 0.0
+		var segura := ATRITO_APARO * exp(CAPSTAN * TAU * maxf(voltas - VOLTA_ANEL, 0.0)) * aperto
+		if absf(puxa) > segura:
+			l["m"] = clampf(float(l["m"]) + signf(puxa) * minf(absf(puxa) - segura, 0.05), 0.15, maxf(cchain.rest_total() - 0.05, 0.2))
+
+
+## Voltas da avoada na sua linha (para o desenho): lista de [ponto, eixo, voltas, linha da avoada].
+func voltas_desenho(ct: Flyer) -> Array:
+	var out: Array = []
+	for l in links:
+		if l["catcher"] != ct or not bool(l.get("fisico", false)) or bool(l["captured"]):
+			continue
+		var cchain: ParticleChain = l["cchain"]
+		var loc := cchain.locate_material(float(l["m"]))
+		var seg := int(loc.x)
+		var p := cchain.pos[seg].lerp(cchain.pos[seg + 1], loc.y)
+		var eixo := (cchain.pos[seg + 1] - cchain.pos[seg]).normalized()
+		out.append([p, eixo, absf(float(l.get("voltas", 0.0))), l["avoada"]])
+	return out

@@ -62,20 +62,25 @@ func _embolar(w: SimWorld) -> bool:
 	return b.caught_by == a
 
 
-func test_so_encostar_nao_embola() -> void:
+## D-304 (inverte a D-029/D-178): pegou na linha ou na rabiola da avoada, já
+## enganchou — sem precisar mandar linha nem girar.
+func test_so_encostar_ja_engancha() -> void:
 	var w := _montagem()
 	var a: Flyer = w.flyers[0]
 	var b: Flyer = w.flyers[1]
 	b.cut_line(12)
 	var encostou := false
+	var pegou := false
 	for i in roundi(10.0 / DT):
 		w.step(DT)
-		for c in [b.trailing_line, b.tail]:
-			if c != null and w.combat.contacts_last_step > 0:
-				encostou = true
-	print("      [só encostar] encostou: %s; embolou: %s" % [encostou, b.caught_by != null])
-	assert_true(b.caught_by == null, "sem mandar linha, encostar não prende a avoada")
-	assert_eq(a.holding, 0)
+		if w.combat.contacts_last_step > 0:
+			encostou = true
+		if b.caught_by == a:
+			pegou = true
+			break
+	print("      [só encostar] encostou: %s; enganchou: %s" % [encostou, pegou])
+	assert_true(encostou)
+	assert_true(pegou, "encostou, enganchou (sem mandar linha)")
 
 
 func test_mandando_linha_em_contato_embola() -> void:
@@ -99,8 +104,10 @@ func test_puxar_devagar_traz_para_a_mao() -> void:
 	var aparou_em := -1.0
 	var giro_max := 0.0
 	var giro_plano := 0.0
+	var pela_rabiola := false
 	for i in roundi(40.0 / DT):
 		w.step(DT)
+		pela_rabiola = pela_rabiola or b.caught_by_tail
 		if i > 120 and not b.captured:
 			giro_max = maxf(giro_max, rad_to_deg(b.kite.angular_velocity.length()))
 			var n := b.kite.rotation * Vector3(0.0, 0.0, 1.0)
@@ -115,9 +122,11 @@ func test_puxar_devagar_traz_para_a_mao() -> void:
 	assert_eq(eventos.size(), 1)
 	assert_eq(a.catches, 1)
 	assert_eq(a.holding, 0)
-	assert_true(giro_max < 200.0, "a rebocada não gira como furacão (%.0f°/s)" % giro_max)
-	print("      [manda busca] giro da rebocada no próprio plano: até %.1f°/s" % giro_plano)
-	assert_true(giro_plano < 5.0, "a aparada vem reta, sem rodar (D-037) (%.1f°/s)" % giro_plano)
+	print("      [manda busca] giro da rebocada no próprio plano: até %.1f°/s; pela rabiola também: %s" % [giro_plano, pela_rabiola])
+	if not pela_rabiola:
+		# D-304: enganchada também pela rabiola ela vem rodando (D-053)
+		assert_true(giro_max < 200.0, "a rebocada não gira como furacão (%.0f°/s)" % giro_max)
+		assert_true(giro_plano < 5.0, "a aparada vem reta, sem rodar (D-037) (%.1f°/s)" % giro_plano)
 	assert_true(w.is_finite_state())
 
 
@@ -247,8 +256,10 @@ func test_tentear_sai_do_aparo() -> void:
 			soltou = w.time - t0
 			break
 	print("      [sair do aparo] soltou depois de %.1f s tenteando" % soltou)
-	assert_true(soltou >= 2.5 and soltou <= 4.5, "sai do aparo tenteando uns 3 s (%.1f s)" % soltou)
-	assert_eq(_eventos_do_tipo(w.combat.take_events(), "soltou").size(), 1)
+	# D-304: sem cola, tenteando ela pode desenrolar e escapar antes dos 3 s
+	assert_true(soltou > 0.0 and soltou <= 4.5, "sai do aparo tenteando (até uns 3 s) (%.1f s)" % soltou)
+	var ev := w.combat.take_events()
+	assert_true(_eventos_do_tipo(ev, "soltou").size() + _eventos_do_tipo(ev, "escapou").size() >= 1)
 
 
 ## D-053: aparada pela rabiola vem rodando em volta do eixo; pela linha, reta.
@@ -379,7 +390,7 @@ func test_embolo_firme_aguenta_puxada_rapida() -> void:
 		w.step(DT)
 	a.input.clear()
 	var f1 := w.combat.firmeza(b)
-	var avisos := _eventos_do_tipo(w.combat.take_events(), "embolo_firme").size()
+	w.combat.take_events()
 	a.input.haul_speed = 5.5
 	var decepou := 0
 	for i in roundi(2.0 / DT):
@@ -391,13 +402,13 @@ func test_embolo_firme_aguenta_puxada_rapida() -> void:
 	print("      [embolo firme] firmeza %.1f → %.1f; limite de decepar %.1f m/s; decepou %d; aparada %s" % [
 		f0, f1, w.combat.decepar_rapido(b) if not b.captured else 0.0, decepou, b.captured])
 	assert_true(f1 >= KiteCombatSystem.FIRMEZA_AVISO, "mandando linha o embolo firmou (%.1f)" % f1)
-	assert_eq(avisos, 1, "avisou que embolou firme")
 	assert_eq(decepou, 0, "embolo firme: a braçada rápida não decepa")
 	assert_true(b.caught_by == a or b.captured, "a avoada continua vindo")
 
 
-## D-105: a avoada desce pela linha até a mão, um pouco mais rápido que a
-## linha que entra (não precisa tirar a própria pipa do alto).
+## D-304 (substitui a D-105 "desce mais rápido"): enganchada com meia volta,
+## a avoada escorrega pela sua linha quando você puxa rápido (sem cola), mas
+## não cai; com duas voltas ou mais ela vem junto com a linha, sem escorregar.
 func test_avoada_desce_pela_linha_mais_rapido_que_a_puxada() -> void:
 	var w := _montagem()
 	var a: Flyer = w.flyers[0]
@@ -415,9 +426,8 @@ func test_avoada_desce_pela_linha_mais_rapido_que_a_puxada() -> void:
 	assert_false(b.captured, "em 1 s ainda não chegou")
 	var recolheu := linha0 - a.line_length()
 	var falta1 := a.line.rest_total() - float(l["m"])
-	print("      [desce pela linha] faltava %.1f m até a mão, falta %.1f m; linha recolhida %.1f m" % [falta0, falta1, recolheu])
-	assert_true(falta0 - falta1 > recolheu * 1.25, "a avoada chega mais rápido que a linha que entra")
-	assert_true(falta0 - falta1 < recolheu * 2.0, "mas só um pouco mais rápido")
+	print("      [desce pela linha] faltava %.1f m até a mão, falta %.1f m; linha recolhida %.1f m; voltas %.2f" % [falta0, falta1, recolheu, float(l.get("voltas", 0.0))])
+	assert_true(b.caught_by == a, "escorregou mas continua enganchada")
 
 
 ## D-150: a avoada no aparo de outro pipeiro pode ser tirada dele (decepada)

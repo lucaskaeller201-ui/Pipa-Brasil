@@ -101,6 +101,7 @@ extends Resource
 @export var tail_segments := 10
 @export var tail_width := 0.025    ## m: largura efetiva para o arrasto
 @export var tail_drag_coefficient := 0.6
+@export var tail_arrasto_ao_longo := 1.0   ## D-305: 1 = arrasto igual em todas as direções
 
 # Calculados por rebuild() a partir dos triângulos.
 var panel_centers := PackedVector3Array()

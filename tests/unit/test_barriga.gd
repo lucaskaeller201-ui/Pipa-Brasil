@@ -40,6 +40,10 @@ func _medir(passo: float, sub: int, extras: int, leve := false, segundos := 30.0
 			# é linha voando: a dobra ali é da linha solta, não do cabresto
 			if fl.elevation_deg() < 3.0:
 				continue
+			# D-305: linha frouxa (pipa caindo, quase sem tensão) também não:
+			# a dobra ali é da linha solta
+			if fl.tension < 0.1:
+				continue
 			var pos := fl.line.pos
 			var a := pos[0]
 			var b := pos[pos.size() - 1]

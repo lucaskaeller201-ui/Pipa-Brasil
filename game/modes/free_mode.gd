@@ -1498,8 +1498,16 @@ static func rabiola_voo_igual(d: KiteDefinition, r: float) -> void:
 	d.rebuild()
 
 
+## D-305: a rabiola é empurrada de lado pelo vento (fluxo cruzado) e escorrega
+## fácil ao longo: pende com o peso e aparece inteira (antes, com arrasto igual
+## em todas as direções, ficava reta como uma vara, na direção do vento, e de
+## frente para quem olha parecia ter 5 m).
+static var RABIOLA_AO_LONGO := 0.5
+
+
 static func rabiola_comprida(d: KiteDefinition, r: float) -> void:
 	d.tail_length = r
+	d.tail_arrasto_ao_longo = RABIOLA_AO_LONGO
 	if r <= 8.0:
 		d.tail_mass = 0.0015 * r * RABIOLA_LEVE
 		d.tail_segments = clampi(roundi(r * 4.0), 8, 28)
@@ -1687,13 +1695,11 @@ func _evento(e: Dictionary) -> void:
 		"enroscou":
 			var quem := _dono(int(e["catcher"]))
 			if quem >= 0:
+				# D-304: o seu enganche não avisa (é só ir trazendo); o dos bots sim
 				if quem > 0:
 					_messages.append("Embolou na linha de %s!" % _nome_obj(quem))
-				else:
-					_messages.append("EMBOLOU! Mande linha para firmar, ou puxe devagar.")
 		"embolo_firme":
-			if _dono(int(e["catcher"])) == 0:
-				_messages.append("EMBOLO FIRME! Pode trazer rápido.")
+			pass   # D-304: sem aviso
 		"fatiou_solta":
 			# D-162: pedaço solto fatiado (a tela mostra o estalo no ponto)
 			screen_events.append({"type": "fatia", "pos": e["position"], "autor": _dono(int(e.get("by", -1)))})

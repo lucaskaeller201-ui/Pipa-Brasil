@@ -49,6 +49,26 @@ var _mats_enverga: Array = []
 var flexibilidade := 0.45   ## quanto a pipa cede (murcha 1; dura bem menos)
 var _meia := 0.25
 
+## D-303: a seda e o plástico moles no vento. O vento que bate na pipa (o da
+## física: vento menos a velocidade dela) embarriga a vela e faz ela tremer;
+## vento afrouxando, ela murcha e fica mole; rajada, enche e estala. Só
+## desenho (o voo não muda).
+const MOLE := {"seda": 1.0, "transparente": 1.25, "laminado": 0.8, "plastico": 1.25}
+const BOJO_MAX := 0.045       ## m de barriga no meio do painel (pipa de 60 cm)
+const TREMOR_BASE := 0.003    ## m de tremido com vento firme
+const TREMOR_MOLE := 0.014    ## m a mais com a vela frouxa (vento caindo)
+const TREMOR_RAJADA := 0.012  ## m a mais na rajada
+const PRESSAO_CHEIA := 9.0    ## m/s de vento na vela que a deixa bem cheia
+var _mat_vela: ShaderMaterial
+var _mole := 1.0
+var _bojo := 0.0
+var _tremor := 0.0
+var _va_lento := 0.0
+var _t_vela := -1.0
+var _rajada := 0.0
+var _frouxa := 0.0
+var _fase_bate := randf() * TAU
+
 
 ## D-159: quanto cada modelo cede na puxada (a murcha é a mais mole; raias,
 ## pipões e lápis também cedem; a britt é dura).
@@ -107,6 +127,10 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 		var cc := contorno(def, estilo)
 		y_sup = (cc[1] as Vector3).y
 		y_inf = (cc[2] as Vector3).y
+	vela_material.set_shader_parameter("ponta_y", def.corners[1].y)   # D-303
+	vela_material.set_shader_parameter("fase", randf() * TAU)
+	_mat_vela = vela_material
+	_mole = MOLE.get(mat_nome, 1.0) * (1.25 if usa_estampa_plastico(estilo) else 1.0)
 	vela_material.set_shader_parameter("vareta_sup_y", y_sup)
 	vela_material.set_shader_parameter("vareta_inf_y", y_inf)
 	if not estilo.is_empty():
@@ -377,6 +401,12 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 	# murcha (cede nas pontas) bem mais na puxada
 	# D-196: 0,62 → 0,52 (o Lucas: algumas pipas muito envergadas); a murcha
 	# continua a mais mole (~30° na ponta)
+	# D-303: a vela mole também mexe a pipa toda: rajada empurra as asas para
+	# trás e, frouxa, as asas "batem" (uma cede, depois a outra) — de longe é o
+	# que se vê da seda mole
+	var t_bate := Time.get_ticks_msec() / 1000.0
+	carga += clampf(_rajada, 0.0, 1.0) * 0.35
+	assimetria += sin(t_bate * (2.5 + _frouxa * 2.0) + _fase_bate) * (0.15 + 0.6 * _frouxa) * _mole * 0.8
 	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.52
 	# cede rápido e volta um pouco mais devagar (a fibra volta)
 	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
@@ -400,8 +430,43 @@ func enverga_atual() -> float:
 	return _enverga
 
 
+static func usa_estampa_plastico(estilo: Dictionary) -> bool:
+	return not estilo.is_empty() and Estilos.estampa(estilo) != ""   # estampa impressa: plástico
+
+
+## D-303: quanto a vela está cheia, mole ou tremendo agora (vem do vento na
+## pipa). Devolve [bojo m, tremor m, frequência rad/s].
+func vela_no_vento(kite: KiteBody, dt: float) -> Array:
+	var va := kite.last_wind - kite.velocity
+	var vel := va.length()
+	var normal := Basis(kite.rotation).z
+	var p := clampf(absf(va.dot(normal)) / PRESSAO_CHEIA, 0.0, 1.3)
+	if _va_lento <= 0.0:
+		_va_lento = vel
+	_va_lento = lerpf(_va_lento, vel, 1.0 - exp(-dt * 1.2))
+	var rajada := (vel - _va_lento) / maxf(_va_lento, 2.0)
+	var quer_bojo := BOJO_MAX * _mole * (0.2 + 0.8 * minf(p, 1.0)) * (1.0 + 0.4 * clampf(rajada, 0.0, 1.0))
+	# enche rápido, murcha um pouco mais devagar
+	_bojo = lerpf(_bojo, quer_bojo, 1.0 - exp(-dt * (10.0 if quer_bojo > _bojo else 4.0)))
+	var frouxa := clampf(1.0 - p, 0.0, 1.0)
+	_rajada = rajada
+	_frouxa = frouxa
+	var quer_tremor := _mole * (TREMOR_BASE + TREMOR_MOLE * frouxa + TREMOR_RAJADA * clampf(absf(rajada) * 2.0, 0.0, 1.0))
+	_tremor = lerpf(_tremor, quer_tremor, 1.0 - exp(-dt * 6.0))
+	var freq := 6.0 + 1.6 * vel * (0.6 + 0.4 * minf(p, 1.0))
+	return [_bojo, _tremor, freq]
+
+
 func atualizar(kite: KiteBody) -> void:
 	transform = Transform3D(Basis(kite.rotation), kite.position)
+	if _mat_vela != null:
+		var agora := Time.get_ticks_msec() / 1000.0
+		var dt := clampf(agora - _t_vela, 0.0, 0.1) if _t_vela >= 0.0 else 0.016
+		_t_vela = agora
+		var v: Array = vela_no_vento(kite, maxf(dt, 0.001))
+		_mat_vela.set_shader_parameter("vela_bojo", v[0])
+		_mat_vela.set_shader_parameter("tremor", v[1])
+		_mat_vela.set_shader_parameter("tremor_freq", v[2])
 	if not _abas.is_empty():
 		var t := Time.get_ticks_msec() / 1000.0
 		var vel := kite.velocity.length()
@@ -466,8 +531,13 @@ func _vela_estampada(st: SurfaceTool, def: KiteDefinition, estilo: Dictionary) -
 				var p01 := Vector3(u0 * wb, yb, 0.0)
 				var c := (p00 + p10 + p11 + p01) * 0.25
 				st.set_color(Estilos.cor(estilo, c.x / meia, (top.y - c.y) / comprimento, tb, tc))
+				var uvs2 := [Vector2(u0, (top.y - ya) / comprimento), Vector2(u1, (top.y - ya) / comprimento), Vector2(u1, (top.y - yb) / comprimento),
+					Vector2(u0, (top.y - ya) / comprimento), Vector2(u1, (top.y - yb) / comprimento), Vector2(u0, (top.y - yb) / comprimento)]
+				var kk := 0
 				for p in [p00, p10, p11, p00, p11, p01]:
 					st.set_uv(Vector2(p.x, -p.y))
+					st.set_uv2(uvs2[kk])   # D-303: lado a lado e de cima para baixo (a vela mole)
+					kk += 1
 					st.add_vertex(p)
 
 
@@ -501,8 +571,13 @@ func _vela_perfil(st: SurfaceTool, def: KiteDefinition, estilo: Dictionary) -> v
 			var p01 := Vector3(u0 * wb, yb, 0.0)
 			var c := (p00 + p10 + p11 + p01) * 0.25
 			st.set_color(Estilos.cor(estilo, c.x / maxf(meia, 1e-4), (top.y - c.y) / comprimento, 0.0, tb))
+			var uvs2 := [Vector2(u0, (top.y - ya) / comprimento), Vector2(u1, (top.y - ya) / comprimento), Vector2(u1, (top.y - yb) / comprimento),
+				Vector2(u0, (top.y - ya) / comprimento), Vector2(u1, (top.y - yb) / comprimento), Vector2(u0, (top.y - yb) / comprimento)]
+			var kk := 0
 			for p in [p00, p10, p11, p00, p11, p01]:
 				st.set_uv(Vector2(p.x, -p.y))
+				st.set_uv2(uvs2[kk])   # D-303
+				kk += 1
 				st.add_vertex(p)
 
 

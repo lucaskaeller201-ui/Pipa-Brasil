@@ -111,6 +111,7 @@ func add_flyer(definition: KiteDefinition, ground_position: Vector3, line_length
 		f.tail = ParticleChain.new(ParticleChain.Kind.TAIL, ta, ta + Vector3(0.0, -definition.tail_length, 0.0),
 			definition.tail_segments, definition.tail_mass, 1.0 / TAIL_STIFFNESS,
 			definition.tail_width, definition.tail_drag_coefficient)
+		f.tail.arrasto_ao_longo = definition.tail_arrasto_ao_longo
 		# D-151: rabiola comprida (a de 25 m, saindo da mão a 7 m do chão)
 		# nascia reta para baixo, atravessando a laje e o chão: as colisões a
 		# empurravam para fora de uma vez e a física explodia (o jogo travava).

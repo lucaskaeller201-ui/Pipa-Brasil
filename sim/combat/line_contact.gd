@@ -127,7 +127,7 @@ static func _travessia(a: ParticleChain, i: int, b: ParticleChain, j: int, o0: f
 	return st
 
 
-static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radius: float, h: float, wear_k: float) -> float:
+static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radius: float, h: float, wear_k: float, atrito := 0.0) -> float:
 	var p1 := a.pos[i]
 	var q1 := a.pos[i + 1]
 	var p2 := b.pos[j]
@@ -206,11 +206,33 @@ static func solve_pair(a: ParticleChain, i: int, b: ParticleChain, j: int, radiu
 	b.pos[j] -= n * (b.inv_mass[j] * (1.0 - t) * dl)
 	b.pos[j + 1] -= n * (b.inv_mass[j + 1] * t * dl)
 	var force := dl / (h * h)
+	if atrito > 0.0:
+		_atrito(a, i, s, b, j, t, n, absf(dl) * wsum, atrito, wsum)
 	if wear_k > 0.0:
 		var va := a.vel[i].lerp(a.vel[i + 1], s)
 		var vb := b.vel[j].lerp(b.vel[j + 1], t)
 		_saw(a, i, s, b, j, t, va - vb, force, wear_k, h)
 	return force
+
+
+## D-304: atrito no ponto de contato (linha da avoada na sua): tira do
+## deslizamento de uma linha na outra (neste subpasso) até `mu` vezes o quanto
+## o contato empurrou. Apertada (rabiola pesando, linha esticada em volta), a
+## avoada vem junto com a sua linha; encostada de leve, escorrega.
+static func _atrito(a: ParticleChain, i: int, s: float, b: ParticleChain, j: int, t: float, n: Vector3, empurrao: float, mu: float, wsum: float) -> void:
+	var da := a.pos[i].lerp(a.pos[i + 1], s) - a.prev[i].lerp(a.prev[i + 1], s)
+	var db := b.pos[j].lerp(b.pos[j + 1], t) - b.prev[j].lerp(b.prev[j + 1], t)
+	var dv := da - db
+	var tg := dv - n * dv.dot(n)
+	var tl := tg.length()
+	if tl < 1e-9:
+		return
+	var corr := tg * minf(1.0, mu * empurrao / tl)
+	var g := 1.0 / wsum
+	a.pos[i] -= corr * (a.inv_mass[i] * (1.0 - s) * g)
+	a.pos[i + 1] -= corr * (a.inv_mass[i + 1] * s * g)
+	b.pos[j] += corr * (b.inv_mass[j] * (1.0 - t) * g)
+	b.pos[j + 1] += corr * (b.inv_mass[j + 1] * t * g)
 
 
 ## Desgaste virtual do "relo" (D-027): a linha que CORRE no ponto de encontro

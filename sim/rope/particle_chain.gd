@@ -39,6 +39,11 @@ var compliance_per_meter := 0.0  ## m/N por metro de linha
 var mass_per_particle := 0.0
 var thickness := 0.0        ## m: diâmetro da linha ou largura da rabiola
 var drag_coefficient := 1.0
+## D-305: rabiola: quanto do arrasto age ao longo dela (1 = igual em todas as
+## direções, como antes). Fita esticada no vento é empurrada de lado (arrasto
+## normal), mas escorrega fácil no sentido do comprimento; com menos arrasto
+## ao longo ela pende com o peso (curva de verdade) e balança no vento.
+var arrasto_ao_longo := 1.0
 ## Combate virtual: desgaste por ponto do material, em faixas de WEAR_BIN
 ## metros contadas a partir da ponta de fora (lado da pipa). Essa coordenada
 ## não muda quando a carretilha solta ou enrola linha (isso acontece na mão).
@@ -212,6 +217,7 @@ func split(segment: int, s := 0.5) -> ParticleChain:
 	var metade_fora := rest[seg_c] * (1.0 - sc)
 
 	var resto := ParticleChain.new(kind, meio, pos[n - 1], 1, mass_per_particle, compliance_per_meter, thickness, drag_coefficient)
+	resto.arrasto_ao_longo = arrasto_ao_longo
 	resto.strength = strength
 	resto.corte = corte   # D-181
 	resto.rest_length = rest_length
@@ -310,6 +316,12 @@ func compute_forces(wind: WindField, t: float) -> void:
 		if kind == Kind.LINE:
 			var vn := vrel - e * vrel.dot(e)
 			fd = vn * (0.5 * RHO * drag_coefficient * thickness * seg_len * vn.length())
+		elif arrasto_ao_longo < 1.0:
+			# princípio do fluxo cruzado (como na linha): de lado conta só a parte
+			# do vento que cruza a fita; ao longo, um atrito pequeno
+			var vt := e * vrel.dot(e)
+			var vn := vrel - vt
+			fd = (vn * vn.length() + vt * (vrel.length() * arrasto_ao_longo)) * (0.5 * RHO * drag_coefficient * thickness * seg_len)
 		else:
 			fd = vrel * (0.5 * RHO * drag_coefficient * thickness * seg_len * vrel.length())
 		# D-260: o arrasto só pode frear o ponto até a velocidade do vento,

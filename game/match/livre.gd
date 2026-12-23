@@ -1777,6 +1777,8 @@ func _process(delta: float) -> void:
 			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, suave_l, cores_l if cores_l.size() > 1 and fl.line.max_wear() < 0.3 * fl.line.strength else [])
 		if fl.trailing_line != null:
 			_linhas.call("desenhar_cadeia", _linha_visual(fl.trailing_line.pos), cor, 0.0012)
+		if fl.holding > 0 and not fl.cut:
+			_desenhar_voltas(fl)
 		if fl.tail != null and not fl.kite.definition.tail_hidden:
 			# Rabiola: o barbante fininho e as fitinhas coloridas (D-043).
 			var estilo: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
@@ -7764,3 +7766,33 @@ func _fim_do_campeonato(vencedor: int, placar: Array) -> void:
 	_fim_camp = camada
 	if ganhou:
 		_estouro_em(modo.you().kite.position if modo.you() != null else Vector3.INF, {"vitima": -1})
+
+
+
+## D-304: as voltas que a linha da avoada deu na sua (só desenho: o número de
+## voltas é o da física): uma espiral fininha da cor da linha dela em volta da
+## sua, uma volta por volta (até 6), perto da câmera.
+func _desenhar_voltas(ct: Flyer) -> void:
+	for v in modo.world.combat.voltas_desenho(ct):
+		var p: Vector3 = v[0]
+		var eixo: Vector3 = v[1]
+		var n := mini(roundi(float(v[2])), 6)
+		if n < 1 or not p.is_finite() or eixo.length_squared() < 0.5:
+			continue
+		if p.distance_squared_to(_camera.global_position) > 3600.0:
+			continue   # longe (60 m): a espiral fica menor que um ponto da tela
+		var av: Flyer = v[3]
+		var cor: Color = _cor_de.get(av, Color(0.85, 0.85, 0.85))
+		var e1 := eixo.cross(Vector3.UP)
+		if e1.length_squared() < 1e-4:
+			e1 = eixo.cross(Vector3.RIGHT)
+		e1 = e1.normalized()
+		var e2 := eixo.cross(e1)
+		var pts := PackedVector3Array()
+		var passos := n * 10
+		var comp := 0.03 * n   # 3 cm por volta, ao longo da sua linha
+		for k in passos + 1:
+			var u := float(k) / passos
+			var ang := TAU * n * u
+			pts.append(p + eixo * (u - 0.5) * comp + (e1 * cos(ang) + e2 * sin(ang)) * 0.006)
+		_linhas.call("desenhar_cadeia", pts, cor, 0.0012, 1.0, 1)
