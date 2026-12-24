@@ -16,9 +16,12 @@ func test_copa_cheia_e_fixa() -> void:
 	assert_false(sh.contains("INV_VIEW_MATRIX") or sh.contains("billboard"), "a copa não gira para a câmera (não muda de forma)")
 	var raiz := Node3D.new()
 	Bairro.criar(raiz, 6, 7, "bairro")
-	var copas := raiz.find_children("CopaCheia*", "MeshInstance3D", true, false)
-	print("      [D-249] %d árvores com copa cheia no Bairro" % copas.size())
-	assert_true(copas.size() > 10, "as árvores do bairro usam a copa nova")
+	# D-326: as copas viram um MultiMesh por variante
+	var n_copas := 0
+	for mmi in raiz.find_children("CopaCheia*", "MultiMeshInstance3D", true, false):
+		n_copas += (mmi as MultiMeshInstance3D).multimesh.instance_count
+	print("      [D-249] %d árvores com copa cheia no Bairro" % n_copas)
+	assert_true(n_copas > 10, "as árvores do bairro usam a copa nova")
 	raiz.free()
 
 

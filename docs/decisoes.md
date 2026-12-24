@@ -74,6 +74,32 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-326 — Menos chamadas de desenho, a mesma imagem (2026-12-24)
+
+O relatório do iPhone do Lucas (0.128.0, Bairro, ULTRA): 22–26 FPS; quadro
+33 ms = jogo 4,4 + física 14,1 (2 passos de 7,1) + desenho 14,8; 752
+chamadas de desenho e 1,19 milhão de triângulos. O Lucas: "não quero que a
+qualidade e gráficos fiquem piores". Então só o que deixa a imagem igual.
+
+- `tools/_desenhos_conta.gd` conta as superfícies na tela por grupo.
+- Fios dos postes (`Bairro._fio`): cada lance era uma ImmediateMesh com 3
+  partes e um material novo (~60 desenhos). Agora os pontos vão para uma
+  lista e `_juntar_fios` monta uma malha de linhas só, com um material (a
+  mesma cor, sem luz, sem sombra). O enrosco da linha no fio (D-080) é o
+  mesmo.
+- Copas das árvores (`ArvoreCheia.copa`): uma MeshInstance por árvore (2
+  partes, mais a sombra). Agora uma lista por variante e `fechar` monta um
+  MultiMesh por variante. O balanço usa MODEL_MATRIX, que no MultiMesh já é
+  a transformação de cada copa (o mesmo movimento).
+- Relógio do pulso (`MaosView._relogio`): as peças eram juntadas por objeto
+  de material (31 partes); agora por aparência (shader e valores iguais):
+  6 partes.
+- Carrinho de bebê (`Trafego._carrinho`): 7 peças paradas numa malha com 2
+  partes (anda inteiro). Os carros ficam como estão (as rodas giram).
+- Medido no computador, mesma cena do Bairro: 1.123 → 913 chamadas por
+  quadro; as fotos antes e depois diferem só no vento e nas pipas.
+- Teste: `test_d326_menos_desenhos`.
+
 ### D-325 — Rumo ao lançamento: tutorial, 3ª pessoa, física mais leve, telas, problema (2026-12-24)
 
 Lucas: "Pode fazer a próxima etapa com tudo isso então. Mas salvar o progresso

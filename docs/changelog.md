@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.128.1 — 2026-12-24
+
+- Menos trabalho para desenhar, com a mesma imagem: os fios dos postes viraram uma malha só (eram ~60 desenhos), as copas das árvores um desenho por tipo de copa (eram um por árvore, mais a sombra), o relógio do pulso 6 desenhos (eram 31) e o carrinho de bebê 2 (eram 7). No Bairro, de 1.123 para 913 chamadas de desenho por quadro; a foto antes e depois é igual (D-326).
+
 ## 0.128.0 — 2026-12-24
 
 - Tutorial da primeira vez: um cartão com 8 passos (colocar no alto, dar linha, puxar, tenteio, relô, aparar, guardar, pronto). Os de fazer avançam sozinhos; os de explicar têm ENTENDI; PULAR encerra. Em Ajustes > Jogo dá para ver de novo (D-325).

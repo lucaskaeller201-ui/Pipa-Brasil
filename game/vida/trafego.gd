@@ -606,7 +606,43 @@ func _carrinho() -> Node3D:
 	alca.material_override = ferro
 	alca.position = Vector3(0.0, 0.98, 0.5)
 	n.add_child(alca)
+	_juntar_partes(n)   # D-326: 7 peças -> 1 malha com 2 partes (tecido e ferro)
 	return n
+
+
+## D-326: as peças paradas de um objeto (que anda inteiro) numa malha só,
+## uma parte por material: a mesma imagem com menos desenhos.
+static func _juntar_partes(n: Node3D) -> void:
+	var juntas := {}   # material -> SurfaceTool
+	var ordem: Array = []
+	var pecas: Array = []
+	for c in n.get_children():
+		if not (c is MeshInstance3D) or (c as MeshInstance3D).mesh == null:
+			continue
+		var mi := c as MeshInstance3D
+		var mat: Material = mi.material_override
+		if not juntas.has(mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			juntas[mat] = st
+			ordem.append(mat)
+		for k in mi.mesh.get_surface_count():
+			(juntas[mat] as SurfaceTool).append_from(mi.mesh, k, mi.transform)
+		pecas.append(mi)
+	if pecas.size() < 2:
+		return
+	for mi in pecas:
+		n.remove_child(mi)
+		(mi as Node).queue_free()
+	var malha := ArrayMesh.new()
+	for mat in ordem:
+		(juntas[mat] as SurfaceTool).commit(malha)
+	var unico := MeshInstance3D.new()
+	unico.name = "Junto"
+	unico.mesh = malha
+	for k in ordem.size():
+		unico.set_surface_override_material(k, ordem[k])
+	n.add_child(unico)
 
 
 func _andar_pedestres(dt: float, cam_pos: Vector3) -> void:

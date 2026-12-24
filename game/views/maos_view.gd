@@ -253,6 +253,7 @@ func _relogio(raiz: Node3D, centro: Vector3, giro: Basis) -> void:
 	# D-256: as 33 peças viram UMA malha com uma superfície por material (6):
 	# o relógio custava 33 desenhos por quadro (nunca sai da conta: margem de 4 m)
 	var juntas := {}   # material -> SurfaceTool
+	var mat_de := {}   # D-326: assinatura -> o material que representa os iguais
 	for n in r.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var t := mi.transform
@@ -261,6 +262,12 @@ func _relogio(raiz: Node3D, centro: Vector3, giro: Basis) -> void:
 			t = (p as Node3D).transform * t
 			p = p.get_parent()
 		var mat: Material = mi.material_override
+		# D-326: materiais iguais (mesma cor, brilho, textura...) mas objetos
+		# diferentes viram um só: o relógio ainda saía com 31 desenhos
+		var chave: Variant = _assinatura_material(mat)
+		if not mat_de.has(chave):
+			mat_de[chave] = mat
+		mat = mat_de[chave]
 		if not juntas.has(mat):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -283,6 +290,22 @@ func _relogio(raiz: Node3D, centro: Vector3, giro: Basis) -> void:
 	unico.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	unico.extra_cull_margin = 4.0
 	r.add_child(unico)
+
+
+## D-326: o que define a aparência de um material (dois com a mesma
+## assinatura desenham igual).
+static func _assinatura_material(mat: Material) -> Variant:
+	if mat is StandardMaterial3D:
+		var m := mat as StandardMaterial3D
+		return "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [m.albedo_color, m.metallic, m.roughness, m.emission_enabled, m.emission,
+			m.emission_energy_multiplier, m.transparency, m.shading_mode, m.albedo_texture, m.cull_mode]
+	if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
+		var sm := mat as ShaderMaterial
+		var partes := [sm.shader.resource_path]
+		for u in sm.shader.get_shader_uniform_list():
+			partes.append(str(sm.get_shader_parameter(String(u["name"]))))
+		return "|".join(partes)
+	return mat
 
 
 ## Rotação de cada osso numa pose (o primeiro quadro da animação da pose).

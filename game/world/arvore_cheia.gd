@@ -174,15 +174,42 @@ static func malha(v: int) -> ArrayMesh:
 
 
 ## Põe a copa (com o miolo e os tufos) em `centro`, com raio horizontal `raio`.
-static func copa(pai: Node3D, centro: Vector3, raio: float, rng: RandomNumberGenerator) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
+## D-326: a copa entra numa lista (por variante) e, no fim da montagem do
+## mapa (`fechar`), cada variante vira um MultiMesh: as mesmas copas, nos
+## mesmos lugares, com o mesmo balanço (o shader usa MODEL_MATRIX, que no
+## MultiMesh já é a transformação de cada copa), em 4 desenhos em vez de um
+## por árvore (e o mesmo na sombra).
+static var _copas := {}   ## variante -> Array[Transform3D]
+
+
+static func copa(_pai: Node3D, centro: Vector3, raio: float, rng: RandomNumberGenerator) -> void:
 	_n += 1
-	mi.name = "CopaCheia%d" % _n   # nome próprio: não entra no "juntar malhas" (o balanço usa o centro da copa)
-	mi.mesh = malha(rng.randi() % VARIANTES)
-	mi.set_surface_override_material(0, material_miolo())
-	mi.set_surface_override_material(1, material())
+	var v := rng.randi() % VARIANTES
+	malha(v)
 	var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(raio, raio * rng.randf_range(0.85, 1.05), raio))
-	mi.transform = Transform3D(b, centro)
-	mi.extra_cull_margin = 0.5
-	pai.add_child(mi)
-	return mi
+	if not _copas.has(v):
+		_copas[v] = []
+	(_copas[v] as Array).append(Transform3D(b, centro))
+
+
+## D-326: as copas da lista viram um MultiMesh por variante, em `raiz`.
+static func fechar(raiz: Node3D) -> void:
+	for v in _copas:
+		var lista: Array = _copas[v]
+		if lista.is_empty():
+			continue
+		var am := malha(int(v))
+		am.surface_set_material(0, material_miolo())
+		am.surface_set_material(1, material())
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = am
+		mm.instance_count = lista.size()
+		for k in lista.size():
+			mm.set_instance_transform(k, lista[k])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "CopaCheia_v%d" % int(v)
+		mi.multimesh = mm
+		mi.extra_cull_margin = 0.5   # o balanço passa um pouco da caixa
+		raiz.add_child(mi)
+	_copas.clear()

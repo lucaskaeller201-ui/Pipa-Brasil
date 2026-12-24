@@ -156,6 +156,8 @@ static func _mata_cartoes(pai: Node3D, bases: Array, rng: RandomNumberGenerator,
 
 static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> void:
 	obstaculos = Obstacles.new()
+	_fios_pts = PackedVector3Array()   # D-326
+	ArvoreCheia._copas.clear()
 	_mats.clear()
 	# D-157: acumuladores leves (o SurfaceTool fazia a memória subir ~190 MB
 	# durante a montagem e o iPhone recarregava a página)
@@ -346,6 +348,8 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	_fechar_estilo(raiz)
 	_fechar_detalhes(raiz)
 	_simplificar_primitivas(raiz)   # D-227: cilindros e esferas com menos triângulos
+	_juntar_fios(raiz)   # D-326
+	ArvoreCheia.fechar(raiz)   # D-326: as copas das árvores num MultiMesh por variante
 	_juntar_malhas(raiz)   # D-152: menos desenhos por quadro (FPS no celular)
 	solidos = _montar_solidos(praia)
 
@@ -1923,28 +1927,47 @@ static func _mat_lampada() -> StandardMaterial3D:
 ## Fios entre dois postes, com a barriga do peso: dois de energia nas pontas
 ## da cruzeta e um de telefone mais baixo (D-254: antes os dois fios ficavam
 ## um em cima do outro, deslocados no sentido da rua).
-static func _fio(pai: Node3D, a: Vector3, b: Vector3) -> void:
-	var im := ImmediateMesh.new()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.05, 0.05, 0.05)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+static func _fio(_pai: Node3D, a: Vector3, b: Vector3) -> void:
+	# D-326: os fios de todos os postes viram uma malha só no fim da montagem
+	# (`_juntar_fios`). Antes cada lance era uma malha com 3 partes e um
+	# material próprio: ~60 desenhos por quadro só de fio. Os mesmos pontos,
+	# a mesma cor, sem luz e sem sombra: a imagem é a mesma.
 	var lado := (b - a).cross(Vector3.UP)
 	lado = lado.normalized() if lado.length_squared() > 1e-6 else Vector3.FORWARD
 	for fio in [[-0.85, 0.0, 1.1], [0.85, 0.0, 1.1], [0.0, -1.5, 0.8]]:
-		im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, mat)
 		var antes := Vector3.INF
 		for k in 13:
 			var t := k / 12.0
 			var p := a.lerp(b, t) + lado * float(fio[0]) + Vector3(0.0, float(fio[1]) - float(fio[2]) * 4.0 * t * (1.0 - t), 0.0)
-			im.surface_add_vertex(p)
 			if antes != Vector3.INF:
 				obstaculos.add_fio(antes, p)   # D-080: a linha enrosca no fio
+				_fios_pts.append(antes)
+				_fios_pts.append(p)
 			antes = p
-		im.surface_end()
+
+
+static var _fios_pts := PackedVector3Array()
+
+
+## D-326: todos os fios numa malha de linhas só, com um material.
+static func _juntar_fios(raiz: Node3D) -> void:
+	if _fios_pts.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = _fios_pts
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arr)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.05, 0.05, 0.05)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	am.surface_set_material(0, mat)
 	var m := MeshInstance3D.new()
-	m.mesh = im
+	m.name = "Fios"
+	m.mesh = am
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pai.add_child(m)
+	raiz.add_child(m)
+	_fios_pts = PackedVector3Array()
 
 
 ## D-254: postes com fios ao longo de uma rua, de `de` até `ate`, a cada
