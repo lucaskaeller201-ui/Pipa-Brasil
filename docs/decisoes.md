@@ -74,6 +74,26 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-322 — Botão da marimba: soltar PUXAR não solta linha, e não joga sozinho (2026-12-23)
+
+Lucas: "Vou apertando o botão e quando solto ele solta mais linha ainda
+enquanto estou enrolando"; "quando termina de enrolar, já vai para tacar a
+marimba novamente", e ele precisava apertar GUARDAR MARIMBA com o outro dedo.
+
+Causas: (1) a lata ficava solta sempre que o PUXAR não estava apertado, e a
+linha esticada pelo puxão pedia mais linha; (2) o toque que estava puxando,
+quando a pedra voltava, virava JOGAR e, ao soltar o dedo, jogava.
+
+Decisões:
+
+- `Marimba.travada`: a lata solta linha só no voo da pedra. Trava na primeira
+  vez que você puxa ou quando a pedra para (menos de 0,6 m/s depois de 0,5 s).
+  Daí em diante, sem PUXAR a linha só fica parada.
+- livre.gd `_aperto_jogar`: só o toque que começou com a lata cheia gira a
+  pedra, mostra a barrinha e a mira, e joga ao soltar. O toque que estava
+  puxando não joga quando a pedra volta.
+- Teste: puxou 1 s e soltou: nos 4 s seguintes a linha não cresce.
+
 ### D-321 — Marimba: pedra na mão girando, mira, enrolar rápido e estoque (2026-12-23)
 
 Pedido do Lucas depois da 0.126.0: a pedra e a linha não apareciam; a linha e

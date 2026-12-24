@@ -94,3 +94,27 @@ func test_sem_pegar_volta_para_a_lata() -> void:
 	assert_true(voltou and m.marimba == null, "puxando, a pedra volta para a lata")
 	print("      [marimba] voltou para a lata em %.1f s puxando" % t_puxando)
 	assert_true(t_puxando < 6.0, "enrola rápido (antes demorava)")
+
+
+## D-322: puxou um pouco e soltou o PUXAR: a lata não solta mais linha (antes,
+## soltando o botão, a linha voltava a sair).
+func test_soltar_o_puxar_nao_solta_linha() -> void:
+	var m := FreeMode.new(0, 3, false)
+	m.put_you_on_hand()
+	var mao: Vector3 = (m.players[0]["base"] as Vector3) + Vector3(0, 1.4, 0)
+	assert_true(m.jogar_marimba(mao, Vector3(0, 1, -1).normalized(), 0.8))
+	for i in roundi(4.0 / DT):
+		m.marimba_mao = mao
+		m.update(DT)
+	m.marimba_puxando = true
+	for i in roundi(1.0 / DT):
+		m.update(DT)
+	m.marimba_puxando = false
+	var c0: float = m.marimba.comprimento()
+	var maior := c0
+	for i in roundi(4.0 / DT):
+		m.marimba_mao = mao
+		m.update(DT)
+		maior = maxf(maior, m.marimba.comprimento())
+	print("      [marimba] soltou o PUXAR com %.1f m; depois, no máximo %.1f m" % [c0, maior])
+	assert_true(maior <= c0 + 0.05, "a linha não sai mais depois de puxar")

@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.126.2 — 2026-12-23
+
+- Marimba: soltar o PUXAR não solta mais linha. A lata só solta linha enquanto a pedra voa; depois de puxar uma vez (ou quando a pedra para no chão), a linha fica presa (D-322).
+- Marimba: quando a pedra volta para a lata com você segurando PUXAR, soltar o botão não joga de novo. Para jogar, solte e aperte JOGAR MARIMBA outra vez (D-322).
+
 ## 0.126.1 — 2026-12-23
 
 - Marimba na mão: a pedra fica pendurada na mão direita e a lata na esquerda, com a linha entre elas. Segurando JOGAR, você gira a pedra em roda (mais força, mais rápido) e uma mira pontilhada mostra o ângulo: a pedra vai para onde você olha (D-321).

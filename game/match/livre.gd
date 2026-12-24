@@ -4260,6 +4260,7 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 		if _no_botao_jogar_marimba(posicao):
 			_dedo_marimba = indice   # D-320: segurando: a barra de força corre
 			_marimba_t = 0.0
+			_aperto_jogar = not modo.marimba_ativa()
 			return
 		if _sobre_botao(posicao):
 			return
@@ -8008,6 +8009,10 @@ var _rotulo_jogar_marimba: Label
 var _barra_marimba: Panel
 var _barra_marimba_cheia: Panel
 var _dedo_marimba := -99
+## D-322: este toque começou como JOGAR (com a lata cheia)? Só esse toque gira
+## a pedra e joga ao soltar; o toque que estava PUXANDO, quando a pedra volta,
+## não joga de novo (era preciso soltar e apertar outra vez).
+var _aperto_jogar := false
 var _marimba_t := 0.0            ## segundos segurando JOGAR (a barra sobe e desce)
 var _lata_marimba: Node3D
 var _reu_vista: MeshInstance3D
@@ -8060,7 +8065,7 @@ func _mao_d_tela() -> Vector3:
 	var jogada: bool = modo != null and modo.marimba_ativa()
 	if jogada and _dedo_marimba != -99:
 		return lata + Vector3(cos(_enrola_marimba) * 0.1, 0.04, sin(_enrola_marimba) * 0.1)
-	if not jogada and _dedo_marimba != -99:
+	if not jogada and _dedo_marimba != -99 and _aperto_jogar:
 		return Vector3(0.2, -0.1, -0.46)
 	var base := Vector3(0.1, -0.19, -0.44) if not jogada else Vector3(0.12, -0.17, -0.5)
 	var joga := clampf(1.0 - _marimba_jogou_t / 0.4, 0.0, 1.0)
@@ -8078,7 +8083,7 @@ func _mao_da_marimba() -> Vector3:
 	var jogada: bool = modo.marimba_ativa()
 	if jogada and _dedo_marimba != -99:
 		return _lata_pos() + (direita * cos(_enrola_marimba) + frente * sin(_enrola_marimba)) * 0.14 + Vector3(0.0, 0.05, 0.0)
-	if not jogada and _dedo_marimba != -99:
+	if not jogada and _dedo_marimba != -99 and _aperto_jogar:
 		return base + Vector3(0.0, 1.55, 0.0) + direita * 0.35 + frente * 0.1
 	return base + Vector3(0.0, 1.15, 0.0) + direita * 0.28 + frente * 0.3
 
@@ -8087,7 +8092,7 @@ func _mao_da_marimba() -> Vector3:
 ## a marimba para tacar: quanto mais força, mais rápido gira).
 func _reu_na_mao() -> Vector3:
 	var mao := _mao_da_marimba()
-	var segurando := _dedo_marimba != -99
+	var segurando := _dedo_marimba != -99 and _aperto_jogar
 	var cima := Vector3.UP
 	var frente := Vector3.FORWARD
 	var raio := GIRO_RAIO_3P
@@ -8119,9 +8124,11 @@ func _no_botao_jogar_marimba(posicao: Vector2) -> bool:
 
 
 func _soltar_botao_marimba() -> void:
-	var estava := _dedo_marimba != -99
+	var estava := _dedo_marimba != -99 and _aperto_jogar
 	_dedo_marimba = -99
+	_aperto_jogar = false
 	if not estava or modo == null:
+		_marimba_t = 0.0
 		return
 	if not modo.marimba_ativa() and _com_marimba:
 		var f := _forca_marimba()
@@ -8147,14 +8154,15 @@ func _atualizar_marimba(delta: float) -> void:
 	_rotulo_jogar_marimba.add_theme_font_size_override("font_size", 30 if jogada else 20)
 	_marimba_jogou_t += delta
 	var segurando := _dedo_marimba != -99
-	if segurando and not jogada:
+	var armando := segurando and _aperto_jogar and not jogada
+	if armando:
 		_marimba_t += delta
 		_giro_marimba = fmod(_giro_marimba + delta * TAU * (1.0 + 2.2 * _forca_marimba()), TAU)
-	elif not segurando:
+	elif not armando:
 		_giro_marimba = 0.0
-	if segurando and jogada:
+	if segurando and jogada and not _aperto_jogar:
 		_enrola_marimba = fmod(_enrola_marimba + delta * TAU * 2.2, TAU)
-	_barra_marimba.visible = _com_marimba and not jogada and segurando
+	_barra_marimba.visible = _com_marimba and armando
 	if _barra_marimba.visible:
 		var f := _forca_marimba()
 		var h := _barra_marimba.size.y - 8.0
@@ -8165,11 +8173,11 @@ func _atualizar_marimba(delta: float) -> void:
 			st_b.bg_color = Color(0.35, 0.9, 0.45).lerp(Color(1.0, 0.35, 0.2), f)
 	var st := _botao_jogar_marimba.get_theme_stylebox("panel") as StyleBoxFlat
 	if st != null:
-		st.bg_color = Color(0.3, 0.8, 0.95, 0.5) if segurando else Color(0.05, 0.06, 0.1, 0.62)
+		st.bg_color = Color(0.3, 0.8, 0.95, 0.5) if armando or (jogada and segurando) else Color(0.05, 0.06, 0.1, 0.62)
 	_botao_jogar_marimba.pivot_offset = _botao_jogar_marimba.size * 0.5
-	_pulsar(_botao_jogar_marimba, 0.92 if segurando else 1.0)
+	_pulsar(_botao_jogar_marimba, 0.92 if armando or (jogada and segurando) else 1.0)
 	modo.marimba_mao = _mao_da_marimba()
-	modo.marimba_puxando = jogada and segurando
+	modo.marimba_puxando = jogada and segurando and not _aperto_jogar
 	for ev in modo.marimba_eventos:
 		var e := String(ev)
 		if e == "enroscou":
@@ -8253,7 +8261,7 @@ func _desenhar_marimba() -> void:
 		var dist := reu.distance_to(_camera.global_position) if _camera != null else 1.0
 		_reu_vista.scale = Vector3.ONE * maxf(1.0, dist * 0.02)
 	# a mira: o comecinho do arco que a pedra vai fazer, pontilhado
-	if _dedo_marimba != -99 and mr == null and not modo.marimba_ativa():
+	if _dedo_marimba != -99 and _aperto_jogar and mr == null and not modo.marimba_ativa():
 		var v := _direcao_marimba() * lerpf(Marimba.VEL_MIN, Marimba.VEL_MAX, _forca_marimba())
 		var g := Vector3(0.0, -9.81, 0.0)
 		var p0 := mao

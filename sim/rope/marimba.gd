@@ -35,6 +35,10 @@ var linha: ParticleChain
 ## partir da pedra: recolhendo, os pontos somem do lado da lata).
 var alvo := {}
 var _tempo := 0.0
+## D-322: a lata só solta linha enquanto a pedra voa. Depois que você puxa uma
+## vez (ou a pedra parou no chão), a mão trava a lata: soltar o PUXAR não
+## solta mais linha.
+var travada := false
 
 
 ## Joga a pedra da mão na direção `dir`, com força de 0 a 1.
@@ -70,9 +74,13 @@ func passo(dt: float, vento: WindField, t: float, mao: Vector3, puxando: bool, a
 		ev = "soltou"
 	# a lata: livre (a pedra puxa a linha para fora) ou recolhendo
 	if puxando:
+		travada = true
+	elif not travada and _tempo > 0.5 and linha.vel[linha.size() - 1].length() < 0.6:
+		travada = true   # a pedra caiu e parou
+	if puxando:
 		if linha.rest_total() > 0.4:
 			linha.change_length(-RECOLHE * dt)
-	var livre := estado == Estado.VOANDO and not puxando
+	var livre := estado == Estado.VOANDO and not travada
 	var h := dt / SUBPASSOS
 	for s in SUBPASSOS:
 		linha.pos[0] = mao
