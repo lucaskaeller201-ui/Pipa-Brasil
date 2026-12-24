@@ -74,6 +74,35 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-324 — Rabiola ao guardar: todas as pipas testadas, sem rabiola esticada (2026-12-24)
+
+Lucas: "Faça os testes com todas as pipas para ver quais não enrolam a
+rabiola, quais a animação está bugada, pq nas vezes a rabiola tem 50 metros e
+aparece só uma linha atrás da pipa".
+
+- `tools/_rabiolas_enrolar.gd`: para cada pipa do catálogo com rabiola (130
+  de 146), no jogo de verdade, sobe, guarda e confere: tem rabiola, entra na
+  fase de enrolar, termina enrolada, as voltas ficam na pipa (a no máximo
+  ~1 m do centro, nas gigantes de 1,5 m), sem NaN, e o tamanho da rabiola
+  desenhada antes de enrolar (entre 50% e 115% do de verdade). Três jeitos:
+  a sua recolhida, aparada na sua linha (`--aparada`) e pega na mão
+  (`--xepa`). Fotos com `--fotos`.
+- Achado: na aparada, a rabiola desenhada tinha 51–64 m (30/40 m de
+  verdade). Enquanto a aparada esperava a vez (presa embaixo da sua, D-150)
+  a pipa vinha e a rabiola ficava onde ela foi aparada; quando chegava a vez,
+  4 passadas por quadro não davam conta de encolher 41 pontos: ficava uma
+  linha esticada da pipa até o céu, e as voltas de enrolar sumiam nela. Era o
+  "aparece só uma linha atrás da pipa" e o "não enrola".
+- Correção (só desenho): `_rabiola_passo` termina com siga-o-líder (nenhum
+  pedaço maior que o de verdade; o ponto anda com o anterior sem ganhar
+  velocidade) e a rabiola da aparada que espera a vez anda junto com ela.
+  Depois: 130 × 3 = 390 conferidas, nenhuma com problema (rabiola desenhada
+  entre 29,9 e 40,4 m).
+- No caminho: `combat_system.gd` lia `e["idade"]` de um laço novo que ainda
+  não tinha a chave (numa passada que não é a primeira): erro que parava o
+  relô naquele passo. Agora `e.get("idade", 0.0)`.
+- Testes: `test_d324_rabiola_guardar`.
+
 ### D-323 — Sem trava no pôr do sol, desenho liso, mãos na rabiola, recarga, bots e pedestres (2026-12-24)
 
 Pedidos do Lucas (madrugada de 24/12): o celular trava na troca de horário;

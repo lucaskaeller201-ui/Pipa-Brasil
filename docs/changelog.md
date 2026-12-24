@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.127.1 — 2026-12-24
+
+- Rabiola ao guardar: a aparada (e a avoada pega) chegava na mão com a rabiola desenhada esticada até onde a pipa estava no céu (uma rabiola de 40 m aparecia com 64 m, "só uma linha atrás da pipa"), e as voltas de enrolar se perdiam nela. Agora a rabiola desenhada tem sempre o tamanho dela e vem junto com a pipa enquanto espera a vez (D-324).
+- Testadas as 130 pipas com rabiola, de 3 jeitos (a sua recolhida, aparada e pega na mão): todas enrolam a rabiola, as voltas ficam na pipa e o tamanho bate (D-324).
+- Relô: num encosto novo o cálculo do relô às vezes parava com erro naquele passo; corrigido (D-324).
+
 ## 0.127.0 — 2026-12-24
 
 - Troca de horário sem travar: o céu refaz o reflexo aos poucos e em passos de meio segundo, a foto do próximo horário carrega antes (D-323).

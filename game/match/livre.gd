@@ -2669,6 +2669,10 @@ func _aparadas_esperando(delta: float) -> void:
 			alvo = Transform3D(Basis(Vector3.UP, 0.5 + k) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(p.x, piso + 0.05 + 0.03 * k, p.z))
 		var f := 1.0 - exp(-(12.0 if vindo else 5.0) * delta)
 		v.global_transform = Transform3D(v.global_basis.orthonormalized().slerp(alvo.basis.orthonormalized(), f), v.global_position.lerp(alvo.origin, f))
+		# D-324: a rabiola dela vem junto (antes ficava onde a pipa foi aparada)
+		var rab_e: Dictionary = d.get("rab", {})
+		if not rab_e.is_empty():
+			_rabiola_passo(rab_e, _rabiola_ancora(v, d["def"]), minf(delta, 1.0 / 30.0))
 		k += 1
 
 
@@ -3195,6 +3199,19 @@ func _rabiola_passo(rab: Dictionary, ancora: Vector3, dt: float) -> void:
 			else:
 				p[i] += corr * 0.5
 				p[i + 1] -= corr * 0.5
+	# D-324: siga-o-líder: nenhum pedaço fica mais comprido que `seg`. Com 4
+	# passadas a rabiola de 30-40 m (31-41 pontos) levava segundos para
+	# encolher: a aparada chegava na mão e a rabiola ficava esticada até onde
+	# a pipa estava no céu ("só uma linha atrás da pipa", 40 m virando 64 m).
+	# O ponto anda junto com o de antes (q também), sem ganhar velocidade.
+	p[0] = ancora
+	for i in range(1, n):
+		var d2 := p[i] - p[i - 1]
+		var l2 := d2.length()
+		if l2 > seg * 1.02 and l2 > 1e-6:
+			var novo := p[i - 1] + d2 * (seg / l2)
+			q[i] += novo - p[i]
+			p[i] = novo
 	if Bairro.solidos != null:
 		for i in range(1, n):
 			# D-228: procura o chão a partir de onde o ponto ESTAVA (q): caindo

@@ -1224,7 +1224,7 @@ func _solve_engagements(h: float, wear_k: float, primeira := true) -> void:
 		# as passadas do solver: o relô "esquentava" duas vezes mais rápido)
 		if primeira:
 			e["idade"] = float(e.get("idade", 0.0)) + h
-		var aquece := clampf(float(e["idade"]) / RELO_AQUECE, 0.0, 1.0)
+		var aquece := clampf(float(e.get("idade", 0.0)) / RELO_AQUECE, 0.0, 1.0)   # D-324: laço novo numa passada que não é a primeira não tinha "idade" (erro parava o relô)
 		if wear_k > 0.0:
 			# D-281 (como no Manda Busca, "a regra de tudo"): ARREBENTA A LINHA
 			# QUE LEVA O ATRITO SEMPRE NO MESMO PONTO. Linha renovada = quantos
@@ -1256,7 +1256,7 @@ func _solve_engagements(h: float, wear_k: float, primeira := true) -> void:
 			e["wb"] = float(e.get("wb", 0.0)) + k * gasta_b
 			# D-285: "mal encosta e já corta": nenhum relô corta antes de
 			# RELO_MIN_S de linhas encostadas (o Manda Busca corta em 0,7 a 1,2 s)
-			if float(e["idade"]) < RELO_MIN_S:
+			if float(e.get("idade", 0.0)) < RELO_MIN_S:
 				e["wa"] = minf(float(e["wa"]), 0.95 * a.strength)
 				e["wb"] = minf(float(e["wb"]), 0.95 * b.strength)
 			# o placar do relô (para a mensagem do fim, como no Manda Busca)
