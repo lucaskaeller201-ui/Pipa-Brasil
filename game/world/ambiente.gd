@@ -130,6 +130,9 @@ static func luz_da_hora(hora: String) -> Dictionary:
 			h["sol_forca"] = 1.15
 			h["ambiente"] = float(h["ambiente"]) * 0.8
 	ceu.radiance_size = Sky.RADIANCE_SIZE_128
+	# D-323: o mapa de reflexo do céu é refeito aos poucos (um pedaço por
+	# quadro), não tudo num quadro: na troca de horário travava o celular
+	ceu.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY

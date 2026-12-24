@@ -318,9 +318,14 @@ func remove_bot() -> bool:
 
 
 ## Pipa nova para um bot: da mão, subindo (jogo), ou já no alto (testes).
+## D-323: o bot pega a pipa nova nas mãos e ergue antes de soltar (o desenho
+## no livre.gd usa `espera` de BOT_ERGUER até 0); antes ela aparecia no ar.
+const BOT_ERGUER := 2.2
+
+
 func _relancar(i: int) -> void:
 	if largada_da_mao and i > 0:
-		_lancar_da_mao(i)
+		players[i]["espera"] = BOT_ERGUER
 	else:
 		_lancar(i)
 
@@ -410,8 +415,10 @@ func update(dt: float) -> void:
 				f.pilot.trigger(Pilot.Impulse.DESBICAR_LADO, t)
 			# Fujão: com a linha laçada (dá para ver), descarrega para escapar.
 			# D-157: mas nem sempre foge (às vezes encara o relô)
+			# D-323: o Lucas ainda achou que alguns fogem muito: o fujão encara
+			# 3 em 4 vezes e, quando foge, dá linha mais devagar
 			if p["profile"] == "fujao" and _lacado(f) and int(p.get("encara", 0)) == 0:
-				f.input.haul_speed = -2.0
+				f.input.haul_speed = -1.2
 	_mao_na_linha()   # D-133: a ponta da linha da avoada que você segura
 	_trazer_pela_marimba(dt)   # D-320: a avoada presa vindo até a mão
 	world.step(dt)
@@ -878,7 +885,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 		"cacador":
 			pesos = {"ataque": 0.93, "reposiciona": 0.06, "defesa": 0.01}
 		"fujao":
-			pesos = {"ataque": 0.65, "reposiciona": 0.25, "defesa": 0.1}   # D-217: um pouco mais (o teste da D-202 caiu para 58%)
+			pesos = {"ataque": 0.8, "reposiciona": 0.17, "defesa": 0.03}   # D-217: um pouco mais (o teste da D-202 caiu para 58%); D-323: foge menos
 		"alto":
 			pesos = {"ataque": 0.72, "reposiciona": 0.23, "defesa": 0.05}
 		"tecnico":
@@ -893,7 +900,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			humor = k
 			break
 	p["humor"] = humor
-	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.5 else 0   # D-157: o fujão às vezes encara
+	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.75 else 0   # D-157: o fujão às vezes encara; D-323: quase sempre
 	p["humor_t"] = _rng.randf_range(3.0, 6.0) if perfil == "doido" else _rng.randf_range(5.0, 10.0)   # D-157: decide mais vezes; D-202: ainda mais
 	p["varre_w"] = _rng.randf_range(1.6, 3.0)   # D-221: o ritmo de cada um varrer
 	p["passa"] = _rng.randf_range(-2.0, 8.0)   # D-221: chega um pouco antes ou passa por cima
@@ -2443,7 +2450,7 @@ func _anda_no_chao(i: int) -> bool:
 	# D-197: só na Praia (areia aberta na frente, o mar). No Bairro, do chão
 	# a pipa subia baixa por cima das casas da frente e enroscava nos
 	# telhados, e a linha passava pelas lajes dos outros: lá ficam nas lajes.
-	return bots_no_chao and i > 0 and i % 3 == 1 and Bairro.esta_na_praia()
+	return bots_no_chao and i > 0 and i % 2 == 1 and Bairro.esta_na_praia()   # D-323: metade (era 1 em 3)
 
 
 ## Onde o pipeiro i começa: a laje dele, ou (D-196) um lugar da rua/areia.
@@ -2483,6 +2490,43 @@ func _lugar_no_chao(rng: RandomNumberGenerator) -> Vector3:
 	return Vector3(-50.0, 0.0, -40.0)
 
 
+## D-323: a avoada que o bot do chão vai buscar: livre, caída ou baixa (dá
+## para pegar do chão), perto, onde ele pode andar e não perto da sua casa.
+const CORRIDA_RUA_RAIO := 45.0
+
+
+func _avoada_para_correr(i: int, pos: Vector3) -> Flyer:
+	var p: Dictionary = players[i]
+	var casa := Bairro.base_pipeiro(0)
+	var lim: Rect2 = Bairro.solidos.limites.grow(-1.5) if Bairro.solidos != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	var melhor := CORRIDA_RUA_RAIO
+	var achou: Flyer = null
+	for fo in world.flyers:
+		var av: Flyer = fo
+		if not _avoada_livre(av) or (p.get("desistiu", {}) as Dictionary).has(av):
+			continue
+		var pt := _ponto_de_pegar(av)
+		if pt.y > pos.y + 6.0:
+			continue   # ainda alta: espera cair
+		if not lim.has_point(Vector2(pt.x, pt.z)) or pt.z > FRENTE_DAS_LAJES:
+			continue
+		if Vector2(pt.x - casa.x, pt.z - casa.z).length() < PASSEIO_RAIO_CASA:
+			continue
+		# outro bot já vai atrás dela
+		var outro := false
+		for k in range(1, players.size()):
+			if k != i and players[k].get("corre_av") == av:
+				outro = true
+				break
+		if outro:
+			continue
+		var d := Vector2(pt.x - pos.x, pt.z - pos.z).length()
+		if d < melhor:
+			melhor = d
+			achou = av
+	return achou
+
+
 func _bots_passeiam(dt: float) -> void:
 	if not bots_no_chao or not Bairro.esta_na_praia() or Bairro.solidos == null:
 		return   # nos testes (sem o mapa) ninguém passeia
@@ -2502,6 +2546,31 @@ func _bots_passeiam(dt: float) -> void:
 			_andadores[i] = an
 		var subindo := bool(p.get("sub", false))
 		var com_pipa := f != null and not f.cut
+		# D-323: sem pipa no alto, corre atrás da avoada que caiu perto (como
+		# no Campo, D-186); enquanto corre não pega pipa nova
+		var av_c := _avoada_para_correr(i, an.pos) if not com_pipa and not subindo else null
+		if av_c != null:
+			if p.get("corre_av") != av_c:
+				p["corre_av"] = av_c
+				p["corre_t"] = 0.0
+			p["corre_t"] = float(p.get("corre_t", 0.0)) + dt
+			if float(p["corre_t"]) > CORRIDA_DESISTE:
+				var des: Dictionary = p.get("desistiu", {})
+				des[av_c] = true
+				p["desistiu"] = des
+			if float(p["respawn"]) >= 0.0:
+				p["respawn"] = maxf(float(p["respawn"]), 0.5)
+			if float(p.get("espera", -1.0)) >= 0.0:
+				p["espera"] = maxf(float(p["espera"]), BOT_ERGUER + 0.5)
+			var pt := _ponto_de_pegar(av_c)
+			ps["alvo"] = Vector3(pt.x, an.pos.y, pt.z)
+			ps["t"] = 0.0
+			ps["corre"] = true
+		elif bool(ps.get("corre", false)):
+			ps["corre"] = false
+			ps["alvo"] = Vector3.INF
+			ps["parado"] = 1.5
+			p["corre_av"] = null
 		var alvo: Vector3 = ps["alvo"]
 		var dir := Vector2.ZERO
 		if subindo:
@@ -2522,6 +2591,8 @@ func _bots_passeiam(dt: float) -> void:
 			else:
 				var rapido := PASSEIO_COM_PIPA if com_pipa else PASSEIO_SEM_PIPA
 				var forca := 0.1 if rapido <= Andador.ANDAR_LENTO else 0.55   # 0,08 exato dá 0 (arredondamento)
+				if bool(ps.get("corre", false)):
+					forca = 1.0   # correndo atrás da avoada
 				dir = d.normalized() * forca
 				# nunca passa perto da casa do jogador: desvia para fora
 				var fora := Vector2(an.pos.x - casa.x, an.pos.z - casa.z)
@@ -2541,6 +2612,12 @@ func _bots_passeiam(dt: float) -> void:
 		p["base"] = nova
 		if f != null and f.pilot != null:
 			f.pilot.base = nova
+		if av_c != null and _bot_pega(av_c, nova + Vector3(0.0, 1.15 + CORRIDA_PULO, 0.0)):
+			_xepa_bot(av_c, i)
+			p["corre_av"] = null
+			ps["corre"] = false
+			ps["alvo"] = Vector3.INF
+			ps["parado"] = 2.0
 
 
 ## Onde dá para pegar a avoada do chão: a pipa, se está baixa; senão o ponto

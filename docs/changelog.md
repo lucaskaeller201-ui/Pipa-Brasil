@@ -1,5 +1,14 @@
 # Histórico de alterações
 
+## 0.127.0 — 2026-12-24
+
+- Troca de horário sem travar: o céu refaz o reflexo aos poucos e em passos de meio segundo, a foto do próximo horário carrega antes (D-323).
+- Desenho liso entre os passos da física: a pipa, a linha e a rabiola não andam mais aos trancos ("teletransporte", "vai e volta com lag") (D-323).
+- Puxando a avoada pela rabiola, as duas mãos puxam mão sobre mão, e a rabiola fica na mão que está puxando (D-323).
+- RECARREGAR: o pipeiro enrola a linha do rolo na carretilha, que gira, engrossa e as jardas sobem juntas (D-323).
+- Bots: pegam a pipa nas mãos e erguem antes de soltar (não aparece mais no ar); na Praia, metade fica na areia e corre atrás das avoadas que caem perto; o fujão foge bem menos (D-323).
+- Pedestres desviam de você para o lado livre, começando uns 4 m antes, em vez de parar na sua frente (D-323).
+
 ## 0.126.2 — 2026-12-23
 
 - Marimba: soltar o PUXAR não solta mais linha. A lata só solta linha enquanto a pedra voa; depois de puxar uma vez (ou quando a pedra para no chão), a linha fica presa (D-322).

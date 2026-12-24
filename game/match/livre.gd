@@ -341,7 +341,7 @@ func _ready() -> void:
 	_iniciar_economia()
 	if Bairro.MAPAS.has(_mapa_arg):
 		_mapa = _mapa_arg
-	if Ambiente.HORAS.has(_hora_arg):
+	if Ambiente.HORAS.has(_hora_arg) or _hora_arg == "ciclo":
 		_hora = _hora_arg
 	_no_lobby = (not _automatico or _inicio_arg) and not _largada_arg and _andar_arg == Vector2.ZERO and _dirigir_arg == "" and not _escolha_linha_arg
 	_musica.tocando_no_lobby = _no_lobby
@@ -1369,6 +1369,7 @@ func _physics_process(delta: float) -> void:
 	elif not _automatico and eu != null and not eu.cut:
 		_ler_comandos(eu, delta)
 	var t0 := Time.get_ticks_usec()
+	_interp_guardar()   # D-323
 	modo.update(delta)
 	_medir_tempo("passo", t0)
 	_passos += 1
@@ -1747,6 +1748,7 @@ func _process(delta: float) -> void:
 	_dy_quadro = 0.0
 
 	tq = Time.get_ticks_usec()
+	_interp_aplicar()   # D-323: desenha entre o passo anterior e o atual
 	_atualizar_vistas()
 	_guardar_passo(delta)
 	tq = _medir_tempo("vistas", tq)
@@ -1810,6 +1812,7 @@ func _process(delta: float) -> void:
 					_linhas.call("desenhar_fitinhas", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0)
 	_desenhar_soltos()
 	_desenhar_marimba()   # D-320
+	_atualizar_recarga(get_process_delta_time())   # D-323 (depois de limpar as linhas)
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
 		var tp := _pipa_mao.global_transform
@@ -1840,6 +1843,7 @@ func _process(delta: float) -> void:
 			var cor2: Color = Estilos.LINHAS[modo.you_line]["cor"] if bool(_guardando["sua"]) else (Color(0.95, 0.95, 0.95) if bool(_guardando["rabiola"]) else Color(0.85, 0.85, 0.85))
 			_linhas.call("desenhar_cadeia", pts2, cor2, 0.003 if bool(_guardando["rabiola"]) else 0.0012, 1.0, 1)
 	_desenhar_rabiolas_guardadas(delta)
+	_interp_restaurar()   # D-323: a física continua do estado de verdade
 	tq = _medir_tempo("linhas", tq)
 	var eu := modo.you()
 	_tratar_acontecimentos()
@@ -1893,6 +1897,7 @@ func _atualizar_vistas() -> void:
 			v.call("construir", fl.kite.definition, estilo)
 			_vistas[fl] = v
 		(_vistas[fl] as Node3D).call("atualizar", fl.kite)
+		_bot_saindo_da_mao(fl, _vistas[fl] as Node3D)   # D-323
 		if _saida_t < SAIDA_DA_MAO and fl == modo.you():
 			# D-176: saindo da mão: o desenho vai da mão até a pipa da física
 			var vs: Node3D = _vistas[fl]
@@ -2547,6 +2552,10 @@ func _andar(delta: float) -> void:
 			# pegou: o bambu desce trazendo a linha/pipa até a mão (o tempo
 			# corre em _atualizar_bambu, mesmo sem poder andar: D-228)
 			mao = mao.lerp(_ponta_pegou, _bambu_desce / BAMBU_GUARDA)
+		if fez_b == "" and not (modo.rabiola_na_mao as Dictionary).is_empty() and _maos_puxando_ok():
+			# D-323: a rabiola fica na mão que está puxando (mão sobre mão)
+			var ms := _maos_puxando()
+			mao = _camera.global_transform * (ms[ms["pega"]] as Vector3)
 		var fez: String = modo.xepar(mao) if fez_b == "" else ""
 		if fez != "":
 			Input.vibrate_handheld(60)
@@ -4112,6 +4121,15 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	if (_com_bambu or _bambu_desce > 0.0) and _bambu != null and _bambu.visible:
 		# D-227: as duas mãos na vara (a carretilha some)
 		estado = {"modo": "bambu", "base": BAMBU_NA_TELA + _bambu_balanco, "dir": _camera.global_transform.basis.inverse() * _dir_bambu}
+	if not (modo.rabiola_na_mao as Dictionary).is_empty() and _maos_puxando_ok():
+		# D-323: puxando a rabiola da avoada, mão sobre mão
+		var ms := _maos_puxando()
+		estado = {"modo": "mao_sobre_mao", "d": ms["d"], "e": ms["e"], "gd": ms["gd"], "ge": ms["ge"]}
+	if not _recarga.is_empty() and not _com_bambu and not _com_marimba:
+		# D-323: enrolando a linha do rolo na carretilha
+		estado = {"modo": "recolher", "t": 0.0, "giro": 6.0}
+		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
+		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	if _com_marimba:
 		# D-320: a lata na mão esquerda, a direita na linha
 		estado = {"modo": "marimba", "lata": LATA_NA_TELA + _bambu_balanco, "mao_d": _mao_d_tela(),
@@ -4130,7 +4148,8 @@ var _pipa_carregada_estilo := -1
 func _carregando_pipa() -> bool:
 	return modo != null and modo.you_on_hand and _lanc_fase == 0 and not _guardar_ativo() \
 		and not _com_bambu and _bambu_desce <= 0.0 and not _com_marimba and _sentado.is_empty() and _no_veiculo == null \
-		and (modo.linha_na_mao as Dictionary).is_empty() and not _no_lobby
+		and (modo.linha_na_mao as Dictionary).is_empty() and not _no_lobby and _recarga.is_empty() \
+		and (modo.rabiola_na_mao as Dictionary).is_empty()
 
 
 func _mostrar_pipa_carregada(sim: bool) -> void:
@@ -5408,6 +5427,8 @@ func _animar_bonecos(delta: float) -> void:
 			# giro: o braço ficava torto, atravessado nas costas.
 			var fr_p := -corpo.global_basis.z
 			corpo.call("atualizar", corpo.global_transform * Vector3(0.2, 0.86, -0.02), corpo.global_position + fr_p * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt_b)
+			continue
+		if i > 0 and (fl == null or fl.cut) and _bot_erguendo(i, corpo, base, dt_b):
 			continue
 		if fl == null or fl.cut or fl.line == null:
 			var olha := base + Vector3(0.0, 10.0, -20.0)
@@ -7621,6 +7642,9 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 		return
 	var cap := float(economia.capacidade())
 	var tem := economia.carretel_jd
+	if not _recarga.is_empty():
+		# D-323: enrolando: o número sobe junto com a linha entrando
+		tem -= float(_recarga["jd"]) * (1.0 - clampf(float(_recarga["t"]) / float(_recarga["dur"]), 0.0, 1.0))
 	var no_ar := 0.0
 	if eu != null and not eu.cut and eu.line != null and not modo.you_on_hand:
 		no_ar = minf(eu.line.rest_total() / Economia.M_POR_JARDA, tem)
@@ -7654,6 +7678,8 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 		var motivo := ""
 		if _pipa_voando() or _lanc_fase != 0:
 			motivo = "RECOLHA PARA RECARREGAR"
+		elif not _recarga.is_empty():
+			motivo = "ENROLANDO…"
 		elif tem >= cap - 0.5:
 			motivo = "CARRETILHA CHEIA"
 		elif not economia.pode_recarregar():
@@ -7697,11 +7723,14 @@ func _recarregar() -> void:
 	if _pipa_voando():
 		_avisar("Recolha a pipa para recarregar a carretilha.")
 		return
+	if not _recarga.is_empty():
+		return
 	var entrou := economia.recarregar()
 	if entrou > 0:
-		if _som_moeda != null:
-			_som_moeda.play()
-		_mostrar_banner("RECARREGOU +%d JARDAS" % entrou)
+		# D-323: o pipeiro enrola a linha do rolo na carretilha (a carretilha
+		# gira com o dedo no furo, a linha engrossa nela e o número sobe)
+		var dur := clampf(0.9 + float(entrou) / 250.0, 1.4, 3.2)
+		_recarga = {"t": 0.0, "dur": dur, "jd": float(entrou), "m": float(entrou) * 0.9144, "feito": 0.0}
 	elif economia.carretel_jd >= economia.capacidade() - 0.5:
 		_avisar("A carretilha já está cheia.")
 	else:
@@ -8390,3 +8419,253 @@ func _criar_botoes_marimba(raiz: Control) -> void:
 	_barra_marimba.add_child(lf)
 	_barra_marimba.visible = false
 	raiz.add_child(_barra_marimba)
+
+
+# ---------------------------------------------------------------------------
+# D-323: puxando mão sobre mão (a rabiola da avoada). Cada mão vai para a
+# frente aberta, fecha na rabiola e puxa para junto do corpo; a outra faz o
+# mesmo meio ciclo depois. A rabiola fica presa na mão que está puxando.
+
+const PUXA_CICLOS := 1.6     ## ciclos por segundo (as duas mãos)
+const PUXA_FECHA := 0.55     ## parte do ciclo em que a mão está fechada puxando
+
+
+func _maos_puxando_ok() -> bool:
+	return _primeira_pessoa and _camera != null and _maos != null
+
+
+## Onde cada mão está (espaço da câmera), quanto fecha e qual segura agora.
+func _maos_puxando() -> Dictionary:
+	var t := modo.world.time * PUXA_CICLOS
+	# para onde a rabiola vai (a pipa), no espaço da câmera
+	var dir := Vector3(0.0, -0.1, -1.0)
+	var rab: Dictionary = modo.rabiola_na_mao
+	var av: Flyer = rab.get("av")
+	if av != null and av.kite != null:
+		var d := _camera.global_transform.basis.inverse() * (av.kite.position - _camera.global_position)
+		if d.length() > 0.01:
+			dir = d.normalized()
+	dir.z = minf(dir.z, -0.35)
+	dir = dir.normalized()
+	var r := {}
+	var pega := "d"
+	for lado in ["d", "e"]:
+		var sx := 1.0 if lado == "d" else -1.0
+		var p := fmod(t + (0.0 if lado == "d" else 0.5), 1.0)
+		var frente := Vector3(sx * 0.05, -0.09, -0.44) + dir * 0.14
+		var corpo := Vector3(sx * 0.17, -0.17, -0.36)
+		var pos: Vector3
+		var grip: float
+		if p < PUXA_FECHA:
+			var u := smoothstep(0.0, 1.0, p / PUXA_FECHA)
+			pos = frente.lerp(corpo, u)
+			grip = 1.0
+			if p < PUXA_FECHA * 0.5:
+				pega = lado
+		else:
+			var u := smoothstep(0.0, 1.0, (p - PUXA_FECHA) / (1.0 - PUXA_FECHA))
+			pos = corpo.lerp(frente, u) + Vector3(sx * 0.04, 0.05, 0.0) * sin(PI * u)
+			grip = 0.25
+		r[lado] = pos
+		r["g" + lado] = grip
+	r["pega"] = pega
+	return r
+
+
+# ---------------------------------------------------------------------------
+# D-323: o bot coloca a pipa no alto com ela nas mãos: pega, ergue acima da
+# cabeça (de frente para o vento) e solta; o desenho vai da mão até a pipa da
+# física nos primeiros 0,45 s (como a sua, D-176). Antes a pipa nova do bot
+# aparecia direto no ar.
+
+var _bot_pipa_mao := {}       ## i -> KiteView na mão do bot
+var _bot_erguida := {}        ## i -> Transform3D da pipa na mão (último quadro)
+var _bot_saida := {}          ## Flyer -> {"de": Transform3D, "t": s}
+const BOT_SAIDA := 0.45
+
+
+func _bot_erguendo(i: int, corpo: Node3D, base: Vector3, dt: float) -> bool:
+	var esp := float(modo.players[i].get("espera", -1.0))
+	var v: Node3D = _bot_pipa_mao.get(i)
+	if esp < 0.0 or esp > FreeMode.BOT_ERGUER or not corpo.visible:
+		if v != null:
+			v.visible = false
+		return false
+	if v == null:
+		v = KiteView.new()
+		v.name = "PipaBotMao%d" % i
+		v.set("cabresto_curto", true)
+		add_child(v)
+		var st := int(modo.players[i].get("style", 0))
+		v.call("construir", KiteDefinition.pipa_rio(), Estilos.ESTILOS[clampi(st, 0, Estilos.ESTILOS.size() - 1)])
+		_bot_pipa_mao[i] = v
+	v.visible = true
+	var u := clampf(1.0 - esp / FreeMode.BOT_ERGUER, 0.0, 1.0)
+	var fr := Vector3(0.0, 0.0, -1.0)   # a pipa sobe para o -Z (a favor do vento)
+	var sobe := smoothstep(0.1, 0.7, u)
+	var pos := base + Vector3(0.0, lerpf(1.15, 2.2, sobe), 0.0) + fr * lerpf(0.45, 0.35, sobe)
+	pos.y += sin(u * 40.0) * 0.015 * sobe   # segurando no vento
+	v.global_position = pos
+	v.global_rotation = Vector3.ZERO
+	v.rotate_object_local(Vector3.RIGHT, lerpf(-0.5, 0.15, sobe))
+	_bot_erguida[i] = v.global_transform
+	corpo.position = base
+	corpo.call("andar", Vector3.ZERO, dt)
+	corpo.set("sem_linha", true)
+	corpo.call("atualizar", pos + Vector3(0.0, -0.22, 0.05), pos + fr * 20.0 + Vector3(0.0, 6.0, 0.0), 0.0, dt)
+	return true
+
+
+func _bot_saindo_da_mao(fl: Flyer, vista: Node3D) -> void:
+	if fl.tag <= 0:
+		return
+	if not _bot_saida.has(fl):
+		if _bot_erguida.has(fl.tag) and bool(modo.players[fl.tag].get("sub", false)) and float(modo.players[fl.tag].get("sub_t", 9.0)) < 0.2:
+			_bot_saida[fl] = {"de": _bot_erguida[fl.tag], "t": 0.0}
+			_bot_erguida.erase(fl.tag)
+			var vm: Node3D = _bot_pipa_mao.get(fl.tag)
+			if vm != null:
+				vm.visible = false
+		else:
+			return
+	var sd: Dictionary = _bot_saida[fl]
+	sd["t"] = float(sd["t"]) + get_process_delta_time()
+	var u := smoothstep(0.0, 1.0, float(sd["t"]) / BOT_SAIDA)
+	vista.global_transform = (sd["de"] as Transform3D).interpolate_with(vista.global_transform, u)
+	if float(sd["t"]) >= BOT_SAIDA:
+		_bot_saida.erase(fl)
+
+
+# ---------------------------------------------------------------------------
+# D-323: RECARREGAR com o pipeiro enrolando: o rolo de linha da mochila na
+# frente, a linha saindo dele e entrando na carretilha (dedo no furo, girando)
+# e o número de jardas subindo junto. Antes a linha aparecia na hora.
+
+var _recarga := {}
+var _rolo_recarga: MeshInstance3D
+const ROLO_NA_TELA := Vector3(0.3, -0.2, -0.6)
+
+
+func _atualizar_recarga(delta: float) -> void:
+	if _recarga.is_empty():
+		if _rolo_recarga != null:
+			_rolo_recarga.visible = false
+		return
+	_recarga["t"] = float(_recarga["t"]) + delta
+	var k := clampf(float(_recarga["t"]) / float(_recarga["dur"]), 0.0, 1.0)
+	var deve := float(_recarga["m"]) * k
+	var falta := deve - float(_recarga["feito"])
+	if falta > 0.0 and _bobina != null:
+		var l: Dictionary = Estilos.LINHAS[modo.you_line]
+		_bobina.carregar(l["cor"], l.get("cores", []), falta)
+	_recarga["feito"] = deve
+	# o rolo de linha (1ª pessoa) e a linha indo dele para a carretilha
+	if _primeira_pessoa and _camera != null and _maos != null and _maos.visible:
+		if _rolo_recarga == null:
+			_rolo_recarga = MeshInstance3D.new()
+			var cil := CylinderMesh.new()
+			cil.top_radius = 0.05
+			cil.bottom_radius = 0.05
+			cil.height = 0.07
+			cil.radial_segments = 14
+			cil.rings = 1
+			_rolo_recarga.mesh = cil
+			_rolo_recarga.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(_rolo_recarga)
+			var mr := StandardMaterial3D.new()
+			mr.roughness = 0.85
+			_rolo_recarga.material_override = mr
+		(_rolo_recarga.material_override as StandardMaterial3D).albedo_color = Estilos.LINHAS[modo.you_line]["cor"]
+		var b := _camera.global_transform.basis * Basis(Vector3.FORWARD, PI * 0.5)
+		b = b * Basis(Vector3.UP, float(_recarga["t"]) * 9.0)   # desenrolando
+		var esvazia := lerpf(1.0, 0.45, k)
+		_rolo_recarga.global_transform = Transform3D(b * Basis.from_scale(Vector3(esvazia, 1.0, esvazia)), _camera.global_transform * ROLO_NA_TELA)
+		_rolo_recarga.visible = true
+		var de: Vector3 = _maos.call("ponto_linha_no_mundo", _camera, 0.5)
+		_linhas.call("desenhar_cadeia", PackedVector3Array([_rolo_recarga.global_position, de]), Estilos.LINHAS[modo.you_line]["cor"], 0.0008, 1.0, 1)
+	elif _rolo_recarga != null:
+		_rolo_recarga.visible = false
+	if k >= 1.0:
+		var jd := int(_recarga["jd"])
+		_recarga = {}
+		if _som_moeda != null:
+			_som_moeda.play()
+		_mostrar_banner("RECARREGOU +%d JARDAS" % jd)
+
+
+# ---------------------------------------------------------------------------
+# D-323: desenho liso entre os passos da física. A física anda em passos de
+# 1/60 s; no celular (~30 quadros por segundo, com quadros mais longos de vez
+# em quando) cada quadro pegava 1, 2 ou 3 passos e a pipa andava aos trancos:
+# "teletransporte", "vai e volta com lag". Agora o desenho fica entre o estado
+# de antes do último passo e o de agora, na fração do tempo que já passou
+# (Engine.get_physics_interpolation_fraction). Só no desenho: antes de
+# desenhar as posições são trocadas pelas do meio do caminho e, depois de
+# desenhar, voltam às de verdade (a física nunca vê as do desenho).
+
+var _interp_prev := {}     ## Flyer -> [pos, rot, line, tail, trailing]
+var _interp_salvo := {}    ## Flyer -> o mesmo, de verdade, enquanto desenha
+var interp_ligada := true
+
+
+func _interp_guardar() -> void:
+	_interp_prev.clear()
+	if not interp_ligada:
+		return
+	for f in modo.world.flyers:
+		var fl: Flyer = f
+		_interp_prev[fl] = [fl.kite.position, fl.kite.rotation,
+			fl.line.pos if fl.line != null else null,
+			fl.tail.pos if fl.tail != null else null,
+			fl.trailing_line.pos if fl.trailing_line != null else null]
+
+
+static func _interp_cadeia(c: ParticleChain, antes: Variant, k: float) -> Variant:
+	if c == null or antes == null:
+		return null
+	var a: PackedVector3Array = antes
+	var agora := c.pos
+	if a.size() != agora.size():
+		return null
+	var meio := PackedVector3Array()
+	meio.resize(agora.size())
+	for i in agora.size():
+		meio[i] = a[i].lerp(agora[i], k)
+	c.pos = meio
+	return agora
+
+
+func _interp_aplicar() -> void:
+	_interp_salvo.clear()
+	if not interp_ligada or _interp_prev.is_empty():
+		return
+	var k := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+	if k >= 0.999:
+		return
+	for f in modo.world.flyers:
+		var fl: Flyer = f
+		var pv: Array = _interp_prev.get(fl, [])
+		if pv.is_empty():
+			continue
+		var salvo := [fl.kite.position, fl.kite.rotation, null, null, null]
+		fl.kite.position = (pv[0] as Vector3).lerp(fl.kite.position, k)
+		fl.kite.rotation = (pv[1] as Quaternion).slerp(fl.kite.rotation, k)
+		salvo[2] = _interp_cadeia(fl.line, pv[2], k)
+		salvo[3] = _interp_cadeia(fl.tail, pv[3], k)
+		salvo[4] = _interp_cadeia(fl.trailing_line, pv[4], k)
+		_interp_salvo[fl] = salvo
+
+
+func _interp_restaurar() -> void:
+	for f in _interp_salvo:
+		var fl: Flyer = f
+		var sv: Array = _interp_salvo[f]
+		fl.kite.position = sv[0]
+		fl.kite.rotation = sv[1]
+		if sv[2] != null and fl.line != null:
+			fl.line.pos = sv[2]
+		if sv[3] != null and fl.tail != null:
+			fl.tail.pos = sv[3]
+		if sv[4] != null and fl.trailing_line != null:
+			fl.trailing_line.pos = sv[4]
+	_interp_salvo.clear()

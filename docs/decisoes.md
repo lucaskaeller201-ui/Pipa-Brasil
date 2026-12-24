@@ -74,6 +74,51 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-323 — Sem trava no pôr do sol, desenho liso, mãos na rabiola, recarga, bots e pedestres (2026-12-24)
+
+Pedidos do Lucas (madrugada de 24/12): o celular trava na troca de horário;
+puxando a avoada pela rabiola os braços ficam parados; pedestres param na sua
+frente; bots fogem muito, não correm atrás de pipa e a pipa deles aparece no
+alto; RECARREGAR sem animação; corte liso, sem "teletransporte" nem "vai e
+volta com lag"; algumas pipas não enrolam a rabiola (ainda sem saber quais).
+
+- Troca de horário: o céu de foto usa a direção do sol (LIGHT0) e o Godot
+  (Compatibility) refaz o mapa de reflexo do céu quando o sol, a névoa ou o
+  material mudam (lido no código do Godot: `_setup_sky` marca
+  `reflection_dirty`). Na troca isso acontecia a cada quadro por 40 s. Agora:
+  `Sky.PROCESS_MODE_INCREMENTAL` (o mapa é refeito aos poucos), a troca anda
+  em passos de 0,5 s (`CicloDia.PASSO`), a foto do próximo horário é pedida
+  numa thread 25 s antes, e entre horas de dia o ambiente não é trocado (a
+  foto nova entra no mesmo céu; trocar o céu obrigava a refazer tudo num
+  quadro). Teste: na troca manhã → meio-dia o sol muda 75 vezes em 2460
+  quadros (era 1 por quadro) e o ambiente é o mesmo.
+- Desenho liso: o desenho fica entre o estado de antes do último passo da
+  física e o de agora (`Engine.get_physics_interpolation_fraction`): posição
+  e giro da pipa e os pontos da linha, da rabiola e da linha da avoada. Antes
+  de desenhar as posições são trocadas pelas do meio do caminho e depois
+  voltam às de verdade (a física nunca vê as do desenho). Medido sem tela
+  (240 s, 27 cortes): nenhum salto na física; o tranco era do desenho com
+  1, 2 ou 3 passos por quadro no celular.
+- Rabiola na mão: modo de mãos `mao_sobre_mao` (1,6 ciclo/s; cada mão vai
+  aberta para a frente, na direção da pipa, fecha e puxa até o corpo; a
+  outra meio ciclo depois). A ponta da rabiola fica na mão que está puxando.
+- RECARREGAR: a linha entra aos poucos (1,4 a 3,2 s): dedo no furo girando a
+  carretilha, o rolo de linha ao lado esvaziando, a linha do rolo até a
+  carretilha, a bobina engrossando (D-309) e o número de jardas subindo. O
+  banner sai no fim.
+- Bots: `BOT_ERGUER` 2,2 s com a pipa nas mãos, erguendo acima da cabeça de
+  frente para o vento; o desenho vai da mão até a pipa da física em 0,45 s
+  (como a sua, D-176). Na Praia metade dos bots fica na areia (era 1 em 3) e,
+  sem pipa no alto, corre (velocidade do jogador) atrás da avoada que cai a
+  até 45 m, onde dá para andar e longe da sua casa; pega com a mão (mesmo
+  alcance da sua xepa) e vai para o estoque dele. Um bot por avoada. No
+  Bairro os bots continuam nas lajes (D-197). Fujão: encara 3 em 4 vezes
+  (era metade), dá linha a 1,2 m/s quando foge (era 2) e ataca 80% (era 65%).
+- Pedestres: desviam para o lado livre (longe de você), começando 4,5 m
+  antes, passando a 1,2 m, e só diminuem o passo se estiverem colados (antes
+  iam 0,7 m sempre para o mesmo lado e paravam a menos de 1 m).
+- Testes: `test_d323_ciclo_leve`, `test_d323_bots_e_rabiola`.
+
 ### D-322 — Botão da marimba: soltar PUXAR não solta linha, e não joga sozinho (2026-12-23)
 
 Lucas: "Vou apertando o botão e quando solto ele solta mais linha ainda

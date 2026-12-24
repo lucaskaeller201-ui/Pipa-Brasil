@@ -386,7 +386,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	var poses := {}
 	var flick := 0.0
 	_mao_frente = "d"
-	_sem_linha = modo == "solto" or modo == "volante" or modo == "carinho" or modo == "bambu" or modo == "marimba"
+	_sem_linha = modo == "solto" or modo == "volante" or modo == "carinho" or modo == "bambu" or modo == "marimba" or modo == "mao_sobre_mao"
 	_no_linha = modo == "no_linha"
 	_rapido = false
 	_bracada = false
@@ -647,6 +647,20 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 					Vector3(-0.2, -0.245 + respira - 0.012 * passo + pulo, -0.43 + 0.07 * balanco))
 				poses["d"] = {"default_pose": 0.55, "grip": 0.45}
 				poses["e"] = {"default_pose": 0.55, "grip": 0.45}
+			"mao_sobre_mao":
+				# D-323: puxando a rabiola (ou a linha) da avoada mão sobre mão:
+				# o livre.gd manda onde cada mão está e quanto ela fecha
+				var pd_s: Vector3 = estado.get("d", Vector3(0.16, -0.3, -0.3))
+				var pe_s: Vector3 = estado.get("e", Vector3(-0.16, -0.3, -0.3))
+				var bd_s := _rot(25.0, 12.0, -20.0)
+				var be_s := _rot(25.0, -12.0, 20.0)
+				alvo["d"] = Transform3D(bd_s, pd_s - bd_s * (_off["d"] as Vector3))
+				alvo["e"] = Transform3D(be_s, pe_s - be_s * (_off["e"] as Vector3))
+				var gd_s := clampf(float(estado.get("gd", 1.0)), 0.0, 1.0)
+				var ge_s := clampf(float(estado.get("ge", 1.0)), 0.0, 1.0)
+				poses["d"] = {"grip": gd_s, "default_pose": 1.0 - gd_s}
+				poses["e"] = {"grip": ge_s, "default_pose": 1.0 - ge_s}
+				_rapido = true
 			"marimba":
 				# D-320: a esquerda segura a lata da marimba; a direita fica na
 				# linha (o ponto "mao_d", que o livre.gd move: girando a pedra,

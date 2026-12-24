@@ -620,14 +620,28 @@ func _andar_pedestres(dt: float, cam_pos: Vector3) -> void:
 		# alguém (o jogador, um veículo dirigido) na frente: espera / desvia
 		var aqui: Array = _no_laco(cal, float(d["s"]))
 		var fr := Vector3(-sin(float(aqui[1])), 0.0, -cos(float(aqui[1]))) * float(d["sentido"])
+		# D-323: desvia para o lado livre (longe de você), começando uns 4 m
+		# antes, e passa a 1,2 m; só diminui o passo se estiver bem colado.
+		# Antes ia sempre 0,7 m para o mesmo lado e, a menos de 1 m, parava na
+		# sua frente.
 		var desvio := 0.0
+		var lado0 := Vector3(-fr.z, 0.0, fr.x)
+		var desviando := false
 		for o in [jogador_pos, jogador_veiculo.position if jogador_veiculo != null and is_instance_valid(jogador_veiculo) else Vector3(9999, 0, 9999)]:
 			var rel: Vector3 = (o as Vector3) - (aqui[0] as Vector3)
-			if rel.length() < 2.2 and rel.dot(fr) > -0.3:
-				desvio = 0.7
-				if rel.length() < 1.0:
-					vel = 0.0
-		d["lado"] = lerpf(float(d["lado"]), desvio, 1.0 - exp(-3.0 * dt))
+			rel.y = 0.0
+			var na_frente := rel.dot(fr)
+			var lat := rel.dot(lado0)
+			if na_frente > -0.7 and na_frente < 4.5 and absf(lat - float(d["lado"])) < 1.5:
+				if not d.has("desvia"):
+					d["desvia"] = -1.0 if lat > float(d["lado"]) else 1.0
+				desvio = clampf(lat + float(d["desvia"]) * 1.2, -1.7, 1.7)
+				desviando = true
+				if na_frente > 0.0 and na_frente < 0.9 and absf(lat - float(d["lado"])) < 0.55:
+					vel *= 0.35
+		if not desviando:
+			d.erase("desvia")
+		d["lado"] = lerpf(float(d["lado"]), desvio, 1.0 - exp(-3.5 * dt))
 		d["s"] = fposmod(float(d["s"]) + vel * float(d["sentido"]) * dt, float(cal["total"]))
 		var novo: Array = _no_laco(cal, float(d["s"]))
 		var rumo := float(novo[1]) + (0.0 if float(d["sentido"]) > 0.0 else PI)

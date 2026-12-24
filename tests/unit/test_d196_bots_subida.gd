@@ -54,7 +54,7 @@ func test_um_em_cada_tres_bots_vai_para_o_chao() -> void:
 	Bairro._ruas = antes
 	Bairro.no_campo = campo
 	Bairro.no_morro = morro
-	assert_eq(no_chao, 2, "na Praia, 1 em cada 3 bots solta da areia")
+	assert_eq(no_chao, 3, "na Praia, metade dos bots solta da areia (D-323; era 1 em 3)")
 
 
 func test_subida_automatica_sobe_desbicando_e_rapida() -> void:
