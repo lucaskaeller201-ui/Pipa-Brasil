@@ -302,47 +302,62 @@ var _vento := PackedVector3Array()
 
 
 func compute_forces(wind: WindField, t: float) -> void:
+	# D-325: as mesmas contas, com o que não muda dentro do laço calculado uma
+	# vez e as listas em variáveis locais (no celular é o laço mais rodado da
+	# física: cada pedaço de cada linha, 3 vezes por passo)
 	var n := pos.size()
 	var reusa := reusar_vento and _vento.size() == n - 1
 	if not reusa:
 		_vento.resize(n - 1)
+	var p := pos
+	var vv := vel
+	var im := inv_mass
+	var fo := _forces
 	for i in n:
-		_forces[i] = GRAVITY / inv_mass[i] if inv_mass[i] > 0.0 else Vector3.ZERO
+		fo[i] = GRAVITY / im[i] if im[i] > 0.0 else Vector3.ZERO
+	var k0 := 0.5 * RHO * drag_coefficient * thickness
+	var meio_h := 0.5 * _h_ult
+	var e_linha := kind == Kind.LINE
+	var cruzado := not e_linha and arrasto_ao_longo < 1.0
+	var turb := kind == Kind.TAIL and turbulencia_rabiola > 0.0
 	for i in n - 1:
-		var a := pos[i]
-		var b := pos[i + 1]
+		var a := p[i]
+		var b := p[i + 1]
 		var seg := b - a
 		var seg_len := seg.length()
 		if seg_len < 1e-6:
 			continue
 		var e := seg / seg_len
-		var mid := (a + b) * 0.5
 		if not reusa:
-			_vento[i] = wind.sample(mid, t)
-			if kind == Kind.TAIL and turbulencia_rabiola > 0.0:
-				_vento[i] += _redemoinhos(_vento[i], mid, t)
-		var vrel := _vento[i] - (vel[i] + vel[i + 1]) * 0.5
+			var mid := (a + b) * 0.5
+			var w := wind.sample(mid, t)
+			if turb:
+				w += _redemoinhos(w, mid, t)
+			_vento[i] = w
+		var vrel: Vector3 = _vento[i] - (vv[i] + vv[i + 1]) * 0.5
+		var vr_len := vrel.length()
 		var fd: Vector3
-		if kind == Kind.LINE:
+		if e_linha:
 			var vn := vrel - e * vrel.dot(e)
-			fd = vn * (0.5 * RHO * drag_coefficient * thickness * seg_len * vn.length())
-		elif arrasto_ao_longo < 1.0:
+			fd = vn * (k0 * seg_len * vn.length())
+		elif cruzado:
 			# princípio do fluxo cruzado (como na linha): de lado conta só a parte
 			# do vento que cruza a fita; ao longo, um atrito pequeno
 			var vt := e * vrel.dot(e)
 			var vn := vrel - vt
-			fd = (vn * vn.length() + vt * (vrel.length() * arrasto_ao_longo)) * (0.5 * RHO * drag_coefficient * thickness * seg_len)
+			fd = (vn * vn.length() + vt * (vr_len * arrasto_ao_longo)) * (k0 * seg_len)
 		else:
-			fd = vrel * (0.5 * RHO * drag_coefficient * thickness * seg_len * vrel.length())
+			fd = vrel * (k0 * seg_len * vr_len)
 		# D-260: o arrasto só pode frear o ponto até a velocidade do vento,
 		# nunca passar dela num subpasso (pontos leves da rabiola, puxados
 		# rápido, passavam do ponto, voltavam mais rápido e a conta explodia)
-		var lim := vrel.length() / (0.5 * _h_ult * maxf(maxf(inv_mass[i], inv_mass[i + 1]), 1e-6))
+		var lim := vr_len / (meio_h * maxf(maxf(im[i], im[i + 1]), 1e-6))
 		var fl := fd.length()
 		if fl > lim:
 			fd *= lim / fl
-		_forces[i] += fd * 0.5
-		_forces[i + 1] += fd * 0.5
+		fo[i] += fd * 0.5
+		fo[i + 1] += fd * 0.5
+	_forces = fo
 
 
 var _h_ult := 1.0 / 180.0   ## D-260: o subpasso (para o limite do arrasto)

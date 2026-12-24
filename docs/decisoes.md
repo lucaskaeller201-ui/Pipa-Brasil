@@ -74,6 +74,43 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-325 — Rumo ao lançamento: tutorial, 3ª pessoa, física mais leve, telas, problema (2026-12-24)
+
+Lucas: "Pode fazer a próxima etapa com tudo isso então. Mas salvar o progresso
+deveria ser automático ué" (a lista: desempenho, botões e configurações,
+tutorial, animações em 3ª pessoa, preparar o lançamento).
+
+- Salvar: já é automático (D-285: a cada 4 s, ao pausar, voltar ao lobby e
+  sair do app). Ajustes > Conta agora diz isso.
+- Desempenho (medido com `tools/_perfil_fisica.gd`, 6 rivais como no
+  celular): 12,4 → 11,0 ms por passo no computador. `LineContact.find_pairs`
+  calcula antes a caixa em metros de cada cadeia e só monta as células da
+  grade das que chegam perto de uma de outro grupo (1,96 → 1,57 ms);
+  `ParticleChain.compute_forces` com as constantes fora do laço e as listas
+  em variáveis locais (mesmas contas). Testes de regressão (raia sem
+  rabiola, contato, rabiola, barriga) iguais. Ficou de fora: trocar o passo
+  da física ou reusar forças entre subpassos (mudaria o comportamento).
+- 3ª pessoa: `Pessoa.mao_e_alvo`, `fecha_d`, `fecha_e` (mão esquerda num
+  ponto do mundo e quanto cada mão fecha) e `_pose_3p` no livre.gd: fase de
+  enrolar a rabiola (a direita dá voltas em volta do ponto de enrolar, a
+  esquerda segura a pipa), mão sobre mão (`_maos_puxando_3p`, a rabiola na
+  mão que puxa), marimba (lata na esquerda, a direita gira a pedra e enrola)
+  e RECARREGAR (a direita gira, a esquerda segura). Conferido em fotos.
+- Tutorial (`game/ui/tutorial.gd`): cartão no alto, no meio; passos de fazer
+  lidos do estado (pipa no alto com 8 m de linha; +15 m de linha; 1,2 s
+  puxando; um tenteio, ou 25 s; 2 s laçado com outra pipa ou cortar; aparar;
+  começar a guardar). Preferência `tutorial`: quem já tinha preferências
+  salvas conta como visto; Ajustes > Jogo > Tutorial > VER DE NOVO.
+- Telas: a paleta das telas da partida (`Telas.VIDRO`, `VIDRO_FORTE`,
+  `CINZA`, `MARINHO`, e dois painéis do livre.gd) passou de verde-petróleo
+  para o grafite do lobby (D-292).
+- Lançamento: ENVIAR PROBLEMA (Ajustes > Conta) copia um relatório (versão,
+  aparelho, tela, gráficos, FPS, mapa, hora) e abre uma página nova de
+  problema no GitHub com ele. Página web: `apple-mobile-web-app-capable` e
+  título (tela cheia pela Tela de Início do iPhone). `docs/loja.md` com os
+  textos. O ícone (icon.png) já existia.
+- Testes: `test_d325_tutorial`.
+
 ### D-324 — Rabiola ao guardar: todas as pipas testadas, sem rabiola esticada (2026-12-24)
 
 Lucas: "Faça os testes com todas as pipas para ver quais não enrolam a

@@ -1,5 +1,15 @@
 # Histórico de alterações
 
+## 0.128.0 — 2026-12-24
+
+- Tutorial da primeira vez: um cartão com 8 passos (colocar no alto, dar linha, puxar, tenteio, relô, aparar, guardar, pronto). Os de fazer avançam sozinhos; os de explicar têm ENTENDI; PULAR encerra. Em Ajustes > Jogo dá para ver de novo (D-325).
+- Em 3ª pessoa o boneco faz os movimentos: enrolando a rabiola, puxando mão sobre mão, girando a marimba (lata na outra mão) e girando a carretilha no RECARREGAR (D-325).
+- Física mais leve (~11% menos conta por passo): o contato só monta a grade das linhas que chegam perto de outra, e o laço do vento ficou mais enxuto (D-325).
+- Pausa e Configurações da partida no mesmo grafite com laranja do lobby (antes verde-petróleo) (D-325).
+- Ajustes > Conta: "Salva sozinho a cada 4 segundos" e o botão ENVIAR PROBLEMA (abre a página de problemas com a versão e o aparelho já escritos) (D-325).
+- iPhone: "Adicionar à Tela de Início" no Safari abre em tela cheia, com o nome PIPA BRASIL (D-325).
+- docs/loja.md: nome, frases e descrição para as lojas (D-325).
+
 ## 0.127.1 — 2026-12-24
 
 - Rabiola ao guardar: a aparada (e a avoada pega) chegava na mão com a rabiola desenhada esticada até onde a pipa estava no céu (uma rabiola de 40 m aparecia com 64 m, "só uma linha atrás da pipa"), e as voltas de enrolar se perdiam nela. Agora a rabiola desenhada tem sempre o tamanho dela e vem junto com a pipa enquanto espera a vez (D-324).

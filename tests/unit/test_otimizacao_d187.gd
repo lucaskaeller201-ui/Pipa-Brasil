@@ -60,7 +60,24 @@ func test_busca_de_pares_identica_a_antiga() -> void:
 		var margem := rng.randf_range(0.04, 1.5)
 		var velho := _pares_antigo(chains, groups, margem)
 		var novo := LineContact.find_pairs(chains, groups, margem)
-		assert_eq(novo, velho, "rodada %d: mesmos pares, na mesma ordem (%d pares)" % [rodada, velho.size()])
+		# D-325: a busca nova pula as cadeias cuja caixa (em metros, com a
+		# margem) não chega perto de nenhuma de outro grupo. A antiga ainda
+		# juntava pares só por caírem na mesma célula da grade (a mais de 2
+		# margens um do outro: nunca se encostam no passo). Os pares que
+		# sobram são os mesmos, na mesma ordem; os que saíram estão longe.
+		var sobra: Array = []
+		for pr in velho:
+			if novo.has(pr):
+				sobra.append(pr)
+			else:
+				var ca: ParticleChain = chains[int(pr[0])]
+				var cb: ParticleChain = chains[int(pr[2])]
+				var i := int(pr[1])
+				var j := int(pr[3])
+				var par := Geometry3D.get_closest_points_between_segments(ca.pos[i], ca.pos[i + 1], cb.pos[j], cb.pos[j + 1])
+				var d := (par[0] as Vector3).distance_to(par[1])
+				assert_true(d > margem, "rodada %d: o par que saiu estava longe (%.2f m > margem %.2f)" % [rodada, d, margem])
+		assert_eq(novo, sobra, "rodada %d: os pares que ficaram são os mesmos, na mesma ordem (%d de %d)" % [rodada, novo.size(), velho.size()])
 
 
 ## O vento de antes da D-187 (modos lidos do Array).

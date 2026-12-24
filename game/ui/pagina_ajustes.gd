@@ -176,6 +176,9 @@ func trocar_parte(qual: String) -> void:
 			_escolha("Dicas", "Dica dos gestos no começo", [[true, "LIGADA"], [false, "DESLIGADA"]],
 				func() -> Variant: return bool(host.get("mostrar_dicas")), "dicas",
 				"A mãozinha que ensina a puxar, dar linha e tentear quando a partida começa.")
+			_escolha("Tutorial", "Tutorial da primeira vez", [[false, "VER DE NOVO"], [true, "JÁ VI"]],
+				func() -> Variant: return bool(host.get("tutorial_feito")), "tutorial",
+				"O passo a passo: colocar no alto, dar linha, puxar, tentear, relô, aparar e guardar.")
 		"som":
 			var niveis := [[0, "ALTO"], [1, "MÉDIO"], [2, "BAIXO"], [3, "DESLIGADO"]]
 			_escolha("Efeitos", "Efeitos sonoros", niveis, func() -> Variant: return int(host.get("_nivel_som")), "som",
@@ -228,7 +231,7 @@ func trocar_parte(qual: String) -> void:
 				linhas.append("%s Kcoins · %d de %d pipas · carretilha %s" % [Economia.kc(int(eco.get("kcoins"))), pipas, Estilos.ESTILOS.size(), String(Economia.CARRETILHAS[int(eco.get("carretilha"))]["nome"])])
 			if ms != null:
 				linhas.append("Missões feitas: %d de %d" % [(ms.get("feitas") as Dictionary).size(), Missoes.LISTA.size()])
-			linhas.append("Fica salvo neste aparelho (no iPhone, no Safari).")
+			linhas.append("Salva sozinho a cada 4 segundos e quando você pausa ou sai. Fica neste aparelho (no iPhone, no Safari: não apague os dados do site).")
 			_cartao("Seu progresso", "\n".join(linhas))
 			var b := E.botao("APAGAR TUDO", false, 22, 56.0)
 			b.name = "Apagar"
@@ -236,7 +239,37 @@ func trocar_parte(qual: String) -> void:
 			b.pressed.connect(_apertou_apagar)
 			_botao_apagar = b
 			_cartao("Começar de novo", "Apaga Kcoins, mochila, XP, missões e recordes. Os ajustes ficam. Pede dois toques.", b, 0.4)
+			var bp := E.botao("ENVIAR PROBLEMA", false, 20, 56.0)
+			bp.name = "EnviarProblema"
+			bp.pressed.connect(_enviar_problema)
+			_cartao("Achou um problema?", "Abre a página de problemas do jogo com a versão, o aparelho e os ajustes já escritos (o texto também é copiado). Conte o que aconteceu.", bp, 0.4)
 			_cartao("PIPA BRASIL %s" % ProjectSettings.get_setting("application/config/version", "?"), CREDITOS)
+
+
+## D-325: abre um problema novo no GitHub do jogo, com o relatório já escrito
+## (e copia o relatório, para colar onde quiser).
+const PAGINA_PROBLEMAS := "https://github.com/lucaskaeller201-ui/pipa-brasil/issues/new"
+
+
+func relatorio() -> String:
+	var linhas := PackedStringArray()
+	linhas.append("O que aconteceu:")
+	linhas.append("")
+	linhas.append("")
+	linhas.append("---")
+	linhas.append("Versão: %s" % ProjectSettings.get_setting("application/config/version", "?"))
+	linhas.append("Aparelho: %s %s" % [OS.get_name(), OS.get_model_name()])
+	linhas.append("Tela: %s" % str(DisplayServer.window_get_size()))
+	linhas.append("Gráficos: %s · FPS agora: %d" % [str(host.get("_graficos")) if host != null else "?", Engine.get_frames_per_second()])
+	linhas.append("Mapa: %s · Hora: %s" % [str(host.get("_mapa")) if host != null else "?", str(host.get("_hora")) if host != null else "?"])
+	return "\n".join(linhas)
+
+
+func _enviar_problema() -> void:
+	var r := relatorio()
+	DisplayServer.clipboard_set(r)
+	var url := "%s?title=%s&body=%s" % [PAGINA_PROBLEMAS, "Problema no jogo".uri_encode(), r.uri_encode()]
+	OS.shell_open(url)
 
 
 func _apertou_apagar() -> void:

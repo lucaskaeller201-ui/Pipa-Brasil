@@ -4,12 +4,12 @@ func _initialize() -> void:
 	var bots := 9
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bots="): bots = int(a.substr(7))
-	ParticleChain.turbulencia_rabiola = 0.3
+	ParticleChain.turbulencia_rabiola = 0.2
 	var m := FreeMode.new(bots, 7, true)
 	m.vento_do_jogo()
 	m.world.substeps = 3
 	m.world.leve = true
-	m.rabiola_bots = 12
+	m.rabiola_bots = 16
 	m.segmento_bots = 2.5
 	m.passadas_bots = 1
 	m.passadas_extras = 5

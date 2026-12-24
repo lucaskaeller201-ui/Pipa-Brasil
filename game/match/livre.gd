@@ -1038,6 +1038,7 @@ func _carregar_preferencias() -> void:
 		return
 	var dados = JSON.parse_string(f.get_as_text())
 	if dados is Dictionary:
+		tutorial_feito = bool((dados as Dictionary).get("tutorial", true))   # D-325
 		if Bairro.MAPAS.has(String((dados as Dictionary).get("mapa", ""))):
 			_mapa = String(dados["mapa"])
 		var hs := String((dados as Dictionary).get("hora", ""))
@@ -1120,7 +1121,7 @@ func _salvar_preferencias() -> void:
 			"diagnostico": _diag != null and _diag.ligado, "fps": _limite_fps,
 			"puxar_botao": puxar_com_botao, "toque_solta": toque_solta_linha, "toque_solta_d237": true,
 			"pipa": modo.you_style if modo != null else 0, "linha": modo.you_line if modo != null else 2,
-			"nome": nome_pipeiro, "dicas": mostrar_dicas, "olhos": _primeira_pessoa,   # D-276
+			"nome": nome_pipeiro, "dicas": mostrar_dicas, "tutorial": tutorial_feito, "olhos": _primeira_pessoa,   # D-276
 			"boneco": _meu_boneco, "roupa": minha_roupa, "icone": meu_icone, "cor_icone": minha_cor_icone, "titulo": meu_titulo}))   # D-277
 
 
@@ -1219,6 +1220,10 @@ func _definir(chave: String, v: Variant) -> void:
 			_primeira_pessoa = bool(v)
 		"dicas":
 			mostrar_dicas = bool(v)
+		"tutorial":
+			tutorial_feito = bool(v)
+			if not tutorial_feito:
+				_criar_tutorial()
 		"diag":
 			if _diag != null and _diag.ligado != bool(v):
 				_alternar_diag()
@@ -1246,6 +1251,10 @@ func _definir(chave: String, v: Variant) -> void:
 const NOME_MAX := 16
 var nome_pipeiro := "Pipeiro"   ## o nome no perfil (fica salvo)
 var mostrar_dicas := true       ## a dica dos gestos no começo da partida
+## D-325: o tutorial da primeira vez já foi visto (quem já tinha preferências
+## salvas antes dele, já joga: conta como visto; em Ajustes dá para ver)
+var tutorial_feito := false
+var _tutorial: Control
 
 
 func _definir_nome(t: String) -> void:
@@ -1812,6 +1821,8 @@ func _process(delta: float) -> void:
 					_linhas.call("desenhar_fitinhas", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0)
 	_desenhar_soltos()
 	_desenhar_marimba()   # D-320
+	if _tutorial != null and is_instance_valid(_tutorial):
+		_tutorial.call("passo", get_process_delta_time(), not _no_lobby and not perfil_aberto and not get_tree().paused)
 	_atualizar_recarga(get_process_delta_time())   # D-323 (depois de limpar as linhas)
 	if _primeira_pessoa and _maos != null and _maos.visible and _pipa_mao != null and _pipa_mao.visible and not _buscando():
 		# D-089: na largada, a linha vai da mão até o cabresto da pipa na mão
@@ -2556,6 +2567,10 @@ func _andar(delta: float) -> void:
 			# D-323: a rabiola fica na mão que está puxando (mão sobre mão)
 			var ms := _maos_puxando()
 			mao = _camera.global_transform * (ms[ms["pega"]] as Vector3)
+		elif fez_b == "" and not (modo.rabiola_na_mao as Dictionary).is_empty() and not _corpos.is_empty() and not _corpo_em_1p():
+			# D-325: em 3ª pessoa, na mão do boneco que está puxando
+			var ms3 := _maos_puxando_3p(_corpos[0])
+			mao = ms3[ms3["pega"]]
 		var fez: String = modo.xepar(mao) if fez_b == "" else ""
 		if fez != "":
 			Input.vibrate_handheld(60)
@@ -5062,6 +5077,9 @@ func _criar_interface() -> void:
 	_botao_bambu.pressed.connect(_alternar_bambu)
 	raiz.add_child(_botao_bambu)
 	_criar_botoes_marimba(raiz)   # D-320
+	_raiz_hud_tutorial = raiz
+	if not tutorial_feito:
+		_criar_tutorial()   # D-325
 	# D-179: fazer carinho no cachorro
 	_botao_carinho = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button   # sem copiar o "pegar a pipa"
 	_botao_carinho.name = "Carinho"
@@ -5416,6 +5434,12 @@ func _animar_bonecos(delta: float) -> void:
 				var parado_m := corpo.global_transform * Vector3(0.3, 0.9, -0.35)
 				corpo.call("atualizar", parado_m.lerp(_mao_carinho(), _carinho_mao_k()), _cabeca_do_cao(), 0.0, dt_b)
 				continue
+		if i == 0:
+			corpo.set("mao_e_alvo", Vector3.INF)
+			corpo.set("fecha_d", -1.0)
+			corpo.set("fecha_e", -1.0)
+			if not _corpo_em_1p() and _pose_3p(corpo, dt_b):
+				continue
 		if i == 0 and _guardar_ativo() and bool(_guardando["na_mao"]):
 			var gp := _guardar_ponto()
 			corpo.call("atualizar", gp, gp + _guardar_dir * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, dt_b)
@@ -5516,6 +5540,8 @@ func _tratar_acontecimentos() -> void:
 	for e in modo.take_screen_events():
 		match e["type"]:
 			"corte":
+				if int(e["autor"]) == 0 and _tutorial != null and is_instance_valid(_tutorial):
+					_tutorial.call("evento", "corte")   # D-325
 				# D-285: um estalo bem no ponto onde a linha rompeu (de longe,
 				# duas linhas que se cruzam na tela podem estar a metros uma da
 				# outra; o estalo mostra onde elas se tocaram de verdade)
@@ -5573,6 +5599,8 @@ func _tratar_acontecimentos() -> void:
 					_avisar("+%s jardas de %s na mochila (agora %s jd)" % [Economia.kc(jd), nome_l, Economia.kc(economia.jardas_da_linha(tipo))])
 					_estatisticas["linha_ganha_jd"] = int(_estatisticas.get("linha_ganha_jd", 0)) + jd
 			"aparada":
+				if int(e["quem"]) == 0 and _tutorial != null and is_instance_valid(_tutorial):
+					_tutorial.call("evento", "aparada")   # D-325
 				if int(e["quem"]) == 0:
 					missoes.notar("pegar" if bool(e.get("xepa", false)) else "aparar")   # D-181
 					_premio(10 if bool(e.get("xepa", false)) else 15, 10 if bool(e.get("xepa", false)) else 12)   # D-195/D-273
@@ -6297,7 +6325,7 @@ func _rolar_lista(evento: InputEvent) -> bool:
 ## D-264: nas cores do lobby (azul-marinho, amarelo no destaque).
 ## D-278: verde-petróleo com laranja-pipa (a paleta do lobby).
 const SEL_FUNDO := Color(0.027, 0.11, 0.118, 0.97)
-const SEL_PAINEL := Color(0.043, 0.165, 0.173)
+const SEL_PAINEL := Color(0.06, 0.065, 0.09)   # D-325: grafite (era verde-petróleo)
 const SEL_CARTAO := Color(0.071, 0.224, 0.227)
 const SEL_CIANO := Color(1.0, 0.45, 0.18)
 const SEL_AMARELO := Color(1.0, 0.45, 0.18)
@@ -7645,7 +7673,7 @@ func _abrir_loja() -> void:
 ## D-273: fundo quase opaco atrás da loja e da mochila (o HUD não aparece).
 func _fundo_vitrine() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.035, 0.145, 0.153, 0.97)   # D-278: verde-petróleo
+	sb.bg_color = Color(0.05, 0.055, 0.08, 0.97)   # D-278; D-325: grafite como o lobby
 	return sb
 
 
@@ -8686,3 +8714,102 @@ func _interp_restaurar() -> void:
 		if sv[4] != null and fl.trailing_line != null:
 			fl.trailing_line.pos = sv[4]
 	_interp_salvo.clear()
+
+
+# ---------------------------------------------------------------------------
+# D-325: em 3ª pessoa o boneco faz o que as mãos fazem na 1ª: enrolando a
+# rabiola (a direita dá as voltas, a esquerda segura a pipa), puxando a
+# rabiola mão sobre mão, a marimba (lata na esquerda, a direita gira a pedra e
+# enrola) e o RECARREGAR (a direita gira a carretilha na esquerda).
+
+func _pose_3p(corpo: Node3D, dt: float) -> bool:
+	var tf := corpo.global_transform
+	var fr := -corpo.global_basis.z
+	# enrolando a rabiola na pipa (fase 5 de guardar, com ela nas mãos)
+	if _guardar_ativo() and bool(_guardando.get("na_mao", false)) and int(_guardando.get("fase", 0)) == 5:
+		var gp := _guardar_ponto()
+		var rab: Dictionary = _guardando.get("rab", {})
+		var v: Node3D = _guardando.get("v")
+		var volta := gp
+		if not rab.is_empty() and v != null and is_instance_valid(v):
+			volta = _ponto_de_enrolar(rab, v)
+		var w := modo.world.time * TAU * 2.2
+		var lado := corpo.global_basis.x
+		corpo.set("mao_e_alvo", gp + Vector3(0.0, -0.12, 0.0) - lado * 0.08)
+		corpo.call("atualizar", volta + (lado * cos(w) + fr * sin(w)) * 0.1, gp + fr * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, dt)
+		if _andador != null:
+			corpo.call("andar", _andador.vel, dt)
+		return true
+	# puxando a rabiola da avoada, mão sobre mão
+	if not (modo.rabiola_na_mao as Dictionary).is_empty():
+		var ms := _maos_puxando_3p(corpo)
+		corpo.set("mao_e_alvo", ms["e"])
+		corpo.set("fecha_d", 1.15 * float(ms["gd"]))
+		corpo.set("fecha_e", 1.15 * float(ms["ge"]))
+		var av: Flyer = (modo.rabiola_na_mao as Dictionary).get("av")
+		var olha: Vector3 = av.kite.position if av != null else tf * Vector3(0.0, 1.2, -5.0)
+		corpo.call("atualizar", ms["d"], olha, 0.6, dt)
+		return true
+	# marimba: lata na esquerda, a direita na linha (gira a pedra, enrola)
+	if _com_marimba:
+		corpo.set("mao_e_alvo", _lata_pos())
+		var yw := deg_to_rad(_olhar_yaw)
+		var olha_m := corpo.global_position + Vector3(-sin(yw), 0.4, -cos(yw)) * 20.0 + Vector3(0.0, 1.6, 0.0)
+		corpo.call("atualizar", _mao_da_marimba(), olha_m, 0.0, dt)
+		return true
+	# recarregando a carretilha
+	if not _recarga.is_empty():
+		var carr := tf * Vector3(-0.05, 1.02, -0.34)
+		var w2 := float(_recarga["t"]) * TAU * 3.0
+		corpo.set("mao_e_alvo", carr + corpo.global_basis.x * -0.05)
+		corpo.call("atualizar", carr + (corpo.global_basis.x * cos(w2) + Vector3.UP * sin(w2)) * 0.07 + corpo.global_basis.x * 0.04, carr + fr * 2.0 + Vector3(0.0, -1.0, 0.0), 0.0, dt)
+		return true
+	return false
+
+
+## Mão sobre mão em 3ª pessoa (no mundo): como `_maos_puxando`, a partir do
+## peito do boneco e na direção da pipa.
+func _maos_puxando_3p(corpo: Node3D) -> Dictionary:
+	var t := modo.world.time * PUXA_CICLOS
+	var tf := corpo.global_transform
+	var peito := tf * Vector3(0.0, 1.15, -0.15)
+	var dir := -corpo.global_basis.z
+	var rab: Dictionary = modo.rabiola_na_mao
+	var av: Flyer = rab.get("av")
+	if av != null and av.kite != null and peito.distance_to(av.kite.position) > 0.3:
+		dir = (av.kite.position - peito).normalized()
+	var lado := corpo.global_basis.x
+	var r := {}
+	var pega := "d"
+	for ld in ["d", "e"]:
+		var sx := 1.0 if ld == "d" else -1.0
+		var p := fmod(t + (0.0 if ld == "d" else 0.5), 1.0)
+		var frente := peito + dir * 0.5 + lado * (sx * 0.05)
+		var junto := tf * Vector3(sx * 0.18, 1.0, -0.22)
+		var pos: Vector3
+		var grip: float
+		if p < PUXA_FECHA:
+			pos = frente.lerp(junto, smoothstep(0.0, 1.0, p / PUXA_FECHA))
+			grip = 1.0
+			if p < PUXA_FECHA * 0.5:
+				pega = ld
+		else:
+			var u := smoothstep(0.0, 1.0, (p - PUXA_FECHA) / (1.0 - PUXA_FECHA))
+			pos = junto.lerp(frente, u) + (lado * (sx * 0.05) + Vector3.UP * 0.06) * sin(PI * u)
+			grip = 0.3
+		r[ld] = pos
+		r["g" + ld] = grip
+	r["pega"] = pega
+	return r
+
+
+# D-325: o tutorial da primeira vez (game/ui/tutorial.gd)
+var _raiz_hud_tutorial: Control
+
+
+func _criar_tutorial() -> void:
+	if _raiz_hud_tutorial == null or (_tutorial != null and is_instance_valid(_tutorial)):
+		return
+	_tutorial = (load("res://game/ui/tutorial.gd") as GDScript).new(self)
+	_raiz_hud_tutorial.add_child(_tutorial)
+	_tutorial.visible = false

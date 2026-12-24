@@ -321,9 +321,51 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 	var tem := PackedByteArray()
 	tem.resize(nch)
 	var m := Vector3.ONE * margin
+	# D-325: antes de montar as células de cada pedaço, a caixa (em metros) de
+	# cada cadeia: a cadeia cuja caixa (com a margem) não chega perto da de
+	# nenhuma de outro grupo não tem par possível e fica fora da grade (antes
+	# as células de todos os pedaços de todas as cadeias eram calculadas a cada
+	# passo: metade do tempo do contato no celular).
+	var perto := PackedByteArray()
+	perto.resize(nch)
+	var bmin := PackedVector3Array()
+	var bmax := PackedVector3Array()
+	bmin.resize(nch)
+	bmax.resize(nch)
+	for ci in nch:
+		var c: ParticleChain = chains[ci]
+		var ps := c.pos
+		if ps.is_empty():
+			bmin[ci] = Vector3.INF
+			bmax[ci] = -Vector3.INF
+			continue
+		var lo := ps[0]
+		var hi := ps[0]
+		for v in ps:
+			lo = lo.min(v)
+			hi = hi.max(v)
+		if not (lo.is_finite() and hi.is_finite()):
+			perto[ci] = 1   # física estourada: deixa a conta de sempre decidir
+		bmin[ci] = lo - m
+		bmax[ci] = hi + m
+	for ci in nch:
+		for cj in range(ci + 1, nch):
+			if groups[cj] == groups[ci]:
+				continue
+			var a0 := bmin[ci]
+			var a1 := bmax[ci]
+			var b0 := bmin[cj]
+			var b1 := bmax[cj]
+			if a0.x <= b1.x and b0.x <= a1.x and a0.y <= b1.y and b0.y <= a1.y and a0.z <= b1.z and b0.z <= a1.z:
+				perto[ci] = 1
+				perto[cj] = 1
 	for ci in nch:
 		var c: ParticleChain = chains[ci]
 		var n := c.pos.size() - 1
+		if perto[ci] == 0:
+			celulas.append(PackedInt32Array())
+			tem[ci] = 0
+			continue
 		var cel := PackedInt32Array()
 		cel.resize(maxi(n, 0) * 6)
 		var bx0 := 2147483647

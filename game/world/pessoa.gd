@@ -89,6 +89,12 @@ var _braco_len := -1.0   ## D-154: comprimento do braço da linha (do ombro à m
 var _mao_s := Vector3.INF   ## D-154: a mão da física alisada (ela anda aos passos da física)
 var _abraco := 0.0
 var posando := false   ## D-281: braços soltos ao lado do corpo (Perfil e "Seu pipeiro")
+## D-325: a mão esquerda num ponto do mundo (puxando mão sobre mão, segurando
+## a lata da marimba, a carretilha, a pipa enrolando a rabiola). INF: a de sempre.
+var mao_e_alvo := Vector3.INF
+## D-325: quanto cada mão fecha (-1: o de sempre)
+var fecha_d := -1.0
+var fecha_e := -1.0
 var _olhar := Vector3.ZERO
 var _bone_no: Node3D
 var _nome_modelo := ""
@@ -1214,6 +1220,9 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	if posando:
 		barriga = global_transform * Vector3(-0.29, 0.88, -0.02)
 		polo_e = global_transform * Vector3(-0.3, 1.05, 0.35)
+	if mao_e_alvo.is_finite():
+		barriga = mao_e_alvo
+		polo_e = global_transform * Vector3(-0.5, 0.85, 0.15)
 	if _ossos["ombro_e"] >= 0:
 		_ik(_ossos["ombro_e"], _ossos["cot_e"], _ossos["mao_e"], inv * barriga, inv * polo_e)
 	# cabeça olha para a pipa (limitada)
@@ -1234,8 +1243,8 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 			_girar(cab, _de_para(ib * frente, ib * _olhar))
 	_pernas()
 	# D-112: mão da linha fechada; a outra fecha mais quando abraça
-	_fechar_dedos("r", 1.15)
-	_fechar_dedos("l", lerpf(0.6, 1.1, _abraco))
+	_fechar_dedos("r", 1.15 if fecha_d < 0.0 else fecha_d)
+	_fechar_dedos("l", lerpf(0.6, 1.1, _abraco) if fecha_e < 0.0 else fecha_e)
 
 
 ## D-294: põe (ou tira) a aura do efeito da roupa vestida

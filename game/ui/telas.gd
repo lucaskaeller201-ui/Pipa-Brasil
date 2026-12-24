@@ -7,17 +7,17 @@ extends RefCounted
 
 const Visual := preload("res://game/ui/visual.gd")
 
-const VIDRO := Color(0.043, 0.165, 0.173, 0.72)
-const VIDRO_FORTE := Color(0.035, 0.145, 0.153, 0.9)
+const VIDRO := Color(0.06, 0.065, 0.09, 0.8)   ## D-325: grafite como o lobby (era verde-petróleo)
+const VIDRO_FORTE := Color(0.05, 0.055, 0.08, 0.93)
 const LINHA := Color(1, 1, 1, 0.06)
 const BORDA := Color(1, 1, 1, 0.13)
 const AMARELO := Color(1.0, 0.45, 0.18)
 const LARANJA := Color(1.0, 0.56, 0.1)
-const CINZA := Color(0.72, 0.84, 0.82)
+const CINZA := Color(0.78, 0.8, 0.86)
 const VERDE := Color(0.42, 0.95, 0.55)
 const AZUL_VIVO := Color(0.35, 0.72, 1.0)
 const VERMELHO := Color(1.0, 0.42, 0.38)
-const MARINHO := Color(0.027, 0.106, 0.11)
+const MARINHO := Color(0.03, 0.03, 0.05)
 const ESCURECE := Color(0.0, 0.015, 0.06, 0.74)
 
 
