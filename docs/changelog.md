@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.128.3 — 2026-12-25
+
+- Bots com uma avoada no aparo: agora trazem pilotando, parados no céu com o bico para cima; quando o bico deita, dão folga para ele voltar antes de recolher. Antes recolhiam com o bico de lado, a pipa descia e afundava no chão. Numa partida de 5 min: de 8–26% do tempo no chão para 0%, e mais avoadas trazidas (D-328).
+- A linha de quem avoou não fica mais branca: os pedaços que caem (cortados de novo ou fatiados) levam a cor da linha do dono, a sua avoada também mantém a cor da sua linha, e a linha da avoada pega chegando na mão vem com a cor dela (D-328).
+
 ## 0.128.2 — 2026-12-25
 
 - Marimba pela linha: a linha da avoada vem enroscada até a sua mão e fica com você (como pegar com a mão): comande, solte ou toque AMARRAR. Pela rabiola ou pela pipa, ela continua vindo para o estoque (D-327).

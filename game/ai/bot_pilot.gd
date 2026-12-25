@@ -28,6 +28,8 @@ var _prev: Dictionary = {}
 var _rate := 0.0            ## graus/s do giro do bico (estimado)
 var _next_decision := 0.0
 var _decision := {}
+## D-328: só para o teste comparar com o jeito de antes de trazer a aparada
+var manda_busca_antigo := false
 
 
 func _init(p_difficulty: BotDifficulty, seed := 1) -> void:
@@ -45,11 +47,38 @@ func update(flyer: Flyer, t: float) -> void:
 	_prev = o
 	if t >= _next_decision:
 		_next_decision = t + 1.0 / difficulty.decisions_per_second
-		_decision = _decide(o, t)
-		# Manda busca: sentiu uma pipa enroscada na linha, recolhe para trazer.
-		if flyer.holding > 0 and absf(float(o["nose"])) < 110.0:
-			_decision = {"reel_in": true}
+		if flyer.holding > 0 and manda_busca_antigo:
+			_decision = _decide(o, t)
+			if absf(float(o["nose"])) < 110.0:
+				_decision = {"reel_in": true}
+		elif flyer.holding > 0:
+			_decision = _trazer_aparada(flyer, o, t)
+		else:
+			_decision = _decide(o, t)
 	_apply(flyer.input, _decision)
+
+
+## D-328 Manda busca: tem uma avoada enroscada na linha. Traz ela pilotando:
+## fica parado no céu (alvo = onde a pipa está, bico para cima) e recolhe; se
+## o bico deita, dá folga para ele voltar para cima antes de recolher de novo.
+## Antes recolhia com o bico até 110° de lado: a pipa saía de lado, descia
+## e afundava no chão com o peso da avoada.
+func _trazer_aparada(flyer: Flyer, o: Dictionary, t: float) -> Dictionary:
+	if flyer.kite_on_ground or float(o["el"]) < 3.0:
+		return {"reel_in": true}   # no chão: arrasta até a mão
+	var az := target_azimuth
+	var lt := line_target
+	target_azimuth = float(o["az"])
+	line_target = 0.0
+	var d := _decide(o, t)
+	target_azimuth = az
+	line_target = lt
+	var nose := absf(float(o["nose"]))
+	if d.has("slack"):
+		return d
+	if nose < 40.0:
+		return {"reel_in": true}
+	return d
 
 
 func desired_heading(o: Dictionary) -> float:

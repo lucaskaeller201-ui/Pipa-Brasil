@@ -74,6 +74,40 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-328 — Bots trazem a aparada sem afundar; linha cortada mantém a cor (2026-12-25)
+
+O relatório do iPhone na 0.128.2 (Bairro, ULTRA eficiente): FPS 24–34,
+quadro ~31–33 ms = jogo 3,6–4,7 + física 11–15 + desenho 14–18; desenhos
+235–532. O limite continua sendo o celular pintando a tela; sem baixar a
+qualidade (pedido do Lucas), nada mudou do lado do desenho nesta versão.
+
+Pedidos do Lucas:
+
+- "Os bots afundam as pipas no chão, ou não conseguem ter controle da pipa
+  quando está com uma avoada no aparo": o `BotPilot` trocava toda decisão por
+  "recolher" enquanto segurava uma aparada, com o bico até 110° de lado.
+  Recolhendo com o bico deitado a pipa anda para onde o bico aponta: saía de
+  lado, descia com o peso da avoada e ia ao chão. Agora `_trazer_aparada`:
+  o alvo é onde a pipa está (bico para cima, sem atacar ninguém), recolhe só
+  com o bico até 40° da vertical; deitado, o `_decide` dá folga para o bico
+  voltar (o mesmo jeito que o bot usa para virar), e a emergência (bico para
+  baixo e pipa baixa: solta a carretilha) volta a valer. No chão, recolhe
+  arrastando até a mão. Mesmos comandos do jogador, sem trapaça.
+  Medido em `tools/_bots_aparo.gd` (Praia, 6 bots, vento do jogo, 300 s):
+  antes 8–26% do tempo com aparada no chão e 18–32% rente (<12°); agora 0% e
+  0%, 10 avoadas trazidas (antes 3–6). Teste `test_d328_bot_com_aparada`
+  (partida de 200 s: 126 s segurando, 0 s no chão, 0 s rente).
+- "Quando as pessoas avoam, algumas linhas ficam brancas": os pedaços soltos
+  (`loose_chains`) eram desenhados sempre em branco, e a linha de quem avoou
+  vira pedaço solto quando é cortada de novo, fatiada ou arrebenta. A sua
+  própria avoada (marca 0 vira -1) também perdia a cor, porque só os bots
+  guardavam a cor em `_cor_de`. Agora `ParticleChain.marca` (só para quem
+  desenha; a física não usa) leva a cor da linha e passa para os pedaços no
+  `split`; `livre` marca a linha e a linha da avoada a cada quadro, guarda a
+  sua cor também e desenha o pedaço solto com a marca. Fio de poste continua
+  sem marca (a cor de sempre). A linha da avoada pega chegando na mão
+  (`_tomar`) também usa a cor dela.
+
 ### D-327 — Marimba pela linha fica na mão; avoada rebocada; ENROLAR na hora (2026-12-25)
 
 O relatório do iPhone na 0.128.1 (Bairro, ULTRA): chamadas de desenho 752 →

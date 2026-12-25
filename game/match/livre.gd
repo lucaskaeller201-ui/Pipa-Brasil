@@ -502,7 +502,8 @@ func _desenhar_soltos() -> void:
 			_linhas.call("desenhar_cadeia", c.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 3)
 			_linhas.call("desenhar_fitinhas", c.pos, est["fitas"], tempo)
 		else:
-			_linhas.call("desenhar_cadeia", _linha_visual(c.pos), Color(0.92, 0.92, 0.9), 0.0012, 1.0, 3)
+			# D-328: com a cor da linha de quem era (antes sempre branca)
+			_linhas.call("desenhar_cadeia", _linha_visual(c.pos), c.marca if c.marca is Color else Color(0.92, 0.92, 0.9), 0.0012, 1.0, 3)
 	var eu := modo.you()
 	var enf: Array = modo.get("enfeites") if modo.get("enfeites") != null else []
 	if eu == null or eu.cut or eu.line == null or enf.is_empty():
@@ -1789,10 +1790,16 @@ func _process(delta: float) -> void:
 		var cor: Color = CORES[fl.tag % CORES.size()] if fl.tag >= 0 else Color(0.85, 0.85, 0.85)
 		if fl.tag == 0:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
+			_cor_de[fl] = cor   # D-328: a sua avoada também mantém a cor (ficava branca)
 		elif fl.tag > 0:
 			_cor_de[fl] = cor   # D-139: a avoada continua com a cor da linha do dono
 		elif _cor_de.has(fl):
 			cor = _cor_de[fl]
+		# D-328: os pedaços que caem (linha cortada de novo, fatiada) levam a cor
+		if fl.line != null:
+			fl.line.marca = cor
+		if fl.trailing_line != null:
+			fl.trailing_line.marca = cor
 		if fl.line != null and fl.tag == 0 and _linha_com_no(fl, cor):
 			pass
 		elif fl.line != null and fl.tag == 0 and _saida_t < SAIDA_DA_MAO:
@@ -1996,6 +2003,7 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
 			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point, "escala": KiteView.escala_de(est)}
 	var item := {"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
+		"cor": _cor_de.get(fl, Color(0.85, 0.85, 0.85)),   # D-328: a linha chega com a cor dela
 		"estilo_i": Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0]))}
 	if sua:
 		_vista_sua_vindo = v
@@ -3356,7 +3364,7 @@ func _desenhar_rabiolas_guardadas(delta: float) -> void:
 			if _primeira_pessoa and _maos != null and _maos.visible:
 				mao = _maos.call("ponto_linha_no_mundo", _camera, 1.5)
 			var cab := (g["v"] as Node3D).global_transform * (g["def"] as KiteDefinition).tow_point
-			var cor: Color = Estilos.LINHAS[modo.you_line]["cor"] if bool(g["sua"]) else Color(0.85, 0.85, 0.85)
+			var cor: Color = Estilos.LINHAS[modo.you_line]["cor"] if bool(g["sua"]) else g.get("cor", Color(0.85, 0.85, 0.85))
 			_linhas.call("desenhar_cadeia", _linha_visual(PackedVector3Array([mao, mao.lerp(cab, 0.5) + Vector3(0.0, -0.08 * mao.distance_to(cab) / 3.0, 0.0), cab])), cor, 0.0012, 1.0, 4)
 	for item in _pilha:
 		var d: Dictionary = item

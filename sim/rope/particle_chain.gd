@@ -228,6 +228,7 @@ func split(segment: int, s := 0.5) -> ParticleChain:
 	resto.arrasto_ao_longo = arrasto_ao_longo
 	resto.strength = strength
 	resto.corte = corte   # D-181
+	resto.marca = marca   # D-328
 	resto.rest_length = rest_length
 	resto.mass_per_particle = mass_per_particle
 	resto.pos = PackedVector3Array([meio]) + pos.slice(seg_c + 1)
@@ -360,6 +361,9 @@ func compute_forces(wind: WindField, t: float) -> void:
 	_forces = fo
 
 
+## D-328: marca de quem desenha (a cor da linha do dono). A física não usa;
+## passa para os pedaços no split, para um pedaço caído manter a cor.
+var marca: Variant = null
 var _h_ult := 1.0 / 180.0   ## D-260: o subpasso (para o limite do arrasto)
 
 
