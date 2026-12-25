@@ -28,6 +28,11 @@ var line_kind := -1   ## D-283: qual linha do catálogo (o jogo marca; a física
 var caught_by: Flyer      ## quem enroscou esta pipa avoada (null = livre)
 var caught_by_tail := false   ## enroscada pela rabiola (vem rodando, D-053)
 var captured := false     ## a avoada chegou na mão de quem aparou
+## D-327: a avoada está presa na marimba (ou vindo por ela): é puxada como a
+## aparada (rebocada), não como a que cai solta. Antes ficava com o modo de
+## cair solta (balanço da esteira, giro livre) e, puxada pela linha da
+## marimba, "criava vida": revirava no vento sozinha.
+var rebocada := false
 var lost := false         ## a avoada caiu no chão sem ninguém aparar
 var holding := 0          ## quantas avoadas estão enroscadas na linha deste pipeiro
 var catches := 0          ## pipas aparadas por este pipeiro
@@ -146,10 +151,10 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 		k.spin_mode = KiteBody.SpinMode.SPIN_GIVE
 	else:
 		k.spin_mode = KiteBody.SpinMode.SPIN_FREE
-	k.towed = cut and caught_by != null
+	k.towed = cut and (caught_by != null or rebocada)
 	k.towed_tail = k.towed and caught_by_tail
 	k.slack_spin = not cut and (input.slack > 0.1 or input.free_spool)
-	k.drifting = cut and caught_by == null and not lost
+	k.drifting = cut and caught_by == null and not lost and not rebocada
 	# D-199: a esteira que balança a avoada só no ar livre: encostada numa
 	# linha (sendo aparada, embolando) o escoamento é outro e quem manda é o
 	# contato

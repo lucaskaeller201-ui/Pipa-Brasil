@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.128.2 — 2026-12-25
+
+- Marimba pela linha: a linha da avoada vem enroscada até a sua mão e fica com você (como pegar com a mão): comande, solte ou toque AMARRAR. Pela rabiola ou pela pipa, ela continua vindo para o estoque (D-327).
+- A avoada presa na marimba vem rebocada, como a aparada: não "cria vida" nem revira no vento sozinha (giro 4 vezes menor no teste) (D-327).
+- ENROLAR funciona na hora: antes, logo depois de mandar linha, o embalo da carretilha fazia o botão esperar (D-327).
+
 ## 0.128.1 — 2026-12-24
 
 - Menos trabalho para desenhar, com a mesma imagem: os fios dos postes viraram uma malha só (eram ~60 desenhos), as copas das árvores um desenho por tipo de copa (eram um por árvore, mais a sombra), o relógio do pulso 6 desenhos (eram 31) e o carrinho de bebê 2 (eram 7). No Bairro, de 1.123 para 913 chamadas de desenho por quadro; a foto antes e depois é igual (D-326).

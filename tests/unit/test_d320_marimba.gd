@@ -51,6 +51,7 @@ func test_enrosca_na_avoada_e_traz() -> void:
 	var v := sqrt((dist + 5.0) * 9.81)
 	var forca := clampf((v - Marimba.VEL_MIN) / (Marimba.VEL_MAX - Marimba.VEL_MIN), 0.0, 1.0)
 	var estoque0 := int(m.players[0]["stock"])
+	var giro_max := 0.0
 	assert_true(m.jogar_marimba(mao, dir, forca))
 	var enroscou := false
 	var pegou := ""
@@ -64,12 +65,24 @@ func test_enrosca_na_avoada_e_traz() -> void:
 			if (e as String).begins_with("pegou:"):
 				pegou = (e as String).substr(6)
 		m.marimba_eventos.clear()
+		if enroscou and pegou == "" and m.world.flyers.has(av):
+			assert_true(av.rebocada, "enroscada: rebocada (como a aparada)")
+			giro_max = maxf(giro_max, av.kite.angular_velocity.length())
 		if pegou != "" or not m.marimba_ativa():
 			break
 	print("      [marimba] avoada a %.1f m; enroscou %s; trouxe: %s" % [dist, enroscou, pegou])
 	assert_true(enroscou, "a linha da marimba enroscou na avoada")
-	assert_eq(pegou, "xepa", "puxando, a avoada veio até a mão")
-	assert_eq(int(m.players[0]["stock"]), estoque0 + 1, "e foi para o estoque")
+	# D-327: pela linha, a linha da avoada fica na sua mão (comanda, solta,
+	# amarra); pela rabiola ou pela pipa, vai para o estoque
+	assert_true(pegou == "segurou" or pegou == "xepa", "puxando, a avoada veio até a mão")
+	if pegou == "segurou":
+		assert_true(m.you() == av and not av.cut, "a avoada agora é sua, pela linha dela")
+		assert_false((m.linha_na_mao as Dictionary).is_empty(), "segurando a linha dela")
+		assert_false(av.rebocada, "não está mais rebocada")
+	else:
+		assert_eq(int(m.players[0]["stock"]), estoque0 + 1, "e foi para o estoque")
+	print("      [marimba] giro máximo da avoada enquanto vinha: %.1f rad/s" % giro_max)
+	assert_true(giro_max < 6.0, "presa na marimba ela vem rebocada, sem rodopiar sozinha")
 	assert_true(m.world.is_finite_state())
 
 
@@ -118,3 +131,40 @@ func test_soltar_o_puxar_nao_solta_linha() -> void:
 		maior = maxf(maior, m.marimba.comprimento())
 	print("      [marimba] soltou o PUXAR com %.1f m; depois, no máximo %.1f m" % [c0, maior])
 	assert_true(maior <= c0 + 0.05, "a linha não sai mais depois de puxar")
+
+
+## D-327: a avoada presa no ar pela linha (enroscada na marimba) e puxada não
+## "cria vida": rebocada, ela vem como a aparada, sem rodopiar no vento.
+func _giro_puxando_no_ar(rebocada: bool) -> float:
+	var m := FreeMode.new(1, 3, false)
+	for i in roundi(25.0 / DT):
+		m.update(DT)
+	var av: Flyer = m.players[1]["flyer"]
+	av.cut_line(2)
+	av.tag = -1
+	m.players[1]["flyer"] = null
+	m.players[1]["respawn"] = 999.0
+	m.update(DT)
+	var tl := av.trailing_line
+	var idx := tl.size() / 2
+	var mao: Vector3 = tl.pos[idx]
+	m.marimba_mao = mao
+	m.marimba_trazendo = {"av": av, "cadeia": tl, "idx": idx, "w": tl.inv_mass[idx]}
+	av.rebocada = rebocada
+	m.marimba_puxando = true
+	var maior := 0.0
+	for i in roundi(6.0 / DT):
+		m.update(DT)
+		if not m.world.flyers.has(av) or m.marimba_trazendo.is_empty():
+			break
+		if i > 30:
+			maior = maxf(maior, av.kite.angular_velocity.length())
+	return maior
+
+
+func test_presa_no_ar_nao_rodopia() -> void:
+	var sem := _giro_puxando_no_ar(false)
+	var com := _giro_puxando_no_ar(true)
+	print("      [marimba] avoada puxada no ar: giro máximo %.1f rad/s solta (antes) · %.1f rebocada (agora)" % [sem, com])
+	assert_true(com < 4.0, "rebocada não rodopia")
+	assert_true(com <= sem, "e gira menos do que no modo de cair solta")

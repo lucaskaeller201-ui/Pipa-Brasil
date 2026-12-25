@@ -1909,7 +1909,15 @@ func _comecar_a_trazer() -> void:
 		return
 	var c: ParticleChain = al["cadeia"]
 	var idx := int(al["idx"])
+	# D-327: pela linha, a linha da avoada chega na sua mão e fica com você
+	# (como pegar com a mão, D-119): você comanda, solta ou amarra na sua.
+	# Pela rabiola ou pela pipa, ela vem até a mão e vai para o estoque.
+	if c == av.trailing_line and you() == null and linha_na_mao.is_empty() and idx < c.size() - 2:
+		_segurar_linha(av, c, idx, marimba_mao)
+		marimba_eventos.append("pegou:segurou")
+		return
 	marimba_trazendo = {"av": av, "cadeia": c, "idx": idx, "w": c.inv_mass[idx]}
+	av.rebocada = true   # D-327
 	marimba_eventos.append("chegou")
 
 
@@ -1918,6 +1926,9 @@ func _soltar_trazendo() -> void:
 		return
 	var c: ParticleChain = marimba_trazendo["cadeia"]
 	var idx := int(marimba_trazendo["idx"])
+	var av_s: Flyer = marimba_trazendo.get("av")
+	if av_s != null:
+		av_s.rebocada = false   # D-327
 	if c != null and idx < c.size() and float(marimba_trazendo["w"]) > 0.0:
 		c.inv_mass[idx] = float(marimba_trazendo["w"])
 	marimba_trazendo = {}

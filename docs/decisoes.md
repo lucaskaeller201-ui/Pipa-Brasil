@@ -74,6 +74,39 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-327 — Marimba pela linha fica na mão; avoada rebocada; ENROLAR na hora (2026-12-25)
+
+O relatório do iPhone na 0.128.1 (Bairro, ULTRA): chamadas de desenho 752 →
+248 e triângulos 1,19 M → 0,44 M, mas o desenho continua ~15 ms e o FPS
+24–30: o limite agora é o celular pintando a tela em resolução cheia (não o
+número de desenhos). Física 12,8 ms (2 passos de 6,4; o contato caiu de 2,8
+para 0,9 ms). Sem baixar a qualidade, sobra pouco do lado do desenho.
+
+Pedidos do Lucas:
+
+- "quando eu pego uma pipa avoada pela linha, pela marimba, a pipa avoada
+  meio que cria vida sozinha e revira o vento sozinha": presa na marimba, a
+  avoada ainda estava no modo de cair solta (`drifting`: balanço da esteira,
+  giro livre) e, puxada, voava sem ninguém no comando. `Flyer.rebocada`:
+  enroscada na marimba ou vindo por ela, ela é puxada como a aparada
+  (`towed`). Teste: puxada no ar pela linha, giro máximo 1,6 → 0,4 rad/s.
+- "Quando vc taca marimba e pega a pipa avoada pela linha, vc tem que puxar
+  a linha até vc para ir para sua mão e vc poder soltar ela": pela linha,
+  quando o ponto enroscado chega na mão, você segura a linha da avoada
+  (`_segurar_linha`, como com a mão e o bambu: D-119, D-139): comanda,
+  solta ou amarra na sua. Pela rabiola ou pela pipa continua vindo para o
+  estoque (D-321).
+- "O botão de enrolar não funciona na hora que eu aperto ele": o ENROLAR só
+  valia sem "mandando linha", e o embalo da carretilha depois de deslizar
+  (D-235) e o tranco do toque contavam como mandando: o botão esperava eles
+  acabarem. Agora apertar o ENROLAR para o embalo na hora e enrola; só não
+  enrola com outro dedo deslizando para mandar linha.
+- A saída da pipa da mão (D-176) anda no máximo 0,05 s por quadro: um quadro
+  longo não faz o desenho pular. Era também o que fazia o teste da cena
+  principal falhar às vezes (0,81 m com limite 0,8; agora 0,39 m).
+- Testes: `test_d320_marimba` (pela linha fica na mão; rebocada; no ar não
+  rodopia).
+
 ### D-326 — Menos chamadas de desenho, a mesma imagem (2026-12-24)
 
 O relatório do iPhone do Lucas (0.128.0, Bairro, ULTRA): 22–26 FPS; quadro

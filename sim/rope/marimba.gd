@@ -158,6 +158,9 @@ func _segurar(_h: float) -> void:
 ## Solta a avoada (o ponto dela volta a ter o peso de antes).
 func largar() -> void:
 	if not alvo.is_empty():
+		var av_l: Flyer = alvo.get("av")
+		if av_l != null:
+			av_l.rebocada = false   # D-327
 		var c: ParticleChain = alvo["cadeia"]
 		var j := int(alvo["idx"])
 		if c != null and j < c.size() and float(alvo.get("w", -1.0)) > 0.0:
@@ -217,6 +220,7 @@ func _enroscar(avoadas: Array) -> bool:
 	if achou.is_empty():
 		return false
 	alvo = achou
+	(achou["av"] as Flyer).rebocada = true   # D-327: puxada como aparada
 	var ca: ParticleChain = achou["cadeia"]
 	alvo["w"] = ca.inv_mass[int(achou["idx"])]
 	# enroscou: o ponto da avoada vai para a linha da marimba ali

@@ -1455,8 +1455,16 @@ func _ler_comandos(eu: Flyer, delta: float) -> void:
 	e.haul_speed = clampf(v, -DAR_LINHA_MAX, forca_puxada)
 	# D-307: segurando o ENROLAR (e não o PUXAR, nem mandando linha), a
 	# carretilha recolhe devagar, com jeito (não fatia a avoada do aparo)
-	e.enrolar = _dedo_enrolar != -99 and _dedo_puxar == -99 and not mandando and v <= ENROLAR_VEL
+	# D-327: o Lucas apertava e não acontecia nada: o embalo da carretilha
+	# (depois de mandar linha) e o tranco do toque contavam como "mandando" e
+	# o ENROLAR esperava eles acabarem. Agora apertar o ENROLAR segura a
+	# carretilha (o embalo para na hora) e enrola; só não enrola com o outro
+	# dedo deslizando para mandar linha.
+	e.enrolar = _dedo_enrolar != -99 and _dedo_puxar == -99 and _velocidade_mao >= -0.3
 	if e.enrolar:
+		_embalo = 0.0
+		_solta_pendente = false
+		_toque_ate = -1.0
 		e.haul_speed = ENROLAR_VEL
 	# D-139: segurando a linha da avoada (sem nó), só manda linha até acabar a
 	# linha dela; depois só puxar (ou dar o nó na sua para mandar mais)
@@ -1884,7 +1892,7 @@ func _process(delta: float) -> void:
 
 
 func _atualizar_vistas() -> void:
-	_saida_t += get_process_delta_time()
+	_saida_t += minf(get_process_delta_time(), 0.05)   # D-327: um quadro longo não pula a saída da mão
 	for g in modo.take_guardar():
 		_tomar(g[0], bool(g[1]), bool(g[2]), g.size() > 3 and bool(g[3]))
 	# D-188: a sua pipa no alto nunca fica com a vista presa na animação de
@@ -4306,6 +4314,8 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 			return
 		if _no_botao_enrolar(posicao):
 			_dedo_enrolar = indice   # D-307: segurando o ENROLAR
+			_embalo = 0.0   # D-327: a mão segura a carretilha na hora
+			_solta_pendente = false
 			_pintar_enrolar()
 			return
 		if _no_botao_jogar_marimba(posicao):
@@ -8262,6 +8272,10 @@ func _atualizar_marimba(delta: float) -> void:
 		elif e == "chegou":
 			Input.vibrate_handheld(40)
 			_avisar("Na mão! Segure PUXAR para trazer a pipa.")
+		elif e == "pegou:segurou":
+			Input.vibrate_handheld(60)
+			_com_marimba = false
+			_avisar("A linha da avoada chegou na mão! Comande, solte ou toque AMARRAR.")
 		elif e.begins_with("pegou:"):
 			Input.vibrate_handheld(60)
 			_avisar("Pegou com a marimba! Pipa para o estoque.")
