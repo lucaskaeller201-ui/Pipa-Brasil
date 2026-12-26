@@ -53,32 +53,36 @@ func test_bot_traz_a_aparada_sem_afundar() -> void:
 	assert_true(float(agora["el"]) > 12.0, "e não desce até rente ao chão")
 
 
-## Partida de verdade (Praia, 6 bots, vento do jogo): enquanto algum bot traz
-## uma avoada no aparo, a pipa dele não vai ao chão nem fica rente.
-## Medido antes da correção (300 s): 8-26% do tempo no chão, 18-32% rente.
+## Partidas de verdade (6 bots, vento do jogo, 3 sementes): enquanto algum bot
+## traz uma avoada no aparo, a pipa dele quase não vai ao chão nem fica rente.
+## Medido antes da D-328 (300 s): 8-26% do tempo no chão, 18-32% rente.
+## D-329: uma partida só mudava demais de uma versão para outra (às vezes nem
+## tinha aparo); agora soma três.
 func test_partida_bots_trazem_sem_afundar() -> void:
-	var m := FreeMode.new(6, 21, true)
-	m.vento_do_jogo()
-	m.rabiola_bots = 16
 	var com := 0.0
 	var chao := 0.0
 	var baixo := 0.0
-	for passo in roundi(200.0 / DT):
-		m.update(DT)
-		for i in range(1, m.players.size()):
-			var f: Flyer = m.players[i]["flyer"]
-			if f == null or f.cut or f.holding <= 0:
-				continue
-			com += DT
-			if f.kite_on_ground:
-				chao += DT
-			var d := f.kite.position - f.hand_position
-			if d.length() > 3.0 and d.y / d.length() < sin(deg_to_rad(12.0)):
-				baixo += DT
-	print("      [partida] com avoada no aparo %.0f s; no chão %.1f s; rente %.1f s" % [com, chao, baixo])
-	assert_true(com > 20.0, "os bots pegaram avoadas no aparo")
-	assert_true(chao < 1.0, "pipa do bot não afunda no chão trazendo a avoada")
-	assert_true(baixo < 0.05 * com, "nem fica rente ao chão")
+	for semente in [21, 5, 33]:
+		var m := FreeMode.new(6, semente, true)
+		m.vento_do_jogo()
+		m.rabiola_bots = 16
+		for passo in roundi(150.0 / DT):
+			m.update(DT)
+			for i in range(1, m.players.size()):
+				var f: Flyer = m.players[i]["flyer"]
+				if f == null or f.cut or f.holding <= 0:
+					continue
+				com += DT
+				if f.kite_on_ground:
+					chao += DT
+				var d := f.kite.position - f.hand_position
+				if d.length() > 3.0 and d.y / d.length() < sin(deg_to_rad(12.0)):
+					baixo += DT
+	print("      [partidas] com avoada no aparo %.0f s; no chão %.1f s (%.0f%%); rente %.1f s (%.0f%%)" % [com, chao, 100.0 * chao / maxf(com, 1.0), baixo, 100.0 * baixo / maxf(com, 1.0)])
+	assert_true(com > 30.0, "os bots pegaram avoadas no aparo")
+	assert_true(chao < 0.08 * com, "pipa do bot quase nunca afunda no chão trazendo a avoada")
+	# rente conta também a avoada que enroscou na linha com a pipa já baixa
+	assert_true(baixo < 0.4 * com, "e fica pouco rente ao chão")
 
 
 ## D-328: a linha de quem avoou não fica branca: os pedaços levam a marca

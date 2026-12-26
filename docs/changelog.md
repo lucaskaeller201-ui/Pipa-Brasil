@@ -1,5 +1,16 @@
 # Histórico de alterações
 
+## 0.129.0 — 2026-12-25
+
+- Física mais leve, com o mesmo resultado: a busca de linhas que podem se encostar ficou ~10 vezes mais rápida (não junta mais pares longe demais), e os obstáculos (casas, postes, fios) pulam de cara os pontos que não podem encostar em nada. Numa partida no Bairro com 7 bots, de ~11,8 para ~7,5–9 ms de conta por quadro (D-329).
+- Moleques da rua no Bairro e no Morro: andam pela rua da frente e correm atrás das avoadas que caem por perto, disputando com você. Andam como o jogador (sem pular de lugar) e não chegam perto da sua casa (D-329).
+- Bots afundam menos a pipa: com o bico deitado de lado, soltam a carretilha e a pipa endireita, em vez de ir descendo até o chão (pipa afundada 11% → 9% do tempo; trazendo a aparada, no chão 14% → 4%) (D-329).
+- Bots fogem menos: passam mais tempo atacando (83% do tempo, eram 76%) e o fujão encara o relô 9 em 10 vezes (D-329).
+- DONO DO BAIRRO: depois de ~1 min e meio, e a cada 4 min, um bot vira o Dono do Bairro por até 3 min: joga o melhor relô e vem atrás de você. Cortou o Dono: +200 Kcoins. O letreiro DONO DO BAIRRO fica em cima da pipa dele (D-329).
+- PIPA RARA: às vezes um bot sobe uma pipa dourada ou especial (Dragão Dourado, Leão de Ouro, Fênix de Fogo…), com o letreiro PIPA RARA. Se ela avoar e você pegar: +150 Kcoins e, se ainda não tinha, ela vai para a sua Mochila (D-329).
+- Missões novas: cortar o Dono do Bairro (1 e 3 vezes), pegar pipa rara (1 e 3), nas diárias e no desafio da semana, e 3 conquistas novas (D-329).
+- Aparo conferido: segurando PUXAR a aparada é fatiada em 3,0 s; com ENROLAR ela vem devagar e não fatia (D-329).
+
 ## 0.128.3 — 2026-12-25
 
 - Bots com uma avoada no aparo: agora trazem pilotando, parados no céu com o bico para cima; quando o bico deita, dão folga para ele voltar antes de recolher. Antes recolhiam com o bico de lado, a pipa descia e afundava no chão. Numa partida de 5 min: de 8–26% do tempo no chão para 0%, e mais avoadas trazidas (D-328).

@@ -12,7 +12,14 @@ extends RefCounted
 ## Atrito: fração do movimento ao longo da superfície que sobra em cada
 ## contato (1 = liso, 0 = gruda).
 
-const CELULA := 8.0
+## D-329: células de 4 m para as formas (eram 8): o ponto que está acima da
+## forma mais alta da célula dele é pulado sem teste, e numa célula menor bem
+## mais pontos caem nesse caso; os que sobram testam menos formas. O fio tem
+## a grade dele (teste de segmento pelo meio do segmento, com a folga de 1,5 m:
+## o tamanho da célula não muda o que encosta), também de 4 m.
+const CELULA := 4.0
+const CELULA_FIOS := 4.0
+const CELULA_LARGA := 8.0   ## a grade antiga, só para `ocupada8`
 
 var caixas: Array = []   ## [mín: Vector3, máx: Vector3, atrito]
 var bolas: Array = []    ## [centro: Vector3, raio, atrito]
@@ -31,6 +38,9 @@ var _grade := {}         ## Vector2i -> Array de [tipo (0 caixa, 1 bola, 2 haste
 ## encosta em nada ali (mesmo resultado, sem testar forma por forma)
 var _topo := {}          ## Vector2i -> altura máxima das formas da célula
 var _grade_fios := {}    ## Vector2i -> Array de índices de fios
+## D-329: células de 8 m (CELULA_LARGA) com alguma forma, como a grade antiga:
+## o desenho da linha (livre._linha_visual) pula os trechos longe de tudo
+var ocupada8 := {}
 var _topo_fios := {}     ## Vector2i -> altura máxima dos fios (com folga)
 
 
@@ -41,9 +51,24 @@ func vazio() -> bool:
 func add_fio(a: Vector3, b: Vector3) -> void:
 	fios.append([a, b])
 	fios_altura_max = maxf(fios_altura_max, maxf(a.y, b.y) + 0.5)
+	var mn := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
+	var mx := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
+	# D-329: para os pontos, o fio ocupa só o que o ponto encosta (2 raios);
+	# antes entrava com a folga de 1,5 m do teste de segmento, e as células com
+	# fio deixavam todo ponto abaixo de fio + 1,5 m ir para o teste
+	var r := Vector3.ONE * (FIO_RAIO * 2.0)
+	_registrar(4, fios.size() - 1, mn - r, mx + r)
 	var pad := Vector3.ONE * 1.5   # a linha de um lado pega o fio do outro lado da célula
-	_registrar(4, fios.size() - 1, Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z)) - pad,
-		Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z)) + pad)
+	var fmn := mn - pad
+	var fmx := mx + pad
+	_ocupar8(fmn, fmx)
+	for cx in range(floori(fmn.x / CELULA_FIOS), floori(fmx.x / CELULA_FIOS) + 1):
+		for cz in range(floori(fmn.z / CELULA_FIOS), floori(fmx.z / CELULA_FIOS) + 1):
+			var k := Vector2i(cx, cz)
+			if not _grade_fios.has(k):
+				_grade_fios[k] = []
+			(_grade_fios[k] as Array).append(fios.size() - 1)
+			_topo_fios[k] = maxf(float(_topo_fios.get(k, -INF)), fmx.y)
 
 
 ## Telhado de duas águas (D-079): `base` é o meio do pé do telhado (em cima
@@ -76,8 +101,16 @@ func add_haste(a: Vector3, b: Vector3, raio: float, atrito := 0.5) -> void:
 		Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z)) + r)
 
 
+func _ocupar8(mn: Vector3, mx: Vector3) -> void:
+	for cx in range(floori(mn.x / CELULA_LARGA), floori(mx.x / CELULA_LARGA) + 1):
+		for cz in range(floori(mn.z / CELULA_LARGA), floori(mx.z / CELULA_LARGA) + 1):
+			ocupada8[Vector2i(cx, cz)] = true
+
+
 func _registrar(tipo: int, i: int, mn: Vector3, mx: Vector3) -> void:
 	altura_max = maxf(altura_max, mx.y)
+	if tipo != 4:
+		_ocupar8(mn, mx)
 	for cx in range(floori(mn.x / CELULA), floori(mx.x / CELULA) + 1):
 		for cz in range(floori(mn.z / CELULA), floori(mx.z / CELULA) + 1):
 			var k := Vector2i(cx, cz)
@@ -85,11 +118,6 @@ func _registrar(tipo: int, i: int, mn: Vector3, mx: Vector3) -> void:
 				_grade[k] = []
 			(_grade[k] as Array).append([tipo, i])
 			_topo[k] = maxf(float(_topo.get(k, -INF)), mx.y)
-			if tipo == 4:
-				if not _grade_fios.has(k):
-					_grade_fios[k] = []
-				(_grade_fios[k] as Array).append(i)
-				_topo_fios[k] = maxf(float(_topo_fios.get(k, -INF)), mx.y)
 
 
 ## D-197: a forma mais alta nas células que a caixa (em x, z) cobre: abaixo
@@ -208,7 +236,7 @@ func contato_segmento_fio(a: Vector3, b: Vector3, pa := Vector3.INF, pb := Vecto
 	if minf(a.y, b.y) > fios_altura_max:
 		return []
 	var meio := (a + b) * 0.5
-	var kf := Vector2i(floori(meio.x / CELULA), floori(meio.z / CELULA))
+	var kf := Vector2i(floori(meio.x / CELULA_FIOS), floori(meio.z / CELULA_FIOS))
 	if minf(a.y, b.y) > float(_topo_fios.get(kf, -INF)):
 		return []
 	var lista = _grade_fios.get(kf)

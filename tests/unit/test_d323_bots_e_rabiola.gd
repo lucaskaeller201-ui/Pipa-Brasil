@@ -34,4 +34,4 @@ func test_bot_ergue_antes_de_soltar() -> void:
 
 func test_fujao_encara_mais() -> void:
 	var src := (load("res://game/modes/free_mode.gd") as GDScript).source_code
-	assert_true(src.contains('perfil == "fujao" and _rng.randf() < 0.75'), "o fujão encara 3 em 4 vezes")
+	assert_true(src.contains('perfil == "fujao" and _rng.randf() < 0.9'), "o fujão encara 9 em 10 vezes (D-329; era 3 em 4)")

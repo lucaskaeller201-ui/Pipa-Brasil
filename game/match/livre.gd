@@ -413,6 +413,7 @@ func _montar_cenario() -> void:
 	modo.world.obstacles = Bairro.obstaculos   # D-079: a linha e a pipa não atravessam
 	modo.world.terreno = Bairro.terreno        # D-152: no morro o chão é a encosta (nos outros, null = reto)
 	modo.bots_no_chao = true   # D-196: um em cada três bots solta do chão e anda por aí
+	modo.eventos_ligados = true   # D-329: o Dono do Bairro e as pipas raras
 	modo.realinhar_lajes()
 	# D-127/D-128: rua viva (trânsito, pedestres, cachorros) e natureza
 	_no_veiculo = null
@@ -1749,6 +1750,8 @@ func _process(delta: float) -> void:
 	_atualizar_amarrar(delta)
 	_atualizar_arrebentar(delta)   # D-221
 	_animar_bonecos(delta)
+	_animar_moleques(delta)   # D-329
+	_atualizar_letreiros()   # D-329
 	tq = _medir_tempo("bonecos", tq)
 	if _no_lobby and _titulo_pipa != null:
 		_titulo_pipa.queue_redraw()
@@ -1919,6 +1922,8 @@ func _atualizar_vistas() -> void:
 			var v: Node3D = KiteView.new()
 			add_child(v)
 			var estilo: Dictionary = Estilos.ESTILOS[int(modo.players[fl.tag].get("style", 0))] if fl.tag >= 0 else Estilos.ESTILOS[0]
+			if modo.raras.has(fl):
+				estilo = Estilos.ESTILOS[int(modo.raras[fl])]   # D-329: a pipa rara
 			_estilo_de[fl] = estilo
 			v.call("construir", fl.kite.definition, estilo)
 			_vistas[fl] = v
@@ -3282,10 +3287,10 @@ func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 		# D-142: trecho onde não tem nenhum obstáculo (células vazias nas pontas
 		# e no meio): não precisa procurar ponto a ponto
 		var m := (a + b) * 0.5
-		var cel := Obstacles.CELULA
-		if not obs._grade.has(Vector2i(floori(a.x / cel), floori(a.z / cel))) \
-				and not obs._grade.has(Vector2i(floori(b.x / cel), floori(b.z / cel))) \
-				and not obs._grade.has(Vector2i(floori(m.x / cel), floori(m.z / cel))):
+		var cel := Obstacles.CELULA_LARGA   # D-329: as células de 8 m de antes
+		if not obs.ocupada8.has(Vector2i(floori(a.x / cel), floori(a.z / cel))) \
+				and not obs.ocupada8.has(Vector2i(floori(b.x / cel), floori(b.z / cel))) \
+				and not obs.ocupada8.has(Vector2i(floori(m.x / cel), floori(m.z / cel))):
 			continue
 		# D-180: um ponto a cada 40 cm (era 20 cm, até 24 por trecho): o desvio
 		# de 2 cm nos telhados continua; metade das consultas por quadro
@@ -5393,6 +5398,80 @@ func _botao(pai: Control, texto: String) -> Button:
 	return b
 
 
+## D-329: os moleques da rua (free_mode.moleques) correndo atrás das avoadas.
+var _moleques_corpos: Array = []
+## D-329: o letreiro em cima da pipa do Dono do Bairro e das pipas raras
+var _letreiros: Dictionary = {}   ## Flyer -> Label3D
+
+
+func _atualizar_letreiros() -> void:
+	var querem := {}
+	if modo.chefe >= 0 and modo.chefe < modo.players.size():
+		var fc: Flyer = modo.players[modo.chefe]["flyer"]
+		if fc != null and not fc.cut:
+			querem[fc] = ["DONO DO BAIRRO", Color(1.0, 0.82, 0.2)]
+	for fr in modo.raras:
+		if modo.world.flyers.has(fr) and not querem.has(fr):
+			querem[fr] = ["PIPA RARA" if not (fr as Flyer).cut else "PIPA RARA AVOOU!", Color(0.55, 0.95, 1.0)]
+	for k in _letreiros.keys():
+		if not querem.has(k) or _tomadas.has(k):
+			(_letreiros[k] as Node).queue_free()
+			_letreiros.erase(k)
+	for k in querem:
+		if _tomadas.has(k):
+			continue
+		var l: Label3D = _letreiros.get(k)
+		if l == null:
+			l = Label3D.new()
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.fixed_size = true
+			l.pixel_size = 0.0016
+			l.font_size = 30
+			l.outline_size = 10
+			l.outline_modulate = Color(0.05, 0.05, 0.08, 0.9)
+			add_child(l)
+			_letreiros[k] = l
+		l.text = String(querem[k][0])
+		l.modulate = querem[k][1]
+		l.global_position = (k as Flyer).kite.position + Vector3(0.0, 1.6, 0.0)
+
+
+func _animar_moleques(delta: float) -> void:
+	var ms: Array = modo.moleques
+	while _moleques_corpos.size() > ms.size():
+		(_moleques_corpos.pop_back() as Node).queue_free()
+	while _moleques_corpos.size() < ms.size() and Pessoa.disponivel() and not _boneco_antigo:
+		var k := _moleques_corpos.size()
+		var c: Node3D = Pessoa.new()
+		add_child(c)
+		c.call("construir_pessoa", 13 + k * 3, k != 1, CORES[(k + 5) % CORES.size()].darkened(0.2))
+		c.set("sem_linha", true)
+		for mi in c.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.position = (ms[k]["an"] as Andador).pos
+		_moleques_corpos.append(c)
+	for k in mini(ms.size(), _moleques_corpos.size()):
+		var c: Node3D = _moleques_corpos[k]
+		var an: Andador = ms[k]["an"]
+		c.position = an.pos
+		var dcam := c.global_position.distance_to(_camera.global_position) if _camera != null else 0.0
+		c.visible = dcam < 75.0
+		if not c.visible:
+			continue
+		var dt_b := delta
+		if dcam > 45.0:
+			if (Engine.get_process_frames() + k) % 3 != 0:
+				continue
+			dt_b = delta * 3.0
+		var av: Flyer = ms[k].get("av")
+		var olha := an.pos + Vector3(-sin(an.rumo), 0.0, -cos(an.rumo)) * 20.0 + Vector3(0.0, 1.5, 0.0)
+		if av != null and is_instance_valid(av) and modo.world.flyers.has(av):
+			olha = av.kite.position   # de olho na avoada
+		c.call("andar", an.vel, dt_b)
+		c.call("atualizar", c.global_transform * Vector3(0.3, 0.95, -0.1), olha, 0.0, dt_b)
+
+
 ## Bonecos (D-057): viram para a pipa, um braço na linha, o outro abraça ao
 ## puxar.
 func _animar_bonecos(delta: float) -> void:
@@ -5591,6 +5670,23 @@ func _tratar_acontecimentos() -> void:
 					_mostrar_banner("AVOOU! Sua linha foi cortada.")
 					_estatisticas["perdidas"] = int(_estatisticas["perdidas"]) + 1
 					_salvar_estatisticas()
+			"chefe":
+				_mostrar_banner("O DONO DO BAIRRO CHEGOU! Corte ele.")   # D-329
+			"chefe_cortado":
+				if int(e.get("autor", -1)) == 0:
+					missoes.notar("corte_chefe")   # D-329
+					_premio(100, 200)
+					_mostrar_banner("VOCÊ DERRUBOU O DONO DO BAIRRO! +200 Kcoins")
+			"rara":
+				# D-329: pegou a pipa rara: Kcoins e, se não tinha, ela é sua
+				missoes.notar("pegar_rara")
+				var est := int(e["estilo"])
+				var nova := economia != null and not economia.tem_pipa(est)
+				if nova:
+					economia.pipas[est] = true
+					economia.salvar()
+				_premio(60, 150)
+				_mostrar_banner("PIPA RARA! A %s agora é sua (está na Mochila)." % String(Estilos.ESTILOS[est]["nome"]) if nova else "PIPA RARA! +150 Kcoins")
 			"ponto_time":
 				_ponto_t = Time.get_ticks_msec() / 1000.0   # D-301: o placar pisca
 				_ponto_time = int(e["time"])

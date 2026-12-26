@@ -6,6 +6,8 @@ const CELL := 2.0
 
 
 ## A busca de pares de antes da D-187 (grade com todos os segmentos).
+## D-329: a linha que atravessou a outra no subpasso (prev de um lado, pos do
+## outro) também entra; ver test_d329_fisica_leve.
 static func _pares_antigo(chains: Array, groups: PackedInt32Array, margin: float) -> Array:
 	var grid := {}
 	var pairs: Array = []
@@ -55,16 +57,16 @@ func test_busca_de_pares_identica_a_antiga() -> void:
 				c.pos[i] += Vector3(rng.randf_range(-2, 2), rng.randf_range(-2, 2), rng.randf_range(-2, 2))
 			if rng.randf() < 0.05:
 				c.pos[1] += Vector3(200, 0, 0)   # pedaço gigante (fica fora)
+			c.prev = c.pos.duplicate()   # D-329: parado no subpasso (a busca antiga não olhava o prev)
 			chains.append(c)
 			groups.append(rng.randi_range(0, maxi(1, n / 2)))
 		var margem := rng.randf_range(0.04, 1.5)
 		var velho := _pares_antigo(chains, groups, margem)
 		var novo := LineContact.find_pairs(chains, groups, margem)
-		# D-325: a busca nova pula as cadeias cuja caixa (em metros, com a
-		# margem) não chega perto de nenhuma de outro grupo. A antiga ainda
-		# juntava pares só por caírem na mesma célula da grade (a mais de 2
-		# margens um do outro: nunca se encostam no passo). Os pares que
-		# sobram são os mesmos, na mesma ordem; os que saíram estão longe.
+		# D-325/D-329: a busca nova só devolve os pares cujas caixas (com a
+		# margem) se tocam de verdade; a antiga juntava também os que só caíam
+		# na mesma célula de 2 m (longe demais para encostar no passo). Todo par
+		# novo estava na lista antiga, na mesma ordem; os que saíram estão longe.
 		var sobra: Array = []
 		for pr in velho:
 			if novo.has(pr):
@@ -78,6 +80,25 @@ func test_busca_de_pares_identica_a_antiga() -> void:
 				var d := (par[0] as Vector3).distance_to(par[1])
 				assert_true(d > margem, "rodada %d: o par que saiu estava longe (%.2f m > margem %.2f)" % [rodada, d, margem])
 		assert_eq(novo, sobra, "rodada %d: os pares que ficaram são os mesmos, na mesma ordem (%d de %d)" % [rodada, novo.size(), velho.size()])
+		# e nenhum par que encosta de verdade ficou de fora
+		for ci in chains.size():
+			for cj in range(ci + 1, chains.size()):
+				if groups[ci] == groups[cj]:
+					continue
+				var ca2: ParticleChain = chains[ci]
+				var cb2: ParticleChain = chains[cj]
+				for i in ca2.size() - 1:
+					for j in cb2.size() - 1:
+						var la := ca2.pos[i].min(ca2.pos[i + 1])
+						var ha := ca2.pos[i].max(ca2.pos[i + 1])
+						var lb := cb2.pos[j].min(cb2.pos[j + 1])
+						var hb := cb2.pos[j].max(cb2.pos[j + 1])
+						if (ha - la).length() > 60.0 or (hb - lb).length() > 60.0:
+							continue
+						var pp := Geometry3D.get_closest_points_between_segments(ca2.pos[i], ca2.pos[i + 1], cb2.pos[j], cb2.pos[j + 1])
+						if (pp[0] as Vector3).distance_to(pp[1]) < margem and not novo.has([ci, i, cj, j]):
+							assert_true(false, "rodada %d: par perto (%d,%d)-(%d,%d) ficou de fora" % [rodada, ci, i, cj, j])
+							return
 
 
 ## O vento de antes da D-187 (modos lidos do Array).

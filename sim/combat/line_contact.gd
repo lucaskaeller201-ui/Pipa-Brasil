@@ -10,7 +10,6 @@ extends RefCounted
 ##
 ## A grade espacial (broad phase) evita testar todos os pares.
 
-const CELL := 2.0  ## m: tamanho da célula da grade (maior que um segmento)
 
 ## Parâmetros s, t em [0, 1] dos pontos mais próximos dos segmentos p1q1 e p2q2.
 static func closest_params(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) -> Vector2:
@@ -302,30 +301,26 @@ static func crossed_between(a: ParticleChain, i: int, b: ParticleChain, j: int) 
 	return sd0 * sd1 < 0.0 and absf(sd0) > 1e-4 and absf(sd1) > 1e-4
 
 
-## Broad phase: grade espacial. Devolve pares [índice da cadeia A, seg i,
-## índice da cadeia B, seg j] de cadeias com `group` diferente cujos
-## segmentos (caixas envolventes, com margem) se tocam.
-##
-## D-187: antes da grade, a caixa de cada cadeia em CÉLULAS (a soma das
-## células dos segmentos). Um segmento só entra na grade se as células dele
-## tocam a caixa de alguma cadeia de outro grupo: os que ficam de fora nunca
-## dividiriam célula com ninguém (não formam par). A lista de pares sai
-## IDÊNTICA, na mesma ordem (o resto da grade é o mesmo); só faz menos conta.
-## Chave da célula num inteiro (mais rápido que Vector3i no dicionário).
+## Broad phase. Devolve pares [índice da cadeia A, seg i, índice da cadeia B,
+## seg j] (A < B) de cadeias com `group` diferente cujos segmentos (caixas
+## envolventes, com margem) se tocam. Ordem: por B, pelo pedaço de B, por A e
+## pelo pedaço de A. Antes da D-329 era uma grade de células de 2 m (que
+## também devolvia pares só por estarem na mesma célula).
 static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -> Array:
+	# D-329: sem a grade. Para cada duas cadeias de grupos diferentes cujas
+	# caixas se tocam: os pedaços de cada uma que entram na caixa da outra e,
+	# entre eles, o teste direto de caixa com caixa. A caixa de cada pedaço
+	# cobre onde ele está e onde estava no começo do subpasso (prev), com a
+	# margem: o contato também pega a linha que atravessou a outra no subpasso,
+	# e esses pares nunca ficam de fora. A grade ainda juntava os que só caíam
+	# na mesma célula de 2 m (longe demais para dar força), e montá-la era 3/4
+	# do tempo da busca. Os pares saem na mesma ordem da grade antiga (pela
+	# cadeia e pedaço de cima; dentro dele, pela primeira célula de 2 m que os
+	# dois dividem e pela cadeia e pedaço de baixo): o contato faz as mesmas
+	# contas, na mesma ordem.
 	var nch := chains.size()
-	# 1) células de cada segmento e a caixa (em células) de cada cadeia
-	var celulas: Array = []          ## por cadeia: PackedInt32Array [cx0,cy0,cz0,cx1,cy1,cz1, ...] (vazio = fora)
-	var caixa := PackedInt32Array()  ## por cadeia: cx0,cy0,cz0,cx1,cy1,cz1
-	caixa.resize(nch * 6)
-	var tem := PackedByteArray()
-	tem.resize(nch)
 	var m := Vector3.ONE * margin
-	# D-325: antes de montar as células de cada pedaço, a caixa (em metros) de
-	# cada cadeia: a cadeia cuja caixa (com a margem) não chega perto da de
-	# nenhuma de outro grupo não tem par possível e fica fora da grade (antes
-	# as células de todos os pedaços de todas as cadeias eram calculadas a cada
-	# passo: metade do tempo do contato no celular).
+	# 1) caixa de cada cadeia (pontos de agora e de antes) e quem chega perto de quem
 	var perto := PackedByteArray()
 	perto.resize(nch)
 	var bmin := PackedVector3Array()
@@ -334,8 +329,8 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 	bmax.resize(nch)
 	for ci in nch:
 		var c: ParticleChain = chains[ci]
-		var ps := c.pos
-		if ps.is_empty():
+		var ps: PackedVector3Array = c.pos
+		if ps.size() < 2:
 			bmin[ci] = Vector3.INF
 			bmax[ci] = -Vector3.INF
 			continue
@@ -344,8 +339,15 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 		for v in ps:
 			lo = lo.min(v)
 			hi = hi.max(v)
+		if c.prev.size() == ps.size():
+			for v in c.prev:
+				lo = lo.min(v)
+				hi = hi.max(v)
 		if not (lo.is_finite() and hi.is_finite()):
-			perto[ci] = 1   # física estourada: deixa a conta de sempre decidir
+			perto[ci] = 1   # física estourada: os pedaços bons decidem abaixo
+			bmin[ci] = -Vector3.INF
+			bmax[ci] = Vector3.INF
+			continue
 		bmin[ci] = lo - m
 		bmax[ci] = hi + m
 	for ci in nch:
@@ -359,125 +361,146 @@ static func find_pairs(chains: Array, groups: PackedInt32Array, margin: float) -
 			if a0.x <= b1.x and b0.x <= a1.x and a0.y <= b1.y and b0.y <= a1.y and a0.z <= b1.z and b0.z <= a1.z:
 				perto[ci] = 1
 				perto[cj] = 1
+	# 2) caixa de cada pedaço (só nas cadeias perto de alguém), a célula de
+	# 2 m do canto de baixo da caixa antiga (para a ordem) e a caixa da cadeia
+	# refeita só com os pedaços válidos
+	var slo: Array = []
+	var shi: Array = []
+	var scel: Array = []
+	slo.resize(nch)
+	shi.resize(nch)
+	scel.resize(nch)
 	for ci in nch:
-		var c: ParticleChain = chains[ci]
-		var n := c.pos.size() - 1
 		if perto[ci] == 0:
-			celulas.append(PackedInt32Array())
-			tem[ci] = 0
 			continue
-		var cel := PackedInt32Array()
-		cel.resize(maxi(n, 0) * 6)
-		var bx0 := 2147483647
-		var by0 := 2147483647
-		var bz0 := 2147483647
-		var bx1 := -2147483647
-		var by1 := -2147483647
-		var bz1 := -2147483647
+		var c: ParticleChain = chains[ci]
+		var ps: PackedVector3Array = c.pos
+		var pv: PackedVector3Array = c.prev if c.prev.size() == ps.size() else ps
+		var n := ps.size() - 1
+		var lo_a := PackedVector3Array()
+		var hi_a := PackedVector3Array()
+		var cel := PackedVector3Array()
+		lo_a.resize(n)
+		hi_a.resize(n)
+		cel.resize(n)
+		var clo := Vector3.INF
+		var chi := -Vector3.INF
 		for i in n:
-			var lo := c.pos[i].min(c.pos[i + 1]) - m
-			var hi := c.pos[i].max(c.pos[i + 1]) + m
-			# D-151: um pedaço gigante (física estourada) cobriria milhões de
-			# células e travaria o jogo: fica fora do contato neste passo
+			var p0 := ps[i]
+			var p1 := ps[i + 1]
+			var lo := p0.min(p1) - m
+			var hi := p0.max(p1) + m
+			# D-151: um pedaço gigante (física estourada) fica fora neste passo
 			var ext := hi - lo
 			if ext.x > 60.0 or ext.y > 60.0 or ext.z > 60.0 or not ext.is_finite():
-				cel[i * 6] = 1
-				cel[i * 6 + 3] = 0   # x1 < x0: marca "fora"
+				lo_a[i] = Vector3.INF
+				hi_a[i] = -Vector3.INF
 				continue
-			var cx0 := floori(lo.x / CELL)
-			var cy0 := floori(lo.y / CELL)
-			var cz0 := floori(lo.z / CELL)
-			var cx1 := floori(hi.x / CELL)
-			var cy1 := floori(hi.y / CELL)
-			var cz1 := floori(hi.z / CELL)
-			cel[i * 6] = cx0
-			cel[i * 6 + 1] = cy0
-			cel[i * 6 + 2] = cz0
-			cel[i * 6 + 3] = cx1
-			cel[i * 6 + 4] = cy1
-			cel[i * 6 + 5] = cz1
-			bx0 = mini(bx0, cx0)
-			by0 = mini(by0, cy0)
-			bz0 = mini(bz0, cz0)
-			bx1 = maxi(bx1, cx1)
-			by1 = maxi(by1, cy1)
-			bz1 = maxi(bz1, cz1)
-		celulas.append(cel)
-		tem[ci] = 1 if bx0 <= bx1 else 0
-		caixa[ci * 6] = bx0
-		caixa[ci * 6 + 1] = by0
-		caixa[ci * 6 + 2] = bz0
-		caixa[ci * 6 + 3] = bx1
-		caixa[ci * 6 + 4] = by1
-		caixa[ci * 6 + 5] = bz1
-	# 2) para cada cadeia, as cadeias de outro grupo cuja caixa toca a dela
-	var vizinhas: Array = []
-	vizinhas.resize(nch)
-	for ci in nch:
-		var lista := PackedInt32Array()
-		if tem[ci] == 1:
-			for cj in nch:
-				if cj == ci or tem[cj] == 0 or groups[cj] == groups[ci]:
-					continue
-				if caixa[ci * 6] > caixa[cj * 6 + 3] or caixa[cj * 6] > caixa[ci * 6 + 3]:
-					continue
-				if caixa[ci * 6 + 1] > caixa[cj * 6 + 4] or caixa[cj * 6 + 1] > caixa[ci * 6 + 4]:
-					continue
-				if caixa[ci * 6 + 2] > caixa[cj * 6 + 5] or caixa[cj * 6 + 2] > caixa[ci * 6 + 5]:
-					continue
-				lista.append(cj)
-		vizinhas[ci] = lista
-	# 3) a grade, como antes, só com os segmentos que podem formar par
-	var grid := {}
+			cel[i] = Vector3(floorf(lo.x / CELULA_ORDEM), floorf(lo.y / CELULA_ORDEM), floorf(lo.z / CELULA_ORDEM))
+			var q0 := pv[i]
+			var q1 := pv[i + 1]
+			var slo_i := lo.min(q0.min(q1) - m)
+			var shi_i := hi.max(q0.max(q1) + m)
+			if not (slo_i.is_finite() and shi_i.is_finite()):
+				slo_i = lo
+				shi_i = hi
+			lo_a[i] = slo_i
+			hi_a[i] = shi_i
+			clo = clo.min(slo_i)
+			chi = chi.max(shi_i)
+		slo[ci] = lo_a
+		shi[ci] = hi_a
+		scel[ci] = cel
+		bmin[ci] = clo
+		bmax[ci] = chi
+	# 3) por cadeia de cima (índice maior), as de baixo que tocam a caixa dela
 	var pairs: Array = []
-	var seen := {}
-	for ci in nch:
-		var viz: PackedInt32Array = vizinhas[ci]
-		if viz.is_empty():
+	var cand: Array = []
+	for cj in nch:
+		if perto[cj] == 0:
 			continue
-		var cel: PackedInt32Array = celulas[ci]
-		var gci := groups[ci]
-		var base_ci := ci * 100000
-		for i in cel.size() / 6:
-			var o := i * 6
-			var cx0 := cel[o]
-			var cx1 := cel[o + 3]
-			if cx1 < cx0:
+		var b0 := bmin[cj]
+		var b1 := bmax[cj]
+		if not (b0.x <= b1.x):
+			continue
+		var lo_j: PackedVector3Array = slo[cj]
+		var hi_j: PackedVector3Array = shi[cj]
+		var cel_j: PackedVector3Array = scel[cj]
+		var nj := lo_j.size()
+		var baixo := PackedInt32Array()
+		var listas_a: Array = []     # por cadeia de baixo: pedaços dela na caixa de cj
+		var mascaras: Array = []     # por cadeia de baixo: pedaços de cj na caixa dela
+		var gj := groups[cj]
+		for ci in cj:
+			if perto[ci] == 0 or groups[ci] == gj:
 				continue
-			var cy0 := cel[o + 1]
-			var cz0 := cel[o + 2]
-			var cy1 := cel[o + 4]
-			var cz1 := cel[o + 5]
-			var toca := false
-			for cj in viz:
-				var q := cj * 6
-				if cx0 <= caixa[q + 3] and caixa[q] <= cx1 \
-						and cy0 <= caixa[q + 4] and caixa[q + 1] <= cy1 \
-						and cz0 <= caixa[q + 5] and caixa[q + 2] <= cz1:
-					toca = true
-					break
-			if not toca:
+			var a0 := bmin[ci]
+			var a1 := bmax[ci]
+			if not (a0.x <= b1.x and b0.x <= a1.x and a0.y <= b1.y and b0.y <= a1.y and a0.z <= b1.z and b0.z <= a1.z):
 				continue
-			var key_seg := base_ci + i
-			var pk0 := key_seg * 1000000
-			for x in range(cx0, cx1 + 1):
-				var kx := (x + 1048576) << 42
-				for y in range(cy0, cy1 + 1):
-					var kxy := kx | ((y + 1048576) << 21)
-					for z in range(cz0, cz1 + 1):
-						var key := kxy | (z + 1048576)
-						var cell = grid.get(key)
-						if cell != null:
-							for other: int in cell:
-								var oc: int = other / 100000
-								if groups[oc] == gci:
-									continue
-								var pk := pk0 + other
-								if seen.has(pk):
-									continue
-								seen[pk] = true
-								pairs.append([oc, other % 100000, ci, i])
-							(cell as Array).append(key_seg)
-						else:
-							grid[key] = [key_seg]
+			var lo_i: PackedVector3Array = slo[ci]
+			var hi_i: PackedVector3Array = shi[ci]
+			var la := PackedInt32Array()
+			for i in lo_i.size():
+				var l := lo_i[i]
+				var h := hi_i[i]
+				if l.x <= b1.x and b0.x <= h.x and l.y <= b1.y and b0.y <= h.y and l.z <= b1.z and b0.z <= h.z:
+					la.append(i)
+			if la.is_empty():
+				continue
+			var mb := PackedByteArray()
+			mb.resize(nj)
+			var algum := false
+			for j in nj:
+				var l := lo_j[j]
+				var h := hi_j[j]
+				if l.x <= a1.x and a0.x <= h.x and l.y <= a1.y and a0.y <= h.y and l.z <= a1.z and a0.z <= h.z:
+					mb[j] = 1
+					algum = true
+			if not algum:
+				continue
+			baixo.append(ci)
+			listas_a.append(la)
+			mascaras.append(mb)
+		if baixo.is_empty():
+			continue
+		for j in nj:
+			var l2 := lo_j[j]
+			var h2 := hi_j[j]
+			var c2 := cel_j[j]
+			cand.clear()
+			for k in baixo.size():
+				if (mascaras[k] as PackedByteArray)[j] == 0:
+					continue
+				var ci := baixo[k]
+				var lo_i: PackedVector3Array = slo[ci]
+				var hi_i: PackedVector3Array = shi[ci]
+				var cel_i: PackedVector3Array = scel[ci]
+				for i: int in (listas_a[k] as PackedInt32Array):
+					var l := lo_i[i]
+					var h := hi_i[i]
+					if l.x <= h2.x and l2.x <= h.x and l.y <= h2.y and l2.y <= h.y and l.z <= h2.z and l2.z <= h.z:
+						# a ordem da grade antiga: a 1ª célula que os dois dividem
+						cand.append([c2.max(cel_i[i]), ci, i])
+			if cand.size() > 1:
+				cand.sort_custom(_antes_na_grade)
+			for cc in cand:
+				pairs.append([int(cc[1]), int(cc[2]), cj, j])
 	return pairs
+
+
+const CELULA_ORDEM := 2.0   ## m: a célula da grade antiga (só para a ordem dos pares)
+
+
+static func _antes_na_grade(x: Array, y: Array) -> bool:
+	var a: Vector3 = x[0]
+	var b: Vector3 = y[0]
+	if a.x != b.x:
+		return a.x < b.x
+	if a.y != b.y:
+		return a.y < b.y
+	if a.z != b.z:
+		return a.z < b.z
+	if int(x[1]) != int(y[1]):
+		return int(x[1]) < int(y[1])
+	return int(x[2]) < int(y[2])

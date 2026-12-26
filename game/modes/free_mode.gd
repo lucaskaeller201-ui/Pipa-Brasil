@@ -106,6 +106,7 @@ func iniciar_campeonato() -> void:
 	vencedor_campeonato = -1
 	bots_no_chao = false
 	_andadores.clear()
+	moleques.clear()
 	for i in players.size():
 		var p: Dictionary = players[i]
 		p["time"] = i % 2
@@ -197,6 +198,7 @@ func vento_do_jogo() -> void:
 ## n_bots rivais; se `you_bot`, um bot também pilota a sua pipa (testes, capturas).
 func _init(n_bots := 3, seed_ := 1, you_bot := false, variar := false) -> void:
 	_rng.seed = seed_
+	_rng_eventos.seed = seed_ * 7919 + 329
 	_semente_partida = seed_
 	variar_partida = variar
 	_you_bot = you_bot
@@ -385,6 +387,8 @@ func update(dt: float) -> void:
 			continue
 		if bot != null and f != null and not f.cut:
 			_humor_do_bot(i, p, f, bot, dt)
+			if i == chefe:
+				_chefe_vem_em_voce(p, bot)   # D-329
 			bot.target_azimuth = _mira(i)
 			bot.update(f, t)
 			_atitude_do_bot(i, p, f, dt)
@@ -431,6 +435,8 @@ func update(dt: float) -> void:
 	_bots_roubam(dt)   # D-168
 	_bots_correm(dt)   # D-186: no Campo, sem pipa no alto, correm atrás das avoadas
 	_bots_passeiam(dt)   # D-196: no Bairro e na Praia, quem está na rua/areia anda por aí
+	_moleques_passo(dt)   # D-329: no Bairro e no Morro, moleques correm atrás das avoadas na rua
+	_eventos_da_partida(dt)   # D-329: o Dono do Bairro e as pipas raras
 	for i in players.size():
 		var p: Dictionary = players[i]
 		# Pipa caída no chão (sem cortar) por muito tempo: o pipeiro sobe outra.
@@ -880,18 +886,19 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	# D-157: mais ação (o Lucas achou os bots fugindo e parados demais):
 	# mais tempo atacando, menos se afastando
 	# D-202: mais iniciativa ainda (o Lucas: os bots não vêm tentar me cortar)
-	var pesos := {"ataque": 0.8, "reposiciona": 0.15, "defesa": 0.05}
+	# D-329: o Lucas ainda via bot fugindo: menos tempo se afastando ("reposiciona")
+	var pesos := {"ataque": 0.87, "reposiciona": 0.1, "defesa": 0.03}
 	match perfil:
 		"cacador":
-			pesos = {"ataque": 0.93, "reposiciona": 0.06, "defesa": 0.01}
+			pesos = {"ataque": 0.95, "reposiciona": 0.04, "defesa": 0.01}
 		"fujao":
-			pesos = {"ataque": 0.8, "reposiciona": 0.17, "defesa": 0.03}   # D-217: um pouco mais (o teste da D-202 caiu para 58%); D-323: foge menos
+			pesos = {"ataque": 0.87, "reposiciona": 0.11, "defesa": 0.02}   # D-217: um pouco mais (o teste da D-202 caiu para 58%); D-323/D-329: foge menos
 		"alto":
-			pesos = {"ataque": 0.72, "reposiciona": 0.23, "defesa": 0.05}
+			pesos = {"ataque": 0.8, "reposiciona": 0.16, "defesa": 0.04}
 		"tecnico":
-			pesos = {"ataque": 0.85, "reposiciona": 0.13, "defesa": 0.02}
+			pesos = {"ataque": 0.9, "reposiciona": 0.09, "defesa": 0.01}
 		"doido":
-			pesos = {"ataque": 0.75, "reposiciona": 0.22, "defesa": 0.03}
+			pesos = {"ataque": 0.83, "reposiciona": 0.15, "defesa": 0.02}
 	var r := _rng.randf()
 	var humor := "ataque"
 	for k in pesos:
@@ -900,7 +907,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			humor = k
 			break
 	p["humor"] = humor
-	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.75 else 0   # D-157: o fujão às vezes encara; D-323: quase sempre
+	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.9 else 0   # D-157: o fujão às vezes encara; D-323: quase sempre; D-329: 9 em 10
 	p["humor_t"] = _rng.randf_range(3.0, 6.0) if perfil == "doido" else _rng.randf_range(5.0, 10.0)   # D-157: decide mais vezes; D-202: ainda mais
 	p["varre_w"] = _rng.randf_range(1.6, 3.0)   # D-221: o ritmo de cada um varrer
 	p["passa"] = _rng.randf_range(-2.0, 8.0)   # D-221: chega um pouco antes ou passa por cima
@@ -961,6 +968,8 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	if f.holding > 0:
 		p["rajada"] = 0.0   # D-221: com avoada no aparo, traz (manda busca), sem rajada
 		rajada = 0.0
+	if _desafogar(i, p, f, dt):
+		return
 	if rajada > 0.0:
 		p["rajada"] = rajada - dt
 		f.input.haul_speed = float(p.get("rajada_v", -2.5))
@@ -998,6 +1007,74 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 		# D-202: mais ágil: chega com a linha toda (4 m/s, o máximo do jogador)
 		p["rajada"] = _rng.randf_range(1.5, 3.5)
 		p["rajada_v"] = 4.0 if perfil == "tecnico" and _rng.randf() < 0.5 else -4.0
+
+
+## D-329: o Lucas: "os bots afundam as pipas no chão". Com o bico deitado
+## (de lado, quase para baixo) a folga do piloto não trazia o bico de volta:
+## a pipa ficava parada de lado, descendo devagar até o chão (medido: bico a
+## ~105° por 10 s). Agora, deitada, ele solta a carretilha (sem tensão, a
+## rabiola e o vento endireitam a pipa), como o piloto já fazia com o bico
+## além de 110°. Os mesmos comandos do jogador. Testados e piores: toques
+## para o lado e, no chão, puxar a pipa arrastando até a mão.
+const DEITADA_BICO := 75.0     ## graus: daqui para fora o bico está deitado
+const DEITADA_ESPERA := 0.8    ## s deitada antes do primeiro toque
+
+
+## Devolve true quando cuidou dos comandos (pipa no chão).
+func _desafogar(i: int, p: Dictionary, f: Flyer, dt: float) -> bool:
+	if not desafogar_ligado or f.line == null or _lacado(f):
+		p["deitada_t"] = 0.0
+		p["chao_t"] = 0.0
+		return false
+	# no chão: puxar arrastando até a mão foi testado e deixava a pipa mais
+	# tempo no chão (medido em 3 partidas); fica como era
+	if CHAO_PUXAR and f.kite_on_ground and f.holding == 0:
+		p["chao_t"] = float(p.get("chao_t", 0.0)) + dt
+		if float(p["chao_t"]) > CHAO_ESPERA:
+			f.input.slack = 0.0
+			f.input.free_spool = false
+			f.input.reel_in = false
+			f.input.pull = 0.0
+			f.input.haul_speed = CHAO_PUXA
+			if f.line_length() < CHAO_PEGA:
+				_recolher_do_chao(i)
+			return true
+		return false
+	p["chao_t"] = 0.0
+	var nz := f.nose_angle_deg()
+	if absf(nz) < DEITADA_BICO or f.elevation_deg() > 40.0:
+		p["deitada_t"] = 0.0
+		return false
+	p["deitada_t"] = float(p.get("deitada_t", 0.0)) + dt
+	if float(p["deitada_t"]) > DEITADA_ESPERA:
+		# solta a carretilha: sem tensão, a rabiola e o vento endireitam a pipa
+		# (o piloto só soltava assim com o bico além de 110°)
+		f.input.reel_in = false
+		f.input.haul_speed = 0.0
+		f.input.pull = 0.0
+		f.input.slack = 1.0
+		f.input.free_spool = true
+	return false
+
+
+const CHAO_PUXAR := false
+const CHAO_ESPERA := 3.0   ## s no chão antes de começar a puxar
+const CHAO_PUXA := 6.0     ## m/s puxando a pipa caída (o máximo da mão do jogador)
+const CHAO_PEGA := 14.0    ## m de linha: a pipa chegou perto, pega e sobe de novo
+
+
+func _recolher_do_chao(i: int) -> void:
+	var p: Dictionary = players[i]
+	var f: Flyer = p["flyer"]
+	world.combat.forget(f)
+	world.remove_flyer(f)
+	p["flyer"] = null
+	p["chao_t"] = 0.0
+	_relancar(i)
+
+
+## Só para o teste comparar com o jeito de antes (D-329)
+var desafogar_ligado := true
 
 
 ## D-177: relô de bot bom, com os mesmos comandos do jogador. Sente o
@@ -1673,6 +1750,12 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 	f.equipe = time_de(i)   # D-302: parceiro não corta parceiro
 	p["flyer"] = f
 	p["respawn"] = -1.0
+	# D-329: às vezes o bot sobe uma pipa rara (só o desenho muda: a pipa e a
+	# rabiola da física são as mesmas dos outros bots)
+	if i > 0 and eventos_ligados and not campeonato and _rng_eventos.randf() < RARA_CHANCE:
+		var est: int = RARAS[_rng_eventos.randi() % RARAS.size()]
+		raras[f] = est
+		_messages.append("%s subiu uma pipa rara: %s! Corte e pegue." % [_nome(i), String(Estilos.ESTILOS[est]["nome"])])
 
 
 func _dono(id: int) -> int:
@@ -1715,6 +1798,10 @@ func _evento(e: Dictionary) -> void:
 			if autor >= 0 and autor != vitima:
 				_ponto_do_campeonato(autor, vitima)   # D-301
 				players[autor]["cuts"] = int(players[autor]["cuts"]) + 1
+				if vitima == chefe:
+					# D-329: cortaram o Dono do Bairro
+					screen_events.append({"type": "chefe_cortado", "autor": autor})
+					_messages.append("%s cortou o DONO DO BAIRRO!" % ("Você" if autor == 0 else _nome(autor)))
 				players[autor]["streak"] = int(players[autor]["streak"]) + 1
 				_messages.append("%s cortou %s!" % [_nome(autor), _nome_obj(vitima)])
 			else:
@@ -2144,6 +2231,11 @@ func _linha_que_vem(av: Flyer) -> float:
 
 
 func _ganhar_linha(av: Flyer, tipo: int, metros: float) -> void:
+	# D-329: a pipa rara que você pegou (aparou ou pegou na mão)
+	if av != null and raras.has(av):
+		screen_events.append({"type": "rara", "estilo": int(raras[av])})
+		_messages.append("Você pegou a pipa rara %s!" % String(Estilos.ESTILOS[int(raras[av])]["nome"]))
+		raras.erase(av)
 	if av == null or tipo < 0 or av.has_meta("linha_ganha"):
 		return
 	var jd := int(floorf(metros / M_POR_JARDA))
@@ -2629,6 +2721,236 @@ func _bots_passeiam(dt: float) -> void:
 			ps["corre"] = false
 			ps["alvo"] = Vector3.INF
 			ps["parado"] = 2.0
+
+
+# --- D-329: moleques da rua correndo atrás das avoadas ---------------------
+## O Lucas: "Não vejo bots correndo atrás de pipa". No Bairro e no Morro os
+## bots soltam das lajes (do chão a pipa enroscava nos telhados, D-197), então
+## a rua ganha moleques que não soltam pipa: andam pela rua da frente e, quando
+## uma avoada vem caindo por perto, vão acompanhando por baixo dela e correm
+## para pegar a pipa ou a linha com a mão quando ela chega baixa — disputando
+## com você. Andam com o mesmo Andador do jogador (batem nas paredes, não
+## atravessam nada, não pulam de lugar), alcançam como o jogador e só veem o
+## que se vê: onde a avoada e a linha dela estão. Nunca entram na sua casa.
+const MOLEQUES := 3
+const MOLEQUE_SEGUE := 70.0       ## m: vai acompanhando a avoada que vem caindo
+const MOLEQUE_CORRE := 0.9        ## força no Andador correndo (um pouco menos que você no limite)
+const MOLEQUE_BAIXA := 10.0       ## m acima da mão: daqui para baixo corre
+const MOLEQUE_DESISTE := 30.0     ## s atrás da mesma avoada sem pegar: desiste
+## Cada moleque: {an: Andador, alvo, parado, t, av, av_t, desistiu, pegou}
+var moleques: Array = []
+
+
+func _moleques_ligados() -> bool:
+	return bots_no_chao and Bairro.solidos != null and not Bairro.esta_na_praia() and not Bairro.no_campo
+
+
+func _avoada_do_moleque(k: int, pos: Vector3) -> Flyer:
+	var m: Dictionary = moleques[k]
+	var casa := Bairro.base_pipeiro(0)
+	var lim: Rect2 = Bairro.solidos.limites.grow(-1.5)
+	var melhor := MOLEQUE_SEGUE
+	var achou: Flyer = null
+	for fo in world.flyers:
+		var av: Flyer = fo
+		if not _avoada_livre(av) or av.rebocada or av.lost or (m["desistiu"] as Dictionary).has(av):
+			continue
+		var pt := _ponto_do_moleque(av, lim)
+		if pt == Vector3.INF or pt.z > FRENTE_DAS_LAJES:
+			continue   # caiu nas lajes, atrás delas ou longe do mapa: lá não vai
+		if Vector2(pt.x - casa.x, pt.z - casa.z).length() < PASSEIO_RAIO_CASA:
+			continue
+		var outro := false
+		for j in moleques.size():
+			if j != k and (moleques[j] as Dictionary).get("av") == av:
+				outro = true
+		for j in range(1, players.size()):
+			if players[j].get("corre_av") == av:
+				outro = true
+		if outro:
+			continue
+		var d := Vector2(pt.x - pos.x, pt.z - pos.z).length()
+		if d < melhor:
+			melhor = d
+			achou = av
+	return achou
+
+
+func _moleques_passo(dt: float) -> void:
+	if not _moleques_ligados():
+		if not moleques.is_empty():
+			moleques.clear()
+		return
+	if moleques.is_empty() or (moleques[0]["an"] as Andador).mundo != Bairro.solidos:
+		moleques.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = _rng.randi()
+		for k in MOLEQUES:
+			var q := _lugar_no_chao(rng)
+			q.y = Bairro.solidos.chao(q.x, q.z, Bairro.chao_y(q.x, q.z) + 0.5)   # no Morro, na ladeira
+			moleques.append({"an": Andador.new(Bairro.solidos, q), "alvo": Vector3.INF,
+				"parado": rng.randf_range(0.5, 4.0), "t": 0.0, "av": null, "av_t": 0.0, "desistiu": {}, "pegou": 0})
+	var casa := Bairro.base_pipeiro(0)
+	for k in moleques.size():
+		var m: Dictionary = moleques[k]
+		var an: Andador = m["an"]
+		var av: Flyer = _avoada_do_moleque(k, an.pos)
+		if av != m["av"]:
+			m["av"] = av
+			m["av_t"] = 0.0
+		var dir := Vector2.ZERO
+		if av != null:
+			m["av_t"] = float(m["av_t"]) + dt
+			if float(m["av_t"]) > MOLEQUE_DESISTE:
+				(m["desistiu"] as Dictionary)[av] = true
+			var pt := _ponto_do_moleque(av, Bairro.solidos.limites.grow(-1.5))
+			var d := Vector2(pt.x - an.pos.x, pt.z - an.pos.z)
+			# alta: vai acompanhando por baixo; baixa: corre para pegar
+			var forca := MOLEQUE_CORRE if pt.y < an.pos.y + MOLEQUE_BAIXA else 0.55
+			if d.length() > 0.5:
+				dir = d.normalized() * forca
+			m["alvo"] = Vector3.INF
+			m["parado"] = 1.5
+		else:
+			var alvo: Vector3 = m["alvo"]
+			if alvo == Vector3.INF:
+				m["parado"] = float(m["parado"]) - dt
+				if float(m["parado"]) <= 0.0:
+					var rng2 := RandomNumberGenerator.new()
+					rng2.seed = _rng.randi()
+					m["alvo"] = _lugar_no_chao(rng2)
+					m["t"] = 0.0
+			else:
+				m["t"] = float(m["t"]) + dt
+				var d2 := Vector2(alvo.x - an.pos.x, alvo.z - an.pos.z)
+				if d2.length() < 0.8 or float(m["t"]) > PASSEIO_DESISTE:
+					m["alvo"] = Vector3.INF
+					m["parado"] = _rng.randf_range(PASSEIO_PARADO.x, PASSEIO_PARADO.y)
+				else:
+					dir = d2.normalized() * 0.55
+		# nunca passa perto da sua casa
+		var fora := Vector2(an.pos.x - casa.x, an.pos.z - casa.z)
+		if fora.length() < PASSEIO_RAIO_CASA and dir != Vector2.ZERO:
+			dir = fora.normalized() * dir.length()
+		var antes := an.pos
+		an.passo(dir, dt)
+		if Vector2(an.pos.x - antes.x, an.pos.z - antes.z).length() > maxf(Andador.CORRER * dt * 2.0, 0.3) or absf(an.pos.y - antes.y) > 0.5:
+			an.teleportar(antes)   # o Andador desprendeu de algo: não pula de lugar
+			m["alvo"] = Vector3.INF
+			m["parado"] = 1.0
+		if av != null and _bot_pega(av, an.pos + Vector3(0.0, 1.05 + CORRIDA_PULO, 0.0)):
+			_xepa_moleque(av)
+			m["pegou"] = int(m["pegou"]) + 1
+			m["av"] = null
+			m["parado"] = 2.5
+
+
+## Para onde o moleque corre: embaixo do ponto de pegar; se a avoada foi para
+## fora do mapa de andar (perto da beira), até a beira esperando a linha passar.
+func _ponto_do_moleque(av: Flyer, lim: Rect2) -> Vector3:
+	var pt := _ponto_de_pegar(av)
+	if lim.has_point(Vector2(pt.x, pt.z)):
+		return pt
+	var cx := clampf(pt.x, lim.position.x, lim.end.x)
+	var cz := clampf(pt.z, lim.position.y, lim.end.y)
+	if Vector2(pt.x - cx, pt.z - cz).length() > 25.0:
+		return Vector3.INF
+	return Vector3(cx, pt.y, cz)
+
+
+func _xepa_moleque(av: Flyer) -> void:
+	world.combat.forget(av)
+	av.captured = true
+	screen_events.append({"type": "moleque_pegou", "position": av.kite.position})
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	world.remove_flyer(av)
+	_messages.append("Um moleque da rua correu e pegou a avoada!")
+
+
+# --- D-329: coisas novas na partida -----------------------------------------
+## O DONO DO BAIRRO: de vez em quando um bot vira o chefe do bairro por uns
+## minutos: o melhor relô (habilidade máxima) e vem sempre atrás de você. Os
+## mesmos comandos de todo bot; só escolhe você e joga o melhor que sabe.
+## Cortar o Dono dá um prêmio. A PIPA RARA: às vezes um bot sobe uma pipa
+## dourada ou especial; se ela avoar e você pegar (aparando ou na mão), ganha
+## Kcoins e, se ainda não tinha, ela vai para a sua mochila.
+const CHEFE_PRIMEIRO := 100.0     ## s de partida até o primeiro Dono aparecer
+const CHEFE_INTERVALO := 240.0    ## s entre um Dono e o próximo
+const CHEFE_DURA := 180.0         ## s que ele fica de Dono (se ninguém cortar)
+const RARA_CHANCE := 0.12         ## chance de um bot subir uma pipa rara
+const RARAS := [95, 120, 125, 127, 131, 138]   ## Laminada Ouro, Fênix de Fogo, Dragão Dourado, Águia Dourada, Leão de Ouro, Máscara Dourada
+## Ligado pelo jogo (os testes da física não têm Dono nem pipa rara)
+var eventos_ligados := false
+var chefe := -1                   ## o jogador que é o Dono do Bairro agora
+var _chefe_conta := CHEFE_PRIMEIRO
+var _chefe_hab := 0.0
+var raras := {}                   ## Flyer -> índice do estilo raro
+var _rng_eventos := RandomNumberGenerator.new()   ## à parte: não muda o resto da partida
+
+
+func _eventos_da_partida(dt: float) -> void:
+	# pipas raras que saíram do mundo (aparadas por outro, perdidas) saem da lista
+	if not raras.is_empty() and int(world.time * 60.0) % 60 == 0:
+		for k in raras.keys():
+			if not world.flyers.has(k):
+				raras.erase(k)
+	if not eventos_ligados or campeonato:
+		if chefe >= 0:
+			_fim_do_chefe("")
+		return
+	if chefe >= 0:
+		var p: Dictionary = players[chefe] if chefe < players.size() else {}
+		var f: Flyer = p.get("flyer") if not p.is_empty() else null
+		if f == null or f.cut:
+			_fim_do_chefe("")   # cortaram o Dono (a mensagem vem do corte)
+			return
+		_chefe_conta -= dt
+		if _chefe_conta <= 0.0:
+			_fim_do_chefe("%s deixou de ser o Dono do Bairro." % _nome(chefe))
+		return
+	_chefe_conta -= dt
+	if _chefe_conta > 0.0:
+		return
+	var vc: Flyer = players[0]["flyer"]
+	var candidatos: Array = []
+	for i in range(1, players.size()):
+		var f2: Flyer = players[i]["flyer"]
+		if f2 != null and not f2.cut and not bool(players[i].get("sub", false)) and players[i]["bot"] != null:
+			candidatos.append(i)
+	if candidatos.is_empty() or vc == null or vc.cut:
+		_chefe_conta = 10.0   # tenta de novo daqui a pouco (com você no alto)
+		return
+	chefe = candidatos[_rng_eventos.randi() % candidatos.size()]
+	_chefe_conta = CHEFE_DURA
+	var pc: Dictionary = players[chefe]
+	_chefe_hab = float(pc.get("hab", 1.0))
+	pc["hab"] = 1.0
+	pc["chefe"] = true
+	screen_events.append({"type": "chefe", "quem": chefe})
+	_messages.append("%s é o DONO DO BAIRRO e vem atrás de você! Corte ele." % _nome(chefe))
+
+
+func _fim_do_chefe(msg: String) -> void:
+	if chefe >= 0 and chefe < players.size():
+		players[chefe]["hab"] = _chefe_hab
+		players[chefe].erase("chefe")
+		if msg != "":
+			_messages.append(msg)
+			screen_events.append({"type": "chefe_fim", "quem": chefe})
+	chefe = -1
+	_chefe_conta = CHEFE_INTERVALO
+
+
+func _chefe_vem_em_voce(p: Dictionary, bot: BotPilot) -> void:
+	var vc: Flyer = players[0]["flyer"]
+	if vc == null or vc.cut:
+		return
+	p["humor"] = "ataque"
+	if int(p.get("alvo", -1)) != 0:
+		p["alvo"] = 0
+		bot.line_target = clampf(vc.line_length() + _rng_eventos.randf_range(-4.0, 6.0), 20.0, 90.0)
 
 
 ## Onde dá para pegar a avoada do chão: a pipa, se está baixa; senão o ponto

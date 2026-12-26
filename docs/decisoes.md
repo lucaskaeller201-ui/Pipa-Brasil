@@ -74,6 +74,102 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-329 — Física mais leve, moleques, bots atacam mais, Dono do Bairro e pipa rara (2026-12-25)
+
+O Lucas pediu (depois da 0.128.3): física mais leve sem mudar a imagem, bots
+correndo atrás de avoada em todos os mapas e fugindo menos, conferir o aparo
+(ENROLAR devagar, PUXAR fatia em ~3 s) e coisas novas na partida.
+
+**Física (mesmo resultado).** `tools/_perfil_fisica.gd -- --mapa=bairro` agora
+monta o Bairro com os obstáculos (antes media sem eles e o "chão e obstáculos"
+parecia barato). Com 7 bots no Bairro: contato 2,95 ms, chão e obstáculos
+1,9–2,9 ms, total ~11,8 ms de CPU por quadro.
+
+- `LineContact.find_pairs` sem a grade: para cada duas cadeias de grupos
+  diferentes cujas caixas se tocam, os pedaços de cada uma dentro da caixa da
+  outra e o teste direto caixa com caixa. A caixa de cada pedaço cobre onde
+  ele está e onde estava no começo do subpasso (prev), com a margem: o
+  contato também pega a linha que atravessou a outra no subpasso, e esses
+  pares nunca ficam de fora (a primeira versão usava só a posição de agora e
+  perdia travessias: o relô do `test_d259` mudou de resultado; com a caixa do
+  subpasso inteiro, voltou). 75% do tempo da busca eram as ~2.000 consultas de
+  célula por chamada, e a grade devolvia também os pares que só caíam na
+  mesma célula de 2 m (61 pares, 45 longe demais para dar força). Os pares saem
+  na MESMA ORDEM da grade antiga (por cadeia e pedaço de cima; dentro dele,
+  pela primeira célula de 2 m que os dois dividem e pela cadeia e pedaço de
+  baixo): o contato faz as mesmas contas, na mesma ordem
+  (`test_otimizacao_d187` confere contra a busca antiga, na mesma ordem, e
+  contra a força bruta; `test_d329_fisica_leve` confere a travessia). Busca
+  de ~2,5 para ~0,3–0,7 ms.
+- `Obstacles`: células de 4 m para as formas (eram 8): o ponto acima da forma
+  mais alta da célula dele é pulado sem teste, e numa célula menor quase todo
+  ponto cai nesse caso. O fio entra na grade dos pontos só com o raio dele (a
+  folga de 1,5 m é só do teste de segmento, que tem a grade dele, também de
+  4 m: o pedaço é procurado pelo meio, com a mesma folga, e o resultado não
+  depende do tamanho da célula). `ocupada8` guarda as células de 8 m de antes
+  para o desenho da linha (`livre._linha_visual`), que fica igual. Pontos 0,72
+  → 0,31 ms, fios 0,55 → 0,27 ms. `test_d329_fisica_leve` compara 20.000
+  pontos e 6.000 pedaços de linha nos fios, no Bairro e na Praia, com a cópia
+  do Obstacles de antes (`tests/helpers/obstacles_antes_d329.gd`): iguais.
+- Total no mesmo cenário: ~11,8 → ~7,3–9 ms por quadro (as medidas variam
+  ±1 ms e cada partida medida é um pouco diferente).
+  Forças (2,7 ms) e restrições (2 ms) continuam como estavam (D-325).
+
+**Bots.** No Bairro e no Morro os bots ficam nas lajes (do chão a pipa enrosca
+nos telhados, D-197), então quem corre atrás das avoadas são 3 moleques da rua
+(`FreeMode.moleques`): andam pela rua da frente com o Andador do jogador e,
+quando uma avoada vem caindo a até 70 m, vão por baixo dela e correm (força
+0,9 no Andador) quando ela chega baixa; pegam a pipa ou a linha com o alcance
+do jogador (`_bot_pega`). Avoada que foi para fora do mapa de andar: vão até a
+beira (até 25 m). Nunca perto da sua casa. Desenhados com o boneco anime dos
+pipeiros, sem sombra (como os bots). `test_d329_moleques`: no Bairro e no
+Morro pegam as avoadas que caem na rua, passo máximo 0,11 m (sem pular), a
+mais de 36 m da sua casa. Foram necessários: a altura inicial na ladeira do
+Morro (`solidos.chao`) e sem escala no boneco (a escala estragava os eixos do
+`Pessoa.atualizar`).
+Afundando menos: o relatório da 0.128.3 ainda mostrava bot com pipa no chão
+sem aparo nenhum. Medido (`tools/_bots_aparo.gd --ver-baixas`): com o bico
+deitado (~95–110°) o piloto dava folga mas o bico não voltava, e a pipa ia
+descendo de lado até o chão (a soltura da carretilha do piloto só vale além
+de 110°). `_desafogar`: bico além de 75° com a pipa abaixo de 40° por 0,8 s →
+solta a carretilha (sem tensão, a rabiola e o vento endireitam). Testados e
+piores: toques (tenteio) para os dois lados e, no chão, puxar a pipa
+arrastando até a mão. Em 6 partidas de 200 s (Praia, 6 bots, vento do jogo):
+tempo de pipa afundada (abaixo de 8° ou no chão) 11,1% → 8,6%; trazendo
+aparada, no chão 14% → 4% e rente 39% → 17%. `test_d329_bico_deitado` (bico
+a ~148°: endireita em 3,6 s sem passar de 23°; sem isso, 11,9 s e desce até
+10°). `test_d328_bot_com_aparada` agora soma 3 partidas (uma só mudava demais
+de uma versão para outra).
+
+Fugindo menos: os pesos do humor de cada perfil com menos "reposiciona" (o
+padrão 0,15 → 0,10; o fujão 0,17 → 0,11; o alto 0,23 → 0,16; o doido 0,22 →
+0,15) e o fujão encara o relô 9 em 10 vezes (era 3 em 4). `test_bots_atacam_d202`:
+atacando 83% (era 76%), atrás de você 73% (era 61%).
+
+**Aparo.** Conferido em `test_d304_aparo`: PUXAR (4 m/s, o mesmo do botão)
+fatia a aparada em 3,0 s; ENROLAR (2 m/s, `enrolar`) nunca fatia e traz.
+
+**Coisas novas** (ligadas só pelo jogo: `eventos_ligados`; os testes da física
+não mudam; um sorteio à parte, `_rng_eventos`, para não mudar o resto da
+partida):
+
+- Dono do Bairro: aos 100 s e depois a cada 240 s, com você no alto, um bot
+  no alto vira o Dono por até 180 s: habilidade de relô máxima e humor de
+  ataque sempre em você (mesmos comandos de todo bot). Cortado (por qualquer
+  um) ou o tempo acabou, volta a ser como era. Se foi você que cortou:
+  "chefe_cortado" → +100 XP e +200 Kcoins. Letreiro "DONO DO BAIRRO" em cima
+  da pipa dele.
+- Pipa rara: 12% das pipas que os bots sobem saem com um estilo raro
+  (`RARAS`: Laminada Ouro, Fênix de Fogo, Dragão Dourado, Águia Dourada, Leão
+  de Ouro, Máscara Dourada). Só o desenho muda (a pipa da física dos bots é a
+  mesma). Letreiro "PIPA RARA" (e "PIPA RARA AVOOU!"). Pegou (aparando, na
+  mão, roubando): +60 XP, +150 Kcoins e o estilo vai para a Mochila se não
+  tinha.
+- Missões: chefe1, chefe3, rara1, rara3 na lista (62 missões; "Tudo cumprido"
+  passou para 62), uma diária de cortar o Dono, duas metas no desafio da
+  semana e 3 conquistas (Derrubou o Dono, Novo dono do bairro, Caçador de
+  raras). `test_d329_dono_e_rara`.
+
 ### D-328 — Bots trazem a aparada sem afundar; linha cortada mantém a cor (2026-12-25)
 
 O relatório do iPhone na 0.128.2 (Bairro, ULTRA eficiente): FPS 24–34,

@@ -1,12 +1,21 @@
 extends SceneTree
+const Bairro := preload("res://game/world/bairro.gd")
 ## Onde vai o tempo da física numa partida como a do celular (9 rivais).
 func _initialize() -> void:
 	var bots := 9
+	var mapa := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bots="): bots = int(a.substr(7))
+		if a.begins_with("--mapa="): mapa = a.substr(7)
+	if mapa != "":
+		var raiz := Node3D.new()
+		get_root().add_child(raiz)
+		Bairro.criar(raiz, Bairro.LAJES.size(), 7, mapa)
 	ParticleChain.turbulencia_rabiola = 0.2
 	var m := FreeMode.new(bots, 7, true)
 	m.vento_do_jogo()
+	if mapa != "":
+		m.world.obstacles = Bairro.obstaculos
 	m.world.substeps = 3
 	m.world.leve = true
 	m.rabiola_bots = 16
