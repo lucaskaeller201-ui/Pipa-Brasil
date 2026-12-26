@@ -335,21 +335,38 @@ func _nivel_atual() -> int:
 	return Economia.nivel_de(int(eco.get("xp"))) if eco != null else 1
 
 
+## Os títulos que você tem: os dos níveis e (D-333) os do álbum completo.
+func _meus_titulos() -> Array:
+	var eco: Object = host.get("economia")
+	if eco != null and eco.has_method("titulos_meus"):
+		return eco.call("titulos_meus")
+	var out: Array = []
+	for n in range(1, _nivel_atual() + 1):
+		out.append(n)
+	return out
+
+
 func _proximo_titulo() -> void:
-	# entre os títulos que você já tem (do nível 1 até o seu); -1 = o do seu nível
+	# o seu nível primeiro (-1), depois os do álbum e os níveis de baixo
 	var nv := _nivel_atual()
-	var atual := titulo if titulo >= 1 and titulo <= nv else nv
-	atual -= 1
-	if atual < 1:
-		atual = nv
-	titulo = -1 if atual == nv else atual
+	var lista := _meus_titulos()
+	var ordem: Array = [nv]
+	for t in lista:
+		if int(t) >= Economia.TITULO_ALBUM:
+			ordem.append(int(t))
+	for n in range(nv - 1, 0, -1):
+		ordem.append(n)
+	var atual := titulo if lista.has(titulo) else nv
+	var k := ordem.find(atual)
+	var prox: int = ordem[(k + 1) % ordem.size()]
+	titulo = -1 if prox == nv else prox
 	_atualizar_titulo()
 	_atualizar_cartao()
 
 
 func _titulo_escolhido() -> String:
 	var nv := _nivel_atual()
-	return Economia.titulo(titulo if titulo >= 1 and titulo <= nv else nv)
+	return Economia.nome_titulo(titulo if _meus_titulos().has(titulo) else nv)
 
 
 func _atualizar_titulo() -> void:

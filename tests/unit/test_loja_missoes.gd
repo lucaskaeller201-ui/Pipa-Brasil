@@ -48,7 +48,7 @@ func test_linhas_mais_cortantes_e_protegidas_custam_mais() -> void:
 	for k in Estilos.LINHAS.size():
 		if Economia.preco_linha(k) == 40:
 			baratas += 1
-	assert_true(baratas >= 3, "as linhas simples são as mais baratas")
+	assert_true(baratas >= 2, "as linhas simples são as mais baratas")   # D-333: a Farol (Rara) custa 60
 	var navalha := -1
 	var linha10 := 2
 	for k in Estilos.LINHAS.size():

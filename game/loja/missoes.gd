@@ -71,6 +71,11 @@ const LISTA := [
 	["amarrar10", "Amarre 10 avoadas na sua linha", "amarrar", 10, 600, 600],
 	["corte100", "Corte 100 pipas", "corte", 100, 3000, 3000],
 	["nivel20", "Chegue ao nível 20", "nivel", 20, 1000, 2000],
+	# D-333: raridades
+	["corte_rara3", "Corte 3 pipas raras", "corte_rara", 3, 300, 400],
+	["raro600", "Fique 10 minutos no alto com uma pipa Épica ou mais rara", "tempo_raro", 600, 300, 300],
+	["ultimate1", "Pegue uma pipa Ultimate ou Ultra Lendária", "pegar_ultimate", 1, 500, 800],
+	["corte_rara15", "Corte 15 pipas raras", "corte_rara", 15, 800, 1200],
 ]
 const ABERTAS := 4
 
@@ -88,6 +93,8 @@ const DIARIAS := [
 	["no_alto", 3, "Coloque a pipa no alto %d vezes", 60, 80],
 	["amarrar", 1, "Amarre %d avoada na sua linha", 80, 100],
 	["corte_chefe", 1, "Corte o Dono do Bairro %d vez", 120, 150],   # D-329
+	["corte_rara", 1, "Corte %d pipa rara", 100, 150],   # D-333
+	["tempo_raro", 300, "Fique %d minutos no alto com pipa Épica ou mais rara", 80, 100],   # D-333
 ]
 const N_DIARIAS := 3
 const BONUS_DIARIAS := [60, 150]   ## XP e Kcoins por fazer as 3 do dia
@@ -110,6 +117,8 @@ const SEMANAIS := [
 	["comprar_pipa", 2, "Compre %d pipas na loja", 150],
 	["pegar_rara", 2, "Pegue %d pipas raras", 250],   # D-329
 	["corte_chefe", 3, "Corte o Dono do Bairro %d vezes", 250],   # D-329
+	["corte_rara", 5, "Corte %d pipas raras", 250],   # D-333
+	["pegar_ultimate", 1, "Pegue %d pipa Ultimate ou Ultra Lendária", 400],   # D-333
 ]
 const N_SEMANAIS := 8
 const PREMIO_SEMANA := [400, 2000]   ## XP e Kcoins por fazer as 8
@@ -140,10 +149,20 @@ const CONQUISTAS := [
 	["c_pipas30", "Coleção de pipas", "Tenha 30 pipas na mochila", "pipas", 30, 500, 150],
 	["c_pipas80", "Museu da pipa", "Tenha 80 pipas na mochila", "pipas", 80, 1500, 300],
 	["c_missoes20", "Missão dada", "Faça 20 missões", "missoes", 20, 400, 120],
-	["c_missoes_todas", "Tudo cumprido", "Faça todas as missões", "missoes", 62, 2000, 400],   # D-329: 62 (eram 58)
+	["c_missoes_todas", "Tudo cumprido", "Faça todas as missões", "missoes", 66, 2000, 400],   # D-329: 62 (eram 58); D-333: 66
 	["c_chefe1", "Derrubou o Dono", "Corte o Dono do Bairro", "t:corte_chefe", 1, 300, 100],   # D-329
 	["c_chefe25", "Novo dono do bairro", "Corte o Dono do Bairro 25 vezes", "t:corte_chefe", 25, 1500, 300],
 	["c_rara10", "Caçador de raras", "Pegue 10 pipas raras", "t:pegar_rara", 10, 1000, 250],
+	# D-333: raridades e o ÁLBUM (meta 0: a quantidade de pipas da raridade;
+	# completar dá também o título do álbum)
+	["c_ultra1", "Ultra no bolso", "Pegue uma pipa Ultra Lendária no céu", "t:pegar_ultra", 1, 2000, 400],
+	["c_corte_rara25", "Caçador de lendas", "Corte 25 pipas raras", "t:corte_rara", 25, 1500, 300],
+	["c_album0", "Álbum: Comuns", "Tenha todas as pipas Comuns · título Colecionador de pipas", "album:0", 0, 500, 150],
+	["c_album1", "Álbum: Raras", "Tenha todas as pipas Raras · título Caçador de raras", "album:1", 0, 800, 200],
+	["c_album2", "Álbum: Épicas", "Tenha todas as pipas Épicas · título Colecionador épico", "album:2", 0, 1500, 300],
+	["c_album3", "Álbum: Lendárias", "Tenha todas as pipas Lendárias · título Guardião lendário", "album:3", 0, 3000, 500],
+	["c_album4", "Álbum: Ultimate", "Tenha todas as pipas Ultimate · título Mestre Ultimate", "album:4", 0, 5000, 800],
+	["c_album5", "Álbum: Ultra Lendárias", "Tenha todas as Ultra Lendárias · título Ultra Lendário", "album:5", 0, 10000, 1500],
 	["c_semana1", "Semana completa", "Complete um desafio da semana", "t:semana", 1, 500, 150],
 	["c_nivel10", "Subindo a escada", "Chegue ao nível 10", "nivel", 10, 500, 150],
 	["c_nivel20", "Topo da escada", "Chegue ao nível 20", "nivel", 20, 3000, 0],
@@ -209,7 +228,7 @@ func atualizar_semana(hoje: String) -> void:
 static func texto_semanal(k: int) -> String:
 	var d: Array = SEMANAIS[k]
 	var meta := int(d[1])
-	if String(d[0]) == "tempo_no_alto":
+	if String(d[0]) == "tempo_no_alto" or String(d[0]) == "tempo_raro":
 		meta = meta / 60
 	return String(d[2]) % meta
 
@@ -242,11 +261,18 @@ func valor_conquista(c: Array, ctx: Dictionary) -> float:
 	return float(ctx.get(fonte, 0.0))
 
 
+## D-333: a meta (as do álbum: quantas pipas existem da raridade, vindo do ctx)
+static func meta_conquista(c: Array, ctx: Dictionary) -> float:
+	if float(c[4]) <= 0.0:
+		return maxf(1.0, float(ctx.get(String(c[3]) + ":total", 1.0)))
+	return float(c[4])
+
+
 ## As conquistas prontas para resgatar.
 func para_resgatar(ctx: Dictionary) -> Array:
 	var out: Array = []
 	for c in CONQUISTAS:
-		if not resgatadas.has(c[0]) and valor_conquista(c, ctx) >= float(c[4]):
+		if not resgatadas.has(c[0]) and valor_conquista(c, ctx) >= meta_conquista(c, ctx):
 			out.append(c)
 	return out
 
@@ -254,7 +280,7 @@ func para_resgatar(ctx: Dictionary) -> Array:
 ## Marca como resgatada; devolve [XP, Kcoins] (ou [] se ainda não dá).
 func resgatar(id: String, ctx: Dictionary) -> Array:
 	for c in CONQUISTAS:
-		if String(c[0]) == id and not resgatadas.has(id) and valor_conquista(c, ctx) >= float(c[4]):
+		if String(c[0]) == id and not resgatadas.has(id) and valor_conquista(c, ctx) >= meta_conquista(c, ctx):
 			resgatadas[id] = true
 			return [int(c[6]), int(c[5])]
 	return []
@@ -297,7 +323,7 @@ func atualizar_dia(hoje: String) -> void:
 static func texto_diaria(k: int) -> String:
 	var d: Array = DIARIAS[k]
 	var meta := int(d[1])
-	if String(d[0]) == "tempo_no_alto":
+	if String(d[0]) == "tempo_no_alto" or String(d[0]) == "tempo_raro":
 		meta = meta / 60
 	return String(d[2]) % meta
 
@@ -364,7 +390,7 @@ func texto_progresso_d(k: int) -> String:
 
 
 static func _texto(tipo: String, v: float, meta: float) -> String:
-	if tipo == "tempo_no_alto":
+	if tipo == "tempo_no_alto" or tipo == "tempo_raro":
 		return "%d:%02d / %d:%02d" % [int(v) / 60, int(v) % 60, int(meta) / 60, int(meta) % 60]
 	if tipo == "linha_m":
 		return "%d / %d m" % [int(v), int(meta)]

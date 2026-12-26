@@ -41,8 +41,8 @@ func test_estampas_existem_e_aparecem() -> void:
 func test_carretilha_3d_estampada() -> void:
 	var C: GDScript = load("res://game/views/carretilha_3d.gd")
 	var E: GDScript = load("res://game/loja/economia.gd")
-	assert_eq((E.get("CARRETILHAS") as Array).size(), 6, "seis carretilhas")
-	for m in 6:
+	assert_eq((E.get("CARRETILHAS") as Array).size(), 8, "oito carretilhas (D-333: + Dragão Imperial e Fênix Cósmica)")
+	for m in 8:
 		var arq: String = C.lateral_de(m)
 		assert_true(ResourceLoader.exists(arq), "lateral %d existe" % m)
 		var c: Node3D = C.new(m, Color(1, 0, 0))
@@ -55,11 +55,11 @@ func test_carretilha_3d_estampada() -> void:
 		c.free()
 	# os desenhos são diferentes entre si (um por carretilha) e redondos
 	var vistos := {}
-	for m in 6:
+	for m in 8:
 		var img := (load(C.lateral_de(m)) as Texture2D).get_image()
 		if img.is_compressed():
 			img.decompress()
 		assert_true(img.get_pixel(2, 2).a < 0.5, "lateral %d redonda (canto vazio)" % m)
 		var meio := img.get_pixel(img.get_width() / 2, img.get_height() / 3)
 		vistos[meio.to_html()] = true
-	assert_eq(vistos.size(), 6, "seis desenhos diferentes")
+	assert_eq(vistos.size(), 8, "oito desenhos diferentes")

@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.131.0 — 2026-12-26
+
+- Pipas raras brilham no céu: Lendária com brilho laranja, Ultimate com brilho vermelho e brasas atrás, Ultra Lendária com brilho dourado e faíscas (D-333).
+- Linhas, rabiolas e carretilhas também têm raridade. Novas: Linha Ouro, Linha Fogo Vivo, Linha Aurora Boreal, Fita Ouro, Fita Brasa, Fita Arco-Íris Real e as carretilhas Dragão Imperial e Fênix Cósmica. As Ultra Lendárias vêm junto quando você pega uma pipa Ultra Lendária no céu (D-333).
+- Álbum de pipas (em Conquistas): veja quantas pipas de cada raridade você tem; completar dá Kcoins e um título para o Perfil (D-333).
+- Missões, diárias, desafios da semana e conquistas novos de raridade (D-333).
+- HORA DA LENDÁRIA: de vez em quando, por 90 s, o céu se enche de pipas raras (D-333).
+
 ## 0.130.0 — 2026-12-26
 
 - Raridades das pipas: COMUM, RARA, ÉPICA, LENDÁRIA, ULTIMATE e ULTRA LENDÁRIA, cada uma com a sua cor na loja e na mochila. O preço vem da raridade (70 a 2.000 Kcoins). As Ultra Lendárias não se compram: só pegando no céu (D-332).

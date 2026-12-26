@@ -24,7 +24,7 @@ var giro := 0.0:
 
 
 static func lateral_de(modelo: int) -> String:
-	return "res://assets/carretilhas/lateral_%d.png" % clampi(modelo, 0, 5)   # D-291: 6 desenhos
+	return "res://assets/carretilhas/lateral_%d.png" % clampi(modelo, 0, 7)   # D-291: 6 desenhos; D-333: + Dragão Imperial e Fênix Cósmica
 
 
 func _init(modelo := 0, cor_linha := Color(0.9, 0.9, 0.9)) -> void:

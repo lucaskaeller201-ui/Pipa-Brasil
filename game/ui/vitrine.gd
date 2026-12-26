@@ -257,9 +257,9 @@ func itens() -> Array:
 				return tb
 			var pa := Economia.preco_cheio(tipo, a)
 			var pb := Economia.preco_cheio(tipo, b)
-			if tipo == "pipa":   # D-332: a Ultra Lendária (fora da loja) no fim
-				pa = pa if Economia.na_loja(a) else 999999
-				pb = pb if Economia.na_loja(b) else 999999
+			# D-332/D-333: a Ultra Lendária (fora da loja) no fim
+			pa = pa if Economia.na_loja_item(tipo, a) else 999999
+			pb = pb if Economia.na_loja_item(tipo, b) else 999999
 			return pa < pb if pa != pb else a < b)
 	return out
 
@@ -357,7 +357,7 @@ func _atualizar_equipados() -> void:
 				sub = Economia.nome_raridade(i) + " · " + {"basica": "Básica", "bonita": "Com estampa", "grande": "Grande"}[Economia.categoria_pipa(i)]   # D-332
 			"carretilha":
 				if eco != null:
-					sub = "Linha: %s de %s jd" % [Economia.kc(roundi(eco.carretel_jd)), Economia.kc(eco.capacidade())]
+					sub = "%s · %s de %s jd" % [Economia.RARIDADES[Economia.raridade_item("carretilha", i)], Economia.kc(roundi(eco.carretel_jd)), Economia.kc(eco.capacidade())]
 			"linha":
 				if eco != null:
 					sub = "%s jd na mochila" % Economia.kc(eco.jardas_da_linha(i))
@@ -395,8 +395,8 @@ func _cartao(i: int, equipado: int) -> Control:
 	desenho.offset_top = 8
 	desenho.offset_bottom = -8
 	palco.add_child(desenho)
-	if aba == "pipa":
-		palco.etiqueta = Economia.nome_raridade(i).to_upper()   # D-332: a raridade
+	palco.etiqueta = Economia.RARIDADES[Economia.raridade_item(aba, i)].to_upper()   # D-332/D-333: a raridade
+	palco.cor_etiqueta = Economia.cor_raridade_item(aba, i)
 	if tem and loja and aba != "linha":
 		palco.etiqueta_dir = "SUA"
 	var nome := E.rotulo(_nome_item(i), 22, E.BRANCO, false, 700)
@@ -415,9 +415,15 @@ func _cartao(i: int, equipado: int) -> Control:
 				sub = "Você tem %s jd" % Economia.kc(eco.jardas_da_linha(i))
 		"carretilha":
 			sub = "Cabe %s jardas" % Economia.kc(int(Economia.CARRETILHAS[i]["jardas"]))
+			if not tem and not Economia.na_loja_item("carretilha", i):
+				sub = "Vem com a pipa Ultra Lendária"   # D-333
 		_:
 			var r: Dictionary = Estilos.RABIOLAS[i]
 			sub = "Fita torcendo" if bool(r.get("fita", false)) else ("Nas cores da pipa" if (r["cores"] as Array).is_empty() else "Fitinhas de papel")
+			if not tem and not Economia.na_loja_item("rabiola", i):
+				sub = "Vem com a pipa Ultra Lendária"   # D-333
+	if aba == "linha" and not tem and not Economia.na_loja_item("linha", i):
+		sub = "Vem com a pipa Ultra Lendária"   # D-333
 	caixa.add_child(E.rotulo(sub, 16, E.TURQUESA if tem else E.CINZA, false, 600))
 	match aba:
 		"pipa":
@@ -429,7 +435,7 @@ func _cartao(i: int, equipado: int) -> Control:
 			caixa.add_child(_barra("Proteção", float(l["resistencia"]) / 1.6))
 			caixa.add_child(_barra("Corte", float(l.get("corte", 1.0)) / 1.4))
 		"carretilha":
-			caixa.add_child(_barra("Capacidade", float(Economia.CARRETILHAS[i]["jardas"]) / 3500.0))
+			caixa.add_child(_barra("Capacidade", float(Economia.CARRETILHAS[i]["jardas"]) / 4000.0))
 	var esp := Control.new()
 	esp.custom_minimum_size = Vector2(0, 4)
 	caixa.add_child(esp)
@@ -448,8 +454,8 @@ func _cartao(i: int, equipado: int) -> Control:
 		b.text = "SÓ PARA CAMPEÃO"   # D-301: vem com o título do Campeonato
 		b.disabled = true
 		faz = ""
-	elif aba == "pipa" and not Economia.na_loja(i):
-		b.text = "SÓ NO CÉU"   # D-332: Ultra Lendária: só pegando a pipa rara
+	elif not Economia.na_loja_item(aba, i):
+		b.text = "SÓ NO CÉU"   # D-332/D-333: Ultra Lendária: só pegando a pipa rara
 		b.disabled = true
 		faz = ""
 	else:
@@ -628,6 +634,7 @@ class _Palco extends Control:
 	var cor := Color(0.24, 0.84, 0.78)
 	var etiqueta := ""
 	var etiqueta_dir := ""
+	var cor_etiqueta := Color(0, 0, 0, 0)   ## D-333: a cor da raridade (transparente: a do palco)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -644,7 +651,7 @@ class _Palco extends Control:
 		if etiqueta != "":
 			var w := f.get_string_size(etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16.0
 			var et := StyleBoxFlat.new()
-			et.bg_color = cor
+			et.bg_color = cor if cor_etiqueta.a <= 0.0 else cor_etiqueta
 			et.set_corner_radius_all(10)
 			et.anti_aliasing = true
 			draw_style_box(et, Rect2(8, 8, w, 22))

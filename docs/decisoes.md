@@ -74,6 +74,17 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-333 — Brilho das raras, álbum, raridade em tudo, missões e Hora da Lendária (2026-12-26)
+
+- Pedido do Lucas: "Faça tudo" (as 5 ideias das raridades). Ele autorizou o brilho (melhoria visual).
+- Brilho no céu (`game/world/brilho_raro.gd`, `shaders/brilho_raro.gdshader`): Lendária com halo laranja pulsando atrás da pipa; Ultimate com halo vermelho e um rastro curto de brasas; Ultra Lendária com halo dourado e faíscas douradas caindo. Só enfeite: lê a posição da pipa da física. O halo mistura a cor (somar laranja no céu azul virava branco). Leve para o iPhone (Compatibility): partículas na CPU (3 halos + até 22 brasas ou 18 faíscas por pipa), sem luz, sem textura, no máximo 6 pipas de uma vez (as mais perto).
+- Raridade nas linhas, rabiolas e carretilhas (tabelas em `economia.gd`), com a etiqueta colorida na loja e na mochila. Novas: Linha Ouro (Lendária), Linha Fogo Vivo (Ultimate), Linha Aurora Boreal (Ultra); Fita Ouro (Lendária, 300), Fita Brasa (Ultimate, 800), Fita Arco-Íris Real (Ultra); carretilhas Dragão Imperial (Ultimate, 4.000 jd, 2.500) e Fênix Cósmica (Ultra, 4.000 jd). As laterais novas são a do dragão e a da fênix com a cor girada (dourado e turquesa). As linhas novas têm os números da Linha 10 (só a cor muda) e ficam fora da escolha de linha dos bots (a física dos bots não muda). O rolo de linha custa no mínimo o da raridade (Rara 60, Épica 120, Lendária 250, Ultimate 600).
+- Itens Ultra Lendária não se compram: quem pega uma pipa Ultra Lendária no céu ganha junto o próximo extra Ultra que ainda não tem (rabiola, depois linha com um rolo, depois carretilha).
+- Álbum de pipas (Conquistas → ÁLBUM DE PIPAS): uma faixa por raridade com "x de N", barra e as pipas (as suas acesas). Completar uma raridade dá uma conquista (500 a 10.000 Kcoins) e um título no Perfil (Colecionador de pipas, Caçador de raras, Colecionador épico, Guardião lendário, Mestre Ultimate, Ultra Lendário). A pipa do Campeonato não conta.
+- Missões: 4 na sequência (cortar 3 e 15 raras, 10 min no alto com Épica ou mais rara, pegar Ultimate/Ultra), 2 diárias e 2 do desafio da semana, e 8 conquistas (2 + 6 do álbum).
+- HORA DA LENDÁRIA (`free_mode.gd`): aos 3,5 min e depois a cada 7 min (nunca junto com o Dono do Bairro), por 90 s: as pipas de até 3 bots no alto viram raras (troca o desenho, com estouro dourado), todo bot que sobe pipa nova sobe rara, e o sorteio fica 55% Lendária, 33% Ultimate, 12% Ultra.
+- Testes: `test_d333_raridades_extras` (7).
+
 ### D-332 — Raridades das pipas e bots do chão pegando como o xepeiro (2026-12-26)
 
 - Pedido do Lucas: "pipas com skins raras, épicas, lendárias, ultimate, Ultra Lendária" e bots da Praia e do Campo pegando a avoada como o xepeiro (D-331).

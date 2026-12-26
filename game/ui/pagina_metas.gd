@@ -11,6 +11,7 @@ const E := preload("res://game/ui/estilo_liso.gd")
 const Visual := preload("res://game/ui/visual.gd")
 const Economia := preload("res://game/loja/economia.gd")
 const Vitrine := preload("res://game/ui/vitrine.gd")
+const Estilos := preload("res://game/views/estilos_pipa.gd")
 
 var host: Object
 var modo := "missoes"
@@ -37,10 +38,10 @@ func _ready() -> void:
 		_pilulas = HBoxContainer.new()
 		_pilulas.add_theme_constant_override("separation", 8)
 		v.add_child(_pilulas)
-		for par in [["conquistas", "CONQUISTAS"], ["titulos", "ESCADA DE TÍTULOS"]]:
+		for par in [["conquistas", "CONQUISTAS"], ["album", "ÁLBUM DE PIPAS"], ["titulos", "ESCADA DE TÍTULOS"]]:
 			var b := E.botao(String(par[1]), false, 22, 54.0)
 			b.name = "Parte" + String(par[0]).capitalize()
-			b.custom_minimum_size = Vector2(170 if par[0] == "conquistas" else 220, 42)
+			b.custom_minimum_size = Vector2(170 if par[0] == "conquistas" else 210, 42)
 			b.pressed.connect(func() -> void:
 				parte = String(par[0])
 				atualizar())
@@ -74,6 +75,8 @@ func atualizar() -> void:
 			E.pintar(b as Button, String(b.name).to_lower() == "parte" + parte)
 		if parte == "titulos":
 			_montar_titulos()
+		elif parte == "album":
+			_montar_album()
 		else:
 			_montar_conquistas(ms)
 
@@ -255,14 +258,15 @@ func _montar_conquistas(ms: Missoes) -> void:
 	var feitas := 0
 	for c in Missoes.CONQUISTAS:
 		var v := ms.valor_conquista(c, ctx)
-		var pronta := v >= float(c[4])
+		var mt := Missoes.meta_conquista(c, ctx)   # D-333
+		var pronta := v >= mt
 		var resgatada := ms.resgatadas.has(c[0])
 		if resgatada:
 			feitas += 1
 		# primeiro as prontas para resgatar, depois as que faltam (as mais perto
 		# primeiro) e por último as já resgatadas
-		var ordem := 0.0 if pronta and not resgatada else (2.0 if resgatada else 1.0 + (1.0 - clampf(v / float(c[4]), 0.0, 1.0)) * 0.99)
-		lista.append([ordem, c, v, pronta, resgatada])
+		var ordem := 0.0 if pronta and not resgatada else (2.0 if resgatada else 1.0 + (1.0 - clampf(v / mt, 0.0, 1.0)) * 0.99)
+		lista.append([ordem, c, v, pronta, resgatada, mt])
 	lista.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var cab := HBoxContainer.new()
 	cab.add_theme_constant_override("separation", 16)
@@ -283,10 +287,10 @@ func _montar_conquistas(ms: Missoes) -> void:
 	_rol.resized.connect(func() -> void: g.columns = clampi(int(_rol.size.x / 250.0), 2, 5), CONNECT_ONE_SHOT)
 	g.columns = clampi(int(maxf(_rol.size.x, 1000.0) / 250.0), 2, 5)
 	for it in lista:
-		g.add_child(_cartao_conquista(it[1], float(it[2]), bool(it[3]), bool(it[4])))
+		g.add_child(_cartao_conquista(it[1], float(it[2]), bool(it[3]), bool(it[4]), float(it[5])))
 
 
-func _cartao_conquista(c: Array, v: float, pronta: bool, resgatada: bool) -> Control:
+func _cartao_conquista(c: Array, v: float, pronta: bool, resgatada: bool, meta := -1.0) -> Control:
 	var pc := PanelContainer.new()
 	pc.name = String(c[0])
 	var sb := E.caixa(E.CARTAO, 16, E.VERDE if resgatada else (E.ACENTO if pronta else Color(0, 0, 0, 0)), 2 if pronta or resgatada else 0)
@@ -314,7 +318,8 @@ func _cartao_conquista(c: Array, v: float, pronta: bool, resgatada: bool) -> Con
 	var desc := E.rotulo(String(c[2]), 15, E.CINZA, false, 500)
 	desc.clip_text = true
 	tv.add_child(desc)
-	var meta := float(c[4])
+	if meta <= 0.0:
+		meta = float(c[4])
 	var txt := "%s / %s" % [Economia.kc(int(minf(v, meta))), Economia.kc(int(meta))]
 	if String(c[3]) == "t:tempo_no_alto":
 		txt = "%d:%02d / %dh" % [int(minf(v, meta)) / 3600, (int(minf(v, meta)) / 60) % 60, int(meta) / 3600]
@@ -348,6 +353,65 @@ func _cartao_conquista(c: Array, v: float, pronta: bool, resgatada: bool) -> Con
 			if int(c[6]) > 0:
 				ph.add_child(E.rotulo("+%d XP" % int(c[6]), 18, E.TURQUESA, true))
 	return pc
+
+
+# ------------------------------------------------------------ ÁLBUM (D-333)
+
+## O álbum de pipas: uma faixa por raridade com quantas você tem, a barra na
+## cor da raridade, o título que ganha completando e as pipas (as suas acesas).
+func _montar_album() -> void:
+	var eco: Object = host.get("economia")
+	if eco == null:
+		return
+	_lista.add_child(E.rotulo("Junte todas as pipas de uma raridade e ganhe Kcoins (em Conquistas) e um título para o Perfil.", 17, E.CINZA, false, 500))
+	for r in range(Economia.RARIDADES.size() - 1, -1, -1):
+		var a: Vector2i = eco.call("album", r)
+		var cor: Color = Economia.CORES_RARIDADE[r]
+		var completo := a.y > 0 and a.x >= a.y
+		var pc := PanelContainer.new()
+		pc.name = "Album%d" % r
+		var sb := E.caixa(E.CARTAO, 16, cor if completo else Color(0, 0, 0, 0), 2 if completo else 0)
+		sb.set_content_margin_all(12)
+		pc.add_theme_stylebox_override("panel", sb)
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lista.add_child(pc)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 8)
+		pc.add_child(vb)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		vb.add_child(h)
+		var nr := E.rotulo(String(Economia.RARIDADES[r]).to_upper(), 24, cor, true)
+		nr.custom_minimum_size = Vector2(200, 0)
+		h.add_child(nr)
+		var cnt := E.rotulo("%d de %d" % [a.x, a.y], 20, E.BRANCO, false, 700)
+		cnt.name = "Conta"
+		h.add_child(cnt)
+		var bar := _barra(float(a.x) / maxf(1.0, float(a.y)), cor, 10)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(bar)
+		var tt := E.rotulo(("✓ " if completo else "Título: ") + String(Economia.TITULOS_ALBUM[r]), 17, E.VERDE if completo else E.OURO, false, 700)
+		h.add_child(tt)
+		var fl := HFlowContainer.new()
+		fl.add_theme_constant_override("h_separation", 6)
+		fl.add_theme_constant_override("v_separation", 6)
+		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(fl)
+		for k in Estilos.ESTILOS.size():
+			if Economia.raridade(k) != r or Economia.exclusiva(k):
+				continue
+			var tem := bool(eco.call("tem_pipa", k))
+			var ch := PanelContainer.new()
+			var sc := E.caixa(cor.darkened(0.45) if tem else Color(0, 0, 0, 0.28), 12, cor if tem else Color(0, 0, 0, 0), 1 if tem else 0)
+			sc.content_margin_left = 10
+			sc.content_margin_right = 10
+			sc.content_margin_top = 3
+			sc.content_margin_bottom = 3
+			ch.add_theme_stylebox_override("panel", sc)
+			ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ch.add_child(E.rotulo(String(Estilos.ESTILOS[k]["nome"]), 15, E.BRANCO if tem else Color(0.5, 0.55, 0.58), false, 600))
+			fl.add_child(ch)
 
 
 # ------------------------------------------------------------ TÍTULOS

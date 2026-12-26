@@ -40,6 +40,9 @@ const CARRETILHAS := [
 	{"nome": "Caveira", "modelo": 4, "jardas": 2500, "preco": 450},
 	{"nome": "Dragão", "modelo": 3, "jardas": 3000, "preco": 700},
 	{"nome": "Fênix Real", "modelo": 5, "jardas": 3500, "preco": 950},
+	# D-333: a Ultimate e a Ultra Lendária (esta só pegando no céu)
+	{"nome": "Dragão Imperial", "modelo": 6, "jardas": 4000, "preco": 2500},
+	{"nome": "Fênix Cósmica", "modelo": 7, "jardas": 4000, "preco": 0, "so_no_ceu": true},
 ]
 ## no começo: a carretilha Tigre (a primeira) cheia de Linha 10 e mais rolos na mochila
 const ESTOQUE_INICIAL := {"Linha 10 Amarela": 1000, "Linha 4 Branca": 2000}
@@ -187,11 +190,138 @@ static func pipas_da_raridade(r: int) -> Array:
 	return out
 
 
+# ---------------- D-333: raridade das linhas, rabiolas e carretilhas ----------------
+const RARIDADE_LINHAS := {
+	"Carretilha Neon": 1, "Linha 24 Vermelha": 1, "Linha 24 Roxa": 1, "Linha Maré": 1,
+	"Linha Canarinho": 1, "Linha Farol": 1, "Linha Tigre": 1,
+	"Linha Eclipse": 2, "Linha Aurora": 2, "Linha Tricolor": 2, "Linha Prisma": 2,
+	"Linha Navalha": 3, "Linha Escudo": 3, "Linha Ouro": 3,
+	"Linha Fogo Vivo": 4, "Linha Aurora Boreal": 5,
+}
+const RARIDADE_RABIOLAS := {
+	"Arco-íris": 1, "Brasil": 1, "Neon Verde": 1, "Neon Rosa": 1, "Neon Amarela": 1,
+	"Fogo": 2, "Noite": 2, "Neon": 2, "Neon Mix": 2, "Fita Preta": 2, "Fita Neon": 2,
+	"Fita Ouro": 3, "Fita Brasa": 4, "Fita Arco-Íris Real": 5,
+}
+const RARIDADE_CARRETILHAS := [0, 1, 1, 2, 2, 3, 4, 5]
+## preço mínimo do rolo da linha pela raridade (a Ultra não se compra)
+const PRECO_LINHA_RARIDADE := [0, 60, 120, 250, 600, 0]
+
+
+## A raridade de qualquer item da loja ("pipa", "linha", "rabiola", "carretilha").
+static func raridade_item(tipo: String, i: int) -> int:
+	match tipo:
+		"pipa":
+			return raridade(i)
+		"linha":
+			if i < 0 or i >= Estilos.LINHAS.size():
+				return Raridade.COMUM
+			return int(RARIDADE_LINHAS.get(String(Estilos.LINHAS[i]["nome"]), 0))
+		"rabiola":
+			if i < 0 or i >= Estilos.RABIOLAS.size():
+				return Raridade.COMUM
+			return int(RARIDADE_RABIOLAS.get(String(Estilos.RABIOLAS[i]["nome"]), 0))
+		"carretilha":
+			return int(RARIDADE_CARRETILHAS[clampi(i, 0, RARIDADE_CARRETILHAS.size() - 1)])
+	return Raridade.COMUM
+
+
+static func cor_raridade_item(tipo: String, i: int) -> Color:
+	return CORES_RARIDADE[raridade_item(tipo, i)]
+
+
+## Está à venda? A Ultra Lendária (de qualquer tipo) e a do Campeonato não.
+static func na_loja_item(tipo: String, i: int) -> bool:
+	if tipo == "pipa":
+		return na_loja(i) and not exclusiva(i)
+	return raridade_item(tipo, i) != Raridade.ULTRA_LENDARIA
+
+
+## Os itens Ultra Lendária que não são pipa (vêm junto quando você pega uma
+## pipa Ultra Lendária no céu): [tipo, índice].
+static func ultras_extras() -> Array:
+	var out: Array = []
+	for k in Estilos.RABIOLAS.size():
+		if raridade_item("rabiola", k) == Raridade.ULTRA_LENDARIA:
+			out.append(["rabiola", k])
+	for k in Estilos.LINHAS.size():
+		if raridade_item("linha", k) == Raridade.ULTRA_LENDARIA:
+			out.append(["linha", k])
+	for k in CARRETILHAS.size():
+		if raridade_item("carretilha", k) == Raridade.ULTRA_LENDARIA:
+			out.append(["carretilha", k])
+	return out
+
+
+## Pegou uma pipa Ultra Lendária no céu: ganha o próximo extra Ultra que
+## ainda não tem (rabiola, linha, carretilha). Devolve o nome ou "".
+func ganhar_extra_ultra() -> String:
+	for par in ultras_extras():
+		var tipo := String(par[0])
+		var k := int(par[1])
+		if tipo == "linha":
+			if linhas.has(k):
+				continue
+			linhas[k] = true
+			estoque[k] = int(estoque.get(k, 0)) + ROLO_JD
+			salvar()
+			return "a linha " + String(Estilos.LINHAS[k]["nome"])
+		if tem(tipo, k):
+			continue
+		_marcar(tipo, k)
+		salvar()
+		return ("a rabiola " + String(Estilos.RABIOLAS[k]["nome"])) if tipo == "rabiola" else ("a carretilha " + String(CARRETILHAS[k]["nome"]))
+	return ""
+
+
+# ---------------- D-333: o álbum de pipas ----------------
+## Quantas pipas de cada raridade você tem e quantas existem (a do Campeonato
+## não conta: o álbum dá para completar só jogando).
+func album(r: int) -> Vector2i:
+	var tem_ := 0
+	var total := 0
+	for k in Estilos.ESTILOS.size():
+		if raridade(k) != r or exclusiva(k):
+			continue
+		total += 1
+		if pipas.has(k):
+			tem_ += 1
+	return Vector2i(tem_, total)
+
+
+func album_completo(r: int) -> bool:
+	var a := album(r)
+	return a.y > 0 and a.x >= a.y
+
+
+## Os títulos do álbum (um por raridade completa). No perfil, o título 100+r.
+const TITULOS_ALBUM := ["Colecionador de pipas", "Caçador de raras", "Colecionador épico",
+	"Guardião lendário", "Mestre Ultimate", "Ultra Lendário"]
+const TITULO_ALBUM := 100
+
+
+static func nome_titulo(id: int) -> String:
+	if id >= TITULO_ALBUM and id < TITULO_ALBUM + TITULOS_ALBUM.size():
+		return String(TITULOS_ALBUM[id - TITULO_ALBUM])
+	return titulo(id)
+
+
+## Os títulos que você pode usar: os dos níveis (1 até o seu) e os do álbum.
+func titulos_meus() -> Array:
+	var out: Array = []
+	for n in range(1, nivel_de(xp) + 1):
+		out.append(n)
+	for r in TITULOS_ALBUM.size():
+		if album_completo(r):
+			out.append(TITULO_ALBUM + r)
+	return out
+
+
 ## Linha: quanto mais corta ou protege, mais cara (a mais simples 40).
 static func preco_linha(k: int) -> int:
 	var l: Dictionary = Estilos.LINHAS[k]
 	var m := maxf(float(l["resistencia"]), float(l.get("corte", 1.0)))
-	return maxi(40, roundi((40.0 + 400.0 * (m - 0.9)) / 10.0) * 10)
+	return maxi(maxi(40, roundi((40.0 + 400.0 * (m - 0.9)) / 10.0) * 10), int(PRECO_LINHA_RARIDADE[raridade_item("linha", k)]))   # D-333
 
 
 static func preco_rabiola(k: int) -> int:
@@ -235,7 +365,7 @@ func dar_kit_inicial() -> void:
 			carretel_tipo = k
 			carretel_jd = float(capacidade())
 	for k in Estilos.RABIOLAS.size():
-		if preco_rabiola(k) == 0:
+		if preco_rabiola(k) == 0 and not bool((Estilos.RABIOLAS[k] as Dictionary).get("so_no_ceu", false)):
 			rabiolas[k] = true
 
 
@@ -291,6 +421,8 @@ func comprar(tipo: String, i: int) -> String:
 		return "Só para quem ganha o Campeonato"   # D-301
 	if tipo == "pipa" and not na_loja(i) and not tem_pipa(i):
 		return "Ultra Lendária: só pegando no céu"   # D-332
+	if tipo != "pipa" and not na_loja_item(tipo, i) and (tipo == "linha" or not tem(tipo, i)):
+		return "Ultra Lendária: só pegando no céu"   # D-333
 	var p := preco(tipo, i)
 	if p == 0:
 		if not tem(tipo, i):

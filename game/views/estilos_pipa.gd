@@ -726,7 +726,13 @@ const LINHAS := [
 	# D-181: linhas da lojinha (números do jogo): uma que corta mais e protege
 	# menos, outra que protege mais e corta menos
 	{"nome": "Linha Navalha", "vitrine": "Navalha", "desc_cores": "prata e preto", "cor": Color(0.8, 0.82, 0.85), "cores": [Color(0.8, 0.82, 0.85), Color(0.1, 0.1, 0.1)], "carretilha": 3, "resistencia": 0.9, "corte": 1.4, "peso": 1.0, "grossura": 0.9},
-	{"nome": "Linha Escudo", "vitrine": "Escudo", "desc_cores": "azul-marinho e dourado", "cor": Color(0.1, 0.15, 0.45), "cores": [Color(0.1, 0.15, 0.45), Color(0.95, 0.75, 0.2)], "carretilha": 4, "resistencia": 1.6, "corte": 0.9, "peso": 1.4, "grossura": 1.4}
+	{"nome": "Linha Escudo", "vitrine": "Escudo", "desc_cores": "azul-marinho e dourado", "cor": Color(0.1, 0.15, 0.45), "cores": [Color(0.1, 0.15, 0.45), Color(0.95, 0.75, 0.2)], "carretilha": 4, "resistencia": 1.6, "corte": 0.9, "peso": 1.4, "grossura": 1.4},
+	# D-333: linhas de raridade alta. Só a cor muda: os números são os da
+	# Linha 10 (a física é a mesma de uma linha comum). "raro": os bots não
+	# sobem com elas (a escolha da linha deles não muda).
+	{"nome": "Linha Ouro", "vitrine": "Ouro", "desc_cores": "dourado e branco", "cor": Color(1.0, 0.78, 0.2), "cores": [Color(1.0, 0.78, 0.2), Color(0.97, 0.97, 0.95)], "carretilha": 2, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0, "raro": true},
+	{"nome": "Linha Fogo Vivo", "vitrine": "Fogo Vivo", "desc_cores": "vermelho, laranja e amarelo", "cor": Color(1.0, 0.35, 0.1), "cores": [Color(0.95, 0.12, 0.08), Color(1.0, 0.55, 0.1), Color(1.0, 0.86, 0.1)], "carretilha": 3, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0, "raro": true},
+	{"nome": "Linha Aurora Boreal", "vitrine": "Aurora Boreal", "desc_cores": "turquesa, roxo e dourado", "cor": Color(0.3, 1.0, 0.86), "cores": [Color(0.3, 1.0, 0.86), Color(0.6, 0.3, 1.0), Color(1.0, 0.8, 0.25)], "carretilha": 4, "resistencia": 1.0, "corte": 1.0, "peso": 1.0, "grossura": 1.0, "raro": true},
 ]
 
 
@@ -748,4 +754,8 @@ const RABIOLAS := [
 	# D-216: rabiola de fita larga contínua, torcendo (como no vídeo do Lucas)
 	{"nome": "Fita Preta", "cores": [Color(0.05, 0.05, 0.06)], "preco": 80, "fita": true},
 	{"nome": "Fita Neon", "cores": [Color(0.45, 1.0, 0.05), Color(1.0, 0.12, 0.6)], "preco": 100, "fita": true},
+	# D-333: rabiolas de raridade alta (a Arco-Íris Real só pegando no céu)
+	{"nome": "Fita Ouro", "cores": [Color(1.0, 0.78, 0.2), Color(0.97, 0.97, 0.95)], "preco": 300, "fita": true},
+	{"nome": "Fita Brasa", "cores": [Color(0.95, 0.12, 0.08), Color(1.0, 0.55, 0.1), Color(1.0, 0.86, 0.1)], "preco": 800, "fita": true},
+	{"nome": "Fita Arco-Íris Real", "cores": [Color(0.9, 0.1, 0.1), Color(1.0, 0.55, 0.1), Color(1.0, 0.86, 0.1), Color(0.2, 0.8, 0.3), Color(0.2, 0.5, 1.0), Color(0.55, 0.2, 0.9)], "preco": 0, "fita": true, "so_no_ceu": true},
 ]

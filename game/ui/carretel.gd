@@ -32,6 +32,8 @@ const LATERAIS := [
 	[Color(0.8, 0.1, 0.12), Color(0.08, 0.05, 0.05)],     # dragão
 	[Color(0.75, 0.76, 0.78), Color(0.08, 0.08, 0.09)],   # caveira
 	[Color(0.92, 0.7, 0.2), Color(0.08, 0.07, 0.05)],     # fênix
+	[Color(1.0, 0.78, 0.2), Color(0.08, 0.07, 0.04)],     # D-333: dragão imperial (dourado)
+	[Color(0.3, 1.0, 0.86), Color(0.04, 0.08, 0.08)],     # D-333: fênix cósmica (turquesa)
 ]
 const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
 static var _texturas := {}

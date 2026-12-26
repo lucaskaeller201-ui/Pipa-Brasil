@@ -1136,8 +1136,14 @@ func ctx_conquistas() -> Dictionary:
 		for i in Estilos.ESTILOS.size():
 			if economia.tem_pipa(i):
 				pipas += 1
-	return {"nivel": Economia.nivel_de(economia.xp) if economia != null else 1, "pipas": pipas,
+	var ctx := {"nivel": Economia.nivel_de(economia.xp) if economia != null else 1, "pipas": pipas,
 		"ganhos": economia.ganhos_total if economia != null else 0}
+	if economia != null:
+		for r in Economia.RARIDADES.size():   # D-333: o álbum
+			var a := economia.album(r)
+			ctx["album:%d" % r] = a.x
+			ctx["album:%d:total" % r] = a.y
+	return ctx
 
 
 ## D-279: resgata o prêmio de uma conquista pronta (true = deu).
@@ -1171,8 +1177,8 @@ var rect_boneco := Rect2()   ## onde o pipeiro aparece (em pixels da tela)
 ## O título que aparece no perfil: o escolhido, se você já chegou nele.
 func titulo_atual() -> String:
 	var nv := Economia.nivel_de(economia.xp) if economia != null else 1
-	if meu_titulo >= 1 and meu_titulo <= nv:
-		return Economia.titulo(meu_titulo)
+	if economia != null and meu_titulo >= 1 and economia.titulos_meus().has(meu_titulo):
+		return Economia.nome_titulo(meu_titulo)   # D-333: também os do álbum
 	return Economia.titulo(nv)
 
 
@@ -1935,6 +1941,7 @@ func _atualizar_vistas() -> void:
 			if modo.raras.has(fl):
 				estilo = Estilos.ESTILOS[int(modo.raras[fl])]   # D-329: a pipa rara
 			_estilo_de[fl] = estilo
+			_raridade_de[fl] = Economia.raridade(Estilos.ESTILOS.find(estilo))   # D-333
 			v.call("construir", fl.kite.definition, estilo)
 			_vistas[fl] = v
 		(_vistas[fl] as Node3D).call("atualizar", fl.kite)
@@ -1963,6 +1970,7 @@ func _atualizar_vistas() -> void:
 				(_vistas[fl] as Node).queue_free()
 			_vistas.erase(fl)
 			_estilo_de.erase(fl)
+			_raridade_de.erase(fl)
 			_cor_de.erase(fl)
 			_tensao_base.erase(fl)   # D-164: guardava a pipa removida para sempre
 			_som_cortadas.erase(fl)
@@ -5868,6 +5876,8 @@ func _tratar_acontecimentos() -> void:
 				if int(e["autor"]) == 0:
 					_estouro_em(pc, e)   # D-297
 					missoes.notar("corte")   # D-181
+					if e.has("rara"):
+						missoes.notar("corte_rara")   # D-333
 					_premio(20, 15)   # D-195/D-273
 					_tremor = 1.0
 					# D-285: sem câmera lenta no corte (o Lucas sentia como travada)
@@ -5883,6 +5893,18 @@ func _tratar_acontecimentos() -> void:
 					_salvar_estatisticas()
 			"chefe":
 				_mostrar_banner("O DONO DO BAIRRO CHEGOU! Corte ele.")   # D-329
+			"hora_lendaria":
+				# D-333: as pipas que viraram raras trocam de desenho com um estouro dourado
+				_mostrar_banner("HORA DA LENDÁRIA! Pipas raras no céu: corte e pegue!")
+				for fv in e.get("viraram", []):
+					if _vistas.has(fv) and not _tomadas.has(fv):
+						(_vistas[fv] as Node).queue_free()
+						_vistas.erase(fv)
+						_estilo_de.erase(fv)
+						_raridade_de.erase(fv)
+						_garantir_efeitos().estouro((fv as Flyer).kite.position, Color(1.0, 0.82, 0.25), false)
+			"hora_fim":
+				pass
 			"chefe_cortado":
 				if int(e.get("autor", -1)) == 0:
 					missoes.notar("corte_chefe")   # D-329
@@ -5892,6 +5914,10 @@ func _tratar_acontecimentos() -> void:
 				# D-329: pegou a pipa rara: Kcoins e, se não tinha, ela é sua
 				missoes.notar("pegar_rara")
 				var est := int(e["estilo"])
+				if Economia.raridade(est) >= Economia.Raridade.ULTIMATE:
+					missoes.notar("pegar_ultimate")   # D-333
+				if Economia.raridade(est) == Economia.Raridade.ULTRA_LENDARIA:
+					missoes.notar("pegar_ultra")   # D-333
 				var nova := economia != null and not economia.tem_pipa(est)
 				if nova:
 					economia.pipas[est] = true
@@ -5901,7 +5927,12 @@ func _tratar_acontecimentos() -> void:
 				var kc_r := 150 if r_n <= Economia.Raridade.LENDARIA else (300 if r_n == Economia.Raridade.ULTIMATE else 600)
 				_premio(60 + 30 * maxi(0, r_n - Economia.Raridade.LENDARIA), kc_r)
 				var tit := "PIPA %s!" % Economia.nome_raridade(est).to_upper()
+				var extra := ""
+				if economia != null and r_n == Economia.Raridade.ULTRA_LENDARIA:
+					extra = economia.ganhar_extra_ultra()   # D-333: + rabiola, linha ou carretilha Ultra
 				_mostrar_banner("%s A %s agora é sua (está na Mochila)." % [tit, String(Estilos.ESTILOS[est]["nome"])] if nova else "%s +%d Kcoins" % [tit, kc_r])
+				if extra != "":
+					_avisar("Veio junto %s Ultra Lendária! Está na Mochila." % extra)
 			"ponto_time":
 				_ponto_t = Time.get_ticks_msec() / 1000.0   # D-301: o placar pisca
 				_ponto_time = int(e["time"])
@@ -5983,6 +6014,31 @@ func _efeitos_por_quadro(eu: Flyer, delta: float) -> void:
 	if RASTRO_PIPA and eu != null and not eu.cut and not modo.you_on_hand and not _no_lobby:
 		pipa = eu.kite.position
 	fx.call("atualizar", pipa, _camera.global_position, delta)
+	_brilho_das_raras()
+
+
+## D-333: o brilho das pipas Lendária, Ultimate e Ultra Lendária no céu.
+var _brilho: Node3D
+var _raridade_de := {}   ## Flyer -> raridade do desenho (calculada uma vez)
+
+
+func _brilho_das_raras() -> void:
+	if _no_lobby or modo == null:
+		if _brilho != null and is_instance_valid(_brilho):
+			_brilho.call("atualizar", [], Vector3.INF)
+		return
+	if _brilho == null or not is_instance_valid(_brilho):
+		_brilho = BrilhoRaro.new()
+		_brilho.name = "BrilhoRaro"
+		add_child(_brilho)
+	var lista: Array = []
+	for fl in _vistas:
+		if _tomadas.has(fl) or not _raridade_de.has(fl):
+			continue
+		var r := int(_raridade_de[fl])
+		if r >= Economia.Raridade.LENDARIA and not (fl == modo.you() and modo.you_on_hand):
+			lista.append([fl, (fl as Flyer).kite.position, r])
+	_brilho.call("atualizar", lista, _camera.global_position)
 
 
 ## Sequência de cortes sem perder a pipa: 2 seguidos valem 2, 3 ou mais valem 3, 5 ou mais valem 5.
@@ -6623,6 +6679,7 @@ var _rol_ini := Vector2.ZERO
 const PreviaPipa := preload("res://game/ui/previa_pipa.gd")
 const Carretel := preload("res://game/ui/carretel.gd")
 const Efeitos := preload("res://game/world/efeitos.gd")   ## D-297
+const BrilhoRaro := preload("res://game/world/brilho_raro.gd")   ## D-333
 const Anime := preload("res://game/world/anime.gd")
 var _efeitos: Node3D
 const RASTRO_PIPA := false   ## D-299: sem o rastro de luz atrás da pipa
@@ -7735,6 +7792,8 @@ func _economia_por_quadro(delta: float) -> void:
 			_tempo_alto_acc += delta
 			if _tempo_alto_acc >= 1.0:
 				missoes.notar("tempo_no_alto", _tempo_alto_acc)
+				if Economia.raridade(modo.you_style) >= Economia.Raridade.EPICA:
+					missoes.notar("tempo_raro", _tempo_alto_acc)   # D-333
 				_tempo_alto_acc = 0.0
 	else:
 		_no_alto_contou = false

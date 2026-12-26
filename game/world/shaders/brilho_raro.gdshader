@@ -1,0 +1,23 @@
+shader_type spatial;
+// D-333: o brilho das pipas raras. Mistura a cor (não soma): somar laranja no
+// céu azul virava branco. Um halo macio na cor da raridade com o miolo mais
+// claro, sempre de frente para a câmera. A cor vem da partícula (COLOR).
+// Para o Compatibility (iPhone): só contas simples, sem textura, sem luz.
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+
+uniform float miolo_forca : hint_range(0.0, 1.0) = 0.35;
+
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+
+void fragment() {
+	vec2 q = (UV - 0.5) * 2.0;
+	float r2 = dot(q, q);
+	float halo = exp(-r2 * 2.4) * (1.0 - smoothstep(0.8, 1.0, r2));
+	float miolo = exp(-r2 * 16.0) * miolo_forca;
+	ALBEDO = mix(COLOR.rgb, vec3(1.0, 0.98, 0.9), miolo);
+	ALPHA = clamp(halo * COLOR.a + miolo * COLOR.a, 0.0, 1.0);
+}

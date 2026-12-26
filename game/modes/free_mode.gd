@@ -1228,6 +1228,8 @@ static func _linha_de_bot(i: int, seed_: int, hab := 0.0) -> int:
 	var maxima := 1.3 if hab >= 0.8 else 1.1
 	for k in Estilos.LINHAS.size():
 		var r := float((Estilos.LINHAS[k] as Dictionary).get("resistencia", 1.0))
+		if bool((Estilos.LINHAS[k] as Dictionary).get("raro", false)):
+			continue   # D-333: as linhas raras não entram na escolha dos bots
 		if r >= 1.0 and r <= maxima + 1e-3:
 			boas.append(k)
 	if boas.is_empty():
@@ -1768,7 +1770,7 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 	p["respawn"] = -1.0
 	# D-329: às vezes o bot sobe uma pipa rara (só o desenho muda: a pipa e a
 	# rabiola da física são as mesmas dos outros bots)
-	if i > 0 and eventos_ligados and not campeonato and _rng_eventos.randf() < RARA_CHANCE:
+	if i > 0 and eventos_ligados and not campeonato and (hora_lendaria > 0.0 or _rng_eventos.randf() < RARA_CHANCE):
 		var est := _estilo_raro()
 		raras[f] = est
 		_messages.append("%s subiu uma pipa %s: %s! Corte e pegue." % [_nome(i), Economia.nome_raridade(est).to_upper(), String(Estilos.ESTILOS[est]["nome"])])
@@ -1805,6 +1807,9 @@ func _evento(e: Dictionary) -> void:
 			players[vitima]["respawn"] = PIPA_NOVA_APOS
 			players[vitima]["streak"] = 0
 			var ev := {"type": "corte", "autor": autor, "vitima": vitima, "pos": e.get("position", Vector3.INF)}
+			var fv: Flyer = world.flyers[int(e["flyer"])]
+			if raras.has(fv):
+				ev["rara"] = int(raras[fv])   # D-333: cortou uma pipa rara
 			if e.has("relo_t"):
 				# D-281: o placar do relô (cartão na tela de quem jogou)
 				ev["relo_t"] = e["relo_t"]
@@ -3051,13 +3056,23 @@ const RARA_SORTEIO := [[Economia.Raridade.LENDARIA, 0.70], [Economia.Raridade.UL
 func _estilo_raro() -> int:
 	var x := _rng_eventos.randf()
 	var r: int = Economia.Raridade.LENDARIA
-	for par in RARA_SORTEIO:
+	for par in (RARA_SORTEIO_HORA if hora_lendaria > 0.0 else RARA_SORTEIO):
 		if x < float(par[1]):
 			r = int(par[0])
 			break
 		x -= float(par[1])
 	var lista := Economia.pipas_da_raridade(r)
 	return int(lista[_rng_eventos.randi() % lista.size()])
+## D-333: a HORA DA LENDÁRIA: de vez em quando, por 90 s, as pipas de até 3
+## bots no alto viram raras (só o desenho muda) e todo bot que sobe pipa nova
+## sobe uma rara; a Ultimate e a Ultra saem mais.
+const HORA_PRIMEIRA := 210.0      ## s de partida até a primeira
+const HORA_INTERVALO := 420.0     ## s entre uma e a próxima
+const HORA_DURA := 90.0           ## s que dura
+const HORA_VIRAM := 3             ## pipas no alto que viram raras quando começa
+const RARA_SORTEIO_HORA := [[Economia.Raridade.LENDARIA, 0.55], [Economia.Raridade.ULTIMATE, 0.33], [Economia.Raridade.ULTRA_LENDARIA, 0.12]]
+var hora_lendaria := 0.0          ## s que faltam (0: não está na Hora)
+var _hora_conta := HORA_PRIMEIRA
 ## Ligado pelo jogo (os testes da física não têm Dono nem pipa rara)
 var eventos_ligados := false
 var chefe := -1                   ## o jogador que é o Dono do Bairro agora
@@ -3065,6 +3080,36 @@ var _chefe_conta := CHEFE_PRIMEIRO
 var _chefe_hab := 0.0
 var raras := {}                   ## Flyer -> índice do estilo raro
 var _rng_eventos := RandomNumberGenerator.new()   ## à parte: não muda o resto da partida
+
+
+func _hora_da_lendaria(dt: float) -> void:
+	if hora_lendaria > 0.0:
+		hora_lendaria -= dt
+		if hora_lendaria <= 0.0:
+			hora_lendaria = 0.0
+			screen_events.append({"type": "hora_fim"})
+			_messages.append("Acabou a Hora da Lendária.")
+		return
+	_hora_conta -= dt
+	if _hora_conta > 0.0:
+		return
+	if chefe >= 0:
+		_hora_conta = 20.0   # não junto com o Dono do Bairro: daqui a pouco
+		return
+	_hora_conta = HORA_INTERVALO
+	hora_lendaria = HORA_DURA
+	var viraram: Array = []
+	var cand: Array = []
+	for i in range(1, players.size()):
+		var f: Flyer = players[i]["flyer"]
+		if f != null and not f.cut and not raras.has(f) and not bool(players[i].get("sub", false)):
+			cand.append(f)
+	while not cand.is_empty() and viraram.size() < HORA_VIRAM:
+		var f2: Flyer = cand.pop_at(_rng_eventos.randi() % cand.size())
+		raras[f2] = _estilo_raro()
+		viraram.append(f2)
+	screen_events.append({"type": "hora_lendaria", "viraram": viraram})
+	_messages.append("HORA DA LENDÁRIA! As pipas raras estão no céu: corte e pegue.")
 
 
 func _eventos_da_partida(dt: float) -> void:
@@ -3076,7 +3121,9 @@ func _eventos_da_partida(dt: float) -> void:
 	if not eventos_ligados or campeonato:
 		if chefe >= 0:
 			_fim_do_chefe("")
+		hora_lendaria = 0.0
 		return
+	_hora_da_lendaria(dt)
 	if chefe >= 0:
 		var p: Dictionary = players[chefe] if chefe < players.size() else {}
 		var f: Flyer = p.get("flyer") if not p.is_empty() else null
