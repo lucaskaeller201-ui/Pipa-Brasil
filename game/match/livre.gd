@@ -1751,6 +1751,7 @@ func _process(delta: float) -> void:
 	_atualizar_arrebentar(delta)   # D-221
 	_animar_bonecos(delta)
 	_animar_moleques(delta)   # D-329
+	_xepeiros_guardam(delta)   # D-331
 	_atualizar_letreiros()   # D-329
 	tq = _medir_tempo("bonecos", tq)
 	if _no_lobby and _titulo_pipa != null:
@@ -1905,6 +1906,9 @@ func _atualizar_vistas() -> void:
 	_saida_t += minf(get_process_delta_time(), 0.05)   # D-327: um quadro longo não pula a saída da mão
 	for g in modo.take_guardar():
 		_tomar(g[0], bool(g[1]), bool(g[2]), g.size() > 3 and bool(g[3]))
+	for e in modo.take_moleque_eventos():   # D-331: o xepeiro pegou: a vista vai para a animação dele
+		if String(e["tipo"]) == "guardar":
+			_xepeiro_tomar(int(e["k"]), e["av"])
 	# D-188: a sua pipa no alto nunca fica com a vista presa na animação de
 	# guardar (a vista parava no céu e a linha e a rabiola sumiam). Se uma
 	# avoada que ia ser guardada virou a sua (pegou pela linha e deu o nó),
@@ -3310,7 +3314,7 @@ func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 ## pendurada da pipa até o chão e o resto amontoado no chão ali na frente, à
 ## vista enquanto você enrola (o Lucas via a animação de enrolar sem a
 ## rabiola nas avoadas e aparadas).
-func _rabiola_amontoar(rab: Dictionary, v: Node3D, def: KiteDefinition) -> void:
+func _rabiola_amontoar(rab: Dictionary, v: Node3D, def: KiteDefinition, frente_p := Vector3.ZERO) -> void:
 	if rab.is_empty() or not is_instance_valid(v):
 		return
 	var p: PackedVector3Array = rab["p"]
@@ -3321,7 +3325,8 @@ func _rabiola_amontoar(rab: Dictionary, v: Node3D, def: KiteDefinition) -> void:
 	if Bairro.solidos != null:
 		chao = Bairro.solidos.chao(a.x, a.z, a.y)
 	var seg := float(rab["seg"])
-	var frente := Vector3(_guardar_dir.x, 0.0, _guardar_dir.z)
+	var dir_g := frente_p if frente_p != Vector3.ZERO else _guardar_dir   # D-331: também o xepeiro
+	var frente := Vector3(dir_g.x, 0.0, dir_g.z)
 	if frente.length() < 0.1:
 		frente = Vector3(0.0, 0.0, -1.0)
 	frente = frente.normalized()
@@ -3352,6 +3357,7 @@ func _rabiola_ancora(v: Node3D, def: KiteDefinition) -> Vector3:
 
 
 func _desenhar_rabiolas_guardadas(delta: float) -> void:
+	_desenhar_rabiolas_dos_xepeiros(delta)   # D-331
 	# as pipas nas costas andam junto com o pipeiro
 	for k in _costas.size():
 		if is_instance_valid(_costas[k]) and not _corpos.is_empty():
@@ -5464,12 +5470,188 @@ func _animar_moleques(delta: float) -> void:
 			if (Engine.get_process_frames() + k) % 3 != 0:
 				continue
 			dt_b = delta * 3.0
+		c.call("andar", an.vel, dt_b)
+		if _pose_do_xepeiro(k, c, ms[k], dt_b):
+			continue
+		c.set("mao_e_alvo", Vector3.INF)
+		c.set("fecha_d", 0.0)
+		c.set("fecha_e", 0.0)
+		c.set("sem_linha", true)
 		var av: Flyer = ms[k].get("av")
 		var olha := an.pos + Vector3(-sin(an.rumo), 0.0, -cos(an.rumo)) * 20.0 + Vector3(0.0, 1.5, 0.0)
 		if av != null and is_instance_valid(av) and modo.world.flyers.has(av):
 			olha = av.kite.position   # de olho na avoada
-		c.call("andar", an.vel, dt_b)
 		c.call("atualizar", c.global_transform * Vector3(0.3, 0.95, -0.1), olha, 0.0, dt_b)
+
+
+## D-331: o xepeiro faz o que você faz: segurando a linha (o nó, empinando,
+## mão sobre mão) e guardando a pipa (chega nas mãos, enrola a rabiola, vai
+## para as costas). Devolve true quando posou o boneco.
+var _xepeiro_guarda: Dictionary = {}   ## k -> item da animação de guardar
+var _xepeiro_costas: Dictionary = {}   ## k -> Array de vistas nas costas (até 2)
+
+
+func _pose_do_xepeiro(k: int, c: Node3D, m: Dictionary, dt: float) -> bool:
+	var fr := -c.global_basis.z
+	var lado := c.global_basis.x
+	var g: Dictionary = _xepeiro_guarda.get(k, {})
+	if not g.is_empty() and is_instance_valid(g.get("v")):
+		var v: Node3D = g["v"]
+		var gp := v.global_position
+		c.set("sem_linha", false)
+		match int(g["fase"]):
+			5:
+				# a esquerda segura a pipa, a direita dá as voltas da rabiola
+				var rab: Dictionary = g.get("rab", {})
+				var volta := gp
+				if not rab.is_empty():
+					volta = _ponto_de_enrolar(rab, v)
+				var w := modo.world.time * TAU * 2.2
+				c.set("mao_e_alvo", gp + Vector3(0.0, -0.12, 0.0) - lado * 0.08)
+				c.call("atualizar", volta + (lado * cos(w) + fr * sin(w)) * 0.1, gp + fr * 0.6 + Vector3(0.0, -0.3, 0.0), 0.0, dt)
+			4:
+				# leva a pipa para as costas
+				c.set("mao_e_alvo", gp - lado * 0.1)
+				c.call("atualizar", gp + lado * 0.1, c.global_position + fr * 3.0 + Vector3(0.0, 1.4, 0.0), 0.0, dt)
+			_:
+				# a pipa chegando / nas mãos
+				c.set("mao_e_alvo", gp - lado * 0.12)
+				c.call("atualizar", gp + lado * 0.12, gp, 0.0, dt)
+		return true
+	var fl: Flyer = m.get("fl")
+	if String(m.get("estado", "")) != "linha" or fl == null or not modo.world.flyers.has(fl):
+		return false
+	c.set("sem_linha", false)
+	var peito := c.global_transform * Vector3(0.0, 1.1, -0.25)
+	if float(m.get("no_t", 0.0)) > 0.0:
+		# dando o nó: as duas mãos juntas na frente, dando as voltas
+		var w2 := modo.world.time * TAU * 1.8
+		c.set("mao_e_alvo", peito - lado * 0.05 + Vector3(0.0, 0.03 * sin(w2), 0.0))
+		c.set("fecha_e", 1.0)
+		c.set("fecha_d", 0.6)
+		var kp := fl.kite.position
+		c.call("atualizar", peito + lado * 0.05 + (Vector3.UP * cos(w2) + fr * sin(w2)) * 0.06, Vector3(kp.x, peito.y - 0.3, kp.z), 0.0, dt)   # de frente para a pipa
+		return true
+	if float(m.get("empina_t", 0.0)) > 0.0:
+		# empinando a avoada: a mão na linha, olhando a pipa
+		c.set("mao_e_alvo", Vector3.INF)
+		c.set("fecha_d", 1.0)
+		c.set("fecha_e", 0.0)
+		c.call("atualizar", fl.hand_position, fl.kite.position, 0.3, dt)
+		return true
+	# puxando mão sobre mão
+	var maos := _maos_puxando_3p(c, fl)
+	c.set("mao_e_alvo", maos["e"])
+	c.set("fecha_d", 1.15 * float(maos["gd"]))
+	c.set("fecha_e", 1.15 * float(maos["ge"]))
+	c.call("atualizar", maos["d"], fl.kite.position, 0.6, dt)
+	return true
+
+
+## D-331: o xepeiro pegou a pipa: a vista dela passa para a animação dele.
+func _xepeiro_tomar(k: int, fl: Flyer) -> void:
+	if not _vistas.has(fl) or k >= _moleques_corpos.size():
+		return
+	var v: Node3D = _vistas[fl]
+	_tomadas[fl] = true
+	var rab := {}
+	if fl.tail != null and not fl.kite.definition.tail_hidden and fl.tail.size() >= 2:
+		var est: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
+		var cc: Array = KiteView.contorno(fl.kite.definition, est)
+		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
+			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
+			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point, "escala": KiteView.escala_de(est)}
+	var velho: Dictionary = _xepeiro_guarda.get(k, {})
+	if not velho.is_empty() and is_instance_valid(velho.get("v")):
+		(velho["v"] as Node).queue_free()
+	_xepeiro_guarda[k] = {"v": v, "def": fl.kite.definition, "rab": rab, "fase": 1, "t": 0.0, "origem": v.global_transform,
+		"cor": _cor_de.get(fl, Color(0.85, 0.85, 0.85))}
+
+
+func _xepeiro_segura(k: int) -> Transform3D:
+	var c: Node3D = _moleques_corpos[k]
+	var b := c.global_basis.orthonormalized()
+	return Transform3D(b * Basis(Vector3.RIGHT, -0.55), c.global_transform * Vector3(0.0, 1.1, -0.42))
+
+
+func _xepeiro_costas_t(k: int, slot: int) -> Transform3D:
+	var c: Node3D = _moleques_corpos[k]
+	return c.global_transform * Transform3D(Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.UP, PI), Vector3(0.0, 1.22 + 0.02 * float(slot), 0.2 + 0.025 * float(slot)))
+
+
+func _xepeiros_guardam(delta: float) -> void:
+	for k in _xepeiro_guarda.keys():
+		var g: Dictionary = _xepeiro_guarda[k]
+		var v: Node3D = g.get("v")
+		if not is_instance_valid(v) or int(k) >= _moleques_corpos.size():
+			_xepeiro_guarda.erase(k)
+			continue
+		g["t"] = float(g["t"]) + delta
+		var t := float(g["t"])
+		var segura := _xepeiro_segura(int(k))
+		var rab: Dictionary = g.get("rab", {})
+		match int(g["fase"]):
+			1:
+				# vem pela linha até as mãos (sem pular)
+				var o: Transform3D = g["origem"]
+				var dur := clampf(o.origin.distance_to(segura.origin) / 4.5, 0.3, 1.2)
+				var kk := smoothstep(0.0, 1.0, t / dur)
+				v.global_transform = Transform3D(o.basis.orthonormalized().slerp(segura.basis, kk), o.origin.lerp(segura.origin, kk) + Vector3(0.0, -0.3 * sin(kk * PI), 0.0))
+				if t >= dur:
+					g["fase"] = 5 if not rab.is_empty() else 4
+					g["t"] = 0.0
+					g["de"] = v.global_transform
+					if not rab.is_empty():
+						_rabiola_amontoar(rab, v, g["def"], -(_moleques_corpos[k] as Node3D).global_basis.z)
+			5:
+				v.global_transform = segura.rotated_local(Vector3.UP, PI)
+				var n5 := (rab["p"] as PackedVector3Array).size()
+				rab["voltas"] = clampi(int(floor(smoothstep(0.0, 1.0, t / ENROLAR) * n5)), 0, n5)
+				if t >= ENROLAR:
+					rab["voltas"] = n5
+					rab["enrolada"] = true
+					g["fase"] = 4
+					g["t"] = 0.0
+					g["de"] = v.global_transform
+			4:
+				var costas: Array = _xepeiro_costas.get(k, [])
+				var para := _xepeiro_costas_t(int(k), costas.size())
+				var kk4 := smoothstep(0.0, 1.0, t / GUARDAR_POR)
+				var de: Transform3D = g["de"]
+				v.global_transform = Transform3D(de.basis.orthonormalized().slerp(para.basis, kk4), de.origin.lerp(para.origin, kk4) + Vector3(0.0, 0.12 * sin(kk4 * PI), 0.0))
+				if t >= GUARDAR_POR:
+					costas.append(v)
+					while costas.size() > 2:
+						var vc: Node3D = costas.pop_front()
+						if is_instance_valid(vc):
+							vc.queue_free()
+					_xepeiro_costas[k] = costas
+					_xepeiro_guarda.erase(k)
+	# as pipas nas costas andam junto
+	for k in _xepeiro_costas.keys():
+		var costas2: Array = _xepeiro_costas[k]
+		if int(k) >= _moleques_corpos.size():
+			continue
+		for i in costas2.size():
+			if is_instance_valid(costas2[i]):
+				(costas2[i] as Node3D).global_transform = _xepeiro_costas_t(int(k), i)
+				(costas2[i] as Node3D).visible = (_moleques_corpos[k] as Node3D).visible
+
+
+func _desenhar_rabiolas_dos_xepeiros(delta: float) -> void:
+	for k in _xepeiro_guarda:
+		var g: Dictionary = _xepeiro_guarda[k]
+		var rab: Dictionary = g.get("rab", {})
+		if rab.is_empty() or not is_instance_valid(g.get("v")) or int(g["fase"]) == 1 and float(g["t"]) < 0.05:
+			continue
+		var v: Node3D = g["v"]
+		var mao := _ponto_de_enrolar(rab, v) if int(g["fase"]) == 5 else Vector3.INF
+		var pts: PackedVector3Array = _rabiola_com_voltas(rab, v, mao, delta) if int(g["fase"]) != 1 else rab["p"]
+		if int(g["fase"]) == 1:
+			_rabiola_passo(rab, _rabiola_ancora(v, g["def"]), minf(delta, 1.0 / 30.0))
+			pts = rab["p"]
+		_linhas.call("desenhar_cadeia", pts, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 2)
+		_linhas.call("desenhar_fitinhas", pts, rab["cores"], Time.get_ticks_msec() / 1000.0, 0.09)
 
 
 ## Bonecos (D-057): viram para a pipa, um braço na linha, o outro abraça ao
@@ -8887,13 +9069,13 @@ func _pose_3p(corpo: Node3D, dt: float) -> bool:
 
 ## Mão sobre mão em 3ª pessoa (no mundo): como `_maos_puxando`, a partir do
 ## peito do boneco e na direção da pipa.
-func _maos_puxando_3p(corpo: Node3D) -> Dictionary:
+func _maos_puxando_3p(corpo: Node3D, av_p: Flyer = null) -> Dictionary:
 	var t := modo.world.time * PUXA_CICLOS
 	var tf := corpo.global_transform
 	var peito := tf * Vector3(0.0, 1.15, -0.15)
 	var dir := -corpo.global_basis.z
 	var rab: Dictionary = modo.rabiola_na_mao
-	var av: Flyer = rab.get("av")
+	var av: Flyer = av_p if av_p != null else rab.get("av")   # D-331: também o xepeiro
 	if av != null and av.kite != null and peito.distance_to(av.kite.position) > 0.3:
 		dir = (av.kite.position - peito).normalized()
 	var lado := corpo.global_basis.x

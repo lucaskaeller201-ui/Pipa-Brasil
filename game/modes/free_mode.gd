@@ -2739,7 +2739,7 @@ func _bots_passeiam(dt: float) -> void:
 			ps["parado"] = 2.0
 
 
-# --- D-329: moleques da rua correndo atrás das avoadas ---------------------
+# --- D-329: xepeiros (eram "moleques da rua", D-331) correndo atrás das avoadas
 ## O Lucas: "Não vejo bots correndo atrás de pipa". No Bairro e no Morro os
 ## bots soltam das lajes (do chão a pipa enroscava nos telhados, D-197), então
 ## a rua ganha moleques que não soltam pipa: andam pela rua da frente e, quando
@@ -2810,6 +2810,16 @@ func _moleques_passo(dt: float) -> void:
 	for k in moleques.size():
 		var m: Dictionary = moleques[k]
 		var an: Andador = m["an"]
+		# D-331: segurando a linha de uma avoada, ou guardando a que pegou
+		if String(m.get("estado", "")) == "guarda":
+			m["guarda_t"] = float(m["guarda_t"]) - dt
+			an.passo(Vector2.ZERO, dt)
+			if float(m["guarda_t"]) <= 0.0:
+				m["estado"] = ""
+			continue
+		if String(m.get("estado", "")) == "linha":
+			_moleque_com_a_linha(k, m, an, dt)
+			continue
 		var av: Flyer = _avoada_do_moleque(k, an.pos)
 		if av != m["av"]:
 			m["av"] = av
@@ -2854,11 +2864,16 @@ func _moleques_passo(dt: float) -> void:
 			an.teleportar(antes)   # o Andador desprendeu de algo: não pula de lugar
 			m["alvo"] = Vector3.INF
 			m["parado"] = 1.0
-		if av != null and _bot_pega(av, an.pos + Vector3(0.0, 1.05 + CORRIDA_PULO, 0.0)):
-			_xepa_moleque(av)
-			m["pegou"] = int(m["pegou"]) + 1
-			m["av"] = null
-			m["parado"] = 2.5
+		if av != null:
+			# D-331: como você: pegou a pipa, guarda; pegou a linha, segura
+			var mao := an.pos + Vector3(0.0, 1.05 + CORRIDA_PULO, 0.0)
+			var k_ := av.kite.position
+			if Vector2(k_.x - mao.x, k_.z - mao.z).length() < XEPA_ALCANCE and k_.y > mao.y - 2.2 and k_.y < mao.y + 1.0:
+				_moleque_guarda(k, av)
+			else:
+				var j := _ponto_da_linha_ao_alcance(av, mao)
+				if j >= 0:
+					_moleque_segura_linha(k, av, j)
 
 
 ## Para onde o moleque corre: embaixo do ponto de pegar; se a avoada foi para
@@ -2874,15 +2889,141 @@ func _ponto_do_moleque(av: Flyer, lim: Rect2) -> Vector3:
 	return Vector3(cx, pt.y, cz)
 
 
-func _xepa_moleque(av: Flyer) -> void:
+## D-331: o Lucas: "ele tem que ser que nem eu". Antes a avoada sumia do céu
+## quando o moleque chegava. Agora:
+## - pegou na PIPA (baixa, ao alcance): a pipa vai para as mãos, ele enrola a
+##   rabiola e guarda nas costas (o jogo anima, como a sua);
+## - pegou na LINHA: a linha da avoada passa a ficar na mão dele (a pipa
+##   continua no céu, com a física de sempre). Às vezes ele dá o nó na linha
+##   dele e empina a avoada um tempo (pilotando com os mesmos comandos dos
+##   bots); depois, ou na hora, puxa mão sobre mão até a pipa chegar e guarda.
+##   Se alguém cortar a linha na mão dele, a pipa avoa de novo.
+const MOLEQUE_EMPINA_CHANCE := 0.5      ## chance de dar o nó e empinar antes de puxar
+const MOLEQUE_EMPINA := Vector2(12.0, 25.0)   ## s empinando
+const MOLEQUE_NO := 2.5                 ## s dando o nó (segura a linha parado)
+const MOLEQUE_PUXA := 2.5               ## m/s puxando mão sobre mão
+const MOLEQUE_GUARDA := 3.2             ## s parado guardando (chega, enrola a rabiola, costas)
+const MOLEQUE_CHEGOU := 1.8             ## m da pipa até a mão: chegou
+## Para o jogo animar: {"tipo": "guardar", "k": moleque, "av": Flyer}
+var moleque_eventos: Array = []
+
+
+func take_moleque_eventos() -> Array:
+	var r := moleque_eventos
+	moleque_eventos = []
+	return r
+
+
+## O ponto da linha da avoada ao alcance da mão (índice na linha), ou -1.
+func _ponto_da_linha_ao_alcance(av: Flyer, mao: Vector3) -> int:
+	if av.trailing_line == null:
+		return -1
+	var tl := av.trailing_line
+	var melhor := -1
+	var dm := INF
+	for j in tl.size() - 1:
+		var q := tl.pos[j]
+		var d := Vector2(q.x - mao.x, q.z - mao.z).length()
+		if d < LINHA_ALCANCE and q.y > mao.y - 2.2 and q.y < mao.y + 1.1 and d < dm:
+			dm = d
+			melhor = j
+	return melhor
+
+
+func _mao_do_moleque(an: Andador) -> Vector3:
+	return an.pos
+
+
+func _moleque_guarda(k: int, av: Flyer) -> void:
+	var m: Dictionary = moleques[k]
 	world.combat.forget(av)
 	av.captured = true
-	screen_events.append({"type": "moleque_pegou", "position": av.kite.position})
+	raras.erase(av)
 	for r in _remocoes.duplicate():
 		if r[0] == av:
 			_remocoes.erase(r)
+	moleque_eventos.append({"tipo": "guardar", "k": k, "av": av})
 	world.remove_flyer(av)
-	_messages.append("Um moleque da rua correu e pegou a avoada!")
+	m["pegou"] = int(m["pegou"]) + 1
+	m["av"] = null
+	m["fl"] = null
+	m["estado"] = "guarda"
+	m["guarda_t"] = MOLEQUE_GUARDA
+	m["parado"] = 1.5
+	screen_events.append({"type": "moleque_pegou", "position": av.kite.position})
+	_messages.append("Um xepeiro pegou a avoada e guardou nas costas!")
+
+
+func _moleque_segura_linha(k: int, av: Flyer, j: int) -> void:
+	var m: Dictionary = moleques[k]
+	var an: Andador = m["an"]
+	world.combat.forget(av)
+	var tl := av.trailing_line
+	var nova := tl.split(j) if j > 0 else tl
+	var pl := Pilot.new()
+	pl.base = _mao_do_moleque(an)
+	pl.hand_position += pl.base
+	nova.pos[0] = pl.hand_position
+	nova.prev[0] = pl.hand_position
+	nova.vel[0] = Vector3.ZERO
+	nova.inv_mass[0] = 0.0
+	av.pilot = pl
+	av.hand_position = pl.hand_position
+	av.line = nova
+	av.trailing_line = null
+	av.cut = false
+	av.cut_age = 0.0
+	av.lost = false
+	av.caught_by = null
+	av.input.clear()
+	av.tag = -1   # de nenhum pipeiro: o corte nela não conta para o placar
+	av.captured = false
+	for g in guardar.duplicate():
+		if g[0] == av:
+			guardar.erase(g)
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	m["estado"] = "linha"
+	m["fl"] = av
+	m["av"] = null
+	var empina := _rng_eventos.randf() < MOLEQUE_EMPINA_CHANCE
+	m["no_t"] = MOLEQUE_NO if empina else 0.0
+	m["empina_t"] = _rng_eventos.randf_range(MOLEQUE_EMPINA.x, MOLEQUE_EMPINA.y) if empina else 0.0
+	if empina and m.get("bot") == null:
+		m["bot"] = BotPilot.new(BotDifficulty.create(BotDifficulty.Level.PROFISSIONAL), 900 + k)
+	_messages.append("Um xepeiro pegou a linha da avoada e vai puxar!" if not empina else "Um xepeiro pegou a linha da avoada e vai dar o nó para empinar!")
+
+
+func _moleque_com_a_linha(k: int, m: Dictionary, an: Andador, dt: float) -> void:
+	var fl: Flyer = m.get("fl")
+	an.passo(Vector2.ZERO, dt)
+	if fl == null or not world.flyers.has(fl) or fl.cut or fl.line == null:
+		# cortaram na mão dele (ou caiu): a pipa avoa de novo
+		m["estado"] = ""
+		m["fl"] = null
+		m["parado"] = 1.0
+		return
+	fl.pilot.base = _mao_do_moleque(an)
+	var t := world.time
+	if float(m["no_t"]) > 0.0:
+		# dando o nó: segura a linha parado
+		m["no_t"] = float(m["no_t"]) - dt
+		fl.input.clear()
+	elif float(m["empina_t"]) > 0.0:
+		m["empina_t"] = float(m["empina_t"]) - dt
+		var bot: BotPilot = m["bot"]
+		bot.line_target = 30.0
+		bot.target_azimuth = 0.0
+		bot.update(fl, t)
+	else:
+		fl.input.clear()
+		fl.input.haul_speed = MOLEQUE_PUXA   # mão sobre mão
+	var mao := fl.hand_position
+	# a mão puxa até sobrar o mínimo da carretilha (Pilot.MIN_LINE); dali a
+	# pipa vem para as mãos (o jogo anima a chegada, como a sua)
+	if fl.kite.position.distance_to(mao) < MOLEQUE_CHEGOU or (float(m["empina_t"]) <= 0.0 and float(m["no_t"]) <= 0.0 and fl.line.rest_total() < Pilot.MIN_LINE + 0.4):
+		_moleque_guarda(k, fl)
 
 
 # --- D-329: coisas novas na partida -----------------------------------------

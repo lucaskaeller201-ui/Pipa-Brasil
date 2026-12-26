@@ -74,6 +74,38 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-331 — O xepeiro pega, puxa, enrola e guarda como você (2026-12-26)
+
+O Lucas: o "moleque de rua" (D-329) corria, aparecia a mensagem e a avoada
+sumia do céu, sem animação nenhuma. "Ele tem que ser que nem eu": pegou pela
+linha, ou fica com a pipa no alto e dá o nó, ou puxa até a mão, enrola a
+rabiola e guarda nas costas. E pediu o nome "xepeiro" no lugar de "moleque
+de rua" (o que aparece no jogo; no código continua `moleques`).
+
+Física (`FreeMode`):
+- pegou na PIPA (ao alcance da mão): `_moleque_guarda` tira a pipa do céu e
+  avisa o jogo (`moleque_eventos`) para animar; ele fica 3,2 s parado
+  guardando;
+- pegou na LINHA: `_moleque_segura_linha`, como o `_pegar_pela_linha` do
+  jogador: o pedaço de cima da linha da avoada vira a linha na mão dele
+  (`Pilot` na mão do xepeiro), a pipa continua no céu com a física de
+  sempre. Metade das vezes ele dá o nó (2,5 s parado) e empina a avoada 12 a
+  25 s com um `BotPilot` (os mesmos comandos de todo bot); depois, ou na
+  hora, puxa mão sobre mão a 2,5 m/s até sobrar o mínimo da carretilha
+  (`Pilot.MIN_LINE`, 5 m) e a pipa vai para as mãos. Cortaram a linha na mão
+  dele: a pipa avoa de novo (o corte não conta para ninguém: a pipa não é de
+  pipeiro, `tag` -1).
+
+Desenho (`livre`), como a sua: o boneco vira para a pipa; dando o nó, as duas
+mãos juntas na frente dando as voltas; empinando, a mão na linha; puxando,
+mão sobre mão (`_maos_puxando_3p` serve aos dois); a pipa chega pela linha
+até as mãos, a rabiola fica pendurada e amontoada no chão
+(`_rabiola_amontoar`, agora com a direção do boneco) e é enrolada na pipa
+(a mesma conta de voltas da sua, `ENROLAR`); a pipa vai para as costas (até
+2 por xepeiro). Conferido em fotos (`tools/_d331_foto.gd`).
+`test_d329_moleques::test_moleque_pega_a_linha_puxa_e_guarda` (segurou em
+1 s, guardou em 25,6 s, a pipa vem pela linha sem pular: maior salto 0,18 m).
+
 ### D-330 — Bots não afundam mais a pipa; pesquisa de jogar online (2026-12-26)
 
 O Lucas pediu: melhorar os bots no céu e pesquisar jogar online com amigos.

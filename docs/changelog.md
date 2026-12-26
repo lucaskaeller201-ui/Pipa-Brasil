@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.129.2 — 2026-12-26
+
+- Os moleques da rua agora se chamam XEPEIROS e fazem como você: se pegam a pipa, ela vai para as mãos, eles enrolam a rabiola e guardam nas costas; se pegam a linha, seguram a avoada no alto — às vezes dão o nó e empinam um tempo — e depois puxam mão sobre mão até a pipa chegar. Se alguém cortar a linha na mão do xepeiro, a pipa avoa de novo. A pipa não some mais do céu de repente (D-331).
+
 ## 0.129.1 — 2026-12-26
 
 - Bots não afundam mais a pipa: o bot não manda linha nem puxa com o bico deitado ou para baixo (era isso que mergulhava a pipa até o chão). Pipa de bot afundada: de 8,6% para 0,1% do tempo de voo, e eles cortam o mesmo tanto (D-330).
