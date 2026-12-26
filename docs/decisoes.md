@@ -74,6 +74,14 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-332 — Raridades das pipas e bots do chão pegando como o xepeiro (2026-12-26)
+
+- Pedido do Lucas: "pipas com skins raras, épicas, lendárias, ultimate, Ultra Lendária" e bots da Praia e do Campo pegando a avoada como o xepeiro (D-331).
+- Raridades (`game/loja/economia.gd`): Comum (básicas sem estampa, 70), Rara (com estampa, 90), Épica (grandes e neon, 200), Lendária (10 especiais, 600), Ultimate (4 douradas e de fogo, 2000) e Ultra Lendária (Dragão Dourado, Leão de Ouro, Taça de Ouro e as exclusivas: não estão à venda, só pegando no céu). O preço agora vem da raridade. A loja e a mochila mostram a raridade com a cor dela (cinza, azul, roxo, laranja, vermelho, dourado).
+- Pipa rara no céu: sorteia 70% Lendária, 25% Ultimate e 5% Ultra Lendária; o letreiro mostra PIPA LENDÁRIA / ULTIMATE / ULTRA LENDÁRIA na cor dela; pegar dá 150 / 300 / 600 Kcoins e mais XP.
+- Bots do chão (`free_mode.gd`, `_bot_pega_como_xepeiro`): alcançou a pipa → guarda (o jogo anima: enrola a rabiola e põe nas costas); alcançou só a linha → segura (a pipa continua no céu, com o piloto na mão do bot) e puxa mão sobre mão a 2,5 m/s até a pipa chegar, e guarda. Parado e sem subir pipa nova enquanto isso. Cortaram na mão dele: avoa de novo. As animações do xepeiro (`livre.gd`) servem para os dois.
+- Testes: `test_d332_raridades`, `test_d332_bot_pega_como_xepeiro` (linha segura em 0,5 s, guardada em 3,2 s, maior salto da pipa 0,13 m).
+
 ### D-331 — O xepeiro pega, puxa, enrola e guarda como você (2026-12-26)
 
 O Lucas: o "moleque de rua" (D-329) corria, aparecia a mensagem e a avoada

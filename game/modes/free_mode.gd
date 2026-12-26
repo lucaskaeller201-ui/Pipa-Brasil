@@ -1769,9 +1769,9 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 	# D-329: às vezes o bot sobe uma pipa rara (só o desenho muda: a pipa e a
 	# rabiola da física são as mesmas dos outros bots)
 	if i > 0 and eventos_ligados and not campeonato and _rng_eventos.randf() < RARA_CHANCE:
-		var est: int = RARAS[_rng_eventos.randi() % RARAS.size()]
+		var est := _estilo_raro()
 		raras[f] = est
-		_messages.append("%s subiu uma pipa rara: %s! Corte e pegue." % [_nome(i), String(Estilos.ESTILOS[est]["nome"])])
+		_messages.append("%s subiu uma pipa %s: %s! Corte e pegue." % [_nome(i), Economia.nome_raridade(est).to_upper(), String(Estilos.ESTILOS[est]["nome"])])
 
 
 func _dono(id: int) -> int:
@@ -2250,7 +2250,7 @@ func _ganhar_linha(av: Flyer, tipo: int, metros: float) -> void:
 	# D-329: a pipa rara que você pegou (aparou ou pegou na mão)
 	if av != null and raras.has(av):
 		screen_events.append({"type": "rara", "estilo": int(raras[av])})
-		_messages.append("Você pegou a pipa rara %s!" % String(Estilos.ESTILOS[int(raras[av])]["nome"]))
+		_messages.append("Você pegou a pipa %s %s!" % [Economia.nome_raridade(int(raras[av])).to_upper(), String(Estilos.ESTILOS[int(raras[av])]["nome"])])
 		raras.erase(av)
 	if av == null or tipo < 0 or av.has_meta("linha_ganha"):
 		return
@@ -2483,6 +2483,9 @@ func _bots_correm(dt: float) -> void:
 		var f: Flyer = p["flyer"]
 		var vel: Vector3 = p.get("vel", Vector3.ZERO)
 		var base: Vector3 = p["base"]
+		if _bot_com_a_avoada(i, p, base, dt):
+			p["vel"] = Vector3.ZERO   # D-332: segurando a linha ou guardando
+			continue
 		var sem_pipa := (f == null or f.cut) and not bool(p.get("sub", false))
 		var alvo := Vector3.INF
 		var av_alvo: Flyer = null
@@ -2527,7 +2530,7 @@ func _bots_correm(dt: float) -> void:
 		if f != null and f.pilot != null:
 			f.pilot.base = base
 		if av_alvo != null and _bot_pega(av_alvo, base + Vector3(0.0, 1.15 + CORRIDA_PULO, 0.0)):
-			_xepa_bot(av_alvo, i)
+			_bot_pega_como_xepeiro(i, av_alvo, base + Vector3(0.0, 1.15 + CORRIDA_PULO, 0.0))
 			p["corre_av"] = null
 			p["vel"] = Vector3.ZERO
 
@@ -2663,6 +2666,10 @@ func _bots_passeiam(dt: float) -> void:
 		if an == null or an.mundo != Bairro.solidos:
 			an = Andador.new(Bairro.solidos, p["base"])
 			_andadores[i] = an
+		if _bot_com_a_avoada(i, p, an.pos, dt):
+			an.passo(Vector2.ZERO, dt)   # D-332: segurando a linha ou guardando
+			p["vel"] = Vector3.ZERO
+			continue
 		var subindo := bool(p.get("sub", false))
 		var com_pipa := f != null and not f.cut
 		# D-323: sem pipa no alto, corre atrás da avoada que caiu perto (como
@@ -2732,7 +2739,7 @@ func _bots_passeiam(dt: float) -> void:
 		if f != null and f.pilot != null:
 			f.pilot.base = nova
 		if av_c != null and _bot_pega(av_c, nova + Vector3(0.0, 1.15 + CORRIDA_PULO, 0.0)):
-			_xepa_bot(av_c, i)
+			_bot_pega_como_xepeiro(i, av_c, nova + Vector3(0.0, 1.15 + CORRIDA_PULO, 0.0))
 			p["corre_av"] = null
 			ps["corre"] = false
 			ps["alvo"] = Vector3.INF
@@ -3037,7 +3044,20 @@ const CHEFE_PRIMEIRO := 100.0     ## s de partida até o primeiro Dono aparecer
 const CHEFE_INTERVALO := 240.0    ## s entre um Dono e o próximo
 const CHEFE_DURA := 180.0         ## s que ele fica de Dono (se ninguém cortar)
 const RARA_CHANCE := 0.12         ## chance de um bot subir uma pipa rara
-const RARAS := [95, 120, 125, 127, 131, 138]   ## Laminada Ouro, Fênix de Fogo, Dragão Dourado, Águia Dourada, Leão de Ouro, Máscara Dourada
+## D-332: a pipa rara sai Lendária (70%), Ultimate (25%) ou Ultra Lendária (5%)
+const RARA_SORTEIO := [[Economia.Raridade.LENDARIA, 0.70], [Economia.Raridade.ULTIMATE, 0.25], [Economia.Raridade.ULTRA_LENDARIA, 0.05]]
+
+
+func _estilo_raro() -> int:
+	var x := _rng_eventos.randf()
+	var r: int = Economia.Raridade.LENDARIA
+	for par in RARA_SORTEIO:
+		if x < float(par[1]):
+			r = int(par[0])
+			break
+		x -= float(par[1])
+	var lista := Economia.pipas_da_raridade(r)
+	return int(lista[_rng_eventos.randi() % lista.size()])
 ## Ligado pelo jogo (os testes da física não têm Dono nem pipa rara)
 var eventos_ligados := false
 var chefe := -1                   ## o jogador que é o Dono do Bairro agora
@@ -3147,6 +3167,93 @@ func _xepa_bot(av: Flyer, i: int) -> void:
 			_remocoes.erase(r)
 	world.remove_flyer(av)
 	_messages.append("%s correu e pegou a avoada!" % _nome(i))
+
+
+## D-332: o bot do chão (Praia, Campo) pega como o xepeiro (D-331): pegou na
+## pipa, guarda (o jogo anima: enrola a rabiola, costas); pegou na linha,
+## segura e puxa mão sobre mão até a pipa chegar, e guarda. Enquanto isso fica
+## parado e não sobe pipa nova. Antes a avoada sumia do céu na hora.
+func _bot_pega_como_xepeiro(i: int, av: Flyer, mao: Vector3) -> void:
+	var k_ := av.kite.position
+	if Vector2(k_.x - mao.x, k_.z - mao.z).length() < XEPA_ALCANCE and k_.y > mao.y - 2.2 and k_.y < mao.y + 1.0:
+		_bot_guarda(i, av)
+		return
+	var j := _ponto_da_linha_ao_alcance(av, mao)
+	if j < 0:
+		_bot_guarda(i, av)   # (o _bot_pega achou um ponto que este não acha: guarda)
+		return
+	var p: Dictionary = players[i]
+	world.combat.forget(av)
+	var tl := av.trailing_line
+	var nova := tl.split(j) if j > 0 else tl
+	var pl := Pilot.new()
+	pl.base = Vector3(mao.x, mao.y - 1.15 - CORRIDA_PULO, mao.z)
+	pl.hand_position += pl.base
+	nova.pos[0] = pl.hand_position
+	nova.prev[0] = pl.hand_position
+	nova.vel[0] = Vector3.ZERO
+	nova.inv_mass[0] = 0.0
+	av.pilot = pl
+	av.hand_position = pl.hand_position
+	av.line = nova
+	av.trailing_line = null
+	av.cut = false
+	av.cut_age = 0.0
+	av.lost = false
+	av.caught_by = null
+	av.input.clear()
+	av.tag = -1
+	av.captured = false
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	p["segura_av"] = av
+	_messages.append("%s pegou a linha da avoada e está puxando!" % _nome(i))
+
+
+func _bot_guarda(i: int, av: Flyer) -> void:
+	var p: Dictionary = players[i]
+	world.combat.forget(av)
+	av.captured = true
+	raras.erase(av)
+	p["catches"] = int(p["catches"]) + 1
+	p["stock"] = int(p["stock"]) + 1
+	screen_events.append({"type": "aparada", "quem": i, "xepa": true})
+	for r in _remocoes.duplicate():
+		if r[0] == av:
+			_remocoes.erase(r)
+	moleque_eventos.append({"tipo": "guardar", "bot": i, "av": av})
+	world.remove_flyer(av)
+	p.erase("segura_av")
+	p["guarda_t"] = MOLEQUE_GUARDA
+	_messages.append("%s pegou a avoada e guardou nas costas!" % _nome(i))
+
+
+## Segurando a linha (puxa) ou guardando: devolve true (o bot fica parado).
+func _bot_com_a_avoada(i: int, p: Dictionary, base: Vector3, dt: float) -> bool:
+	if p.has("guarda_t"):
+		p["guarda_t"] = float(p["guarda_t"]) - dt
+		if float(p["guarda_t"]) <= 0.0:
+			p.erase("guarda_t")
+			return false
+	elif p.has("segura_av"):
+		var fl: Flyer = p["segura_av"]
+		if fl == null or not world.flyers.has(fl) or fl.cut or fl.line == null:
+			p.erase("segura_av")   # cortaram na mão dele: avoa de novo
+			return false
+		fl.pilot.base = base
+		fl.input.clear()
+		fl.input.haul_speed = MOLEQUE_PUXA
+		if fl.kite.position.distance_to(fl.hand_position) < MOLEQUE_CHEGOU or fl.line.rest_total() < Pilot.MIN_LINE + 0.4:
+			_bot_guarda(i, fl)
+	else:
+		return false
+	# ocupado: não sobe pipa nova agora
+	if float(p["respawn"]) >= 0.0:
+		p["respawn"] = maxf(float(p["respawn"]), 0.5)
+	if float(p.get("espera", -1.0)) >= 0.0:
+		p["espera"] = maxf(float(p["espera"]), BOT_ERGUER + 0.5)
+	return true
 
 
 func _xepa(av: Flyer) -> void:

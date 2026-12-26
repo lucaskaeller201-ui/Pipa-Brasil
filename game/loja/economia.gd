@@ -110,12 +110,81 @@ static func pipa_exclusiva() -> int:
 
 
 static func preco_pipa(i: int) -> int:
-	match categoria_pipa(i):
-		"grande":
-			return PRECO_GRANDE
-		"bonita":
-			return PRECO_BONITA
-	return PRECO_BASICA
+	return int(PRECOS_RARIDADE[raridade(i)])   # D-332: pela raridade
+
+
+# --- D-332: raridade das pipas ----------------------------------------------
+## O Lucas: "pipas com skins raras, épicas, lendárias, ultimate, Ultra
+## Lendária". Comum e Rara são as básicas e as com estampa; Épica, as grandes e
+## as estampas desenhadas; Lendária, Ultimate e Ultra Lendária, as especiais
+## (metal, cromo, ouro, fogo). A Ultra Lendária não está na loja: só pegando a
+## pipa rara no céu (ou, a Taça de Ouro, ganhando o Campeonato). Só a aparência
+## muda: a física de cada pipa é a mesma de antes.
+enum Raridade { COMUM, RARA, EPICA, LENDARIA, ULTIMATE, ULTRA_LENDARIA }
+const RARIDADES := ["Comum", "Rara", "Épica", "Lendária", "Ultimate", "Ultra Lendária"]
+const CORES_RARIDADE := [Color(0.74, 0.77, 0.82), Color(0.3, 0.66, 1.0), Color(0.74, 0.42, 1.0), Color(1.0, 0.78, 0.2), Color(1.0, 0.32, 0.3), Color(0.3, 1.0, 0.86)]
+const PRECOS_RARIDADE := [70, 90, 200, 600, 2000, 0]   ## 0: não está na loja
+const LENDARIAS := ["Laminada Prata 60", "Cristal 55", "Caveira em Chamas", "Serpente Neon", "Olho Cósmico",
+	"Coroa Cromada", "Leão Coroado", "Águia Coroada", "Dragão Verde", "Penas Arco-Íris"]
+const ULTIMATES := ["Laminada Ouro 70", "Fênix de Fogo", "Águia Dourada", "Máscara Dourada"]
+const ULTRA_LENDARIAS := ["Dragão Dourado", "Leão de Ouro", "Taça de Ouro 1,2 m"]
+## As estampas desenhadas (da Sorriso Neon à Plástico Amarelo Neon) são épicas
+const PRIMEIRA_DESENHADA := "Sorriso Neon"
+const ULTIMA_DESENHADA := "Plástico Amarelo Neon"
+static var _raridade_cache: PackedInt32Array = PackedInt32Array()
+
+
+static func raridade(i: int) -> int:
+	if _raridade_cache.size() != Estilos.ESTILOS.size():
+		_raridade_cache.resize(Estilos.ESTILOS.size())
+		var ini := -1
+		var fim := -1
+		for k in Estilos.ESTILOS.size():
+			var nome := String(Estilos.ESTILOS[k]["nome"])
+			if nome == PRIMEIRA_DESENHADA:
+				ini = k
+			if nome == ULTIMA_DESENHADA:
+				fim = k
+		for k in Estilos.ESTILOS.size():
+			var e: Dictionary = Estilos.ESTILOS[k]
+			var nome := String(e["nome"])
+			var r := Raridade.COMUM
+			if ULTRA_LENDARIAS.has(nome) or bool(e.get("exclusiva", false)):
+				r = Raridade.ULTRA_LENDARIA
+			elif ULTIMATES.has(nome):
+				r = Raridade.ULTIMATE
+			elif LENDARIAS.has(nome):
+				r = Raridade.LENDARIA
+			elif bool(e.get("gigante", false)) or (k >= ini and k <= fim and ini >= 0):
+				r = Raridade.EPICA
+			elif e.has("estampa"):
+				r = Raridade.RARA
+			_raridade_cache[k] = r
+	if i < 0 or i >= _raridade_cache.size():
+		return Raridade.COMUM
+	return _raridade_cache[i]
+
+
+static func nome_raridade(i: int) -> String:
+	return String(RARIDADES[raridade(i)])
+
+
+static func cor_raridade(i: int) -> Color:
+	return CORES_RARIDADE[raridade(i)]
+
+
+## Na loja? (a Ultra Lendária só no céu)
+static func na_loja(i: int) -> bool:
+	return PRECOS_RARIDADE[raridade(i)] > 0
+
+
+## As pipas de uma raridade (para sortear a pipa rara da partida).
+static func pipas_da_raridade(r: int) -> Array:
+	var out: Array = []
+	for k in Estilos.ESTILOS.size():
+		if raridade(k) == r and not exclusiva(k):
+			out.append(k)
+	return out
 
 
 ## Linha: quanto mais corta ou protege, mais cara (a mais simples 40).
@@ -220,6 +289,8 @@ static func preco_cheio(tipo: String, i: int) -> int:
 func comprar(tipo: String, i: int) -> String:
 	if tipo == "pipa" and exclusiva(i) and not tem_pipa(i):
 		return "Só para quem ganha o Campeonato"   # D-301
+	if tipo == "pipa" and not na_loja(i) and not tem_pipa(i):
+		return "Ultra Lendária: só pegando no céu"   # D-332
 	var p := preco(tipo, i)
 	if p == 0:
 		if not tem(tipo, i):

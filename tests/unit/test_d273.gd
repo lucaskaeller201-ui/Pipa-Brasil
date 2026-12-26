@@ -28,15 +28,16 @@ func test_kit_tem_15_pipas_variadas() -> void:
 
 
 func test_precos_das_pipas() -> void:
+	# D-332: o preço vem da raridade (Comum 70, Rara 90, Épica 200, Lendária
+	# 600, Ultimate 2000; a Ultra Lendária não está na loja)
 	for i in Estilos.ESTILOS.size():
 		var p := Economia.preco_pipa(i)
+		assert_eq(p, [70, 90, 200, 600, 2000, 0][Economia.raridade(i)], "pipa %d" % i)
 		match Economia.categoria_pipa(i):
 			"basica":
-				assert_eq(p, 70)
-			"bonita":
-				assert_eq(p, 90)
+				assert_true(Economia.raridade(i) in [0, 3, 4], "básica: comum (ou metal/cristal especial)")
 			"grande":
-				assert_eq(p, 200)
+				assert_true(Economia.raridade(i) >= 2, "grande: épica ou mais")
 
 
 func test_comprar_com_e_sem_dinheiro() -> void:

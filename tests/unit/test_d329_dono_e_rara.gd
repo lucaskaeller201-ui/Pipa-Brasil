@@ -64,7 +64,7 @@ func test_pipa_rara_sobe_as_vezes_e_pegar_da_premio() -> void:
 		var f: Flyer = m.players[i]["flyer"]
 		if m.raras.has(f):
 			raras += 1
-			assert_true(FreeMode.RARAS.has(int(m.raras[f])), "estilo raro")
+			assert_true(Economia.raridade(int(m.raras[f])) >= Economia.Raridade.LENDARIA, "lendária ou mais (D-332)")
 	print("      [pipa rara] %d de %d subidas (%.0f%%)" % [raras, subidas, 100.0 * raras / subidas])
 	assert_true(raras > subidas * 0.06 and raras < subidas * 0.2, "às vezes (perto de 12%%)")
 	# uma rara avoou e você pegou: o jogo recebe o aviso com o estilo

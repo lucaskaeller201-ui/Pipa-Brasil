@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.130.0 — 2026-12-26
+
+- Raridades das pipas: COMUM, RARA, ÉPICA, LENDÁRIA, ULTIMATE e ULTRA LENDÁRIA, cada uma com a sua cor na loja e na mochila. O preço vem da raridade (70 a 2.000 Kcoins). As Ultra Lendárias não se compram: só pegando no céu (D-332).
+- A pipa rara do céu agora vem LENDÁRIA, ULTIMATE (mais difícil) ou ULTRA LENDÁRIA (bem difícil), com o letreiro na cor dela; quanto mais rara, mais Kcoins e XP ao pegar (D-332).
+- Bots da Praia e do Campo pegam a avoada como o xepeiro: pela linha, seguram e puxam mão sobre mão; pela pipa, enrolam a rabiola e guardam nas costas. A pipa não some mais do céu (D-332).
+
 ## 0.129.2 — 2026-12-26
 
 - Os moleques da rua agora se chamam XEPEIROS e fazem como você: se pegam a pipa, ela vai para as mãos, eles enrolam a rabiola e guardam nas costas; se pegam a linha, seguram a avoada no alto — às vezes dão o nó e empinam um tempo — e depois puxam mão sobre mão até a pipa chegar. Se alguém cortar a linha na mão do xepeiro, a pipa avoa de novo. A pipa não some mais do céu de repente (D-331).

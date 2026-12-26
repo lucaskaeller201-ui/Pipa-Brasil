@@ -257,6 +257,9 @@ func itens() -> Array:
 				return tb
 			var pa := Economia.preco_cheio(tipo, a)
 			var pb := Economia.preco_cheio(tipo, b)
+			if tipo == "pipa":   # D-332: a Ultra Lendária (fora da loja) no fim
+				pa = pa if Economia.na_loja(a) else 999999
+				pb = pb if Economia.na_loja(b) else 999999
 			return pa < pb if pa != pb else a < b)
 	return out
 
@@ -351,7 +354,7 @@ func _atualizar_equipados() -> void:
 		var sub := ""
 		match tipo:
 			"pipa":
-				sub = {"basica": "Básica", "bonita": "Com estampa", "grande": "Grande"}[Economia.categoria_pipa(i)]
+				sub = Economia.nome_raridade(i) + " · " + {"basica": "Básica", "bonita": "Com estampa", "grande": "Grande"}[Economia.categoria_pipa(i)]   # D-332
 			"carretilha":
 				if eco != null:
 					sub = "Linha: %s de %s jd" % [Economia.kc(roundi(eco.carretel_jd)), Economia.kc(eco.capacidade())]
@@ -393,8 +396,7 @@ func _cartao(i: int, equipado: int) -> Control:
 	desenho.offset_bottom = -8
 	palco.add_child(desenho)
 	if aba == "pipa":
-		var cat := Economia.categoria_pipa(i)
-		palco.etiqueta = {"basica": "BÁSICA", "bonita": "ESTAMPA", "grande": "GRANDE"}[cat]
+		palco.etiqueta = Economia.nome_raridade(i).to_upper()   # D-332: a raridade
 	if tem and loja and aba != "linha":
 		palco.etiqueta_dir = "SUA"
 	var nome := E.rotulo(_nome_item(i), 22, E.BRANCO, false, 700)
@@ -405,6 +407,8 @@ func _cartao(i: int, equipado: int) -> Control:
 		"pipa":
 			var e: Dictionary = Estilos.ESTILOS[i]
 			sub = {"basica": "Básica", "bonita": "Com estampa", "grande": "Grande"}[Economia.categoria_pipa(i)] + (" · rabiola %d m" % int(Estilos.rabiola_m(e)) if int(e["rabiola"]) > 0 else " · sem rabiola")
+			if not tem and not Economia.na_loja(i) and not Economia.exclusiva(i):
+				sub = "Só pegando a pipa rara no céu"   # D-332
 		"linha":
 			sub = "Rolo de %s jd" % Economia.kc(Economia.ROLO_JD)
 			if tem:
@@ -442,6 +446,10 @@ func _cartao(i: int, equipado: int) -> Control:
 		E.pintar(b, true)
 	elif aba == "pipa" and Economia.exclusiva(i):
 		b.text = "SÓ PARA CAMPEÃO"   # D-301: vem com o título do Campeonato
+		b.disabled = true
+		faz = ""
+	elif aba == "pipa" and not Economia.na_loja(i):
+		b.text = "SÓ NO CÉU"   # D-332: Ultra Lendária: só pegando a pipa rara
 		b.disabled = true
 		faz = ""
 	else:
@@ -491,7 +499,7 @@ func _pintar_cartao(c: Control, equipado: bool, marcado_: bool) -> void:
 func _cor_do_item(i: int) -> Color:
 	match aba:
 		"pipa":
-			return CORES_CAT.get(Economia.categoria_pipa(i), CIANO)
+			return Economia.cor_raridade(i)   # D-332: a cor da raridade
 		"linha":
 			return Estilos.LINHAS[i]["cor"]
 		"rabiola":
