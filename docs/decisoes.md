@@ -101,6 +101,12 @@ Testes ajustados: `test_modo_livre` (o bot 'alto' chegava a 100 m de linha em
 30 s, mas a 4–13° de elevação, afundado; agora sobe mais devagar e alto: 66 m
 em 45 s) e o aviso de corte pode vir depois do "Laçou!".
 
+**CI travou** (sinal 11) no `test_visual_d226`: a física em vários núcleos
+(`paralelo`, só no Windows) chamava o vento ao mesmo tempo, e o vento guarda
+as contas do instante (`_arg`, `_arg_t`, D-187) num lugar só. Agora o
+`SimWorld` faz essa conta no núcleo principal antes de dividir; os núcleos só
+leem. Mesmo resultado.
+
 **Jogar online.** Pesquisa em `docs/multiplayer.md`: dá para fazer de graça
 (WebRTC do próprio Godot, servidor de salas no plano grátis da Cloudflare,
 TURN grátis até 1.000 GB/mês), com o celular de quem cria a sala rodando a

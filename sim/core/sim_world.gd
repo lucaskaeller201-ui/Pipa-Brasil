@@ -242,6 +242,11 @@ func _substep(h: float) -> void:
 	_pt = t
 	_pobs = obstacles != null and _ultimo_subpasso and not obstacles.vazio()
 	if par:
+		# D-330: o vento guarda as contas do instante (_arg, _arg_t) para todos;
+		# feitas aqui, no núcleo principal, os núcleos da física só leem (antes
+		# dois núcleos podiam escrever ao mesmo tempo: o jogo travou uma vez no
+		# teste do CI). O resultado é o mesmo.
+		wind.sample(Vector3.ZERO, t)
 		_em_paralelo(_par_inicio)
 	else:
 		for f in flyers:
