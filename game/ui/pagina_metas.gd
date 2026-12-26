@@ -34,11 +34,16 @@ func _ready() -> void:
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 12)
 	add_child(v)
-	if modo == "conquistas":
+	if modo == "missoes":
+		parte = "missoes"
+	if true:
 		_pilulas = HBoxContainer.new()
 		_pilulas.add_theme_constant_override("separation", 8)
 		v.add_child(_pilulas)
-		for par in [["conquistas", "CONQUISTAS"], ["album", "ÁLBUM DE PIPAS"], ["titulos", "ESCADA DE TÍTULOS"]]:
+		var partes := [["conquistas", "CONQUISTAS"], ["album", "ÁLBUM DE PIPAS"], ["titulos", "ESCADA DE TÍTULOS"]]
+		if modo == "missoes":
+			partes = [["missoes", "MISSÕES"], ["liga", "LIGA DA SEMANA"]]   # D-334
+		for par in partes:
 			var b := E.botao(String(par[1]), false, 22, 54.0)
 			b.name = "Parte" + String(par[0]).capitalize()
 			b.custom_minimum_size = Vector2(170 if par[0] == "conquistas" else 210, 42)
@@ -68,11 +73,14 @@ func atualizar() -> void:
 	var ms: Missoes = host.get("missoes")
 	if ms == null:
 		return
+	for b in _pilulas.get_children():
+		E.pintar(b as Button, String(b.name).to_lower() == "parte" + parte)
 	if modo == "missoes":
-		_montar_missoes(ms)
+		if parte == "liga":
+			_montar_liga(ms)
+		else:
+			_montar_missoes(ms)
 	else:
-		for b in _pilulas.get_children():
-			E.pintar(b as Button, String(b.name).to_lower() == "parte" + parte)
 		if parte == "titulos":
 			_montar_titulos()
 		elif parte == "album":
@@ -353,6 +361,62 @@ func _cartao_conquista(c: Array, v: float, pronta: bool, resgatada: bool, meta :
 			if int(c[6]) > 0:
 				ph.add_child(E.rotulo("+%d XP" % int(c[6]), 18, E.TURQUESA, true))
 	return pc
+
+
+# ------------------------------------------------------------ LIGA (D-334)
+
+func _montar_liga(ms: Missoes) -> void:
+	ms.atualizar_semana(Economia.hoje())
+	var frac := Missoes.fracao_da_semana()
+	var tab := ms.liga_tabela(ms.liga_semana, frac)
+	var minha := 1
+	for k in tab.size():
+		if bool(tab[k][2]):
+			minha = k + 1
+	var cab := HBoxContainer.new()
+	cab.add_theme_constant_override("separation", 18)
+	_lista.add_child(cab)
+	var esq := VBoxContainer.new()
+	esq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	esq.add_theme_constant_override("separation", 0)
+	cab.add_child(esq)
+	esq.add_child(E.rotulo("LIGA DA SEMANA", 30, E.BRANCO, true))
+	var dias := Missoes.dias_para_acabar(Economia.hoje())
+	esq.add_child(E.rotulo(("Fecha hoje à meia-noite" if dias <= 1 else "Fecha em %d dias" % dias) + "  ·  você está em %dº" % minha, 18, E.TURQUESA, false, 700))
+	esq.add_child(E.rotulo("Pontos: corte 3 · aparada 2 · avoada 1 · Dono do Bairro 10 · pipa rara 5 · turma inteira 8", 16, E.CINZA, false, 500))
+	var pr := VBoxContainer.new()
+	pr.add_theme_constant_override("separation", 0)
+	cab.add_child(pr)
+	pr.add_child(E.rotulo("1º: 3.000 Kcoins + pipa Ultimate", 17, E.OURO, false, 700))
+	pr.add_child(E.rotulo("2º: 1.500  ·  3º: 800  ·  4º e 5º: 300", 16, E.CINZA, false, 600))
+	if not ms.liga_resultado.is_empty():
+		var r: Dictionary = ms.liga_resultado
+		_lista.add_child(E.rotulo("Semana passada: você ficou em %dº com %d pontos (+%s Kcoins)." % [int(r["pos"]), int(r["pontos"]), Economia.kc(int(r["kc"]))], 17, E.VERDE, false, 600))
+	var g := VBoxContainer.new()
+	g.name = "Tabela"
+	g.add_theme_constant_override("separation", 6)
+	_lista.add_child(g)
+	for k in tab.size():
+		var eu := bool(tab[k][2])
+		var pc := PanelContainer.new()
+		var sb := E.caixa(E.ACENTO if eu else E.CARTAO, 14)
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		pc.add_theme_stylebox_override("panel", sb)
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.add_child(pc)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		pc.add_child(h)
+		var pos := E.rotulo("%dº" % (k + 1), 22, E.BRANCO if eu else (E.OURO if k < 3 else E.CINZA), true)
+		pos.custom_minimum_size = Vector2(54, 0)
+		h.add_child(pos)
+		var nm := E.rotulo(String(tab[k][0]), 21, E.BRANCO, false, 700)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(nm)
+		h.add_child(E.rotulo("%s pts" % Economia.kc(int(tab[k][1])), 20, E.BRANCO if eu else E.TURQUESA, true))
 
 
 # ------------------------------------------------------------ ÁLBUM (D-333)

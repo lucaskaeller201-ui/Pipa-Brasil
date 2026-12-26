@@ -193,6 +193,7 @@ func vento_do_jogo() -> void:
 	world.wind.speed = VENTO_JOGO
 	world.wind.oscila = VENTO_OSCILA
 	vento_avoada = VENTO_AVOADA
+	_vento_jogo = true
 
 
 ## n_bots rivais; se `you_bot`, um bot também pilota a sua pipa (testes, capturas).
@@ -387,8 +388,8 @@ func update(dt: float) -> void:
 			continue
 		if bot != null and f != null and not f.cut:
 			_humor_do_bot(i, p, f, bot, dt)
-			if i == chefe:
-				_chefe_vem_em_voce(p, bot)   # D-329
+			if i == chefe or (not turmas.is_empty() and turma_brava(i)):
+				_chefe_vem_em_voce(p, bot)   # D-329; D-334: a turma brava também
 			bot.target_azimuth = _mira(i)
 			bot.update(f, t)
 			_atitude_do_bot(i, p, f, dt)
@@ -1810,6 +1811,8 @@ func _evento(e: Dictionary) -> void:
 			var fv: Flyer = world.flyers[int(e["flyer"])]
 			if raras.has(fv):
 				ev["rara"] = int(raras[fv])   # D-333: cortou uma pipa rara
+			if autor == 0 and not turmas.is_empty():
+				_turma_cortada(vitima)   # D-334
 			if e.has("relo_t"):
 				# D-281: o placar do relô (cartão na tela de quem jogou)
 				ev["relo_t"] = e["relo_t"]
@@ -3112,6 +3115,122 @@ func _hora_da_lendaria(dt: float) -> void:
 	_messages.append("HORA DA LENDÁRIA! As pipas raras estão no céu: corte e pegue.")
 
 
+# --- D-334: o CLIMA muda e as TURMAS rivais -----------------------------------
+## O clima: de vez em quando, por 2 min, o vento muda de verdade (é o mesmo
+## vento para todos, na física): VENTANIA (mais forte: a pipa corre mais e
+## corta mais fácil), CALMARIA (fraco: custa a subir), VENTO VIRANDO (a
+## direção gira uns 35°) e GAROA (um pouco mais fraco, com chuva fina na tela).
+## Muda devagar (nada de tranco) e volta ao normal no fim.
+const CLIMA_PRIMEIRO := 150.0     ## s de partida até o primeiro
+const CLIMA_INTERVALO := 300.0    ## s entre um e o próximo
+const CLIMA_DURA := 120.0         ## s que dura
+const CLIMAS := {
+	"ventania": {"vento": 13.8, "giro": 0.0, "nome": "VENTANIA", "msg": "VENTANIA! O vento ficou forte: a pipa corre mais e o relô fica brabo."},
+	"calmaria": {"vento": 7.4, "giro": 0.0, "nome": "CALMARIA", "msg": "CALMARIA: o vento caiu. Tenteie para a pipa não descer."},
+	"virada": {"vento": 10.3, "giro": 35.0, "nome": "VENTO VIRANDO", "msg": "O VENTO ESTÁ VIRANDO de direção. Acompanhe a pipa."},
+	"garoa": {"vento": 9.2, "giro": 0.0, "nome": "GAROA", "msg": "GAROA: chuvinha fina e vento um pouco mais fraco."},
+}
+const CLIMA_MUDA := 0.35          ## m/s por segundo (a velocidade do vento muda devagar)
+const CLIMA_GIRA := 1.2           ## graus por segundo
+var clima := ""                   ## "" = normal
+var _clima_conta := CLIMA_PRIMEIRO
+var _clima_t := 0.0
+var _vento_jogo := false
+var _dir_vento0 := Vector3.ZERO
+var _giro_atual := 0.0
+
+
+func _clima_passo(dt: float) -> void:
+	if not _vento_jogo:
+		return
+	if _dir_vento0 == Vector3.ZERO:
+		_dir_vento0 = world.wind.direction.normalized()
+	if clima != "":
+		_clima_t -= dt
+		if _clima_t <= 0.0:
+			screen_events.append({"type": "clima_fim", "clima": clima})
+			_messages.append("O tempo voltou ao normal.")
+			clima = ""
+	else:
+		_clima_conta -= dt
+		if _clima_conta <= 0.0:
+			_clima_conta = CLIMA_INTERVALO
+			var nomes := CLIMAS.keys()
+			clima = String(nomes[_rng_eventos.randi() % nomes.size()])
+			_clima_t = CLIMA_DURA
+			screen_events.append({"type": "clima", "clima": clima})
+			_messages.append(String(CLIMAS[clima]["msg"]))
+	var alvo_v := VENTO_JOGO if clima == "" else float(CLIMAS[clima]["vento"])
+	var alvo_g := 0.0 if clima == "" else float(CLIMAS[clima]["giro"])
+	world.wind.speed = move_toward(world.wind.speed, alvo_v, CLIMA_MUDA * dt)
+	_giro_atual = move_toward(_giro_atual, alvo_g, CLIMA_GIRA * dt)
+	world.wind.direction = _dir_vento0.rotated(Vector3.UP, deg_to_rad(_giro_atual))
+
+
+## As turmas: os bots andam em turma (2 ou 3), cada uma com nome e cor de
+## linha (só o desenho da linha: a física é a de cada bot). Cortou a turma
+## inteira: prêmio. Cortou 2 da mesma turma: ela fica brava e vem atrás de
+## você por 60 s (os mesmos comandos de todo bot: só escolhe você).
+const TURMAS := [["Bonde da Laje", Color(1.0, 0.32, 0.26)], ["Turma do Morro", Color(0.3, 0.62, 1.0)],
+	["Galera do Beco", Color(0.32, 0.9, 0.42)], ["Os Relozeiros", Color(1.0, 0.8, 0.2)]]
+const TURMA_BRAVA := 60.0
+var turmas: Array = []            ## [{"nome", "cor", "membros": [i], "cortados": {i: true}, "brava": s}]
+
+
+func _formar_turmas() -> void:
+	var bots: Array = []
+	for i in range(1, players.size()):
+		bots.append(i)
+	if bots.size() < 2:
+		return
+	for k in range(bots.size() - 1, 0, -1):
+		var j := _rng_eventos.randi() % (k + 1)
+		var tmp: int = bots[k]
+		bots[k] = bots[j]
+		bots[j] = tmp
+	var t := 0
+	while bots.size() >= 2 and t < TURMAS.size():
+		var n := 3 if bots.size() >= 5 or bots.size() == 3 else 2
+		var membros: Array = bots.slice(0, n)
+		bots = bots.slice(n)
+		turmas.append({"nome": String(TURMAS[t][0]), "cor": TURMAS[t][1], "membros": membros, "cortados": {}, "brava": 0.0})
+		for i in membros:
+			players[i]["turma"] = t
+		t += 1
+
+
+func turma_de(i: int) -> int:
+	if i <= 0 or i >= players.size():
+		return -1
+	return int(players[i].get("turma", -1))
+
+
+func _turma_cortada(vitima: int) -> void:
+	var t := turma_de(vitima)
+	if t < 0:
+		return
+	var tm: Dictionary = turmas[t]
+	(tm["cortados"] as Dictionary)[vitima] = true
+	var n := (tm["cortados"] as Dictionary).size()
+	var total := (tm["membros"] as Array).size()
+	if n >= total:
+		tm["cortados"] = {}
+		tm["brava"] = 0.0
+		screen_events.append({"type": "turma_toda", "turma": t})
+		_messages.append("Você cortou a turma inteira: %s!" % String(tm["nome"]))
+		return
+	_messages.append("%d de %d do %s cortados." % [n, total, String(tm["nome"])])
+	if n >= 2 and float(tm["brava"]) <= 0.0:
+		tm["brava"] = TURMA_BRAVA
+		screen_events.append({"type": "turma_brava", "turma": t})
+		_messages.append("O %s ficou bravo e vem atrás de você!" % String(tm["nome"]))
+
+
+func turma_brava(i: int) -> bool:
+	var t := turma_de(i)
+	return t >= 0 and float(turmas[t]["brava"]) > 0.0
+
+
 func _eventos_da_partida(dt: float) -> void:
 	# pipas raras que saíram do mundo (aparadas por outro, perdidas) saem da lista
 	if not raras.is_empty() and int(world.time * 60.0) % 60 == 0:
@@ -3124,6 +3243,12 @@ func _eventos_da_partida(dt: float) -> void:
 		hora_lendaria = 0.0
 		return
 	_hora_da_lendaria(dt)
+	_clima_passo(dt)   # D-334
+	if turmas.is_empty() and players.size() > 2:
+		_formar_turmas()   # D-334
+	for tm in turmas:
+		if float(tm["brava"]) > 0.0:
+			tm["brava"] = maxf(0.0, float(tm["brava"]) - dt)
 	if chefe >= 0:
 		var p: Dictionary = players[chefe] if chefe < players.size() else {}
 		var f: Flyer = p.get("flyer") if not p.is_empty() else null

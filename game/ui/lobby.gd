@@ -121,6 +121,10 @@ func _ready() -> void:
 	if bonus > 0:
 		avisar("BÔNUS DO DIA: +%d KCOINS" % bonus)
 		host.set("_bonus_do_dia", 0)
+	var liga := String(host.get("liga_aviso")) if host != null and host.get("liga_aviso") != null else ""
+	if liga != "":
+		avisar(liga)   # D-334: a Liga da Semana fechou
+		host.set("liga_aviso", "")
 
 
 ## D-273: um aviso que aparece no alto e some.

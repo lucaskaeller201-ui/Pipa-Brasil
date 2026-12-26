@@ -172,6 +172,13 @@ func _montar() -> void:
 			recarregar())
 		_filtros.add_child(bf)
 		_botoes_filtro[String(par[0])] = bf
+	if not loja and host != null and host.has_method("abrir_oficina"):
+		# D-334: MONTE SUA PIPA (na mochila)
+		var ofi := E.botao("MONTE A SUA", true, 19, 48.0)
+		ofi.name = "MonteASua"
+		ofi.custom_minimum_size = Vector2(170, 48)
+		ofi.pressed.connect(func() -> void: host.call("abrir_oficina"))
+		_filtros.add_child(ofi)
 	_rolagem = ScrollContainer.new()
 	RolarArrastando.ligar(_rolagem)   # D-311: rolar arrastando o dedo
 	_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL

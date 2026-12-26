@@ -64,6 +64,8 @@ var carretel_tipo := -1          ## a linha que está na carretilha (-1 = vazia)
 var carretel_jd := 0.0           ## jardas na carretilha (contando as que estão no ar)
 var trofeus := 0                 ## D-301: campeonatos ganhos (o perfil mostra)
 var campeonatos := 0             ## D-301: campeonatos jogados até o fim
+var criacoes: Array = []         ## D-334: as pipas que você montou ({nome, base, padrao, cores})
+var criacao := -1                ## D-334: a montada que você está usando (-1 = nenhuma)
 var _arquivo := ARQUIVO
 
 
@@ -272,6 +274,102 @@ func ganhar_extra_ultra() -> String:
 		salvar()
 		return ("a rabiola " + String(Estilos.RABIOLAS[k]["nome"])) if tipo == "rabiola" else ("a carretilha " + String(CARRETILHAS[k]["nome"]))
 	return ""
+
+
+# ---------------- D-334: MONTE SUA PIPA ----------------
+## Você escolhe o formato (uma pipa pintada do catálogo: o voo é o dela), o
+## desenho, as 4 cores e o nome. Só o desenho muda: a física é a do formato.
+const MAX_CRIACOES := 6
+const NOME_CRIACAO_MAX := 16
+const PADROES := ["estrela", "olhos", "xadrez", "raios", "diagonal", "coracao", "v", "v_listras",
+	"x", "x_largo", "olho", "listras_v", "colunas"]
+const NOMES_PADROES := {"estrela": "Estrela", "olhos": "Olhos", "xadrez": "Xadrez", "raios": "Raios",
+	"diagonal": "Diagonal", "coracao": "Coração", "v": "V", "v_listras": "V listrado", "x": "X",
+	"x_largo": "X largo", "olho": "Olho", "listras_v": "Listras", "colunas": "Colunas"}
+const PALETA := [Color(0.07, 0.07, 0.08), Color(0.97, 0.97, 0.97), Color(0.9, 0.1, 0.12), Color(1.0, 0.86, 0.1),
+	Color(0.45, 0.75, 1.0), Color(0.55, 0.95, 0.2), Color(0.55, 0.1, 0.85), Color(1.0, 0.1, 0.55),
+	Color(1.0, 0.55, 0.1), Color(0.1, 0.3, 0.85), Color(0.1, 0.6, 0.3), Color(1.0, 0.6, 1.0),
+	Color(0.55, 0.35, 0.2), Color(0.6, 0.62, 0.66), Color(0.1, 0.9, 0.85), Color(1.0, 0.78, 0.2)]
+static var _formas: Array = []
+
+
+## Os formatos que dá para escolher: pipas pintadas (sem estampa), comuns, de
+## medidas diferentes (uma de cada).
+static func formatos() -> Array:
+	if _formas.is_empty():
+		var vistos := {}
+		for k in Estilos.ESTILOS.size():
+			var e: Dictionary = Estilos.ESTILOS[k]
+			if e.has("estampa") or bool(e.get("gigante", false)) or exclusiva(k) or raridade(k) != Raridade.COMUM:
+				continue
+			if String(e.get("material", "seda")) != "seda":
+				continue
+			var chave := str(e["m"]) + String(e.get("forma", ""))
+			if vistos.has(chave):
+				continue
+			vistos[chave] = true
+			_formas.append(k)
+	return _formas
+
+
+static func criacao_valida(c: Dictionary) -> bool:
+	if not (c.has("base") and c.has("padrao") and c.has("cores") and c.has("nome")):
+		return false
+	if not formatos().has(int(c["base"])) or not PADROES.has(String(c["padrao"])):
+		return false
+	return c["cores"] is Array and (c["cores"] as Array).size() == 4
+
+
+## O estilo (o desenho) de uma pipa montada: o do formato com o desenho, as
+## cores e o nome trocados. "base_i": o índice do formato (o voo).
+static func estilo_criado(c: Dictionary) -> Dictionary:
+	var base := int(c["base"])
+	var e: Dictionary = (Estilos.ESTILOS[base] as Dictionary).duplicate(true)
+	var cores: Array = []
+	for h in c["cores"]:
+		cores.append(Color.html(String(h)))
+	e["cores"] = cores
+	e["fitas"] = [cores[0], cores[1]]
+	e["padrao"] = String(c["padrao"])
+	e["nome"] = String(c["nome"])
+	e["criada"] = true
+	e["base_i"] = base
+	return e
+
+
+## Guarda uma pipa montada (nova, ou por cima da `k`). Devolve o índice ou -1.
+func salvar_criacao(c: Dictionary, k := -1) -> int:
+	var nome := String(c.get("nome", "")).strip_edges().left(NOME_CRIACAO_MAX)
+	c["nome"] = nome if nome != "" else "Minha pipa"
+	if not criacao_valida(c):
+		return -1
+	if k >= 0 and k < criacoes.size():
+		criacoes[k] = c
+	elif criacoes.size() < MAX_CRIACOES:
+		criacoes.append(c)
+		k = criacoes.size() - 1
+	else:
+		return -1
+	salvar()
+	return k
+
+
+func apagar_criacao(k: int) -> void:
+	if k < 0 or k >= criacoes.size():
+		return
+	criacoes.remove_at(k)
+	if criacao == k:
+		criacao = -1
+	elif criacao > k:
+		criacao -= 1
+	salvar()
+
+
+## A pipa montada que está em uso, se o formato é o da pipa equipada.
+func estilo_em_uso(estilo_i: int) -> Dictionary:
+	if criacao >= 0 and criacao < criacoes.size() and int(criacoes[criacao]["base"]) == estilo_i:
+		return estilo_criado(criacoes[criacao])
+	return {}
 
 
 # ---------------- D-333: o álbum de pipas ----------------
@@ -617,7 +715,7 @@ func salvar_agora() -> void:
 		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes, "ultimo_dia": ultimo_dia,
 		"carretilhas": carretilhas.keys(), "carretilha": carretilha, "estoque": estoque,
 		"carretel_tipo": carretel_tipo, "carretel_jd": carretel_jd, "ganhos_total": ganhos_total,
-		"trofeus": trofeus, "campeonatos": campeonatos}))
+		"trofeus": trofeus, "campeonatos": campeonatos, "criacoes": criacoes, "criacao": criacao}))
 
 
 func carregar() -> void:
@@ -685,6 +783,16 @@ func carregar() -> void:
 	ganhos_total = int(d.get("ganhos_total", 0))
 	trofeus = int(d.get("trofeus", 0))
 	campeonatos = int(d.get("campeonatos", 0))
+	# D-334: as pipas que você montou
+	criacoes.clear()
+	var cr: Variant = d.get("criacoes", [])
+	if cr is Array:
+		for c in cr:
+			if c is Dictionary and criacao_valida(c):
+				criacoes.append(c)
+	criacao = int(d.get("criacao", -1))
+	if criacao >= criacoes.size():
+		criacao = -1
 	carretel_jd = float(d.get("carretel_jd", 0.0))
 
 

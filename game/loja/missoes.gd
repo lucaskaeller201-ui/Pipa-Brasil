@@ -95,6 +95,7 @@ const DIARIAS := [
 	["corte_chefe", 1, "Corte o Dono do Bairro %d vez", 120, 150],   # D-329
 	["corte_rara", 1, "Corte %d pipa rara", 100, 150],   # D-333
 	["tempo_raro", 300, "Fique %d minutos no alto com pipa Épica ou mais rara", 80, 100],   # D-333
+	["turma_toda", 1, "Corte uma turma inteira (%d vez)", 150, 200],   # D-334
 ]
 const N_DIARIAS := 3
 const BONUS_DIARIAS := [60, 150]   ## XP e Kcoins por fazer as 3 do dia
@@ -163,6 +164,8 @@ const CONQUISTAS := [
 	["c_album3", "Álbum: Lendárias", "Tenha todas as pipas Lendárias · título Guardião lendário", "album:3", 0, 3000, 500],
 	["c_album4", "Álbum: Ultimate", "Tenha todas as pipas Ultimate · título Mestre Ultimate", "album:4", 0, 5000, 800],
 	["c_album5", "Álbum: Ultra Lendárias", "Tenha todas as Ultra Lendárias · título Ultra Lendário", "album:5", 0, 10000, 1500],
+	["c_turma10", "Desmanchou o bonde", "Corte uma turma inteira 10 vezes", "t:turma_toda", 10, 1500, 300],   # D-334
+	["c_liga1", "Campeão da liga", "Termine a Liga da Semana em 1º lugar", "t:liga_campeao", 1, 1000, 300],   # D-334
 	["c_semana1", "Semana completa", "Complete um desafio da semana", "t:semana", 1, 500, 150],
 	["c_nivel10", "Subindo a escada", "Chegue ao nível 10", "nivel", 10, 500, 150],
 	["c_nivel20", "Topo da escada", "Chegue ao nível 20", "nivel", 20, 3000, 0],
@@ -189,6 +192,79 @@ var prog_s: Dictionary = {}
 var feitas_s: Dictionary = {}
 var premio_s := false
 var resgatadas: Dictionary = {}
+## D-334: LIGA DA SEMANA: você e 9 bots, somando pontos de segunda a domingo
+var liga_semana := -1
+var liga_pontos := 0.0
+var liga_resultado: Dictionary = {}   ## a semana que acabou: {semana, pos, pontos, kc, pago}
+
+
+# ---------------- D-334: LIGA DA SEMANA ----------------
+## Pontos: corte 3, aparada 2, avoada pega 1, Dono do Bairro 10, pipa rara pega
+## 5, corte de pipa rara +2, turma inteira 8. Os bots vão somando pontos ao
+## longo da semana (pela hora: na segunda têm pouco, no domingo o total). No
+## domingo à meia-noite fecha: 1º lugar ganha 3.000 Kcoins e uma pipa Ultimate
+## (se já tem todas, +2.000), 2º 1.500, 3º 800, 4º e 5º 300, o resto 100.
+const LIGA_PONTOS := {"corte": 3, "aparar": 2, "pegar": 1, "corte_chefe": 10, "pegar_rara": 5, "corte_rara": 2, "turma_toda": 8}
+const LIGA_BOTS := 9
+const LIGA_PREMIOS := [3000, 1500, 800, 300, 300]
+const LIGA_PREMIO_RESTO := 100
+
+
+## Os bots da liga da semana `sem` e os pontos deles com `frac` (0 a 1) da semana.
+static func liga_bots(sem: int, frac: float) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("liga%d" % sem)
+	var nomes: Array = FreeMode.APELIDOS.duplicate()
+	for i in range(nomes.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var t: String = nomes[i]
+		nomes[i] = nomes[j]
+		nomes[j] = t
+	var out: Array = []
+	for k in LIGA_BOTS:
+		var final_ := rng.randi_range(380, 620) if k == 0 else rng.randi_range(40, 330)
+		var ritmo := rng.randf_range(0.9, 1.3)   # uns jogam mais no começo, outros no fim
+		out.append([String(nomes[k]), roundi(final_ * pow(clampf(frac, 0.0, 1.0), ritmo))])
+	return out
+
+
+## Quanto da semana (segunda 0h a domingo 24h) já passou, pela hora do aparelho.
+static func fracao_da_semana() -> float:
+	var d := Time.get_datetime_dict_from_system()
+	var dia := posmod(int(d["weekday"]) - 1, 7)   # segunda = 0
+	return clampf((dia * 86400.0 + int(d["hour"]) * 3600.0 + int(d["minute"]) * 60.0) / 604800.0, 0.0, 1.0)
+
+
+## A tabela: [nome, pontos, é você], do primeiro ao último.
+func liga_tabela(sem: int, frac: float, pontos := -1.0) -> Array:
+	var t: Array = []
+	for b in liga_bots(sem, frac):
+		t.append([b[0], int(b[1]), false])
+	t.append(["Você", int(liga_pontos if pontos < 0.0 else pontos), true])
+	t.sort_custom(func(a: Array, b: Array) -> bool:
+		if int(a[1]) != int(b[1]):
+			return int(a[1]) > int(b[1])
+		return bool(a[2]) and not bool(b[2]))   # empate: você na frente
+	return t
+
+
+static func liga_premio(pos: int) -> int:
+	return int(LIGA_PREMIOS[pos - 1]) if pos >= 1 and pos <= LIGA_PREMIOS.size() else LIGA_PREMIO_RESTO
+
+
+## Virou a semana: fecha a liga da semana passada (o prêmio fica para pagar).
+func _liga_virar(s: int) -> void:
+	if liga_semana == s:
+		return
+	if liga_semana >= 0 and liga_pontos > 0.0:
+		var tab := liga_tabela(liga_semana, 1.0)
+		var pos := 1
+		for k in tab.size():
+			if bool(tab[k][2]):
+				pos = k + 1
+		liga_resultado = {"semana": liga_semana, "pos": pos, "pontos": int(liga_pontos), "kc": liga_premio(pos), "pago": false}
+	liga_semana = s
+	liga_pontos = 0.0
 
 
 ## O número da semana (segunda a domingo) de uma data "aaaa-mm-dd".
@@ -206,6 +282,7 @@ static func dias_para_acabar(data: String) -> int:
 ## Troca o desafio quando muda a semana (sorteio pela semana: iguais a semana toda).
 func atualizar_semana(hoje: String) -> void:
 	var s := semana_de(hoje)
+	_liga_virar(s)   # D-334
 	if s == semana and semanais.size() == N_SEMANAIS:
 		return
 	semana = s
@@ -331,6 +408,8 @@ static func texto_diaria(k: int) -> String:
 ## Soma um acontecimento (corte, tenteio...) nas missões abertas desse tipo.
 func notar(tipo: String, quanto := 1.0) -> void:
 	totais[tipo] = float(totais.get(tipo, 0.0)) + quanto
+	if LIGA_PONTOS.has(tipo):
+		liga_pontos += float(LIGA_PONTOS[tipo]) * quanto   # D-334
 	for m in abertas():
 		if m[2] == tipo:
 			progresso[m[0]] = float(progresso.get(m[0], 0.0)) + quanto
@@ -401,7 +480,7 @@ func para_salvar() -> Dictionary:
 	return {"feitas": feitas.keys(), "progresso": progresso, "dia": dia, "diarias": diarias,
 		"prog_d": prog_d, "feitas_d": feitas_d.keys(), "bonus_d": bonus_d, "totais": totais, "maximos": maximos,
 		"semana": semana, "semanais": semanais, "prog_s": prog_s, "feitas_s": feitas_s.keys(), "premio_s": premio_s,
-		"resgatadas": resgatadas.keys()}
+		"resgatadas": resgatadas.keys(), "liga_semana": liga_semana, "liga_pontos": liga_pontos, "liga_resultado": liga_resultado}
 
 
 func carregar(d: Dictionary) -> void:
@@ -438,3 +517,7 @@ func carregar(d: Dictionary) -> void:
 	premio_s = bool(d.get("premio_s", false))
 	for k in d.get("resgatadas", []):
 		resgatadas[String(k)] = true
+	liga_semana = int(d.get("liga_semana", -1))   # D-334
+	liga_pontos = float(d.get("liga_pontos", 0.0))
+	if d.get("liga_resultado") is Dictionary:
+		liga_resultado = (d["liga_resultado"] as Dictionary).duplicate()

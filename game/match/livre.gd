@@ -1745,7 +1745,7 @@ func _process(delta: float) -> void:
 			# D-149: captura da busca: uma pipa do mesmo desenho no canto da laje
 			var vb: Node3D = KiteView.new()
 			add_child(vb)
-			vb.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
+			vb.call("construir", modo.kite_for(modo.you_style), _estilo_meu())
 			vb.global_transform = _guardar_canto(0, _laje_do_jogador())
 			_pilha.append({"v": vb, "rab": {}, "def": modo.kite_for(modo.you_style), "estilo_i": modo.you_style})
 		_colocar_no_alto_animado()   # captura: coloca no alto sozinho
@@ -1802,6 +1802,8 @@ func _process(delta: float) -> void:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
 			_cor_de[fl] = cor   # D-328: a sua avoada também mantém a cor (ficava branca)
 		elif fl.tag > 0:
+			if not modo.turmas.is_empty() and modo.turma_de(fl.tag) >= 0:
+				cor = modo.turmas[modo.turma_de(fl.tag)]["cor"]   # D-334: a cor da turma
 			_cor_de[fl] = cor   # D-139: a avoada continua com a cor da linha do dono
 		elif _cor_de.has(fl):
 			cor = _cor_de[fl]
@@ -1938,10 +1940,12 @@ func _atualizar_vistas() -> void:
 			var v: Node3D = KiteView.new()
 			add_child(v)
 			var estilo: Dictionary = Estilos.ESTILOS[int(modo.players[fl.tag].get("style", 0))] if fl.tag >= 0 else Estilos.ESTILOS[0]
+			if fl.tag == 0 and int(modo.players[0].get("style", 0)) == modo.you_style:
+				estilo = _estilo_meu()   # D-334: a pipa que você montou
 			if modo.raras.has(fl):
 				estilo = Estilos.ESTILOS[int(modo.raras[fl])]   # D-329: a pipa rara
 			_estilo_de[fl] = estilo
-			_raridade_de[fl] = Economia.raridade(Estilos.ESTILOS.find(estilo))   # D-333
+			_raridade_de[fl] = Economia.raridade(_indice_do_estilo(estilo))   # D-333
 			v.call("construir", fl.kite.definition, estilo)
 			_vistas[fl] = v
 		(_vistas[fl] as Node3D).call("atualizar", fl.kite)
@@ -2027,7 +2031,7 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point, "escala": KiteView.escala_de(est)}
 	var item := {"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
 		"cor": _cor_de.get(fl, Color(0.85, 0.85, 0.85)),   # D-328: a linha chega com a cor dela
-		"estilo_i": Estilos.ESTILOS.find(_estilo_de.get(fl, Estilos.ESTILOS[0]))}
+		"estilo_i": _indice_do_estilo(_estilo_de.get(fl, Estilos.ESTILOS[0]))}
 	if sua:
 		_vista_sua_vindo = v
 	elif not xepa and _vista_sua_vindo != null and is_instance_valid(_vista_sua_vindo):
@@ -4216,6 +4220,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 const PIPA_CARREGADA := Vector3(0.36, -0.15, -0.62)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto (como no Manda Busca)
 var _pipa_carregada: Node3D
 var _pipa_carregada_estilo := -1
+var _pipa_carregada_criada := -1   ## D-334: qual montada (a chave)
 
 
 func _carregando_pipa() -> bool:
@@ -4230,15 +4235,16 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 		if _pipa_carregada != null:
 			_pipa_carregada.visible = false
 		return
-	if _pipa_carregada == null or _pipa_carregada_estilo != modo.you_style:
+	if _pipa_carregada == null or _pipa_carregada_estilo != modo.you_style or _pipa_carregada_criada != _chave_estilo_meu():
 		if _pipa_carregada != null:
 			_pipa_carregada.queue_free()
 		_pipa_carregada = KiteView.new()
 		_pipa_carregada.name = "PipaCarregada"
 		_pipa_carregada.set("cabresto_curto", true)   # D-255
 		add_child(_pipa_carregada)
-		_pipa_carregada.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
+		_pipa_carregada.call("construir", modo.kite_for(modo.you_style), _estilo_meu())
 		_pipa_carregada_estilo = modo.you_style
+		_pipa_carregada_criada = _chave_estilo_meu()   # D-334
 	_pipa_carregada.visible = true
 	var cam := _camera.global_transform
 	var yaw := atan2(-cam.basis.z.x, -cam.basis.z.z)
@@ -4865,6 +4871,9 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 			continue
 		var nome := String(modo.players[i]["name"])
 		var cor: Color = CORES[i % CORES.size()]
+		var tt := modo.turma_de(i) if not modo.turmas.is_empty() else -1
+		if tt >= 0:
+			cor = modo.turmas[tt]["cor"]   # D-334: a bolinha na cor da turma
 		var alfa := clampf((60.0 - dist) / 20.0, 0.0, 1.0)
 		var tam := int(clampf(lerpf(18.0, 13.0, dist / 60.0), 13.0, 18.0))
 		# D-284: só o nome (o título em cima de cada um enchia a tela)
@@ -4872,6 +4881,10 @@ func _desenhar_resto_sobreposicao(c: Control, tela: Vector2, fonte: Font) -> voi
 		Visual.texto_c(c, s + Vector2(-w * 0.5 + 6.0, 0.0), nome, tam, Color(Visual.AZUL_NOME, alfa), 700, 4)
 		c.draw_circle(s + Vector2(-w * 0.5 - 5.0, -float(tam) * 0.32), 4.5, Color(0, 0, 0, 0.6 * alfa))
 		c.draw_circle(s + Vector2(-w * 0.5 - 5.0, -float(tam) * 0.32), 3.5, Color(cor, alfa))
+		if tt >= 0:
+			var tn := String(modo.turmas[tt]["nome"])
+			var wt := Visual.largura_c(tn, tam - 4, 600)
+			Visual.texto_c(c, s + Vector2(-wt * 0.5, float(tam) * 0.95), tn, tam - 4, Color(cor.lightened(0.2), alfa * 0.9), 600, 3)
 
 
 ## D-244: botão redondo do HUD: círculo escuro translúcido e letra Anton.
@@ -5905,6 +5918,19 @@ func _tratar_acontecimentos() -> void:
 						_garantir_efeitos().estouro((fv as Flyer).kite.position, Color(1.0, 0.82, 0.25), false)
 			"hora_fim":
 				pass
+			"clima":
+				# D-334: o tempo mudou (o vento na física já está mudando devagar)
+				var cl := String(e["clima"])
+				_mostrar_banner(String(FreeMode.CLIMAS[cl]["nome"]) + "!")
+				_chuva_ligar(cl == "garoa")
+			"clima_fim":
+				_chuva_ligar(false)
+			"turma_brava":
+				_mostrar_banner("O %s FICOU BRAVO! Eles vêm atrás de você." % String(modo.turmas[int(e["turma"])]["nome"]).to_upper())
+			"turma_toda":
+				missoes.notar("turma_toda")   # D-334
+				_premio(150, 300)
+				_mostrar_banner("CORTOU A TURMA INTEIRA: %s! +300 Kcoins" % String(modo.turmas[int(e["turma"])]["nome"]).to_upper())
 			"chefe_cortado":
 				if int(e.get("autor", -1)) == 0:
 					missoes.notar("corte_chefe")   # D-329
@@ -6015,6 +6041,129 @@ func _efeitos_por_quadro(eu: Flyer, delta: float) -> void:
 		pipa = eu.kite.position
 	fx.call("atualizar", pipa, _camera.global_position, delta)
 	_brilho_das_raras()
+	_chuva_segue_camera()
+
+
+## D-334: a Liga da Semana fechou: paga o prêmio (uma vez) e avisa.
+var liga_aviso := ""
+
+
+func _pagar_liga() -> void:
+	if economia == null or missoes == null or missoes.liga_resultado.is_empty() or bool(missoes.liga_resultado.get("pago", true)):
+		return
+	var r: Dictionary = missoes.liga_resultado
+	var kc := int(r["kc"])
+	var extra := ""
+	if int(r["pos"]) == 1:
+		missoes.notar("liga_campeao")
+		var falta: Array = []
+		for k in Economia.pipas_da_raridade(Economia.Raridade.ULTIMATE):
+			if not economia.tem_pipa(int(k)):
+				falta.append(int(k))
+		if falta.is_empty():
+			kc += 2000
+		else:
+			var est: int = falta[0]
+			economia.pipas[est] = true
+			extra = " e a pipa ULTIMATE %s" % String(Estilos.ESTILOS[est]["nome"])
+	economia.ganhar(kc)
+	r["pago"] = true
+	economia.missoes = missoes.para_salvar()
+	economia.salvar()
+	liga_aviso = "LIGA DA SEMANA: você ficou em %dº! +%s Kcoins%s" % [int(r["pos"]), Economia.kc(kc), extra]
+	_avisar(liga_aviso)
+
+
+## D-334: a GAROA: chuva fina em volta da câmera (só enfeite; leve no
+## iPhone: partículas na CPU, um risquinho sem luz).
+var _chuva: CPUParticles3D
+
+
+func _chuva_ligar(ligar: bool) -> void:
+	if ligar and (_chuva == null or not is_instance_valid(_chuva)):
+		_chuva = CPUParticles3D.new()
+		_chuva.name = "Chuva"
+		_chuva.amount = 320
+		_chuva.lifetime = 1.1
+		_chuva.local_coords = false
+		_chuva.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_chuva.emission_box_extents = Vector3(11.0, 1.0, 11.0)
+		_chuva.direction = Vector3.DOWN
+		_chuva.spread = 4.0
+		_chuva.initial_velocity_min = 14.0
+		_chuva.initial_velocity_max = 17.0
+		_chuva.gravity = Vector3(0, -4.0, 0)
+		var q := QuadMesh.new()
+		q.size = Vector2(0.02, 0.6)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.88, 0.92, 1.0, 0.5)
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		m.disable_receive_shadows = true
+		q.material = m
+		_chuva.mesh = q
+		_chuva.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_chuva)
+	if _chuva != null and is_instance_valid(_chuva):
+		_chuva.emitting = ligar
+		if not ligar:
+			_chuva.queue_free()
+			_chuva = null
+
+
+func _chuva_segue_camera() -> void:
+	if _chuva != null and (_no_lobby or modo == null or modo.clima != "garoa"):
+		_chuva_ligar(false)
+	if _chuva != null and is_instance_valid(_chuva) and _camera != null:
+		_chuva.global_position = _camera.global_position + Vector3(0.0, 9.0, 0.0)
+
+
+## D-334: o desenho da sua pipa: a que você montou (se está em uso e o
+## formato é o equipado) ou a do catálogo.
+func _estilo_meu() -> Dictionary:
+	if economia != null and modo != null:
+		var c := economia.estilo_em_uso(modo.you_style)
+		if not c.is_empty():
+			return c
+	return Estilos.ESTILOS[clampi(modo.you_style if modo != null else 0, 0, Estilos.ESTILOS.size() - 1)]
+
+
+func _chave_estilo_meu() -> int:
+	return modo.you_style * 100 + (economia.criacao + 1 if economia != null and not economia.estilo_em_uso(modo.you_style).is_empty() else 0)
+
+
+## O índice no catálogo (a montada: o do formato).
+static func _indice_do_estilo(e: Dictionary) -> int:
+	if e.has("base_i"):
+		return int(e["base_i"])
+	return Estilos.ESTILOS.find(e)
+
+
+## D-334: MONTE SUA PIPA (abre por cima de tudo).
+var _oficina: Control
+
+
+func abrir_oficina() -> void:
+	if _oficina == null or not is_instance_valid(_oficina):
+		var cl := CanvasLayer.new()
+		cl.name = "CamadaOficina"
+		cl.layer = 60
+		add_child(cl)
+		_oficina = Oficina.new(self)
+		cl.add_child(_oficina)
+	_oficina.call("abrir")
+
+
+## A oficina usou uma pipa montada: o formato vira a sua pipa.
+func usar_criacao(k: int) -> void:
+	if economia == null or k < 0 or k >= economia.criacoes.size():
+		return
+	economia.criacao = k
+	modo.you_style = int(economia.criacoes[k]["base"])
+	economia.salvar()
+	_salvar_preferencias()
+	_avisar("Pipa %s escolhida: vale para a próxima que você colocar no alto." % String(economia.criacoes[k]["nome"]))
 
 
 ## D-333: o brilho das pipas Lendária, Ultimate e Ultra Lendária no céu.
@@ -6664,7 +6813,7 @@ func _criar_painel_mao(raiz: Control) -> void:
 
 
 func _atualizar_painel_mao() -> void:
-	var e: Dictionary = Estilos.ESTILOS[modo.you_style]
+	var e: Dictionary = _estilo_meu()
 	_rotulo_mao.text = "Sua pipa está na mão · estoque: %d · última: %s" % [int(modo.players[0]["stock"]), String(e["nome"])]
 
 
@@ -6680,6 +6829,7 @@ const PreviaPipa := preload("res://game/ui/previa_pipa.gd")
 const Carretel := preload("res://game/ui/carretel.gd")
 const Efeitos := preload("res://game/world/efeitos.gd")   ## D-297
 const BrilhoRaro := preload("res://game/world/brilho_raro.gd")   ## D-333
+const Oficina := preload("res://game/ui/oficina_pipa.gd")   ## D-334
 const Anime := preload("res://game/world/anime.gd")
 var _efeitos: Node3D
 const RASTRO_PIPA := false   ## D-299: sem o rastro de luz atrás da pipa
@@ -6966,6 +7116,8 @@ func _escolheu_pipa(i: int) -> void:
 	if _rolou:
 		return   # D-078: o dedo estava rolando a lista, não escolhendo
 	modo.you_style = i
+	if economia != null:
+		economia.criacao = -1   # D-334: escolheu uma do catálogo
 	_abrir_linhas()
 
 
@@ -7177,7 +7329,7 @@ func _colocar_no_alto_animado() -> void:
 	_pipa_mao.name = "PipaNaMao"
 	_pipa_mao.set("cabresto_curto", true)   # D-255
 	add_child(_pipa_mao)
-	_pipa_mao.call("construir", modo.kite_for(modo.you_style), Estilos.ESTILOS[modo.you_style])
+	_pipa_mao.call("construir", modo.kite_for(modo.you_style), _estilo_meu())
 	_busca = {}
 	var k := _item_da_pilha(modo.you_style)
 	if k >= 0:
@@ -7705,6 +7857,7 @@ func _iniciar_economia() -> void:
 	missoes.carregar(economia.missoes)
 	missoes.atualizar_dia(Economia.hoje())
 	missoes.atualizar_semana(Economia.hoje())   # D-279
+	_pagar_liga()   # D-334
 	_bonus_do_dia = economia.bonus_do_dia(Economia.hoje())
 	if not economia.tem_pipa(modo.you_style):
 		modo.you_style = int(Economia.kit_pipas()[0])
@@ -7804,6 +7957,7 @@ func _economia_por_quadro(delta: float) -> void:
 		_dia_t = 30.0
 		missoes.atualizar_dia(Economia.hoje())
 		missoes.atualizar_semana(Economia.hoje())   # D-279
+		_pagar_liga()   # D-334
 		missoes.medir("nivel", float(Economia.nivel_de(economia.xp)))
 	if _no_alto_contou:
 		_kc_alto_acc += delta
@@ -8217,6 +8371,8 @@ func _usar(tipo: String, i: int) -> void:
 	match tipo:
 		"pipa":
 			modo.you_style = i
+			economia.criacao = -1   # D-334: escolheu uma do catálogo
+			economia.salvar()
 			_avisar("Pipa escolhida: vale para a próxima que você colocar no alto.")
 		"linha":
 			# D-274: a linha vai para a carretilha (a outra volta para a mochila);

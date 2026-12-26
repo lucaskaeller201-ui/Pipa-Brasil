@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.132.0 — 2026-12-26
+
+- MONTE SUA PIPA (na Mochila): escolha o formato, o desenho, as 4 cores e o nome; guarde até 6. Ela voa como o formato escolhido (D-334).
+- O clima muda na partida: VENTANIA, CALMARIA, VENTO VIRANDO e GAROA (com chuva), por 2 minutos, mudando o vento de verdade (D-334).
+- Turmas rivais: os bots andam em turma com a cor da linha. Corte a turma inteira e ganhe 300 Kcoins; cortou 2 da mesma turma, ela fica brava e vem atrás de você (D-334).
+- LIGA DA SEMANA (em Missões): você contra 9 bots somando pontos; no domingo fecha e o 1º ganha 3.000 Kcoins e uma pipa Ultimate (D-334).
+
 ## 0.131.0 — 2026-12-26
 
 - Pipas raras brilham no céu: Lendária com brilho laranja, Ultimate com brilho vermelho e brasas atrás, Ultra Lendária com brilho dourado e faíscas (D-333).

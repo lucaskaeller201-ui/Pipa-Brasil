@@ -74,6 +74,16 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-334 — Monte sua pipa, clima que muda, turmas rivais e Liga da Semana (2026-12-26)
+
+- Pedido do Lucas: "Faça o 1 até o 4".
+- MONTE SUA PIPA (`game/ui/oficina_pipa.gd`, botão MONTE A SUA na Mochila): formato (43 pipas pintadas comuns do catálogo, uma de cada medida), desenho (13), as 4 cores (paleta de 16), nome (até 16 letras); guarda até 6 (`Economia.criacoes`). Só o desenho muda: a pipa voa como o formato (o `you_style` vira o formato; `Economia.estilo_criado` troca padrão, cores, fitas e nome). Escolher outra pipa na mochila tira a montada de uso.
+- CLIMA (`free_mode.gd`, `_clima_passo`): aos 2,5 min e depois a cada 5 min, por 2 min: VENTANIA (13,8 m/s), CALMARIA (7,4 m/s), VENTO VIRANDO (a direção gira 35°) ou GAROA (9,2 m/s e chuva fina na tela). É o vento da física, igual para todos; muda devagar (0,35 m/s e 1,2° por segundo) e volta ao normal (10,3 m/s). A chuva: 320 riscos de partícula na CPU em volta da câmera, sem luz.
+- TURMAS: os bots andam em turmas de 2 ou 3 (Bonde da Laje, Turma do Morro, Galera do Beco, Os Relozeiros), com a cor da turma na linha (só o desenho) e o nome embaixo do nome do bot. Cortou a turma inteira: +300 Kcoins. Cortou 2 da mesma turma: ela fica brava e vem atrás de você por 60 s (a mesma escolha de alvo do Dono do Bairro).
+- LIGA DA SEMANA (Missões → LIGA DA SEMANA, `Missoes.liga_*`): você e 9 bots, de segunda a domingo. Pontos: corte 3, aparada 2, avoada 1, Dono do Bairro 10, pipa rara 5, pipa rara cortada +2, turma inteira 8. Os bots somam pontos ao longo da semana pela hora do aparelho (sorteio fixo da semana). Fechou: 1º 3.000 Kcoins e uma pipa Ultimate que você não tem (ou +2.000), 2º 1.500, 3º 800, 4º e 5º 300, o resto 100; paga uma vez e avisa.
+- Missões: diária "corte uma turma inteira" e conquistas "Desmanchou o bonde" e "Campeão da liga".
+- Testes: `test_d334_oficina_clima_turmas_liga` (6).
+
 ### D-333 — Brilho das raras, álbum, raridade em tudo, missões e Hora da Lendária (2026-12-26)
 
 - Pedido do Lucas: "Faça tudo" (as 5 ideias das raridades). Ele autorizou o brilho (melhoria visual).
