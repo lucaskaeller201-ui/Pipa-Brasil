@@ -19,7 +19,11 @@ func test_corte_tem_autor_e_pipeiro_ganha_pipa_nova() -> void:
 	assert_eq(modo.players[0]["cuts"], 1, "o corte conta para quem encostou")
 	assert_eq(modo.players[1]["losses"], 1)
 	var msgs := modo.take_messages()
-	assert_true(msgs.size() > 0 and msgs[0].contains("cortou"), "aviso do corte: %s" % [msgs])
+	var avisou := false
+	for ms in msgs:
+		if String(ms).contains("cortou"):
+			avisou = true
+	assert_true(avisou, "aviso do corte: %s" % [msgs])   # D-330: pode vir depois do "Laçou!"
 	for i in roundi((FreeMode.PIPA_NOVA_APOS + 0.5) * 120):
 		modo.update(DT)
 	var nova: Flyer = modo.players[1]["flyer"]
@@ -90,13 +94,15 @@ func test_festival_cinco_rivais_com_jeitos_diferentes() -> void:
 	for perfil in ["cacador", "alto", "fujao", "equilibrado"]:
 		assert_true(perfis.has(perfil), "tem bot %s" % perfil)
 	var maior := 0.0
-	for i in 30 * 120:
+	# D-330: 45 s (eram 30): o 'alto' agora não manda linha com o bico deitado
+	# (antes chegava a 100 m de linha, mas lá embaixo, a 4–13° de elevação)
+	for i in 45 * 120:
 		modo.update(1.0 / 120.0)
 		for p in modo.players:
 			if p["profile"] == "alto":
 				maior = maxf(maior, (p["flyer"] as Flyer).line_length())
 	assert_true(modo.world.is_finite_state())
-	print("      [festival] maior linha do bot 'alto' em 30 s: %.0f m" % maior)
+	print("      [festival] maior linha do bot 'alto' em 45 s: %.0f m" % maior)
 	assert_true(maior > 40.0, "o bot 'alto' dá linha para ficar lá em cima")
 
 

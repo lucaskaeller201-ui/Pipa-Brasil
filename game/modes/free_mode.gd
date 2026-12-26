@@ -944,6 +944,12 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	p["alvo"] = alvo
 
 
+## D-330: a rajada (chegar junto mandando linha) só começa com o bico para
+## cima e a pipa alta, e para se o bico deitar ou a pipa baixar
+const RAJADA_BICO_COMECA := 45.0   ## graus
+const RAJADA_BICO_PARA := 75.0     ## graus
+const RAJADA_EL_MIN := 15.0        ## graus de elevação
+var pilotagem_segura := true       ## só para o teste comparar com o jeito de antes
 const ATAQUE_DE := 30.0   ## D-221: m para chegar junto mandando linha (D-202: 45, mas fazia a linha sobrar)
 
 
@@ -970,6 +976,12 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 		rajada = 0.0
 	if _desafogar(i, p, f, dt):
 		return
+	# D-330: a rajada para se o bico deitou ou a pipa baixou (medido: as quedas
+	# de bot começavam com a rajada mandando linha com o bico já de lado ou
+	# para baixo, e a pipa mergulhava até o chão)
+	if rajada > 0.0 and pilotagem_segura and (absf(f.nose_angle_deg()) > RAJADA_BICO_PARA or f.elevation_deg() < RAJADA_EL_MIN):
+		p["rajada"] = 0.0
+		rajada = 0.0
 	if rajada > 0.0:
 		p["rajada"] = rajada - dt
 		f.input.haul_speed = float(p.get("rajada_v", -2.5))
@@ -982,7 +994,10 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	# D-221: linha sobrando demais (a pipa baixa e longe, "parada"): abraça a
 	# linha como o jogador (até 5 m/s) para voltar ao jogo
 	var bot_s: BotPilot = p["bot"]
-	if bot_s != null and f.line_length() > bot_s.line_target + 15.0 and f.input.haul_speed <= 0.0:
+	# D-330: só com o bico para cima (puxar com o bico deitado ou para baixo
+	# era mergulhar a pipa no chão: medido nas quedas)
+	var bico_ok := not pilotagem_segura or absf(f.nose_angle_deg()) < RAJADA_BICO_COMECA
+	if bot_s != null and bico_ok and f.line_length() > bot_s.line_target + 15.0 and f.input.haul_speed <= 0.0:
 		f.input.haul_speed = clampf((f.line_length() - bot_s.line_target) * 0.12, 2.0, 5.0)
 		f.input.reel_in = false
 	var alvo := int(p.get("alvo", -1))
@@ -1002,7 +1017,8 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	# D-221: a rajada (chegar junto mandando linha) só de perto e sem já
 	# estar com linha sobrando (antes, de 45 m, mandava linha demais: a pipa
 	# ia lá longe e baixa, parada)
-	if d < ATAQUE_DE and f.line_length() < float(bot_a.line_target if bot_a != null else 999.0) + 10.0 and _rng.randf() < dt / 0.3:   # D-202: parte para cima de mais longe (45 m) e mais vezes   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
+	var pode_rajada := not pilotagem_segura or (absf(f.nose_angle_deg()) < RAJADA_BICO_COMECA and f.elevation_deg() > RAJADA_EL_MIN + 5.0)   # D-330
+	if pode_rajada and d < ATAQUE_DE and f.line_length() < float(bot_a.line_target if bot_a != null else 999.0) + 10.0 and _rng.randf() < dt / 0.3:   # D-202: parte para cima de mais longe (45 m) e mais vezes   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
 		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
 		# D-202: mais ágil: chega com a linha toda (4 m/s, o máximo do jogador)
 		p["rajada"] = _rng.randf_range(1.5, 3.5)

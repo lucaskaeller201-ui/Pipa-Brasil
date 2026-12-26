@@ -74,6 +74,39 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-330 — Bots não afundam mais a pipa; pesquisa de jogar online (2026-12-26)
+
+O Lucas pediu: melhorar os bots no céu e pesquisar jogar online com amigos.
+
+**Bots.** Ainda ~9% do tempo de voo dos bots era com a pipa afundada (abaixo
+de 8° ou no chão). `tools/_bots_aparo.gd --quedas` guarda os últimos 5 s de
+cada bot e mostra o que aconteceu antes de cada queda. Duas causas, sempre
+com o bico já deitado ou para baixo:
+
+- a rajada (chegar junto mandando linha a 4 m/s, D-221) começava ou
+  continuava com o bico de lado (126°, 166°...): a pipa mergulhava;
+- a regra da linha sobrando (D-221: abraça a linha a 2–5 m/s quando passa 15 m
+  do alvo) puxava com o bico a -146°: puxar a pipa de bico para baixo é
+  levar ela ao chão.
+
+Agora a rajada só começa com o bico a menos de 45° e a pipa acima de 20°, e
+para se o bico passar de 75° ou a pipa ficar abaixo de 15°; a linha sobrando
+só é puxada com o bico a menos de 45° (o piloto cuida do resto, como antes).
+Em 6 partidas de 200 s (Praia, 6 bots, vento do jogo): pipa afundada 8,6% →
+0,1% do tempo; trazendo aparada, no chão 3,6% → 0% e rente 17% → 1%; cortes
+na partida iguais (51 → 52 em duas partidas). `test_d330_bots_no_ceu`
+(2 partidas de 120 s: 0,4% afundada, 33 cortes). `pilotagem_segura = false`
+volta ao jeito de antes (só para medir). Os mesmos comandos do jogador.
+Testes ajustados: `test_modo_livre` (o bot 'alto' chegava a 100 m de linha em
+30 s, mas a 4–13° de elevação, afundado; agora sobe mais devagar e alto: 66 m
+em 45 s) e o aviso de corte pode vir depois do "Laçou!".
+
+**Jogar online.** Pesquisa em `docs/multiplayer.md`: dá para fazer de graça
+(WebRTC do próprio Godot, servidor de salas no plano grátis da Cloudflare,
+TURN grátis até 1.000 GB/mês), com o celular de quem cria a sala rodando a
+física. Precisa de uma conta grátis criada pelo Lucas e de várias entregas;
+fica para ele decidir.
+
 ### D-329 — Física mais leve, moleques, bots atacam mais, Dono do Bairro e pipa rara (2026-12-25)
 
 O Lucas pediu (depois da 0.128.3): física mais leve sem mudar a imagem, bots

@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.129.1 — 2026-12-26
+
+- Bots não afundam mais a pipa: o bot não manda linha nem puxa com o bico deitado ou para baixo (era isso que mergulhava a pipa até o chão). Pipa de bot afundada: de 8,6% para 0,1% do tempo de voo, e eles cortam o mesmo tanto (D-330).
+- Pesquisa de jogar online com amigos de graça em docs/multiplayer.md (D-330).
+
 ## 0.129.0 — 2026-12-25
 
 - Física mais leve, com o mesmo resultado: a busca de linhas que podem se encostar ficou ~10 vezes mais rápida (não junta mais pares longe demais), e os obstáculos (casas, postes, fios) pulam de cara os pontos que não podem encostar em nada. Numa partida no Bairro com 7 bots, de ~11,8 para ~7,5–9 ms de conta por quadro (D-329).
