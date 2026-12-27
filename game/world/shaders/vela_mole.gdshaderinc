@@ -31,5 +31,9 @@ float vela_desloc(vec2 uv2, float y, float t) {
 	float onda = sin(y * 38.0 - t * tremor_freq + u * 5.0 + fase)
 		+ 0.55 * sin(y * 61.0 - t * tremor_freq * 1.37 - u * 7.0 + fase * 2.1);
 	float amp = tremor * (0.25 + 0.75 * max(solto, u * u)) * (0.35 + 0.65 * sqrt(painel)) * vela_preso(y);
-	return -(b + amp * onda * 0.6);   // -z: para trás (o vento empurra)
+	// D-338: a borda do papel "zune": perto da beirada solta, uma vibração
+	// curtinha e rápida (como seda esticada no vento forte), só com vento
+	float beira = smoothstep(0.78, 1.0, u);
+	float zune = tremor * beira * 0.35 * sin(t * tremor_freq * 3.1 + y * 90.0 + fase * 3.0);
+	return -(b + amp * onda * 0.6 + zune);   // -z: para trás (o vento empurra)
 }

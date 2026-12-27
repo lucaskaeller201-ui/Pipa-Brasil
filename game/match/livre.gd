@@ -2104,6 +2104,9 @@ func _criar_botao_veiculo(raiz: Control) -> void:
 	_botao_veiculo.add_theme_stylebox_override("pressed", e2)
 	_botao_veiculo.add_to_group("botao_livre")
 	_botao_veiculo.visible = false
+	_estilo_botao_hud(_botao_veiculo, Color(1.0, 0.84, 0.22), 18)   # D-338: no mesmo estilo dos outros
+	for st_v in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		(_botao_veiculo.get_theme_stylebox(st_v) as StyleBoxFlat).set_corner_radius_all(22)
 	_botao_veiculo.pressed.connect(_entrar_ou_sair)
 	raiz.add_child(_botao_veiculo)
 	# D-133: controles de direção na tela (como nos jogos de celular):
@@ -3631,6 +3634,8 @@ var _giro_antes_perfil := INF   ## D-278: para onde ele olhava antes do Perfil
 var _d_lado_livre := 0.0        ## D-292: a distância usada para achar o lado livre
 var _frente_perfil := Vector3.BACK
 var _luz_perfil: OmniLight3D
+var _luz_contorno: OmniLight3D   ## D-338
+var _chao_brilho: MeshInstance3D   ## D-338
 
 
 ## D-278: o lado (de 8) com a vista livre até o pipeiro, a d metros.
@@ -3725,6 +3730,45 @@ func _camera_perfil(imediato: bool, rect := Rect2()) -> void:
 		add_child(_luz_perfil)
 	_luz_perfil.visible = true
 	_luz_perfil.global_position = centro + frente * 2.2 + Vector3.UP * 0.9
+	# D-338: luz de contorno por trás (separa o pipeiro do fundo) e um brilho
+	# redondo no chão embaixo dele, como nas telas iniciais de jogo
+	if _luz_contorno == null:
+		_luz_contorno = OmniLight3D.new()
+		_luz_contorno.name = "LuzContorno"
+		_luz_contorno.omni_range = 4.5
+		_luz_contorno.light_energy = 1.8
+		_luz_contorno.light_color = Color(1.0, 0.72, 0.42)
+		_luz_contorno.shadow_enabled = false
+		add_child(_luz_contorno)
+		_chao_brilho = MeshInstance3D.new()
+		_chao_brilho.name = "BrilhoNoChao"
+		var q := QuadMesh.new()
+		q.size = Vector2(2.4, 2.4)
+		q.orientation = PlaneMesh.FACE_Y
+		var gt := GradientTexture2D.new()
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1.0, 0.9, 0.7, 0.2))
+		gr.set_color(1, Color(1.0, 0.9, 0.7, 0.0))
+		gt.gradient = gr
+		gt.width = 128
+		gt.height = 128
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mt.albedo_texture = gt
+		mt.disable_receive_shadows = true
+		q.material = mt
+		_chao_brilho.mesh = q
+		_chao_brilho.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_chao_brilho)
+	_luz_contorno.visible = true
+	_luz_contorno.global_position = centro - frente * 1.3 + Vector3.UP * 1.0
+	_chao_brilho.visible = true
+	_chao_brilho.global_position = Vector3(centro.x, (_corpos[0] as Node3D).global_position.y + 0.03, centro.z)
 	# D-278: o pipeiro vai para o cartão girando a câmera (sem h_offset, que
 	# a deslocava metros para o lado, às vezes para dentro de uma parede)
 	var fx := rect.get_center().x / maxf(tela.x, 1.0)
@@ -3854,6 +3898,9 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 			return
 		if _luz_perfil != null:
 			_luz_perfil.visible = false
+		if _luz_contorno != null:
+			_luz_contorno.visible = false
+			_chao_brilho.visible = false
 		if not is_inf(_giro_antes_perfil) and not _corpos.is_empty():
 			(_corpos[0] as Node3D).rotation.y = _giro_antes_perfil   # volta a olhar o céu
 			_giro_antes_perfil = INF
@@ -4924,6 +4971,44 @@ func _estilo_botao_hud(b: Button, cor: Color, tam: int) -> void:
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	b.add_theme_constant_override("outline_size", 4)
 	_apertar_anima(b)
+	if not b.has_meta("brilho"):
+		b.set_meta("brilho", true)
+		b.draw.connect(_brilho_do_botao.bind(b, cor))   # D-338
+
+
+## D-338: o acabamento dos botões da partida: um aro fino por dentro na cor do
+## botão e um reflexo de vidro em cima (meia-lua clara), como botão de app
+## moderno. Apertado: o aro de dentro acende. Desenhado antes do texto.
+func _brilho_do_botao(b: Button, cor: Color) -> void:
+	var r := b.size
+	var raio := minf(r.x, r.y) * 0.5
+	var redondo := absf(r.x - r.y) < 8.0
+	var apertado := b.is_pressed() or b.button_pressed
+	if redondo:
+		var c := r * 0.5
+		b.draw_arc(c, raio - 6.0, 0.0, TAU, 40, Color(cor, 0.55 if apertado else 0.22), 1.5, true)
+		# reflexo: meia-lua clara na parte de cima
+		var pts := PackedVector2Array()
+		var cs := PackedColorArray()
+		for k in 17:
+			var a := PI + PI * float(k) / 16.0
+			pts.append(c + Vector2(cos(a) * (raio - 9.0), sin(a) * (raio - 9.0) * 0.62 - raio * 0.12))
+			cs.append(Color(1, 1, 1, 0.13 if apertado else 0.09))
+		for k in range(16, -1, -1):
+			var a2 := PI + PI * float(k) / 16.0
+			pts.append(c + Vector2(cos(a2) * (raio - 14.0), sin(a2) * (raio - 14.0) * 0.25 - raio * 0.08))
+			cs.append(Color(1, 1, 1, 0.0))
+		b.draw_polygon(pts, cs)
+	else:
+		var rr := Rect2(Vector2(6, 6), r - Vector2(12, 12))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color(cor, 0.55 if apertado else 0.22)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(int(minf(rr.size.y * 0.5, 26.0)))
+		sb.anti_aliasing = true
+		b.draw_style_box(sb, rr)
+		b.draw_rect(Rect2(Vector2(14, 8), Vector2(r.x - 28, r.y * 0.28)), Color(1, 1, 1, 0.07 if not apertado else 0.11))
 
 
 ## D-313: o botão encolhe um pouco ao apertar e volta com um pulinho.
@@ -5150,6 +5235,7 @@ func _criar_interface() -> void:
 	# D-244: botões de ação no mesmo estilo (círculo escuro translúcido, letra
 	# condensada grossa)
 	_estilo_botao_hud(_botao_arrebentar, Color(1.0, 0.6, 0.55), 17)
+
 	_estilo_botao_hud(_botao_pular, Visual.LARANJA_CLARO, 22)
 	for bt in [_botao_roubar, _botao_bambu, _botao_carinho]:
 		_estilo_botao_hud(bt, Color(1.0, 0.86, 0.36), 18)
@@ -5769,6 +5855,7 @@ func _animar_bonecos(delta: float) -> void:
 			_pose_sentado(corpo, dt_b)
 			continue
 		if i == 0:
+			corpo.set("no_ar", _andador != null and not _andador.no_chao and _no_veiculo == null)   # D-338
 			corpo.set("agachar", _carinho_k() if _carinho_ativo() else 0.0)
 			if _carinho_ativo():
 				# D-182: abaixado, a mão direita na cabeça do cachorro

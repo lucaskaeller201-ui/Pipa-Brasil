@@ -151,15 +151,25 @@ static func escolhas(nome: String, opcoes: Array, atual: Variant, aoescolher: Ca
 		b.name = String(o[1]).replace(" ", "_").replace("/", "_")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.set_meta("valor", o[0])
+		b.set_meta("rotulo", String(o[1]))
+		_marca(b, o[0] == atual)
 		b.pressed.connect(func() -> void:
 			for irmao in h.get_children():
 				pintar(irmao as Button, irmao == b)
+				_marca(irmao as Button, irmao == b)
 			aoescolher.call(o[0]))
 		h.add_child(b)
 	return h
+
+
+## D-338: a escolhida leva um ✓ (dá para ver de longe qual está valendo)
+static func _marca(b: Button, sim: bool) -> void:
+	if b.has_meta("rotulo"):
+		b.text = ("✓ " if sim else "") + String(b.get_meta("rotulo"))
 
 
 ## Marca de novo qual escolha está amarela (depois de mudar por fora).
 static func marcar(h: HBoxContainer, atual: Variant) -> void:
 	for b in h.get_children():
 		pintar(b as Button, b.get_meta("valor") == atual)
+		_marca(b as Button, b.get_meta("valor") == atual)

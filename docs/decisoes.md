@@ -74,6 +74,37 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-338 — Polimento: movimento dos bonecos, Ajustes, botões, lobby, roupas e vela (2026-12-27)
+
+Pedido do Lucas: melhorar o que já existe, nos detalhes (configurações mais
+fáceis de ver, botões mais modernos, lobby mais bonito, movimento mais humano
+andando e pulando, roupas e pipas com mais detalhe), tudo numa versão só.
+Tudo é desenho e tela: a física (`sim/`), os controles e o voo não mudam.
+
+- Bonecos (`pessoa.gd`): no ar os pés sobem (joelhos dobrados, um pé
+  desencontrado do outro) e os braços abrem um pouco; ao pousar o corpo desce
+  e volta (amortece nos joelhos). Andando, o quadril balança de leve para o
+  lado do pé que pisa. No lobby, parado, mão direita na cintura e o corpo
+  balançando devagar. O `livre.gd` passa `no_ar` pelo andador.
+- Ajustes (`pagina_ajustes.gd`, `estilo_liso.gd`): um ícone redondo antes de
+  cada título, letras maiores (título 26, explicação 18), a opção escolhida
+  com "✓", textos de FPS e Vibração mais simples.
+- Botões da partida (`livre.gd`, `_brilho_do_botao`): anel por dentro e um
+  reflexo de vidro em cima; mais claros apertados. O botão do veículo no
+  mesmo estilo.
+- Lobby: luz de contorno quente atrás do boneco e um brilho suave no chão,
+  embaixo dos pés (sem sombra nova, leve no iPhone: 1 luz omni sem sombra e
+  1 quad aditivo).
+- Roupas (`anime_roupa.gdshaderinc`, `dobras_roupa`): vincos do pano no
+  cotovelo e no joelho (mais do lado de dentro da dobra) e a barra da calça
+  amontoada em cima do tênis. Em pano escuro o vinco aparece claro. Somem de
+  longe (fwidth).
+- Vela (`vela_mole.gdshaderinc`): a beirada do papel "zune" com o vento
+  (vibração curta e rápida perto da borda, proporcional ao tremor que já vem
+  do vento real da pipa, D-303).
+- Teste: `tests/unit/test_d338_polimento.gd` (pés sobem no ar, pouso, ✓ na
+  escolha).
+
 ### D-337 — Zoeira no chat, feira de troca e a mão na pipa andando (2026-12-27)
 
 - Pedido do Lucas: os bots mandarem frases de pipeiro com sentido (quem corta zoa; quem avoa dá a desculpa clássica), com as frases dele; um chat de frases prontas para ele tocar; a feira de troca; e a mão que "não fica encaixada na pipa" andando com o analógico.

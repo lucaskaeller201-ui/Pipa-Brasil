@@ -532,3 +532,43 @@ vec3 cor_roupa(vec2 uv, vec2 uv2) {
 	}
 	return mix(c, c * 0.35, clamp(costura, 0.0, 1.0));
 }
+
+
+// D-338: as dobras do pano (só na roupa, não na pele): no cotovelo e no
+// joelho, do lado de dentro, umas linhas curvas mais escuras (o tecido
+// franze quando a junta dobra); na barra da calça, o pano amontoa em cima do
+// tênis. Finas e suaves: de longe somem (fwidth), sem tremer.
+vec3 dobras_roupa(vec3 c, vec2 uv, vec2 uv2) {
+	int parte = int(uv2.x + 0.5);
+	float t = uv2.y;
+	if (distance(c, pele) < 0.04) {
+		return c;
+	}
+	float dob = 0.0;
+	if (parte == 1 || parte == 2) {
+		// cotovelo: 3 vincos curvados, mais fortes do lado de dentro
+		float dentro = 1.0 - smoothstep(0.08, 0.3, abs(fract(uv.x) - 0.5));
+		for (int k = 0; k < 3; k++) {
+			float y = 1.0 + (float(k) - 1.0) * 0.07 + 0.025 * cos((uv.x - 0.5) * 6.2831853);
+			dob = max(dob, _linha(t - y, 0.006) * dentro * (1.0 - 0.3 * abs(float(k) - 1.0)));
+		}
+	} else if (parte == 4 || parte == 5) {
+		// joelho: vincos atrás (dentro da dobra) e na frente bem leves
+		float atras = 1.0 - smoothstep(0.1, 0.32, abs(fract(uv.x + 0.25) - 0.5));
+		for (int k = 0; k < 3; k++) {
+			float y = 1.0 + (float(k) - 1.0) * 0.08 + 0.03 * cos(uv.x * 6.2831853);
+			dob = max(dob, _linha(t - y, 0.007) * mix(0.35, 1.0, atras));
+		}
+		// barra: o pano amontoa em ondas em cima do pé
+		if (t > 1.72 && t < 1.97) {
+			float onda = 1.84 + 0.035 * sin(uv.x * 6.2831853 * 3.0);
+			dob = max(dob, _linha(t - onda, 0.008) * 0.8);
+			float onda2 = 1.92 + 0.025 * sin(uv.x * 6.2831853 * 3.0 + 1.7);
+			dob = max(dob, _linha(t - onda2, 0.006) * 0.6);
+		}
+	}
+	// pano escuro: o vinco aparece claro (o brilho na quina da dobra)
+	float lum = dot(c, vec3(0.3, 0.59, 0.11));
+	vec3 vinco = lum < 0.16 ? c + vec3(0.075) : c * 0.62;
+	return mix(c, vinco, clamp(dob, 0.0, 1.0) * 0.55);
+}

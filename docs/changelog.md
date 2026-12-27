@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.135.0 — 2026-12-27
+
+- Bonecos mais naturais: no pulo encolhem as pernas e abrem os braços, ao cair amortecem nos joelhos, andando o quadril balança; no lobby, mão na cintura (D-338).
+- Ajustes mais fáceis de ver: ícone em cada item, letras maiores e a opção escolhida com ✓ (D-338).
+- Botões da partida com reflexo de vidro e anel; lobby com luz de contorno no boneco e brilho no chão (D-338).
+- Roupas com vincos no cotovelo, no joelho e na barra da calça; a beirada do papel da pipa vibra com o vento (D-338).
+
 ## 0.134.0 — 2026-12-27
 
 - Zoeira no relô: os bots mandam frases de pipeiro no chat (quem corta zoa, quem avoa dá a desculpa), e você tem um botão de chat com as frases prontas para tocar (D-337).

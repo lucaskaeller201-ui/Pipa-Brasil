@@ -6,7 +6,7 @@ render_mode cull_back;
 #include "res://game/world/shaders/anime_luz.gdshaderinc"
 
 void fragment() {
-	ALBEDO = cor_roupa(UV, UV2);
+	ALBEDO = dobras_roupa(cor_roupa(UV, UV2), UV, UV2);   // D-338: as dobras do pano
 	// D-294: o enfeite do sobretudo brilha, pulsando devagar (sobe pela roupa)
 	float br = brilho_roupa(UV, UV2);
 	if (br > 0.0) {

@@ -1015,6 +1015,12 @@ var sem_cabeca := false
 var montado_pes: Array = []
 var abaixar := 0.0   ## D-150: sentado (quanto o quadril desce)
 var agachar := 0.0   ## D-182: 0..1 agachado (fazendo carinho no cachorro)
+## D-338: no ar (pulo ou queda): as pernas encolhem; ao pousar, o corpo desce
+## um pouco e volta (os joelhos amortecem). Quem dá: o jogo (andador).
+var no_ar := false
+var _no_ar_s := 0.0
+var _pouso := 0.0
+var _no_ar_antes := false
 
 
 func _pernas() -> void:
@@ -1023,6 +1029,7 @@ func _pernas() -> void:
 		_esq.set_bone_pose_scale(cab, Vector3.ONE * (0.001 if sem_cabeca else 1.0))
 	if montado_pes.size() == 2 and _ossos.get("coxa_d", -1) >= 0 and _ossos.get("coxa_e", -1) >= 0:
 		_modelo.position.y = -abaixar
+		_modelo.position.x = 0.0
 		var inv0 := _esq.global_transform.affine_inverse()
 		var fr := -global_basis.z
 		for par in [["e", 0], ["d", 1]]:
@@ -1038,6 +1045,7 @@ func _pernas() -> void:
 		# D-182: agachado: o quadril desce, os pés ficam no chão e os joelhos
 		# dobram para a frente
 		_modelo.position.y = -0.48 * agachar
+		_modelo.position.x = 0.0
 		inv = _esq.global_transform.affine_inverse()
 		var fr := -global_basis.z
 		var dr := global_basis.x
@@ -1052,6 +1060,33 @@ func _pernas() -> void:
 			_ik(_ossos["coxa_" + l], _ossos["joelho_" + l], _ossos["pe_" + l], inv * pe, inv * polo)
 		return
 	var v := _vel_andar.length()
+	var dt_a := maxf(get_process_delta_time(), 1e-3)
+	# D-338: pouso (o corpo desce e volta, os joelhos amortecem)
+	if _no_ar_antes and not no_ar:
+		_pouso = 1.0
+	_no_ar_antes = no_ar
+	_pouso = move_toward(_pouso, 0.0, dt_a * 4.5)
+	_no_ar_s = move_toward(_no_ar_s, 1.0 if no_ar else 0.0, dt_a * (7.0 if no_ar else 12.0))
+	if _no_ar_s > 0.02:
+		# no ar: os pés sobem para perto do corpo (joelhos dobrados para a
+		# frente), um pouco desencontrados como quem pula andando
+		_modelo.position.y = 0.0
+		_modelo.position.x = 0.0
+		inv = _esq.global_transform.affine_inverse()
+		var fr_a := -global_basis.z
+		var dr_a := global_basis.x
+		for par in [["d", 1.0], ["e", -1.0]]:
+			var l2: String = par[0]
+			var s2 := float(par[1])
+			var chao_a := global_position.y
+			var pe_chao := global_position + dr_a * (0.11 * s2)
+			var pe_ar := pe_chao + Vector3.UP * (0.28 + 0.06 * s2) - fr_a * (0.06 + 0.05 * s2)
+			var pe_a := pe_chao.lerp(pe_ar, smoothstep(0.0, 1.0, _no_ar_s))
+			pe_a.y = maxf(pe_a.y, chao_a + 0.09)
+			var polo_a := pe_a + fr_a * 1.0 + Vector3.UP * 0.6 + dr_a * (0.15 * s2)
+			_ik(_ossos["coxa_" + l2], _ossos["joelho_" + l2], _ossos["pe_" + l2], inv * pe_a, inv * polo_a)
+		if no_ar:
+			return
 	# D-314: girando parado, o boneco dá passinhos no lugar (antes girava
 	# deslizando, com os pés grudados no chão como num pião)
 	var dt_p := maxf(get_process_delta_time(), 1e-3)
@@ -1066,6 +1101,13 @@ func _pernas() -> void:
 	# quadril desce um pouco andando (os joelhos dobram) e sobe e desce no passo
 	# D-312: correndo, o corpo sobe no voo (os dois pés no ar) e desce no apoio
 	_modelo.position.y = -_anda * (0.03 + 0.04 * correndo) - _anda * absf(cos(_fase)) * (0.02 + 0.02 * correndo) + _anda * correndo * 0.05 * absf(sin(_fase))
+	# D-338: o pouso do pulo (desce e volta) e o quadril indo de um lado para
+	# o outro no passo (o peso passa de um pé para o outro; menos correndo)
+	_modelo.position.y -= 0.11 * sin(_pouso * PI) if _pouso > 0.0 else 0.0
+	_modelo.position.x = -sin(_fase) * 0.022 * _anda * (1.0 - 0.7 * correndo)
+	if posando:
+		_modelo.position.x = sin(_t * 0.55) * 0.014   # D-338: o peso passa de uma perna para a outra
+	inv = _esq.global_transform.affine_inverse()
 	if _anda < 0.02 and _planta < 0.02 and _gira_passo < 0.02:
 		return
 	var dir := (_vel_andar / v) if v > 0.05 else -global_basis.z
@@ -1164,6 +1206,9 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		mao = global_transform * Vector3(0.22 - 0.04 * corr, lerpf(0.92, 1.12, corr) + 0.08 * corr * maxf(0.0, -bal), bal * -1.0)
 		polo_d = global_transform * Vector3(0.45, lerpf(0.9, 1.0, corr), 0.35 * corr + 0.1)
 		mao = parado.lerp(mao, _anda)
+	if sem_linha and _no_ar_s > 0.02:
+		# D-338: no ar, os braços abrem um pouco para equilibrar
+		mao = mao.lerp(global_transform * Vector3(0.36, 1.2, -0.12), 0.7 * _no_ar_s)
 	if mao_alvo_local != Vector3.INF:
 		# D-157: braço à frente segurando a gaiola por baixo (sobe e desce um
 		# pouquinho com o passo)
@@ -1180,10 +1225,11 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		var ouvindo_d := global_transform * Vector3(0.2, 0.9 + 0.02 * sin(_t * 0.8), -0.08)
 		mao = ouvindo_d.lerp(falando_d, _fala_s)
 	if posando:
-		# D-281: posando para a foto (Perfil, "Seu pipeiro"): braços soltos ao
-		# lado do corpo, cotovelos um pouco para trás
-		mao = global_transform * Vector3(0.29, 0.88, -0.02)
-		polo_d = global_transform * Vector3(0.3, 1.05, 0.35)
+		# D-281: posando para a foto (Perfil, "Seu pipeiro")
+		# D-338: a mão direita na cintura (cotovelo para fora), pose de quem
+		# manda na laje; respira e muda o peso de perna devagar
+		mao = global_transform * Vector3(0.2, 0.97 + sin(_t * 1.6) * 0.004, 0.04)
+		polo_d = global_transform * Vector3(0.6, 1.08, 0.12)
 	if _ossos["ombro_d"] >= 0:
 		falta = _ik(_ossos["ombro_d"], _ossos["cot_d"], _ossos["mao_d"], inv * mao, inv * polo_d)
 	# D-154: debruçar suave. Antes, liga-desliga a cada quadro pelo que o IK
@@ -1217,6 +1263,8 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	if sem_linha and _anda > 0.05:
 		var corr3 := clampf((_vel_andar.length() - 1.9) / 4.9, 0.0, 1.0)
 		polo_e = polo_e.lerp(global_transform * Vector3(-0.45, lerpf(0.9, 1.0, corr3), 0.35 * corr3 + 0.1), _anda)
+	if sem_linha and _no_ar_s > 0.02:
+		barriga = barriga.lerp(global_transform * Vector3(-0.36, 1.2, -0.12), 0.7 * _no_ar_s)   # D-338
 	if posando:
 		barriga = global_transform * Vector3(-0.29, 0.88, -0.02)
 		polo_e = global_transform * Vector3(-0.3, 1.05, 0.35)

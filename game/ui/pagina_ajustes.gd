@@ -191,7 +191,7 @@ func trocar_parte(qual: String) -> void:
 				"Fica mais baixa que a do lobby, atrás dos sons da pipa.")
 			_escolha("Vibrar", "Vibração", [[true, "LIGADA"], [false, "DESLIGADA"]],
 				func() -> Variant: return bool(host.get("vibrar")), "vibrar",
-				"O celular vibra quando a sua linha cruza com outra.")
+				"O celular treme quando a sua linha cruza com outra.")
 			_escolha("Camera", "Câmera", [[true, "DOS OLHOS DO PIPEIRO"], [false, "ATRÁS DO PIPEIRO"]],
 				func() -> Variant: return bool(host.get("_primeira_pessoa")), "camera",
 				"Como você vê a pipa na mão e a largada.")
@@ -202,7 +202,7 @@ func trocar_parte(qual: String) -> void:
 			for f in [30, 60, 120, 144, 0]:
 				fps.append([f, "∞" if f == 0 else str(f)])
 			_escolha("FPS", "Limite de FPS", fps, func() -> Variant: return int(host.get("_limite_fps")), "fps",
-				"Celular esquentando ou travando: Leve e 30.")
+				"Quantas imagens por segundo. Celular esquentando ou travando: escolha LEVE e 30.")
 			_escolha("Diagnostico", "Mostrar FPS e desempenho", [[true, "LIGADO"], [false, "DESLIGADO"]],
 				func() -> Variant:
 					var d: Object = host.get("_diag")
@@ -285,6 +285,31 @@ func _apertou_apagar() -> void:
 
 
 ## Um cartão: à esquerda o nome e a explicação; à direita o controle.
+## D-338: o ícone de cada ajuste (bolinha com o desenho), para achar de olho
+const ICONES := {"Seu nome": "chat", "Mapa": "mapa", "Hora": "sol", "Dica dos gestos no começo": "pipa",
+	"Tutorial da primeira vez": "play", "Efeitos sonoros": "som", "Música do lobby": "som", "Música da partida": "som",
+	"Vibração": "chat", "Câmera": "camera", "Qualidade gráfica": "graficos", "Limite de FPS": "graficos",
+	"Mostrar FPS e desempenho": "lab", "Puxar a linha": "carretel", "Toque solta linha": "pipa",
+	"Seu progresso": "trofeu", "Começar de novo": "engrenagem", "Achou um problema?": "chat"}
+
+
+class _Icone extends Control:
+	var nome := ""
+	var cor := Color(1.0, 0.6, 0.15)
+
+	func _init(n: String) -> void:
+		nome = n
+		custom_minimum_size = Vector2(52, 52)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_circle(c, 25.0, Color(cor, 0.16))
+		draw_arc(c, 25.0, 0.0, TAU, 32, Color(cor, 0.55), 2.0, true)
+		Visual.icone(self, nome, c, 13.0, cor)
+
+
 func _cartao(titulo: String, desc: String, controle: Control = null, largura_controle := 0.5) -> Label:
 	var pc := PanelContainer.new()
 	var sb := E.caixa(E.CARTAO, E.RAIO)
@@ -297,14 +322,16 @@ func _cartao(titulo: String, desc: String, controle: Control = null, largura_con
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 20)
 	pc.add_child(h)
+	if ICONES.has(titulo):
+		h.add_child(_Icone.new(String(ICONES[titulo])))   # D-338
 	var esq := VBoxContainer.new()
 	esq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	esq.size_flags_stretch_ratio = 1.0 - largura_controle
 	esq.alignment = BoxContainer.ALIGNMENT_CENTER
 	esq.add_theme_constant_override("separation", 2)
 	h.add_child(esq)
-	esq.add_child(E.rotulo(titulo, 23, E.BRANCO, false, 700))
-	var l := E.rotulo(desc, 16, E.CINZA, false, 500)
+	esq.add_child(E.rotulo(titulo, 26, E.BRANCO, false, 700))   # D-338: letra maior
+	var l := E.rotulo(desc, 18, E.CINZA, false, 500)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(160, 0)
 	l.visible = desc != ""
