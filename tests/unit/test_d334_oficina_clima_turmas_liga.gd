@@ -58,12 +58,19 @@ func test_clima_muda_o_vento_devagar_e_volta() -> void:
 	var antes := m.world.wind.speed
 	var extremo := FreeMode.VENTO_JOGO
 	var giro_max := 0.0
+	var encurtou := false
 	for k in roundi((FreeMode.CLIMA_DURA + 60.0) / DT):
 		m.update(DT)
 		for ev in m.screen_events:
 			if ev["type"] == "clima":
 				visto = String(ev["clima"])
 		m.screen_events.clear()
+		# (para o teste andar rápido: chegou no vento do clima, acaba já)
+		if not encurtou and visto != "" and m.world.time > 2.0 + 32.0:
+			m._clima_t = 0.1
+			encurtou = true
+		if encurtou and m.clima == "" and absf(m.world.wind.speed - FreeMode.VENTO_JOGO) < 0.01 and absf(m._giro_atual) < 0.01:
+			break
 		maior_passo = maxf(maior_passo, absf(m.world.wind.speed - antes))
 		antes = m.world.wind.speed
 		if absf(m.world.wind.speed - FreeMode.VENTO_JOGO) > absf(extremo - FreeMode.VENTO_JOGO):
@@ -77,7 +84,8 @@ func test_clima_muda_o_vento_devagar_e_volta() -> void:
 		assert_near(extremo, float(FreeMode.CLIMAS[visto]["vento"]), 0.2, "o vento chegou ao do clima")
 	assert_true(maior_passo < 0.02, "muda devagar, sem tranco")
 	assert_eq(m.clima, "", "acabou")
-	assert_near(m.world.wind.speed, FreeMode.VENTO_JOGO, 0.6, "voltando ao normal")
+	assert_near(m.world.wind.speed, FreeMode.VENTO_JOGO, 0.05, "voltou ao normal")
+	assert_near(m.world.wind.direction.normalized().angle_to(dir0), 0.0, 0.01, "e na direção de antes")
 
 
 func test_os_quatro_climas_existem() -> void:

@@ -125,8 +125,10 @@ func test_hora_da_lendaria() -> void:
 	assert_true(m.raras.size() >= viraram)
 	for f in m.raras:
 		assert_true(Economia.raridade(int(m.raras[f])) >= Economia.Raridade.LENDARIA)
+	assert_true(m.hora_lendaria > FreeMode.HORA_DURA - 3.0, "dura %d s" % int(FreeMode.HORA_DURA))
+	m.hora_lendaria = 1.0   # (para o teste andar rápido)
 	var acabou := false
-	for k in roundi((FreeMode.HORA_DURA + 2.0) / DT):
+	for k in roundi(3.0 / DT):
 		m.update(DT)
 		for ev in m.screen_events:
 			if ev["type"] == "hora_fim":
@@ -134,7 +136,7 @@ func test_hora_da_lendaria() -> void:
 		m.screen_events.clear()
 		if acabou:
 			break
-	assert_true(acabou, "acabou depois de %d s" % int(FreeMode.HORA_DURA))
+	assert_true(acabou, "acabou")
 	assert_eq(m.hora_lendaria, 0.0)
 
 

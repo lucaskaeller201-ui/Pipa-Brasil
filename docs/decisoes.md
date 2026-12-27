@@ -83,6 +83,7 @@ Pedido do Lucas (0.69.0):
 - LIGA DA SEMANA (Missões → LIGA DA SEMANA, `Missoes.liga_*`): você e 9 bots, de segunda a domingo. Pontos: corte 3, aparada 2, avoada 1, Dono do Bairro 10, pipa rara 5, pipa rara cortada +2, turma inteira 8. Os bots somam pontos ao longo da semana pela hora do aparelho (sorteio fixo da semana). Fechou: 1º 3.000 Kcoins e uma pipa Ultimate que você não tem (ou +2.000), 2º 1.500, 3º 800, 4º e 5º 300, o resto 100; paga uma vez e avisa.
 - Missões: diária "corte uma turma inteira" e conquistas "Desmanchou o bonde" e "Campeão da liga".
 - Testes: `test_d334_oficina_clima_turmas_liga` (6).
+- CI: a lista de testes passou dos 45 min do limite (o workflow parou por tempo). Limite dos testes 45 → 57 min (job 50 → 62) e os testes do clima e da Hora da Lendária encurtados (acabam o evento assim que conferem).
 
 ### D-333 — Brilho das raras, álbum, raridade em tudo, missões e Hora da Lendária (2026-12-26)
 
