@@ -5,7 +5,7 @@ shader_type spatial;
 // Para o Compatibility (iPhone): só contas simples, sem textura, sem luz.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
-uniform float miolo_forca : hint_range(0.0, 1.0) = 0.35;
+uniform float miolo_forca : hint_range(0.0, 1.0) = 0.2;
 
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);

@@ -74,6 +74,14 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-336 — Brilho discreto, sem letreiros, sem Dono do Bairro e cartões por raridade (2026-12-27)
+
+- Pedido do Lucas (com fotos da mochila de outro jogo como referência, "não copie, faça melhor e mais bonito"): brilho das raras forte demais; tirar os nomes em cima das pipas raras ("só o brilho já indica"); tirar o Dono do Bairro.
+- Brilho (`brilho_raro.gd`): na cor da raridade da loja (Lendária dourado, Ultimate vermelho, Ultra turquesa); halo de 1,5 a 1,9 m com 26 a 38% de opacidade (era 3,2 a 3,6 m com 85 a 95%) e miolo mais fraco; no lugar do rastro de brasas e das faíscas, pontinhos de luz subindo devagar em volta da pipa (5, 8 e 12). De longe cresce menos (d/22 até 4×; era d/14 até 7×).
+- Letreiros em cima das pipas raras e do Dono: desligados (`LETREIROS := false`).
+- Dono do Bairro: desligado (`FreeMode.DONO_DO_BAIRRO := false`). As missões, diária, desafio da semana e conquistas dele viraram de turma inteira e pipa rara (nas mesmas posições das listas); a Liga não conta mais ponto de Dono.
+- Cartões da loja e da mochila (`game/ui/moldura_raridade.gd`), tudo desenhado por código, sem imagem: fundo em degradê na cor da raridade e borda; Rara com riscos finos em diagonal; Épica com borda dupla e trama de losangos; Lendária com raios de sol girando devagar atrás do desenho, pedras nos cantos e um reflexo que passa a cada 4 s; Ultimate igual com chamas no pé do cartão; Ultra Lendária com a borda nas cores do arco-íris girando. A fita da raridade tem a ponta em V e losangos (1 na Comum, 6 na Ultra). Só os cartões Lendária para cima se redesenham (30 vezes por segundo, só quando estão na tela). Equipado: contorno laranja; marcado: turquesa.
+
 ### D-335 — Desempenho: gaiolas em 4 desenhos e LOD nos bonecos (2026-12-26)
 
 - Relatório do Lucas (0.131.0, iPhone, Bairro, pôr do sol, Ultra eficiente): ~26 FPS; quadro ~33 ms = jogo 4,5 + física ~10 + resto (desenho/navegador) ~17; 300 desenhos e 300 a 900 mil triângulos por quadro; aos 2 min a economia por calor tirou a sombra.

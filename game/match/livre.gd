@@ -5435,10 +5435,17 @@ func _botao(pai: Control, texto: String) -> Button:
 var _moleques_corpos: Array = []
 ## D-329: o letreiro em cima da pipa do Dono do Bairro e das pipas raras
 var _letreiros: Dictionary = {}   ## Flyer -> Label3D
+const LETREIROS := false   ## D-336
 
 
 func _atualizar_letreiros() -> void:
+	# D-336: sem letreiro (o Lucas pediu: o brilho já mostra a pipa rara)
 	var querem := {}
+	if not LETREIROS:
+		for k in _letreiros.keys():
+			(_letreiros[k] as Node).queue_free()
+		_letreiros.clear()
+		return
 	if modo.chefe >= 0 and modo.chefe < modo.players.size():
 		var fc: Flyer = modo.players[modo.chefe]["flyer"]
 		if fc != null and not fc.cut:

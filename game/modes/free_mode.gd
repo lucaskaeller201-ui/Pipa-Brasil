@@ -3048,6 +3048,9 @@ func _moleque_com_a_linha(k: int, m: Dictionary, an: Andador, dt: float) -> void
 ## Cortar o Dono dá um prêmio. A PIPA RARA: às vezes um bot sobe uma pipa
 ## dourada ou especial; se ela avoar e você pegar (aparando ou na mão), ganha
 ## Kcoins e, se ainda não tinha, ela vai para a sua mochila.
+## D-336: o Lucas pediu para tirar o Dono do Bairro. O código fica (as turmas
+## bravas usam a mesma escolha de alvo), mas ele não aparece mais.
+const DONO_DO_BAIRRO := false
 const CHEFE_PRIMEIRO := 100.0     ## s de partida até o primeiro Dono aparecer
 const CHEFE_INTERVALO := 240.0    ## s entre um Dono e o próximo
 const CHEFE_DURA := 180.0         ## s que ele fica de Dono (se ninguém cortar)
@@ -3249,6 +3252,8 @@ func _eventos_da_partida(dt: float) -> void:
 	for tm in turmas:
 		if float(tm["brava"]) > 0.0:
 			tm["brava"] = maxf(0.0, float(tm["brava"]) - dt)
+	if not DONO_DO_BAIRRO:
+		return   # D-336
 	if chefe >= 0:
 		var p: Dictionary = players[chefe] if chefe < players.size() else {}
 		var f: Flyer = p.get("flyer") if not p.is_empty() else null

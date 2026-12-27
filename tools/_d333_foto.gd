@@ -38,10 +38,10 @@ func _process(_d: float) -> bool:
 		if eu != null and vs0.has(eu):
 			(vs0[eu] as Node).queue_free()
 			vs0.erase(eu)
-	if q == 60:
+	if q == 60 and not OS.has_environment("SEM_RARAS"):
 		modo._chefe_conta = 9999.0
 		modo._hora_conta = 0.0
-	if q == 70:
+	if q == 70 and not OS.has_environment("SEM_RARAS"):
 		var nomes := ["Caveira em Chamas", "Fênix de Fogo", "Leão de Ouro", "Serpente Neon"]
 		var k := 0
 		for i in range(1, modo.players.size()):

@@ -6,42 +6,17 @@ extends "res://tests/test_case.gd"
 const DT := 1.0 / 60.0
 
 
-func test_dono_do_bairro_aparece_vem_em_voce_e_sai() -> void:
-	var m := FreeMode.new(5, 4, true)   # um bot pilota a sua
+## D-336: o Lucas pediu para tirar o Dono do Bairro: ele não aparece mais.
+func test_dono_do_bairro_nao_aparece_mais() -> void:
+	assert_false(FreeMode.DONO_DO_BAIRRO)
+	var m := FreeMode.new(5, 4, true)
 	m.eventos_ligados = true
-	var apareceu := -1.0
-	for k in roundi(200.0 / DT):
+	m._chefe_conta = 1.0   # (antes ele vinha aqui)
+	for k in roundi(20.0 / DT):
 		m.update(DT)
-		if m.chefe >= 0:
-			apareceu = m.world.time
+		assert_eq(m.chefe, -1, "sem Dono do Bairro")
+		if m.chefe != -1:
 			break
-	assert_true(apareceu > 0.0 and apareceu < FreeMode.CHEFE_PRIMEIRO + 40.0, "o Dono aparece (em %.0f s)" % apareceu)
-	if apareceu < 0.0:
-		return
-	var c := m.chefe
-	var hab_antes := FreeMode.habilidade_do_nivel(FreeMode.nivel_do_bot(String(m.players[c]["name"])))
-	assert_eq(float(m.players[c]["hab"]), 1.0, "o Dono joga o melhor relô")
-	var em_voce := 0
-	var amostras := 0
-	for k in roundi(40.0 / DT):
-		m.update(DT)
-		if m.chefe != c:
-			break
-		var vc: Flyer = m.players[0]["flyer"]
-		if k % 30 == 0 and vc != null and not vc.cut:
-			amostras += 1
-			if int(m.players[c].get("alvo", -1)) == 0 and String(m.players[c].get("humor", "")) == "ataque":
-				em_voce += 1
-	print("      [Dono do Bairro] apareceu em %.0f s; atrás de você em %d de %d amostras" % [apareceu, em_voce, amostras])
-	assert_true(amostras == 0 or em_voce >= amostras * 0.9, "o Dono vem atrás de você")
-	# cortaram a pipa dele: deixa de ser o Dono e volta ao que era
-	var fc: Flyer = m.players[c]["flyer"]
-	if fc != null and not fc.cut:
-		fc.cut_line(fc.line.size() / 2)
-	m.update(DT)
-	assert_eq(m.chefe, -1, "cortado, deixa de ser o Dono")
-	assert_near(float(m.players[c]["hab"]), hab_antes, 1e-6, "volta à habilidade dele")
-	assert_false(m.players[c].has("chefe"))
 
 
 func test_sem_eventos_nos_testes_da_fisica() -> void:

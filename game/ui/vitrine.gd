@@ -19,6 +19,7 @@ const Visual := preload("res://game/ui/visual.gd")
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 const Economia := preload("res://game/loja/economia.gd")
 const PreviaPipa := preload("res://game/ui/previa_pipa.gd")
+const Moldura := preload("res://game/ui/moldura_raridade.gd")   ## D-336
 const Carretel := preload("res://game/ui/carretel.gd")
 const KCOIN := "res://assets/ui/kcoin.png"
 
@@ -387,12 +388,22 @@ func _cartao(i: int, equipado: int) -> Control:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.custom_minimum_size = Vector2(220, 0)
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	# D-336: a moldura da raridade (desenhada no próprio cartão, atrás de tudo)
+	var rr := Economia.raridade_item(aba, i)
+	c.set_meta("r", rr)
+	c.set_meta("estado", 0)
+	c.draw.connect(Moldura.desenhar.bind(c))
+	if rr >= Economia.Raridade.LENDARIA:
+		var an := Moldura.Anima.new()   # o reflexo passando de vez em quando
+		an.name = "Anima"
+		c.add_child(an)
 	var caixa := VBoxContainer.new()
 	caixa.add_theme_constant_override("separation", 5)
 	caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(caixa)
 	# D-282: o desenho num "palco" com a cor do item e um brilho atrás
 	var palco := _Palco.new()
+	palco.raridade = rr
 	palco.cor = _cor_do_item(i)
 	palco.custom_minimum_size = Vector2(0, 132)
 	palco.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -500,12 +511,15 @@ static var _caixas_cartao := {}
 
 
 func _pintar_cartao(c: Control, equipado: bool, marcado_: bool) -> void:
-	var chave := 2 if equipado else (1 if marcado_ else 0)
-	if not _caixas_cartao.has(chave):
-		var sb := E.caixa(Color(0.09, 0.095, 0.13), 20, E.ACENTO if equipado else (E.TURQUESA if marcado_ else Color(1, 1, 1, 0.07)), 3 if equipado or marcado_ else 2)
-		sb.set_content_margin_all(12)
-		_caixas_cartao[chave] = sb
-	c.add_theme_stylebox_override("panel", _caixas_cartao[chave])
+	# D-336: o fundo e a borda são da moldura da raridade (Moldura.desenhar);
+	# aqui só o estado (equipado: laranja, marcado: turquesa)
+	if not _caixas_cartao.has(0):
+		var sb := StyleBoxEmpty.new()
+		sb.set_content_margin_all(14)
+		_caixas_cartao[0] = sb
+	c.add_theme_stylebox_override("panel", _caixas_cartao[0])
+	c.set_meta("estado", 2 if equipado else (1 if marcado_ else 0))
+	c.queue_redraw()
 
 
 ## D-282: a cor do palco de cada item.
@@ -639,14 +653,16 @@ func _apertou_acao() -> void:
 ## redondo atrás e as etiquetas (categoria à esquerda, "SUA" à direita).
 class _Palco extends Control:
 	var cor := Color(0.24, 0.84, 0.78)
+	var raridade := 0
 	var etiqueta := ""
 	var etiqueta_dir := ""
 	var cor_etiqueta := Color(0, 0, 0, 0)   ## D-333: a cor da raridade (transparente: a do palco)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
+		# D-336: o palco fica mais aberto (a moldura da raridade aparece atrás)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(cor.darkened(0.55), 0.55)
+		sb.bg_color = Color(cor.darkened(0.6), 0.5 if raridade == 0 else 0.18)
 		sb.set_corner_radius_all(14)
 		sb.anti_aliasing = true
 		draw_style_box(sb, r)
@@ -656,13 +672,7 @@ class _Palco extends Control:
 			draw_circle(c, raio * (1.0 - k * 0.17), Color(cor, 0.07))
 		var f := E.Visual.fonte_condensada(800)
 		if etiqueta != "":
-			var w := f.get_string_size(etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16.0
-			var et := StyleBoxFlat.new()
-			et.bg_color = cor if cor_etiqueta.a <= 0.0 else cor_etiqueta
-			et.set_corner_radius_all(10)
-			et.anti_aliasing = true
-			draw_style_box(et, Rect2(8, 8, w, 22))
-			draw_string(f, Vector2(16, 24), etiqueta, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.03, 0.1, 0.1))
+			Moldura.fita(self, f, etiqueta, raridade, cor if cor_etiqueta.a <= 0.0 else cor_etiqueta)
 		if etiqueta_dir != "":
 			var w2 := f.get_string_size(etiqueta_dir, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16.0
 			var et2 := StyleBoxFlat.new()

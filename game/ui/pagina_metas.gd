@@ -383,7 +383,7 @@ func _montar_liga(ms: Missoes) -> void:
 	esq.add_child(E.rotulo("LIGA DA SEMANA", 30, E.BRANCO, true))
 	var dias := Missoes.dias_para_acabar(Economia.hoje())
 	esq.add_child(E.rotulo(("Fecha hoje à meia-noite" if dias <= 1 else "Fecha em %d dias" % dias) + "  ·  você está em %dº" % minha, 18, E.TURQUESA, false, 700))
-	esq.add_child(E.rotulo("Pontos: corte 3 · aparada 2 · avoada 1 · Dono do Bairro 10 · pipa rara 5 · turma inteira 8", 16, E.CINZA, false, 500))
+	esq.add_child(E.rotulo("Pontos: corte 3 · aparada 2 · avoada 1 · pipa rara 5 · turma inteira 8", 16, E.CINZA, false, 500))
 	var pr := VBoxContainer.new()
 	pr.add_theme_constant_override("separation", 0)
 	cab.add_child(pr)

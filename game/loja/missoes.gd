@@ -28,7 +28,7 @@ const LISTA := [
 	["rara1", "Pegue uma pipa rara", "pegar_rara", 1, 150, 250],   # D-329
 	["amarrar1", "Amarre na sua linha a linha de uma avoada", "amarrar", 1, 120, 120],
 	["corte3", "Corte 3 pipas", "corte", 3, 150, 150],
-	["chefe1", "Corte o Dono do Bairro", "corte_chefe", 1, 150, 200],   # D-329
+	["turma1", "Corte uma turma inteira", "turma_toda", 1, 150, 200],   # D-336 (era o Dono do Bairro)
 	["linha200", "Mande 200 m de linha", "linha_m", 200, 150, 150],
 	["linhaloja1", "Compre uma linha nova", "comprar_linha", 1, 60, 80],
 	["tenteio50", "Dê 50 tenteios", "tenteio", 50, 80, 80],
@@ -53,7 +53,7 @@ const LISTA := [
 	["fatia5", "Fatie 5 linhas soltas", "fatia", 5, 200, 200],
 	["puxao50", "Dê 50 puxões", "puxao", 50, 120, 120],
 	["corte15", "Corte 15 pipas", "corte", 15, 500, 500],
-	["chefe3", "Corte o Dono do Bairro 3 vezes", "corte_chefe", 3, 400, 500],   # D-329
+	["turma3", "Corte 3 turmas inteiras", "turma_toda", 3, 400, 500],   # D-336 (era o Dono do Bairro)
 	["xepa10", "Pegue 10 pipas avoadas", "pegar", 10, 400, 400],
 	["rara3", "Pegue 3 pipas raras", "pegar_rara", 3, 400, 600],   # D-329
 	["alto20", "Coloque a pipa no alto 20 vezes", "no_alto", 20, 200, 200],
@@ -92,7 +92,7 @@ const DIARIAS := [
 	["fatia", 1, "Fatie %d linha solta", 80, 100],
 	["no_alto", 3, "Coloque a pipa no alto %d vezes", 60, 80],
 	["amarrar", 1, "Amarre %d avoada na sua linha", 80, 100],
-	["corte_chefe", 1, "Corte o Dono do Bairro %d vez", 120, 150],   # D-329
+	["corte_rara", 2, "Corte %d pipas raras", 150, 180],   # D-336 (era o Dono do Bairro; mesma posição)
 	["corte_rara", 1, "Corte %d pipa rara", 100, 150],   # D-333
 	["tempo_raro", 300, "Fique %d minutos no alto com pipa Épica ou mais rara", 80, 100],   # D-333
 	["turma_toda", 1, "Corte uma turma inteira (%d vez)", 150, 200],   # D-334
@@ -117,7 +117,7 @@ const SEMANAIS := [
 	["carinho", 10, "Faça %d carinhos em cachorros", 120],
 	["comprar_pipa", 2, "Compre %d pipas na loja", 150],
 	["pegar_rara", 2, "Pegue %d pipas raras", 250],   # D-329
-	["corte_chefe", 3, "Corte o Dono do Bairro %d vezes", 250],   # D-329
+	["turma_toda", 3, "Corte %d turmas inteiras", 300],   # D-336 (era o Dono do Bairro; mesma posição)
 	["corte_rara", 5, "Corte %d pipas raras", 250],   # D-333
 	["pegar_ultimate", 1, "Pegue %d pipa Ultimate ou Ultra Lendária", 400],   # D-333
 ]
@@ -151,8 +151,6 @@ const CONQUISTAS := [
 	["c_pipas80", "Museu da pipa", "Tenha 80 pipas na mochila", "pipas", 80, 1500, 300],
 	["c_missoes20", "Missão dada", "Faça 20 missões", "missoes", 20, 400, 120],
 	["c_missoes_todas", "Tudo cumprido", "Faça todas as missões", "missoes", 66, 2000, 400],   # D-329: 62 (eram 58); D-333: 66
-	["c_chefe1", "Derrubou o Dono", "Corte o Dono do Bairro", "t:corte_chefe", 1, 300, 100],   # D-329
-	["c_chefe25", "Novo dono do bairro", "Corte o Dono do Bairro 25 vezes", "t:corte_chefe", 25, 1500, 300],
 	["c_rara10", "Caçador de raras", "Pegue 10 pipas raras", "t:pegar_rara", 10, 1000, 250],
 	# D-333: raridades e o ÁLBUM (meta 0: a quantidade de pipas da raridade;
 	# completar dá também o título do álbum)
@@ -204,7 +202,7 @@ var liga_resultado: Dictionary = {}   ## a semana que acabou: {semana, pos, pont
 ## longo da semana (pela hora: na segunda têm pouco, no domingo o total). No
 ## domingo à meia-noite fecha: 1º lugar ganha 3.000 Kcoins e uma pipa Ultimate
 ## (se já tem todas, +2.000), 2º 1.500, 3º 800, 4º e 5º 300, o resto 100.
-const LIGA_PONTOS := {"corte": 3, "aparar": 2, "pegar": 1, "corte_chefe": 10, "pegar_rara": 5, "corte_rara": 2, "turma_toda": 8}
+const LIGA_PONTOS := {"corte": 3, "aparar": 2, "pegar": 1, "pegar_rara": 5, "corte_rara": 2, "turma_toda": 8}   # D-336: sem o Dono
 const LIGA_BOTS := 9
 const LIGA_PREMIOS := [3000, 1500, 800, 300, 300]
 const LIGA_PREMIO_RESTO := 100

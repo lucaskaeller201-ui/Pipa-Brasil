@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.133.0 — 2026-12-27
+
+- O brilho das pipas raras ficou discreto, na cor da raridade, com pontinhos de luz subindo em volta (D-336).
+- Sem os nomes em cima das pipas raras e sem o Dono do Bairro (D-336).
+- Cartões novos na loja e na mochila, um visual por raridade: Rara com riscos, Épica com losangos, Lendária com raios de sol, pedras e reflexo, Ultimate com chamas, Ultra Lendária com a borda de arco-íris (D-336).
+
 ## 0.132.1 — 2026-12-26
 
 - Mais leve no celular, com a mesma imagem: as gaiolas de passarinho que o povo leva na rua eram ~41 desenhos cada, agora 4; os bonecos ficam com menos triângulos de longe (a diferença não aparece na tela). No Bairro, ~16% menos triângulos e até ~80 desenhos a menos por quadro (D-335).
