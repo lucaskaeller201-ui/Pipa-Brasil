@@ -74,6 +74,14 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-335 — Desempenho: gaiolas em 4 desenhos e LOD nos bonecos (2026-12-26)
+
+- Relatório do Lucas (0.131.0, iPhone, Bairro, pôr do sol, Ultra eficiente): ~26 FPS; quadro ~33 ms = jogo 4,5 + física ~10 + resto (desenho/navegador) ~17; 300 desenhos e 300 a 900 mil triângulos por quadro; aos 2 min a economia por calor tirou a sombra.
+- Medido aqui no mesmo cenário: as gaiolas de passarinho de quem passa na rua eram ~41 desenhos cada (base, teto, 30 arames, alça, poleiro, comedouro e o passarinho em bolinhas), duas na tela = 82 dos ~310. E os corpos anime: ~160 mil triângulos (desenhados duas vezes por causa do contorno).
+- Gaiola (`game/vida/gaiola.gd`): as peças viram uma malha só, uma superfície por material (madeira, arame, comedouro) e o passarinho outra (cores nos vértices, o mesmo material): 4 desenhos. Mesmas formas e cores (foto lado a lado igual).
+- Bonecos (`Anime.com_lod`): as malhas de corpo, cabeça e cabelo ganham níveis de detalhe (ImporterMesh.generate_lods) uma vez, no cache. O Godot escolhe o nível pela tela (diferença abaixo de 1 pixel). Medido: 3 bonecos (2 perto, 1 a 45 m) de 117 para 81 mil triângulos (−31%), 2 pixels diferentes na foto; no Bairro com o jogo rodando, 840 → 709 mil. Custo: ~40 ms a mais ao montar 3 bonecos.
+- Física, controles e mecânica não mudaram. Testes: `test_gaiola` atualizado (no máximo 4 desenhos) e `test_bonecos_com_lod`.
+
 ### D-334 — Monte sua pipa, clima que muda, turmas rivais e Liga da Semana (2026-12-26)
 
 - Pedido do Lucas: "Faça o 1 até o 4".

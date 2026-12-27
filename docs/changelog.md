@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.132.1 — 2026-12-26
+
+- Mais leve no celular, com a mesma imagem: as gaiolas de passarinho que o povo leva na rua eram ~41 desenhos cada, agora 4; os bonecos ficam com menos triângulos de longe (a diferença não aparece na tela). No Bairro, ~16% menos triângulos e até ~80 desenhos a menos por quadro (D-335).
+
 ## 0.132.0 — 2026-12-26
 
 - MONTE SUA PIPA (na Mochila): escolha o formato, o desenho, as 4 cores e o nome; guarde até 6. Ela voa como o formato escolhido (D-334).

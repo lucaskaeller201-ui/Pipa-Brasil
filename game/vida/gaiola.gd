@@ -19,6 +19,11 @@ var _voz: AudioStreamPlayer3D
 var _espera := 2.0
 var _pulo := -1.0
 var _t := 0.0
+## D-335: as peças viram uma malha só (uma superfície por material) e o
+## passarinho outra: eram ~41 desenhos por gaiola, agora 4. Mesma forma, mesmas
+## cores (o relatório do iPhone tinha ~300 desenhos por quadro).
+var _pecas: Array = []      ## [malha, transform, material]
+var _penas: Array = []      ## [malha, transform, cor]
 
 
 func construir(qual: String, semente: int) -> void:
@@ -69,6 +74,7 @@ func construir(qual: String, semente: int) -> void:
 		_bola(_passaro, Vector3(0.0, 0.078, -0.036), Vector3(0.02, 0.005, 0.012), c[3])   # a sobrancelha
 	for olho in [-1.0, 1.0]:
 		_bola(_passaro, Vector3(olho * 0.016, 0.074, -0.038), Vector3(0.004, 0.004, 0.004), Color(0.02, 0.02, 0.02))
+	_juntar_pecas()
 	_voz = AudioStreamPlayer3D.new()
 	_voz.unit_size = 3.0
 	_voz.max_distance = 32.0
@@ -119,45 +125,104 @@ func _mat(cor: Color, rug: float, metal := 0.0) -> StandardMaterial3D:
 
 
 func _caixa(c: Vector3, t: Vector3, m: Material) -> void:
-	var mi := MeshInstance3D.new()
 	var b := BoxMesh.new()
 	b.size = t
-	mi.mesh = b
-	mi.material_override = m
-	mi.position = c
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	_pecas.append([b, Transform3D(Basis.IDENTITY, c), m])
 
 
 func _haste(a: Vector3, b: Vector3, r: float, m: Material) -> void:
-	var mi := MeshInstance3D.new()
 	var c := CylinderMesh.new()
 	c.top_radius = r
 	c.bottom_radius = r
 	c.height = a.distance_to(b)
 	c.radial_segments = 4
 	c.rings = 1
-	mi.mesh = c
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var eixo := (b - a).normalized()
 	var ref := Vector3.RIGHT if absf(eixo.dot(Vector3.UP)) > 0.9 else Vector3.UP
 	var x := ref.cross(eixo).normalized()
 	var z := x.cross(eixo).normalized()
-	mi.transform = Transform3D(Basis(x, eixo, z), (a + b) * 0.5)
-	add_child(mi)
+	_pecas.append([c, Transform3D(Basis(x, eixo, z), (a + b) * 0.5), m])
 
 
-func _bola(pai: Node3D, c: Vector3, raio: Vector3, cor: Color) -> void:
+static var _esfera: SphereMesh
+
+
+func _bola(_pai: Node3D, c: Vector3, raio: Vector3, cor: Color) -> void:
+	if _esfera == null:
+		_esfera = SphereMesh.new()
+		_esfera.radius = 1.0
+		_esfera.height = 2.0
+		_esfera.radial_segments = 10
+		_esfera.rings = 6
+	_penas.append([_esfera, Transform3D(Basis.from_scale(raio), c), cor])
+
+
+## Junta as peças guardadas: a gaiola (uma superfície por material) e o
+## passarinho (cores nos vértices, um material).
+func _juntar_pecas() -> void:
+	var am := ArrayMesh.new()
+	var mats: Array = []
+	for it in _pecas:
+		if not mats.has(it[2]):
+			mats.append(it[2])
+	for m in mats:
+		var lista: Array = []
+		for it in _pecas:
+			if it[2] == m:
+				lista.append([it[0], it[1], null])
+		_superficie(am, lista)
+		am.surface_set_material(am.get_surface_count() - 1, m)
 	var mi := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 1.0
-	s.height = 2.0
-	s.radial_segments = 10
-	s.rings = 6
-	mi.mesh = s
-	mi.scale = raio
-	mi.position = c
-	mi.material_override = _mat(cor, 0.7)
+	mi.name = "Gaiola"
+	mi.mesh = am
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pai.add_child(mi)
+	add_child(mi)
+	var ap := ArrayMesh.new()
+	_superficie(ap, _penas)
+	var mp := StandardMaterial3D.new()
+	mp.vertex_color_use_as_albedo = true
+	mp.roughness = 0.7
+	ap.surface_set_material(0, mp)
+	var mb := MeshInstance3D.new()
+	mb.name = "Passaro"
+	mb.mesh = ap
+	mb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_passaro.add_child(mb)
+	_pecas.clear()
+	_penas.clear()
+
+
+## Uma superfície com várias malhas (cada uma no seu lugar; cor opcional).
+static func _superficie(am: ArrayMesh, lista: Array) -> void:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var cs := PackedColorArray()
+	var ix := PackedInt32Array()
+	var com_cor := false
+	for it in lista:
+		if it[2] != null:
+			com_cor = true
+	for it in lista:
+		var mesh: Mesh = it[0]
+		var t: Transform3D = it[1]
+		var nb := t.basis.inverse().transposed()
+		var arr := mesh.surface_get_arrays(0)
+		var v0: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var n0: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var i0: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var base := vs.size()
+		for k in v0.size():
+			vs.append(t * v0[k])
+			ns.append((nb * n0[k]).normalized())
+			if com_cor:
+				cs.append(it[2] if it[2] != null else Color.WHITE)
+		for k in i0.size():
+			ix.append(base + i0[k])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	if com_cor:
+		arrays[Mesh.ARRAY_COLOR] = cs
+	arrays[Mesh.ARRAY_INDEX] = ix
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

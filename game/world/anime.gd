@@ -308,7 +308,7 @@ static func dados(nome: String, esq: Skeleton3D) -> Dictionary:
 					return oc + Vector3(d.x * 2.1, d.y * 3.2, d.z * 1.2) * u,
 				func(_uu: float, _vv: float) -> Vector3: return oc,
 				func(_uu: float, _vv: float, _p: Vector3) -> Array: return [Vector2(0, 0), Vector2(-1.0, 0.0), [o["head"]], [1.0]])
-		_cache_cabeca[sig] = [cabeca.malha(), cabeca.skin(esq)]
+		_cache_cabeca[sig] = [com_lod(cabeca.malha()), cabeca.skin(esq)]
 	var m_cabeca: ArrayMesh = _cache_cabeca[sig][0]
 	var skin_cabeca: Skin = _cache_cabeca[sig][1]
 	# --- cabelo (sem boné e com boné) ---
@@ -317,6 +317,8 @@ static func dados(nome: String, esq: Skeleton3D) -> Dictionary:
 	if not _cache_cabelo.has(ch_cab):
 		_cache_cabelo[ch_cab] = [_cabelo(esq, o["head"], cab_c, med, estilo, false, estilo),
 			_cabelo(esq, o["head"], cab_c, med, estilo, true, estilo)]
+		for par in _cache_cabelo[ch_cab]:
+			par[0] = com_lod(par[0])   # D-335
 	var cab_sem: Array = _cache_cabelo[ch_cab][0]
 	var cab_com: Array = _cache_cabelo[ch_cab][1]
 	# medidas para o boné (espaço do modelo, metros): [topo, meia largura,
@@ -333,6 +335,25 @@ static func dados(nome: String, esq: Skeleton3D) -> Dictionary:
 	return r
 
 static var _cache_corpo := {}
+
+
+## D-335: as malhas dos bonecos ganham níveis de detalhe (LOD): de longe, o
+## Godot desenha uma versão com menos triângulos, escolhida para a diferença
+## ficar abaixo de um pixel na tela (a imagem não muda). Feito uma vez por
+## malha (as malhas ficam no cache). Relatório do iPhone: ~150 mil triângulos
+## só nos corpos (cada boneco é desenhado duas vezes por causa do contorno).
+const LOD_BONECOS := true
+
+
+static func com_lod(m: ArrayMesh) -> ArrayMesh:
+	if not LOD_BONECOS or m == null or m.get_surface_count() == 0:
+		return m
+	var im := ImporterMesh.new()
+	for s in m.get_surface_count():
+		im.add_surface(m.surface_get_primitive_type(s), m.surface_get_arrays(s), [], {}, m.surface_get_material(s), m.surface_get_name(s), m.surface_get_format(s))
+	im.generate_lods(25.0, 60.0, [])
+	var out := im.get_mesh()
+	return out if out != null and out.get_surface_count() == m.get_surface_count() else m
 static var _cache_cabeca := {}
 static var _cache_cabelo := {}
 
@@ -571,7 +592,7 @@ static func corpo_roupa(nome: String, esq: Skeleton3D, tipo: String) -> Array:
 		_samurai(c, esq, o, P, menina, u, ombro, pescoco_y, tab, s0, s1, f_tronco, centro_x, pesos_y, esc_braco)
 	elif tipo in ESTILOS_NOVOS:
 		_estilo_novo(c, o, P, menina, u, pescoco_y, s0, s1, f_tronco, centro_x, pesos_y, esc_braco, tipo)
-	var r := [c.malha(), c.skin(esq)]
+	var r := [com_lod(c.malha()), c.skin(esq)]
 	_cache_corpo[chave] = r
 	return r
 
