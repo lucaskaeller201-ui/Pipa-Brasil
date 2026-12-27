@@ -74,6 +74,15 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-337 — Zoeira no chat, feira de troca e a mão na pipa andando (2026-12-27)
+
+- Pedido do Lucas: os bots mandarem frases de pipeiro com sentido (quem corta zoa; quem avoa dá a desculpa clássica), com as frases dele; um chat de frases prontas para ele tocar; a feira de troca; e a mão que "não fica encaixada na pipa" andando com o analógico.
+- ZOEIRA (`game/modes/zoeira.gd`, `FreeMode._zoeira_corte`, `voce_fala`): grupos CORTOU (12), AVOOU (8), PROVOCA (6) e RESPONDE (5). No corte, quem cortou fala 50% das vezes e quem avoou se desculpa 40% (1,5 s depois); o mesmo bot não fala de novo em 6 s; cada fala aparece 0,8 a 2,2 s depois (digitando). A sua frase: se é de quem cortou e você cortou alguém há menos de 20 s, ele se desculpa; se é desculpa e alguém te cortou, ele zoa; senão um bot responde provocando (50%). Só com os eventos do jogo ligados (os testes da física não mudam); sorteio à parte (`_rng_falas`).
+- Uma frase da lista do Lucas citava material de corte ("sem cortante"): trocada por "Minha linha tava velha, dei mole." (regra do projeto: nada de material de corte de verdade). Teste confere as palavras.
+- CHAT (livre.gd): botão do balão no alto à direita; as frases prontas em três grupos (QUANDO VOCÊ CORTA, QUANDO VOCÊ AVOA, PROVOCAR), tocou mandou (uma a cada 2,5 s). As falas aparecem embaixo dos botões do alto, à direita: as últimas 4, nome na cor da turma (ou laranja, você), somem em 8 s.
+- FEIRA DE TROCA (`game/ui/feira.gd`, botão na loja; `Economia.TROCAS`, `feira_*`): o Seu Zé troca 5 Raras por 1 Épica, 4 Épicas por 1 Lendária, 3 Lendárias por 1 Ultimate. Leva as de menor número, nunca a equipada nem o formato da sua pipa montada em uso; a pipa que ele dá muda por dia (uma que você não tem); cada troca uma vez por dia; TROCAR mostra as que saem e pede CONFIRMAR. Ultra Lendária, só no céu. Cartões com a moldura da raridade da pipa que ele dá.
+- MÃO NA PIPA (1ª pessoa, andando com a pipa equipada): (1) a mão mirava a pipa do quadro anterior (andando, ficava para trás): agora a pipa vai para o lugar do quadro antes; (2) as mãos são desenhadas com o campo de visão delas (escala_vm) e a câmera andando é de 90°: os pontos do mundo (pegada, cabresto, pipa) passam a ser convertidos para a tela das mãos (`_na_tela_das_maos`); (3) a mão segue a pipa sem atraso no balanço do passo; (4) a pipa carregada um pouco mais longe e alta (0,82 m; era 0,62 m), para a mão na pegada aparecer.
+
 ### D-336 — Brilho discreto, sem letreiros, sem Dono do Bairro e cartões por raridade (2026-12-27)
 
 - Pedido do Lucas (com fotos da mochila de outro jogo como referência, "não copie, faça melhor e mais bonito"): brilho das raras forte demais; tirar os nomes em cima das pipas raras ("só o brilho já indica"); tirar o Dono do Bairro.

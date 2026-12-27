@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.134.0 — 2026-12-27
+
+- Zoeira no relô: os bots mandam frases de pipeiro no chat (quem corta zoa, quem avoa dá a desculpa), e você tem um botão de chat com as frases prontas para tocar (D-337).
+- FEIRA DE TROCA na loja: o Seu Zé troca 5 Raras por 1 Épica, 4 Épicas por 1 Lendária e 3 Lendárias por 1 Ultimate, uma vez por dia (D-337).
+- A mão fica encaixada na pipa quando você anda com ela (1ª pessoa) (D-337).
+
 ## 0.133.0 — 2026-12-27
 
 - O brilho das pipas raras ficou discreto, na cor da raridade, com pontinhos de luz subindo em volta (D-336).

@@ -200,6 +200,7 @@ func vento_do_jogo() -> void:
 func _init(n_bots := 3, seed_ := 1, you_bot := false, variar := false) -> void:
 	_rng.seed = seed_
 	_rng_eventos.seed = seed_ * 7919 + 329
+	_rng_falas.seed = seed_ * 104729 + 337   # D-337
 	_semente_partida = seed_
 	variar_partida = variar
 	_you_bot = you_bot
@@ -1819,6 +1820,7 @@ func _evento(e: Dictionary) -> void:
 				ev["ren_autor"] = e["ren_autor"]
 				ev["ren_vitima"] = e["ren_vitima"]
 			screen_events.append(ev)
+			_zoeira_corte(autor, vitima)   # D-337
 			if autor >= 0 and autor != vitima:
 				_ponto_do_campeonato(autor, vitima)   # D-301
 				players[autor]["cuts"] = int(players[autor]["cuts"]) + 1
@@ -3087,6 +3089,74 @@ var _chefe_hab := 0.0
 var raras := {}                   ## Flyer -> índice do estilo raro
 var _rng_eventos := RandomNumberGenerator.new()   ## à parte: não muda o resto da partida
 
+# --- D-337: a ZOEIRA (o chat do relô) -----------------------------------------
+const Zoeira := preload("res://game/modes/zoeira.gd")
+var _rng_falas := RandomNumberGenerator.new()   ## à parte (não muda nada da partida)
+var falas: Array = []             ## prontas para a tela: {"quem": i, "texto"}
+var _falas_pend: Array = []       ## esperando a hora: {"t", "quem", "texto"}
+var _ultima_fala := {}            ## quem -> world.time da última fala
+var _cortou_voce := {"quem": -1, "t": -99.0}    ## o último que te cortou
+var _voce_cortou := {"quem": -1, "t": -99.0}    ## o último que você cortou
+
+
+func take_falas() -> Array:
+	var f := falas
+	falas = []
+	return f
+
+
+## Põe uma fala na fila (aparece depois de "digitar"). Bot não repete logo.
+func _falar(quem: int, texto: String, atraso := 0.0) -> void:
+	if quem > 0 and world.time - float(_ultima_fala.get(quem, -99.0)) < Zoeira.ESPERA_FALA:
+		return
+	_ultima_fala[quem] = world.time
+	var t := world.time + atraso + _rng_falas.randf_range(Zoeira.DIGITANDO.x, Zoeira.DIGITANDO.y)
+	_falas_pend.append({"t": t, "quem": quem, "texto": texto})
+
+
+func _falas_passo() -> void:
+	var k := 0
+	while k < _falas_pend.size():
+		var f: Dictionary = _falas_pend[k]
+		if world.time >= float(f["t"]):
+			falas.append({"quem": int(f["quem"]), "texto": String(f["texto"])})
+			_falas_pend.remove_at(k)
+		else:
+			k += 1
+
+
+## Um corte: quem cortou zoa, quem avoou se desculpa (às vezes; os dois bots).
+func _zoeira_corte(autor: int, vitima: int) -> void:
+	if not eventos_ligados:
+		return
+	if vitima == 0 and autor > 0:
+		_cortou_voce = {"quem": autor, "t": world.time}
+	if autor == 0 and vitima > 0:
+		_voce_cortou = {"quem": vitima, "t": world.time}
+	var falou := false
+	if autor > 0 and autor < players.size() and _rng_falas.randf() < Zoeira.CHANCE_CORTOU:
+		_falar(autor, Zoeira.sortear(Zoeira.CORTOU, _rng_falas))
+		falou = true
+	if vitima > 0 and vitima < players.size() and _rng_falas.randf() < Zoeira.CHANCE_AVOOU:
+		_falar(vitima, Zoeira.sortear(Zoeira.AVOOU, _rng_falas), 1.5 if falou else 0.0)
+
+
+## Você mandou uma frase do chat. Às vezes um bot responde, com sentido: se a
+## frase é de quem cortou e você acabou de cortar alguém, ele se desculpa; se
+## é desculpa e alguém acabou de te cortar, ele zoa; senão, um bot provoca.
+func voce_fala(texto: String) -> void:
+	falas.append({"quem": 0, "texto": texto})
+	_ultima_fala[0] = world.time
+	if players.size() < 2 or _rng_falas.randf() >= Zoeira.CHANCE_RESPONDE:
+		return
+	var recente := 20.0
+	if Zoeira.CORTOU.has(texto) and world.time - float(_voce_cortou["t"]) < recente and int(_voce_cortou["quem"]) > 0:
+		_falar(int(_voce_cortou["quem"]), Zoeira.sortear(Zoeira.AVOOU, _rng_falas))
+	elif Zoeira.AVOOU.has(texto) and world.time - float(_cortou_voce["t"]) < recente and int(_cortou_voce["quem"]) > 0:
+		_falar(int(_cortou_voce["quem"]), Zoeira.sortear(Zoeira.CORTOU, _rng_falas))
+	else:
+		_falar(1 + _rng_falas.randi() % (players.size() - 1), Zoeira.sortear(Zoeira.RESPONDE, _rng_falas))
+
 
 func _hora_da_lendaria(dt: float) -> void:
 	if hora_lendaria > 0.0:
@@ -3235,6 +3305,8 @@ func turma_brava(i: int) -> bool:
 
 
 func _eventos_da_partida(dt: float) -> void:
+	if eventos_ligados:
+		_falas_passo()   # D-337: a zoeira (também no campeonato)
 	# pipas raras que saíram do mundo (aparadas por outro, perdidas) saem da lista
 	if not raras.is_empty() and int(world.time * 60.0) % 60 == 0:
 		for k in raras.keys():

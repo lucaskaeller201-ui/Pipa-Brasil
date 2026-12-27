@@ -522,7 +522,11 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	else:
 		jeito["d"] = 0.0
 		jeito["e"] = 0.0
-		var pipa: Vector3 = estado.get("pipa", Vector3(0.0, -0.35, -0.5))
+		# D-337: os pontos que vêm do mundo (a pipa, a pegada, o cabresto) estão
+		# no espaço da câmera de verdade; as mãos são desenhadas com o campo de
+		# visão delas (escala_vm). Com a câmera mais aberta (andando, 90°), a
+		# mão ia parar 1,8× mais longe do meio da tela: fora da pipa.
+		var pipa: Vector3 = _na_tela_das_maos(estado.get("pipa", Vector3(0.0, -0.35, -0.5)))
 		var fase: float = estado.get("fase", 0.0)
 		match modo:
 			"amarrar":
@@ -530,7 +534,8 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				# vareta do meio embaixo, a direita dá as voltas da linha no cabresto
 				var w := _t * TAU * 1.8
 				var tp: Transform3D = estado.get("pipa_t", Transform3D(Basis.IDENTITY, pipa))
-				var cab: Vector3 = estado.get("cabresto", pipa)
+				tp.origin = _na_tela_das_maos(tp.origin) if estado.has("pipa_t") else tp.origin
+				var cab: Vector3 = _na_tela_das_maos(estado["cabresto"]) if estado.has("cabresto") else pipa
 				# orientação das mãos no referencial do corpo (dedos para a frente,
 				# braço vindo de baixo), não no da câmera, que olha para baixo
 				var corpo: Basis = estado.get("corpo", Basis.IDENTITY)
@@ -547,8 +552,9 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 				# está com a carretilha. D-255: segura na vareta do meio, no
 				# terço de baixo (como no Manda Busca), e não no cabresto
 				var solta := smoothstep(0.7, 0.95, fase) if modo == "erguer" else 0.0
-				var pegada: Vector3 = estado.get("pegada", pipa + Vector3(0.0, -0.05, 0.0))
+				var pegada: Vector3 = _na_tela_das_maos(estado["pegada"]) if estado.has("pegada") else pipa + Vector3(0.0, -0.05, 0.0)
 				alvo["d"] = Transform3D(_rot(40.0 + 30.0 * solta, 10.0, -20.0), pegada + Vector3(0.015, -0.06 - 0.04 * solta, 0.06))
+				_rapido = estado.has("pegada")   # D-337: a mão acompanha a pipa no balanço do passo (sem atraso)
 				alvo["e"] = Transform3D.IDENTITY
 				poses["d"] = {"grip": 1.0 - solta, "default_pose": solta}
 				poses["e"] = {"grip": 1.0}
@@ -749,6 +755,14 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 		_rumo_pesos(lado, poses[lado], k_ded)
 		_aplicar_pesos(lado)
 	_desenhar_linha()
+
+
+## D-337: um ponto do espaço da câmera para o espaço das mãos (que é
+## desenhado com xy × escala_vm): o ponto aparece no mesmo lugar da tela.
+func _na_tela_das_maos(p: Vector3) -> Vector3:
+	if _escala <= 0.0 or is_equal_approx(_escala, 1.0):
+		return p
+	return Vector3(p.x / _escala, p.y / _escala, p.z)
 
 
 ## D-227: pegada no bambu (ajustada vendo as capturas)

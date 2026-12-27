@@ -173,6 +173,13 @@ func _montar() -> void:
 			recarregar())
 		_filtros.add_child(bf)
 		_botoes_filtro[String(par[0])] = bf
+	if loja and host != null and host.has_method("abrir_feira"):
+		# D-337: FEIRA DE TROCA (na loja)
+		var fei := E.botao("FEIRA DE TROCA", true, 19, 48.0)
+		fei.name = "FeiraDeTroca"
+		fei.custom_minimum_size = Vector2(190, 48)
+		fei.pressed.connect(func() -> void: host.call("abrir_feira"))
+		_filtros.add_child(fei)
 	if not loja and host != null and host.has_method("abrir_oficina"):
 		# D-334: MONTE SUA PIPA (na mochila)
 		var ofi := E.botao("MONTE A SUA", true, 19, 48.0)

@@ -1393,6 +1393,8 @@ func _physics_process(delta: float) -> void:
 	for msg in modo.take_messages():
 		if modo.sobre_voce(msg):   # D-221: só o que é com você
 			_avisar(msg)
+	for f in modo.take_falas():
+		_chat_mostrar(int(f["quem"]), String(f["texto"]))   # D-337
 
 
 const PUXADA_MEDIA := 0.08      ## s: janela da média do dedo (os toques chegam aos pulos)
@@ -4176,6 +4178,9 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			# esquerda), como no Manda Busca
 			estado = {"modo": "andar", "uma_mao": true, "fase": 0.0, "pipa": PIPA_CARREGADA + _bambu_balanco * 1.3}
 			# D-255: a mão na vareta do meio, embaixo (não no cabresto)
+			# D-337: a pipa vai para o lugar deste quadro antes (antes a mão
+			# mirava a pipa do quadro anterior: andando, ficava para trás)
+			_mostrar_pipa_carregada(_lanc_fase == 0)
 			if _pipa_carregada != null and _pipa_carregada.visible:
 				estado["pegada"] = _camera.global_transform.affine_inverse() * (_pipa_carregada.global_transform * (_pipa_carregada.call("ponto_da_pegada") as Vector3))
 	elif modo.you_on_hand or eu == null:
@@ -4217,7 +4222,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 
 ## D-235: a pipa equipada na mão enquanto anda (1ª pessoa): um desenho da
 ## pipa, do mesmo estilo, segura pelo meio pela mão direita.
-const PIPA_CARREGADA := Vector3(0.36, -0.15, -0.62)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto (como no Manda Busca)
+const PIPA_CARREGADA := Vector3(0.36, -0.04, -0.82)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto; D-337: um pouco mais longe e alta (com a câmera a 90°, a mão na pegada ficava embaixo da tela)
 var _pipa_carregada: Node3D
 var _pipa_carregada_estilo := -1
 var _pipa_carregada_criada := -1   ## D-334: qual montada (a chave)
@@ -5213,7 +5218,7 @@ func _criar_interface() -> void:
 	# D-094: botões redondos com ícone — câmera, ajustes, pausa (o Lab fica na pausa)
 	var cantos := HBoxContainer.new()
 	cantos.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	cantos.offset_left = -640.0   # D-154: + o botão do zoom; D-273: + a mochila
+	cantos.offset_left = -720.0   # D-154: + o botão do zoom; D-273: + a mochila; D-337: + o chat
 	cantos.offset_right = -20.0
 	cantos.offset_top = 14.0
 	cantos.alignment = BoxContainer.ALIGNMENT_END
@@ -5233,6 +5238,12 @@ func _criar_interface() -> void:
 	_botao_recarregar.visible = false
 	_botao_recarregar.pressed.connect(_recarregar)
 	raiz.add_child(_botao_recarregar)
+	# D-337: o chat da zoeira (frases prontas)
+	var chat: Button = BotaoRedondo.new("chat")
+	chat.name = "BotaoChat"
+	cantos.add_child(chat)
+	chat.pressed.connect(_abrir_chat)
+	_criar_chat(raiz)
 	# D-273: a mochila (equipar pipa, linha e rabiola sem sair da partida)
 	var moch: Button = BotaoRedondo.new("mochila")
 	moch.name = "BotaoMochila"
@@ -6049,6 +6060,7 @@ func _efeitos_por_quadro(eu: Flyer, delta: float) -> void:
 	fx.call("atualizar", pipa, _camera.global_position, delta)
 	_brilho_das_raras()
 	_chuva_segue_camera()
+	_chat_passo()   # D-337
 
 
 ## D-334: a Liga da Semana fechou: paga o prêmio (uma vez) e avisa.
@@ -6079,6 +6091,160 @@ func _pagar_liga() -> void:
 	economia.salvar()
 	liga_aviso = "LIGA DA SEMANA: você ficou em %dº! +%s Kcoins%s" % [int(r["pos"]), Economia.kc(kc), extra]
 	_avisar(liga_aviso)
+
+
+## D-337: o CHAT da zoeira. Embaixo dos botões do alto, à direita: as últimas
+## 4 falas (nome na cor da turma ou do pipeiro), somem depois de 8 s. O botão
+## do balão abre as frases prontas (CORTOU, AVOOU, PROVOCAR): tocou, mandou.
+const CHAT_DURA := 8.0
+const CHAT_MAX := 4
+const CHAT_ESPERA := 2.5   ## s entre duas frases suas
+var _chat_feed: VBoxContainer
+var _chat_painel: PanelContainer
+var _chat_linhas: Array = []   ## [Control, t]
+var _chat_ultima := -99.0
+
+
+func _criar_chat(raiz: Control) -> void:
+	_chat_feed = VBoxContainer.new()
+	_chat_feed.name = "ChatFeed"
+	_chat_feed.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_chat_feed.offset_left = -470.0
+	_chat_feed.offset_right = -20.0
+	_chat_feed.offset_top = 84.0
+	_chat_feed.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_chat_feed.add_theme_constant_override("separation", 5)
+	_chat_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(_chat_feed)
+	_chat_painel = PanelContainer.new()
+	_chat_painel.name = "ChatPainel"
+	_chat_painel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_chat_painel.offset_left = -560.0
+	_chat_painel.offset_right = -20.0
+	_chat_painel.offset_top = 84.0
+	_chat_painel.offset_bottom = 84.0 + 380.0
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.05, 0.08, 0.92)
+	sb.set_corner_radius_all(18)
+	sb.border_color = Color(1.0, 0.78, 0.25, 0.7)
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(12)
+	sb.anti_aliasing = true
+	_chat_painel.add_theme_stylebox_override("panel", sb)
+	_chat_painel.visible = false
+	_chat_painel.add_to_group("botao_livre")
+	raiz.add_child(_chat_painel)
+	var rol := ScrollContainer.new()
+	RolarArrastando.ligar(rol)
+	rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_chat_painel.add_child(rol)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 6)
+	rol.add_child(v)
+	for grupo in [["QUANDO VOCÊ CORTA", FreeMode.Zoeira.CORTOU, Color(1.0, 0.78, 0.25)], ["QUANDO VOCÊ AVOA", FreeMode.Zoeira.AVOOU, Color(0.45, 0.85, 1.0)], ["PROVOCAR", FreeMode.Zoeira.PROVOCA, Color(1.0, 0.45, 0.4)]]:
+		var t := Label.new()
+		t.text = String(grupo[0])
+		t.add_theme_font_override("font", Visual.fonte(800))
+		t.add_theme_font_size_override("font_size", 15)
+		t.add_theme_color_override("font_color", grupo[2])
+		v.add_child(t)
+		for frase in grupo[1]:
+			var b := Button.new()
+			b.text = String(frase)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			b.clip_text = true
+			b.custom_minimum_size = Vector2(0, 40)
+			b.add_theme_font_override("font", Visual.fonte(600))
+			b.add_theme_font_size_override("font_size", 16)
+			for st in ["normal", "hover", "pressed", "focus"]:
+				var sbb := StyleBoxFlat.new()
+				sbb.bg_color = Color(1, 1, 1, 0.06 if st == "normal" else 0.14)
+				sbb.set_corner_radius_all(12)
+				sbb.border_color = Color(grupo[2], 0.5)
+				sbb.border_width_left = 3
+				sbb.content_margin_left = 12
+				sbb.content_margin_right = 8
+				b.add_theme_stylebox_override(st, sbb)
+			b.pressed.connect(_chat_enviar.bind(String(frase)))
+			v.add_child(b)
+
+
+func _abrir_chat() -> void:
+	if _chat_painel != null:
+		_chat_painel.visible = not _chat_painel.visible
+		if _chat_feed != null:
+			_chat_feed.visible = not _chat_painel.visible
+
+
+func _chat_enviar(frase: String) -> void:
+	if _rolou:
+		return   # o dedo estava rolando a lista
+	var agora := Time.get_ticks_msec() / 1000.0
+	if agora - _chat_ultima < CHAT_ESPERA or modo == null:
+		return
+	_chat_ultima = agora
+	modo.voce_fala(frase)
+	_chat_painel.visible = false
+	_chat_feed.visible = true
+
+
+func _chat_mostrar(quem: int, texto: String) -> void:
+	if _chat_feed == null or modo == null:
+		return
+	var nome := "Você" if quem == 0 else String(modo.players[quem]["name"]) if quem < modo.players.size() else "?"
+	var cor: Color = Color(1.0, 0.6, 0.15) if quem == 0 else CORES[quem % CORES.size()]
+	if quem > 0 and not modo.turmas.is_empty() and modo.turma_de(quem) >= 0:
+		cor = modo.turmas[modo.turma_de(quem)]["cor"]
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.04, 0.07, 0.72)
+	sb.set_corner_radius_all(12)
+	sb.border_color = Color(cor, 0.9)
+	sb.border_width_left = 3
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 5
+	sb.content_margin_bottom = 5
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.fit_content = true
+	rt.scroll_active = false
+	rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rt.custom_minimum_size = Vector2(420, 0)
+	rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rt.add_theme_font_override("normal_font", Visual.fonte(600))
+	rt.add_theme_font_override("bold_font", Visual.fonte(800))
+	rt.add_theme_font_size_override("normal_font_size", 16)
+	rt.add_theme_font_size_override("bold_font_size", 16)
+	rt.text = "[b][color=#%s]%s:[/color][/b] %s" % [cor.to_html(false), nome.replace("[", ""), texto.replace("[", "")]
+	pc.add_child(rt)
+	_chat_feed.add_child(pc)
+	_chat_linhas.append([pc, Time.get_ticks_msec() / 1000.0])
+	while _chat_linhas.size() > CHAT_MAX:
+		(_chat_linhas[0][0] as Node).queue_free()
+		_chat_linhas.remove_at(0)
+
+
+func _chat_passo() -> void:
+	if _chat_feed == null:
+		return
+	var agora := Time.get_ticks_msec() / 1000.0
+	var k := 0
+	while k < _chat_linhas.size():
+		var it: Array = _chat_linhas[k]
+		var idade := agora - float(it[1])
+		if idade > CHAT_DURA:
+			(it[0] as Node).queue_free()
+			_chat_linhas.remove_at(k)
+			continue
+		(it[0] as Control).modulate.a = clampf((CHAT_DURA - idade) / 1.0, 0.0, 1.0)
+		k += 1
+	if _no_lobby and _chat_painel != null:
+		_chat_painel.visible = false
 
 
 ## D-334: a GAROA: chuva fina em volta da câmera (só enfeite; leve no
@@ -6160,6 +6326,27 @@ func abrir_oficina() -> void:
 		_oficina = Oficina.new(self)
 		cl.add_child(_oficina)
 	_oficina.call("abrir")
+
+
+## D-337: FEIRA DE TROCA (abre por cima de tudo, da loja).
+var _feira: Control
+
+
+func abrir_feira() -> void:
+	if _feira == null or not is_instance_valid(_feira):
+		var cl := CanvasLayer.new()
+		cl.name = "CamadaFeira"
+		cl.layer = 60
+		add_child(cl)
+		_feira = Feira.new(self)
+		cl.add_child(_feira)
+		_feira.visibility_changed.connect(func() -> void:
+			# fechou a feira: a loja e a mochila mostram as pipas de agora
+			if not _feira.visible:
+				for vt in [get("_vitrine_loja"), get("_vitrine_mochila")]:
+					if vt != null and is_instance_valid(vt) and (vt as Object).has_method("recarregar"):
+						(vt as Object).call("recarregar"))
+	_feira.call("abrir")
 
 
 ## A oficina usou uma pipa montada: o formato vira a sua pipa.
@@ -6837,6 +7024,7 @@ const Carretel := preload("res://game/ui/carretel.gd")
 const Efeitos := preload("res://game/world/efeitos.gd")   ## D-297
 const BrilhoRaro := preload("res://game/world/brilho_raro.gd")   ## D-333
 const Oficina := preload("res://game/ui/oficina_pipa.gd")   ## D-334
+const Feira := preload("res://game/ui/feira.gd")   ## D-337
 const Anime := preload("res://game/world/anime.gd")
 var _efeitos: Node3D
 const RASTRO_PIPA := false   ## D-299: sem o rastro de luz atrás da pipa

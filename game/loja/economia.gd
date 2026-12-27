@@ -66,6 +66,8 @@ var trofeus := 0                 ## D-301: campeonatos ganhos (o perfil mostra)
 var campeonatos := 0             ## D-301: campeonatos jogados até o fim
 var criacoes: Array = []         ## D-334: as pipas que você montou ({nome, base, padrao, cores})
 var criacao := -1                ## D-334: a montada que você está usando (-1 = nenhuma)
+var feira_dia := ""              ## D-337: o dia das trocas feitas
+var feira_feitas: Array = []     ## D-337: as trocas (0, 1, 2) já feitas nesse dia
 var _arquivo := ARQUIVO
 
 
@@ -190,6 +192,79 @@ static func pipas_da_raridade(r: int) -> Array:
 		if raridade(k) == r and not exclusiva(k):
 			out.append(k)
 	return out
+
+
+# ---------------- D-337: FEIRA DE TROCA ----------------
+## O Seu Zé da feira troca pipas que você tem por uma mais rara: 5 Raras por 1
+## Épica, 4 Épicas por 1 Lendária, 3 Lendárias por 1 Ultimate. As pipas que
+## ele leva saem da mochila (nunca a que está equipada nem a do formato da sua
+## pipa montada em uso). A pipa que ele dá muda todo dia (uma que você não
+## tem); cada troca uma vez por dia. A Ultra Lendária não: só no céu.
+const TROCAS := [[Raridade.RARA, 5, Raridade.EPICA], [Raridade.EPICA, 4, Raridade.LENDARIA], [Raridade.LENDARIA, 3, Raridade.ULTIMATE]]
+
+
+## A pipa que o Seu Zé oferece hoje na troca `k` (-1: você já tem todas).
+func feira_premio(k: int, hoje: String) -> int:
+	var falta: Array = []
+	for e in pipas_da_raridade(int(TROCAS[k][2])):
+		if not pipas.has(int(e)):
+			falta.append(int(e))
+	if falta.is_empty():
+		return -1
+	return int(falta[posmod(hash("feira%s%d" % [hoje, k]), falta.size())])
+
+
+## As pipas que ele levaria na troca `k` (as de menor índice; nunca a
+## equipada nem a protegida). Vazio: você não tem o bastante.
+func feira_pagamento(k: int, equipada: int) -> Array:
+	var de := int(TROCAS[k][0])
+	var n := int(TROCAS[k][1])
+	var protegida := int(criacoes[criacao]["base"]) if criacao >= 0 and criacao < criacoes.size() else -1
+	var lista: Array = []
+	for e in pipas.keys():
+		var i := int(e)
+		if raridade(i) == de and i != equipada and i != protegida and not exclusiva(i):
+			lista.append(i)
+	lista.sort()
+	return lista.slice(0, n) if lista.size() >= n else []
+
+
+func feira_quantas(k: int, equipada: int) -> int:
+	var de := int(TROCAS[k][0])
+	var protegida := int(criacoes[criacao]["base"]) if criacao >= 0 and criacao < criacoes.size() else -1
+	var c := 0
+	for e in pipas.keys():
+		var i := int(e)
+		if raridade(i) == de and i != equipada and i != protegida and not exclusiva(i):
+			c += 1
+	return c
+
+
+func feira_feita(k: int, hoje: String) -> bool:
+	return feira_dia == hoje and feira_feitas.has(k)
+
+
+## Faz a troca. Devolve "" (deu certo) ou o motivo.
+func feira_trocar(k: int, hoje: String, equipada: int) -> String:
+	if k < 0 or k >= TROCAS.size():
+		return "Troca inválida"
+	if feira_feita(k, hoje):
+		return "Essa troca já foi feita hoje: volte amanhã"
+	var premio := feira_premio(k, hoje)
+	if premio < 0:
+		return "Você já tem todas dessa raridade"
+	var paga := feira_pagamento(k, equipada)
+	if paga.is_empty():
+		return "Faltam pipas para essa troca"
+	for e in paga:
+		pipas.erase(int(e))
+	pipas[premio] = true
+	if feira_dia != hoje:
+		feira_dia = hoje
+		feira_feitas.clear()
+	feira_feitas.append(k)
+	salvar()
+	return ""
 
 
 # ---------------- D-333: raridade das linhas, rabiolas e carretilhas ----------------
@@ -715,7 +790,8 @@ func salvar_agora() -> void:
 		"rabiolas": rabiolas.keys(), "rabiola": rabiola, "missoes": missoes, "ultimo_dia": ultimo_dia,
 		"carretilhas": carretilhas.keys(), "carretilha": carretilha, "estoque": estoque,
 		"carretel_tipo": carretel_tipo, "carretel_jd": carretel_jd, "ganhos_total": ganhos_total,
-		"trofeus": trofeus, "campeonatos": campeonatos, "criacoes": criacoes, "criacao": criacao}))
+		"trofeus": trofeus, "campeonatos": campeonatos, "criacoes": criacoes, "criacao": criacao,
+		"feira_dia": feira_dia, "feira_feitas": feira_feitas}))
 
 
 func carregar() -> void:
@@ -791,6 +867,10 @@ func carregar() -> void:
 			if c is Dictionary and criacao_valida(c):
 				criacoes.append(c)
 	criacao = int(d.get("criacao", -1))
+	feira_dia = String(d.get("feira_dia", ""))   # D-337
+	feira_feitas.clear()
+	for x in d.get("feira_feitas", []):
+		feira_feitas.append(int(x))
 	if criacao >= criacoes.size():
 		criacao = -1
 	carretel_jd = float(d.get("carretel_jd", 0.0))
