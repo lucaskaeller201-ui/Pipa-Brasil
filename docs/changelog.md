@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.142.0 — 2026-12-28
+
+- Combo de cortes: uma pipinha no alto da tela conta os cortes seguidos. A cada nível ela muda de cor e ganha efeitos (neon, vento, raios, reflexo de metal, faíscas, eletricidade, arco-íris, estrelas, coroa), e a rabiola cresce. Avoou: ela quebra, cai e o combo zera (D-345).
+
 ## 0.141.0 — 2026-12-28
 
 - Corrigido: passando a linha na rabiola de quem está voando e segurando o PUXAR, a rabiola é fatiada de novo (o ENROLAR continua sem fatiar) (D-344).

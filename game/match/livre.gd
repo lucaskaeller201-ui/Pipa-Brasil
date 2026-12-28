@@ -41,6 +41,8 @@ const MaosView := preload("res://game/views/maos_view.gd")
 const Carretilha3D := preload("res://game/views/carretilha_3d.gd")
 const BracosView := preload("res://game/views/bracos_view.gd")
 const Visual := preload("res://game/ui/visual.gd")
+const ComboCortes := preload("res://game/ui/combo_cortes.gd")   # D-345
+var _combo: Control
 const BotaoRedondo := preload("res://game/ui/botao_redondo.gd")
 const BotaoCapsula := preload("res://game/ui/botao_capsula.gd")
 const Logo := preload("res://game/ui/logo.gd")
@@ -5429,6 +5431,14 @@ func _criar_interface() -> void:
 	_banner.offset_bottom = -40.0
 	_banner.add_theme_constant_override("outline_size", 12)
 	_banner.visible = false
+	# D-345: o combo de cortes (a pipinha no alto, no meio)
+	_combo = ComboCortes.new()
+	_combo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_combo.offset_left = -170.0
+	_combo.offset_right = 170.0
+	_combo.offset_top = 6.0
+	_combo.offset_bottom = 250.0
+	raiz.add_child(_combo)
 	_dica = _rotulo(raiz, 20, Color(0.9, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	_dica.text = "Deslize ↑ manda linha · ↓ puxa · toque: tenteio · 2 toques: vira · segure 1 s: puxão"
 	_texto_controles()   # D-235
@@ -6140,13 +6150,17 @@ func _tratar_acontecimentos() -> void:
 					_tremor = 1.0
 					# D-285: sem câmera lenta no corte (o Lucas sentia como travada)
 					var seq := int(modo.players[0]["streak"])
-					_mostrar_banner("CORTOU! +%d" % _multiplicador(seq) if seq < 3 else "CORTOU! +%d · REI DA LAJE!" % _multiplicador(seq))
+					_mostrar_banner("CORTOU! +%d" % _multiplicador(seq))
+					if _combo != null:
+						_combo.call("cortou", seq)   # D-345
 					_estatisticas["cortes"] = int(_estatisticas["cortes"]) + 1
 					_estatisticas["melhor_sequencia"] = maxi(int(_estatisticas["melhor_sequencia"]), seq)
 					_salvar_estatisticas()
 				elif int(e["vitima"]) == 0:
 					_tremor = 0.7
 					_mostrar_banner("AVOOU! Sua linha foi cortada.")
+					if _combo != null:
+						_combo.call("avoou")   # D-345: o combo zera
 					_estatisticas["perdidas"] = int(_estatisticas["perdidas"]) + 1
 					_salvar_estatisticas()
 			"chefe":

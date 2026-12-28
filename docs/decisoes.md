@@ -74,6 +74,33 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-345 — Combo de cortes: a pipinha no alto da tela (2026-12-28)
+
+O Lucas viu no Manda Busca um contador de cortes seguidos (zera quando avoa,
+com fogo e faíscas crescendo) e pediu um nosso, diferente e mais bonito e
+moderno. Depois de ver a proposta: "deveria ter mais efeitos".
+
+- `game/ui/combo_cortes.gd`: o contador é uma PIPINHA (losango de vidro
+  escuro com o número), no alto e no meio da tela. A rabiola dela cresce a
+  cada corte (até 90 px) e balança. Níveis (`NIVEIS`): 1 CORTOU (vidro),
+  5 EMBALADO (neon ciano + vento passando), 10 IMPARÁVEL (dourado + aura de
+  raios girando + reflexo de metal passando + brilho subindo), 15 REI DA LAJE
+  (coral + anel com três pontos orbitando + faíscas da ponta da rabiola),
+  20 PREDADOR DO CÉU (roxo + aura dupla girando ao contrário + eletricidade),
+  30 LENDA DO CÉU (contorno e rabiola de arco-íris + chuva de estrelas),
+  50 MITO (+ coroa de luz). Cada nível vale para os de cima também.
+- Cada corte: o número dá um pulo, sai uma onda de luz e um estouro de
+  faíscas; nível novo: clarão, ondas duplas e o título aparece ao lado.
+- Avoou: a pipinha quebra em cacos e cai girando (1,6 s), e o combo zera (a
+  regra que o Lucas descreveu: zera quando avoa, não por tempo).
+- Sem fogo (o pedido era algo diferente do jogo de referência). Só desenho
+  2D (com mistura aditiva para o brilho), no máximo 70 partículas, e só
+  redesenha enquanto aparece: leve no iPhone.
+- O banner do corte não fala mais "REI DA LAJE!" no 3º (agora é o nível 15
+  do combo). A conta é a `streak` que já existia no FreeMode.
+- Teste: `test_d345_combo.gd`. Fotos: `tools/_d345_combo.gd` (níveis) e
+  `tools/_d345_partida.gd` (na tela).
+
 ### D-344 — Fatiar a rabiola de quem voa com o PUXAR, cabresto da flechinha no arco (2026-12-28)
 
 - O Lucas: "não está dando mais para decepar a rabiola das pessoas: encosto,
