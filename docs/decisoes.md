@@ -74,6 +74,36 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-343 — Congelando e recarregando no iPhone, arco da flechinha, INSPECIONAR de frente (2026-12-28)
+
+Relato do Lucas (iPhone, 0.139.0): quedas de FPS, o jogo congela e volta, e a
+página cai e recarrega. E: a atravessada das pipas quadradas (flechinha) tem
+que ser um arco; o INSPECIONAR mostrava a pipa de costas.
+
+- Causa provável do congela/recarrega: a economia por calor (D-233) no 2º
+  degrau DESLIGAVA a sombra do sol e religava quando o FPS voltava. Com o
+  FPS dele entre 26 e 34 (perto do limite de 24 da economia), isso
+  acontecia várias vezes por partida. No navegador do iPhone, ligar ou
+  desligar a sombra faz montar de novo o desenho de todas as coisas
+  (segundos de tela parada) e cada versão nova fica na memória da placa (a
+  página cai e recarrega). Agora o calor só muda a DISTÂNCIA da sombra (65%,
+  depois 35%), que não monta nada de novo; a resolução 3D muda no máximo uma
+  vez a cada 6 s (cada troca refaz as imagens do 3D). Partida longa no
+  computador sem crescer objetos nem nós (`tools/_d343_memoria.gd`).
+- Na tela de carregamento, uma pipa de papel transparente e uma com skin
+  animada ficam dois quadros lá longe na frente da câmera: o desenho delas é
+  montado ali, não na primeira vez que sobem no céu (`_aquecer_pipas`).
+- Arco: nas pipas quadradas de uma atravessada só (flechinha, volantines,
+  patang; `KiteView.tem_arco`), a atravessada é um arco preso nas pontas dos
+  lados, com o meio subindo 55% do caminho até a ponta de cima (como a foto
+  da vareta verde). A marca da vareta no papel acompanha o arco.
+- INSPECIONAR: a D-342 tinha virado a pipa de costas (um giro de PI a
+  mais). Agora começa de frente, vira o lado direito, de costas, o lado
+  esquerdo e volta de frente (uma volta inteira em volta do bico); depois a
+  carretilha. 11,8 s.
+- Testes: `test_d343.gd`; `test_visual_d233` (o 2º degrau deixa a sombra
+  ligada e bem curta); `test_d339_inspecionar` com a volta nova.
+
 ### D-342 — Pipa carregada mais baixa, INSPECIONAR olhando para baixo e skins animadas (2026-12-28)
 
 Pedidos do Lucas (iPhone, 0.138.0):

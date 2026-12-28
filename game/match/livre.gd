@@ -640,10 +640,17 @@ func _resolucao_dinamica(fps_teste := -1.0) -> void:
 		_folga_s = 0.0
 		_aplicar_degrau_calor()
 		return
+	# D-343: cada troca da resolução refaz as imagens do 3D na placa (tranco e
+	# memória); no máximo uma troca a cada 6 s (12 chamadas de 0,5 s)
+	_escala_espera = maxi(_escala_espera - 1, 0)
+	if _escala_espera > 0:
+		return
 	if fps < alvo * 0.67 and _degrau_calor >= 2 and vp.scaling_3d_scale > maxf(0.45, _escala_base - 0.25):
 		vp.scaling_3d_scale -= 0.05
+		_escala_espera = 12
 	elif fps > alvo * 0.92 and vp.scaling_3d_scale < _escala_base:
 		vp.scaling_3d_scale = minf(_escala_base, vp.scaling_3d_scale + 0.05)
+		_escala_espera = 12
 
 
 const ALVO_QUALIDADE := 30.0   ## D-251: FPS abaixo do qual (×0,8) a economia começa
@@ -668,6 +675,7 @@ func _ajustar_avoadas(fisica_ms: float) -> void:
 		modo.max_avoadas = normal
 var _lento_s := 0.0
 var _folga_s := 0.0
+var _escala_espera := 0   ## D-343: chamadas até poder mudar a resolução 3D de novo
 const CALOR_LENTO_S := 8.0    ## s seguidos abaixo de 80% do limite de FPS para descer um degrau
 const CALOR_FOLGA_S := 40.0   ## s seguidos no limite para subir um degrau
 
@@ -685,8 +693,14 @@ func _aplicar_degrau_calor() -> void:
 	sol.set_meta("sombra_base", base)
 	var com_sombra: bool = sol.get_meta("com_sombra", sol.shadow_enabled)
 	sol.set_meta("com_sombra", com_sombra)
-	sol.directional_shadow_max_distance = base * (0.65 if _degrau_calor >= 1 else 1.0)
-	sol.shadow_enabled = com_sombra and _degrau_calor < 2
+	# D-343: o 2º degrau não desliga mais a sombra: ligar e desligar a sombra
+	# do sol faz o navegador do iPhone montar de novo o desenho de todas as
+	# coisas (segundos de tela congelada) e a cada vez guarda mais uma versão
+	# na memória da placa (até a página cair e recarregar). Com o FPS do Lucas
+	# entre 26 e 34, isso acontecia várias vezes por partida. Agora só a
+	# distância da sombra muda (não monta nada de novo): 65% e depois 35%.
+	sol.directional_shadow_max_distance = base * ([1.0, 0.65, 0.35][clampi(_degrau_calor, 0, 2)])
+	sol.shadow_enabled = com_sombra
 
 
 ## D-140: o pipeiro não atravessa carro, moto nem bicicleta (parados ou no
@@ -1005,7 +1019,7 @@ func _aplicar_graficos() -> void:
 	var sol_g := _sol()
 	if sol_g != null:
 		sol_g.set_meta("com_sombra", Ambiente.sombra_ligada)
-		sol_g.shadow_enabled = Ambiente.sombra_ligada and _degrau_calor < 2
+		sol_g.shadow_enabled = Ambiente.sombra_ligada   # D-343: o calor não liga/desliga a sombra
 	# D-137: no celular, no máximo 2 passos de física por quadro: quando um
 	# quadro atrasa, não acumula passos (era isso que derrubava para 15 fps:
 	# 3 passos de 11 ms num quadro). O passo é o mesmo (física igual).
@@ -4294,7 +4308,7 @@ func _colar_pipa_na_mao(estado: Dictionary) -> void:
 ## depois o esquerdo; aí abaixa e a esquerda mostra a carretilha (de frente,
 ## de um lado e do outro). Só desenho: nada muda na partida.
 const INSPEC_PIPA := Vector3(0.04, 0.17, -0.66)   ## a pipa reta na frente dos olhos (espaço da câmera)
-const INSPEC_DURA := 9.0                         ## s: a volta inteira
+const INSPEC_DURA := 11.8                        ## s: a volta inteira (D-343: de frente e de costas)
 const INSPEC_GIRO := 1.15                        ## rad: o quanto vira para cada lado
 var _botao_inspec: Button
 var _inspec_t := -1.0   ## -1: parado; senão, o tempo da inspeção
@@ -4336,10 +4350,14 @@ static func _suave(t: float, a: float, b: float) -> float:
 ## na frente), giro (rad, em volta do bico), c (0..1: a carretilha subindo
 ## para a frente) e cg (giro da carretilha).
 static func inspec_pose_em(t: float) -> Dictionary:
-	var k := _suave(t, 0.0, 0.6) * (1.0 - _suave(t, 4.9, 5.5))
-	var giro := INSPEC_GIRO * (_suave(t, 1.4, 2.2) - 2.0 * _suave(t, 3.0, 4.0) + _suave(t, 4.6, 5.2))
-	var c := _suave(t, 5.3, 5.9) * (1.0 - _suave(t, 8.3, 8.9))
-	var cg := 1.0 * (_suave(t, 6.4, 7.0) - 2.0 * _suave(t, 7.2, 7.9) + _suave(t, 8.0, 8.6))
+	# D-343: primeiro de frente (reta, lado direito), depois de costas, o
+	# outro lado e de frente de novo: uma volta inteira em volta do bico
+	var k := _suave(t, 0.0, 0.6) * (1.0 - _suave(t, 7.4, 8.0))
+	var giro := INSPEC_GIRO * _suave(t, 1.6, 2.4) + (PI - INSPEC_GIRO) * _suave(t, 3.0, 4.0) \
+		+ (PI - INSPEC_GIRO) * _suave(t, 5.0, 6.0) + INSPEC_GIRO * _suave(t, 6.6, 7.4)
+	# (no fim fica 2π: a volta inteira, igual a de frente)
+	var c := _suave(t, 8.1, 8.7) * (1.0 - _suave(t, 11.1, 11.7))
+	var cg := 1.0 * (_suave(t, 9.2, 9.8) - 2.0 * _suave(t, 10.0, 10.7) + _suave(t, 10.8, 11.4))
 	return {"k": k, "giro": giro, "c": c, "cg": cg}
 
 
@@ -4401,7 +4419,9 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 		var ps := _inspec_pose()
 		# D-342: reta de frente para a câmera mesmo olhando para baixo (antes
 		# ficava em pé no mundo e longe da mão)
-		var reta := Transform3D(cam.basis.orthonormalized() * Basis(Vector3.UP, PI), cam * INSPEC_PIPA)
+		# D-343: a base da câmera já põe a frente (o desenho) para você; o
+		# PI a mais da D-342 deixava de costas
+		var reta := Transform3D(cam.basis.orthonormalized(), cam * INSPEC_PIPA)
 		t = t.interpolate_with(reta, float(ps["k"]))
 		var giro := float(ps["giro"])
 		if absf(giro) > 1e-4:
@@ -8210,8 +8230,40 @@ func _aquecer() -> void:
 	if _camera != null:
 		var frente := -_camera.global_transform.basis.z
 		_garantir_efeitos().estouro(_camera.global_position + frente * 400.0, Color(1, 1, 1, 0.0), true)
+		_aquecer_pipas(frente)
 		if not _corpos.is_empty() and _corpos[0].has_method("_soltar_poeira"):
 			_corpos[0].call("_soltar_poeira", _camera.global_position + frente * 400.0 + Vector3.DOWN * 50.0, Vector3.FORWARD, 9.0)
+
+
+## D-343: os desenhos de pipa que ainda não apareceram (papel transparente,
+## estampa com skin animada) são montados agora, na tela de carregamento: uma
+## pipa de cada lá longe na frente da câmera por dois quadros. Antes, a
+## primeira vez que uma dessas subia no céu, o iPhone parava para montar.
+func _aquecer_pipas(frente: Vector3) -> void:
+	var estilos: Array = []
+	for i in Estilos.ESTILOS.size():
+		var e: Dictionary = Estilos.ESTILOS[i]
+		if Estilos.material(e) == "transparente" and estilos.size() < 1:
+			estilos.append(i)
+	for i in Estilos.ESTILOS.size():
+		if KiteView.SkinsAnimadas.efeitos_de(Estilos.ESTILOS[i]) != 0:
+			estilos.append(i)
+			break
+	var k := 0
+	for i in estilos:
+		var v: Node3D = KiteView.new()
+		add_child(v)
+		v.call("construir", FreeMode.kite_for(int(i)), Estilos.ESTILOS[int(i)])
+		v.global_position = _camera.global_position + frente * (60.0 + 3.0 * k)
+		k += 1
+		_some_depois(v, 2)
+
+
+func _some_depois(n: Node, quadros: int) -> void:
+	for q in quadros:
+		await RenderingServer.frame_post_draw
+	if is_instance_valid(n):
+		n.queue_free()
 
 
 func _comecar_partida() -> void:

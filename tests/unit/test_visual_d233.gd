@@ -99,7 +99,7 @@ func test_diagnostico_guarda_minutos_e_relatorio() -> void:
 	d.free()
 
 
-func test_economia_por_calor_tira_sombra_antes_da_resolucao() -> void:
+func test_economia_por_calor_encurta_sombra_antes_da_resolucao() -> void:
 	var raiz := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	tree.root.add_child(raiz)
 	raiz.call("_jogar")
@@ -129,8 +129,11 @@ func test_economia_por_calor_tira_sombra_antes_da_resolucao() -> void:
 	assert_near(vp.scaling_3d_scale, escala0, 0.001, "resolução ainda igual")
 	for k in 20:
 		raiz.call("_resolucao_dinamica", alvo * 0.6)
-	assert_eq(int(raiz.get("_degrau_calor")), 2, "2º degrau: sem sombra")
-	assert_false(sol.shadow_enabled, "sombra desligada")
+	assert_eq(int(raiz.get("_degrau_calor")), 2, "2º degrau: sombra bem curta")
+	# D-343: a sombra continua ligada (ligar/desligar refazia todo o desenho no
+	# iPhone: tela congelada e a página caindo); só fica bem curta
+	assert_true(sol.shadow_enabled, "sombra continua ligada")
+	assert_true(sol.directional_shadow_max_distance < dist0 * 0.5, "bem curta")
 	for k in 200:   # recuperou: volta tudo devagar
 		raiz.call("_resolucao_dinamica", alvo)
 	assert_eq(int(raiz.get("_degrau_calor")), 0, "voltou ao normal")

@@ -7,6 +7,8 @@
 #include "res://game/world/shaders/envergar.gdshaderinc"
 uniform float vareta_sup_y = 0.1;
 uniform float vareta_inf_y = -0.1;
+uniform float arco_altura = 0.0;   // D-343: vareta atravessada em arco (flechinha): quanto o meio sobe
+uniform float arco_meia = 1.0;     // meia largura do arco (as pontas dos lados)
 uniform float vareta_larg = 0.006;
 uniform float transmissao = 0.85;
 uniform float laminado = 0.0;   // D-162: 1 = papel laminado (brilho metálico)
@@ -80,8 +82,13 @@ void fragment() {
 	// onde passam as varetas (a central e as duas atravessadas, que vergam)
 	float bojo = local.x * local.x * 0.25;
 	float v = 1.0 - smoothstep(0.0, vareta_larg, abs(local.x));
-	v = max(v, 1.0 - smoothstep(0.0, vareta_larg, abs(local.y - vareta_sup_y - bojo)));
-	v = max(v, 1.0 - smoothstep(0.0, vareta_larg, abs(local.y - vareta_inf_y - bojo)));
+	if (arco_altura > 0.0) {
+		float ua = clamp(local.x / arco_meia, -1.0, 1.0);
+		v = max(v, 1.0 - smoothstep(0.0, vareta_larg, abs(local.y - vareta_sup_y - arco_altura * (1.0 - ua * ua))));
+	} else {
+		v = max(v, 1.0 - smoothstep(0.0, vareta_larg, abs(local.y - vareta_sup_y - bojo)));
+		v = max(v, 1.0 - smoothstep(0.0, vareta_larg, abs(local.y - vareta_inf_y - bojo)));
+	}
 	vareta = v;
 }
 

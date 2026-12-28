@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.140.0 — 2026-12-28
+
+- Menos congelamento e a página não deve mais cair: o jogo não liga e desliga a sombra do sol quando o celular esquenta, só a deixa mais curta (D-343).
+- As pipas quadradas (flechinha, volantines, patang) têm a vareta atravessada em arco (D-343).
+- INSPECIONAR: primeiro de frente, depois de costas, e volta de frente (D-343).
+
 ## 0.139.0 — 2026-12-28
 
 - A pipa carregada fica mais embaixo e à direita, sem tampar a vista: só os dedos segurando o bico aparecem; a carretilha fica mais perto do corpo (D-342).

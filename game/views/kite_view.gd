@@ -181,6 +181,10 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	_mole = MOLE.get(mat_nome, 1.0) * (1.25 if usa_estampa_plastico(estilo) else 1.0)
 	vela_material.set_shader_parameter("vareta_sup_y", y_sup)
 	vela_material.set_shader_parameter("vareta_inf_y", y_inf)
+	if tem_arco(def, estilo):   # D-343: a marca da vareta no papel acompanha o arco
+		var cc4 := contorno(def, estilo)
+		vela_material.set_shader_parameter("arco_altura", ARCO_ALTURA * ((cc4[0] as Vector3).y - (cc4[1] as Vector3).y))
+		vela_material.set_shader_parameter("arco_meia", maxf(absf((cc4[1] as Vector3).x), 0.01))
 	if not estilo.is_empty():
 		var cc2 := contorno(def, estilo)
 		_meia = maxf(absf((cc2[1] as Vector3).x), absf((cc2[2] as Vector3).x))
@@ -346,6 +350,26 @@ static func _tubo(st: SurfaceTool, a: Vector3, b: Vector3, r: float) -> void:
 
 
 ## Varetas de bambu de verdade (finas, com volume), atrás do papel (D-075).
+const ARCO_PASSOS := 12
+const ARCO_ALTURA := 0.55   ## D-343: o meio do arco sobe 55% do caminho até a ponta de cima
+
+
+## D-343: pipa quadrada de uma atravessada só (flechinha, volantines,
+## patang): a atravessada é um arco.
+static func tem_arco(def: KiteDefinition, estilo: Dictionary) -> bool:
+	if estilo.is_empty() or Estilos.tem_aro(estilo):
+		return false
+	var c := contorno(def, estilo)
+	return absf((c[1] as Vector3).y - (c[2] as Vector3).y) < 1e-3
+
+
+## D-343: o ponto do arco da vareta atravessada (t de 0 a 1, de um lado ao
+## outro): nas pontas dos lados, e no meio mais perto da ponta de cima.
+static func ponto_do_arco(lado: Vector3, topo: Vector3, t: float) -> Vector3:
+	var u := 2.0 * t - 1.0
+	return Vector3(lado.x * u, lado.y + ARCO_ALTURA * (topo.y - lado.y) * (1.0 - u * u), 0.0)
+
+
 func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 	var pares: Array = []
 	if estilo.is_empty():
@@ -355,6 +379,13 @@ func _varetas(def: KiteDefinition, estilo: Dictionary) -> void:
 		var sup: Vector3 = c[1]
 		var inf: Vector3 = c[2]
 		pares = [[c[0], c[3]], [Vector3(-sup.x, sup.y, 0.0), sup], [Vector3(-inf.x, inf.y, 0.0), inf]]
+		if tem_arco(def, estilo):
+			# D-343: pipa quadrada de uma vareta atravessada só (flechinha,
+			# volantines, patang): a atravessada é um arco, presa nas pontas
+			# dos lados e envergada para cima no meio (como na foto do Lucas)
+			pares = [[c[0], c[3]]]
+			for ka in ARCO_PASSOS:
+				pares.append([ponto_do_arco(sup, c[0], float(ka) / ARCO_PASSOS), ponto_do_arco(sup, c[0], float(ka + 1) / ARCO_PASSOS), true])
 		if Estilos.tem_aro(estilo):
 			# D-162: o aro de fibra em volta do contorno curvo
 			pares = [[c[0], c[3]], [Vector3(-sup.x, sup.y, 0.0), sup]]
