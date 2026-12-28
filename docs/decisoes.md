@@ -74,6 +74,40 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-339 — Marimba sem pipa fantasma, mão no bico de baixo e INSPECIONAR (2026-12-27)
+
+Relato do Lucas (iPhone): pegou uma avoada com a marimba, ela "se
+teleportou" e a pipa e a linha sumiram; só ficou a carretilha e não dava para
+tirar do alto (teve que fechar o jogo). E a mão ainda ficava separada da
+pipa andando. Pediu também um INSPECIONAR como o de olhar a arma nos jogos de
+tiro: levantar a pipa pelo bico de baixo, mostrar reta, o lado direito, o
+esquerdo e depois a carretilha.
+
+- Causa do bug: a avoada enroscada na marimba não era protegida da faxina das
+  avoadas (caída perdida some em alguns segundos, parada some, limite de
+  avoadas). Ela saía da física no meio da puxada; a marimba continuava presa
+  nela e, quando o ponto chegava na mão, ela virava a SUA pipa sem estar no
+  céu: sem desenho, sem linha e sem dar para enrolar. Agora:
+  - enroscada ou vindo pela marimba, a avoada não some (e sai da fila de
+    sumir);
+  - se a presa sair do céu por qualquer outro motivo, a marimba desenrosca;
+  - rede de segurança: a sua pipa (não cortada) fora da física volta para a
+    mão ("A linha escapou da mão!").
+- Só chega puxando: além de perto pelo ar, falta de linha da marimba entre a
+  mão e o ponto preso tem que ser menor que CHEGOU (a avoada vem pela linha
+  da marimba recolhida, não "pula" para a mão).
+- Mão na pipa: a pegada passou da vareta do meio (25% da altura) para o bico
+  de baixo (4%), e a mão fecha em cima dele (offset menor). A pipa carregada
+  subiu (PIPA_CARREGADA y −0,04 → 0,12) para a mão e o bico ficarem na tela.
+- INSPECIONAR (botão acima da MARIMBA, só andando com a pipa na mão em 1ª
+  pessoa): 9 s; a pipa sobe reta na frente, gira em volta do bico para um
+  lado e para o outro, abaixa, e a carretilha vem para a frente de frente
+  para você e vira dos dois lados. Tocar de novo cancela. Só desenho
+  (`inspec_pose_em`), nada muda na partida.
+- Testes: `test_d339_marimba.gd` (enroscada não some e chega de verdade;
+  pipa fantasma volta para a mão; o primeiro falha no código antigo) e
+  `test_d339_inspecionar.gd` (a sequência, sem pulos, volta ao normal).
+
 ### D-338 — Polimento: movimento dos bonecos, Ajustes, botões, lobby, roupas e vela (2026-12-27)
 
 Pedido do Lucas: melhorar o que já existe, nos detalhes (configurações mais

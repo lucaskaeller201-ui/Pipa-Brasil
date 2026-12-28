@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.136.0 — 2026-12-27
+
+- Corrigido: a avoada pega com a marimba sumia no meio da puxada e você ficava com uma pipa "invisível" sem conseguir tirar do alto. Agora ela vem pela linha da marimba até a mão, e se algo der errado a pipa volta para a mão (D-339).
+- A mão segura a pipa pelo bico de baixo, encaixada, andando (D-339).
+- Botão INSPECIONAR: mostra a pipa reta, o lado direito, o esquerdo e depois a carretilha (D-339).
+
 ## 0.135.0 — 2026-12-27
 
 - Bonecos mais naturais: no pulo encolhem as pernas e abrem os braços, ao cair amortecem nos joelhos, andando o quadril balança; no lobby, mão na cintura (D-338).

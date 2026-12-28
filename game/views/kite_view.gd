@@ -273,7 +273,7 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	# área, peso, voo) continua a mesma.
 	_tow = def.tow_point
 	_no_local = no_desenho(no)
-	_pegada_local = no_desenho(Vector3(0.0, lerpf(def.corners[1].y, def.corners[0].y, 0.25), 0.0))
+	_pegada_local = no_desenho(Vector3(0.0, lerpf(def.corners[1].y, def.corners[0].y, 0.04), 0.0))   # D-339: no bico de baixo (era 0.25: a vareta do meio)
 	var cresce := Transform3D(Basis.from_scale(Vector3.ONE * _escala), def.tow_point * (1.0 - _escala))
 	for filho in get_children():
 		if not (filho as Node).is_queued_for_deletion() and filho is Node3D:

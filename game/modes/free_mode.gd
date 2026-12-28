@@ -43,6 +43,8 @@ var _solta_desde := {}           ## D-169: pedaço -> quando apareceu
 ## D-169: avoada que está numa interação com você (no seu aparo, embolada
 ## na sua linha, ou você segurando a linha dela): nunca sai.
 func _com_voce(fl: Flyer, eu: Flyer) -> bool:
+	if _na_marimba(fl):
+		return true   # D-339: enroscada na sua marimba: não some do céu
 	if eu != null and fl.caught_by == eu:
 		return true
 	if not linha_na_mao.is_empty() and linha_na_mao.get("av") == fl:
@@ -502,7 +504,7 @@ func update(dt: float) -> void:
 	# Avoadas: somem depois de aparadas, perdidas ou muito longe.
 	for f in world.flyers:
 		var fl: Flyer = f
-		if fl.tag >= 0 or _agendada(fl):
+		if fl.tag >= 0 or _agendada(fl) or _na_marimba(fl):
 			continue
 		if fl.captured:
 			_remocoes.append([fl, world.time + SOME_APARADA])
@@ -580,10 +582,31 @@ func update(dt: float) -> void:
 		if not world.loose_chains.has(c):
 			_solta_desde.erase(c)
 	for r in _remocoes.duplicate():
-		if world.time >= float(r[1]):
+		if _na_marimba(r[0]):
+			_remocoes.erase(r)   # D-339: enroscou na marimba: não some mais
+		elif world.time >= float(r[1]):
 			world.remove_flyer(r[0])
 			_remocoes.erase(r)
 	_sem_nan()
+	_sem_pipa_fantasma()
+
+
+## D-339: rede de segurança. A sua pipa (não cortada) tem que estar no céu
+## (na física); se não está, ela ficava "fantasma": sem desenho, sem linha e
+## sem dar para enrolar (só fechando o jogo). Volta para a mão.
+func _sem_pipa_fantasma() -> void:
+	if _you_bot or players.is_empty():
+		return
+	var eu: Flyer = players[0]["flyer"]
+	if eu == null or eu.cut or world.flyers.has(eu):
+		return
+	players[0]["flyer"] = null
+	players[0]["respawn"] = -1.0
+	linha_na_mao = {}
+	no_da_linha = {}
+	you_on_hand = true
+	nan_consertados += 1
+	_messages.append("A linha escapou da mão! Escolha e coloque outra no alto.")
 
 
 ## D-225: rede de segurança. Se a conta de alguma pipa estragar (número
@@ -1963,6 +1986,15 @@ const MARIMBA_TRAZ := 6.0      ## m/s: puxando, a avoada vem pela linha/rabiola 
 const MARIMBA_NA_MAO := 1.5    ## m: a pipa chegou na mão (vai para o estoque)
 
 
+## D-339: a avoada está presa na sua marimba (enroscada ou vindo)?
+func _na_marimba(fl: Flyer) -> bool:
+	if fl == null:
+		return false
+	if marimba != null and marimba.alvo.get("av") == fl:
+		return true
+	return not marimba_trazendo.is_empty() and marimba_trazendo.get("av") == fl
+
+
 ## Marimba fora da lata: voando, presa ou trazendo uma avoada.
 func marimba_ativa() -> bool:
 	return marimba != null or not marimba_trazendo.is_empty()
@@ -1999,6 +2031,11 @@ func _passo_marimba(dt: float) -> void:
 	for f in world.flyers:
 		if _avoada_livre(f):
 			avs.append(f)
+	# D-339: a avoada presa saiu do céu (por qualquer motivo): desenrosca
+	var presa: Flyer = marimba.alvo.get("av")
+	if presa != null and not world.flyers.has(presa):
+		marimba.largar()
+		marimba_eventos.append("soltou")
 	var ev := marimba.passo(dt, world.wind, world.time, marimba_mao, marimba_puxando, avs, world.terreno, world.obstacles)
 	match ev:
 		"enroscou", "soltou":
@@ -2017,7 +2054,7 @@ func _comecar_a_trazer() -> void:
 	marimba.largar()
 	marimba = null
 	var av: Flyer = al.get("av")
-	if av == null or not _avoada_livre(av):
+	if av == null or not world.flyers.has(av) or not _avoada_livre(av):
 		marimba_eventos.append("soltou")
 		return
 	var c: ParticleChain = al["cadeia"]

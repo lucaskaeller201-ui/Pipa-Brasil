@@ -105,11 +105,25 @@ func passo(dt: float, vento: WindField, t: float, mao: Vector3, puxando: bool, a
 		if _enroscar(avoadas):
 			ev = "enroscou"
 	if estado == Estado.PRESA:
-		if _ponto_do_alvo().distance_to(mao) < CHEGOU:
+		# D-339: só chega puxando: o ponto preso tem que vir pela linha da
+		# marimba até a mão (perto pelo ar, mas com linha da marimba ainda
+		# para recolher entre a mão e ele, não chegou)
+		if _ponto_do_alvo().distance_to(mao) < CHEGOU and linha_ate_o_alvo() < CHEGOU:
 			return "chegou"
 	elif puxando and linha.rest_total() <= 2.5 and reu().distance_to(mao) < 2.0:
 		return "voltou"
 	return ev
+
+
+## D-339: quanto de linha da marimba ainda falta recolher entre a mão (a
+## lata) e o ponto que segura a avoada.
+func linha_ate_o_alvo() -> float:
+	if alvo.is_empty():
+		return INF
+	var c := 0.0
+	for i in mini(_k(), linha.rest.size()):
+		c += linha.rest[i]
+	return c
 
 
 ## O caminho da mão até a pedra pelos pontos da linha (esticada nele).

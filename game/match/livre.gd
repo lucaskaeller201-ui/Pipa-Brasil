@@ -2554,6 +2554,7 @@ func _andar(delta: float) -> void:
 			_botao_marimba.visible = _botao_bambu.visible
 	_atualizar_bambu(delta)
 	_atualizar_marimba(delta)   # D-320
+	_atualizar_inspecionar(delta)   # D-339
 	if _no_veiculo != null:
 		return   # o andador acompanha o veículo (em _veiculos)
 	if not _sentado.is_empty():
@@ -4230,6 +4231,11 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			_mostrar_pipa_carregada(_lanc_fase == 0)
 			if _pipa_carregada != null and _pipa_carregada.visible:
 				estado["pegada"] = _camera.global_transform.affine_inverse() * (_pipa_carregada.global_transform * (_pipa_carregada.call("ponto_da_pegada") as Vector3))
+			if _inspec_t >= 0.0:
+				var ps2 := _inspec_pose()
+				estado["giro_mao"] = float(ps2["giro"])
+				estado["carr_mostra"] = float(ps2["c"])
+				estado["carr_giro"] = float(ps2["cg"])
 	elif modo.you_on_hand or eu == null:
 		estado = {"modo": "mao"}
 	else:
@@ -4267,9 +4273,67 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	_maos.call("atualizar", _camera, estado, delta)
 
 
+## D-339: INSPECIONAR (como olhar a arma nos jogos de tiro): a mão levanta a
+## pipa pelo bico de baixo e mostra reta, vira para mostrar o lado direito,
+## depois o esquerdo; aí abaixa e a esquerda mostra a carretilha (de frente,
+## de um lado e do outro). Só desenho: nada muda na partida.
+const INSPEC_PIPA := Vector3(0.04, 0.17, -0.66)   ## a pipa reta na frente dos olhos (espaço da câmera)
+const INSPEC_DURA := 9.0                         ## s: a volta inteira
+const INSPEC_GIRO := 1.15                        ## rad: o quanto vira para cada lado
+var _botao_inspec: Button
+var _inspec_t := -1.0   ## -1: parado; senão, o tempo da inspeção
+
+
+func _pode_inspecionar() -> bool:
+	return _carregando_pipa() and _primeira_pessoa and not _pulando_agora()
+
+
+func _pulando_agora() -> bool:
+	return _andador != null and not _andador.no_chao
+
+
+func _alternar_inspecionar() -> void:
+	if _inspec_t >= 0.0:
+		_inspec_t = -1.0
+	elif _pode_inspecionar():
+		_inspec_t = 0.0
+
+
+func _atualizar_inspecionar(delta: float) -> void:
+	if _botao_inspec != null:
+		_botao_inspec.visible = _pode_inspecionar() or _inspec_t >= 0.0 and _carregando_pipa()
+	if _inspec_t < 0.0:
+		return
+	if not _carregando_pipa() or not _primeira_pessoa:
+		_inspec_t = -1.0
+		return
+	_inspec_t += delta
+	if _inspec_t >= INSPEC_DURA:
+		_inspec_t = -1.0
+
+
+static func _suave(t: float, a: float, b: float) -> float:
+	return smoothstep(a, b, t)
+
+
+## O quadro da inspeção em `t` segundos: k (0 = pipa na mão andando, 1 = reta
+## na frente), giro (rad, em volta do bico), c (0..1: a carretilha subindo
+## para a frente) e cg (giro da carretilha).
+static func inspec_pose_em(t: float) -> Dictionary:
+	var k := _suave(t, 0.0, 0.6) * (1.0 - _suave(t, 4.9, 5.5))
+	var giro := INSPEC_GIRO * (_suave(t, 1.4, 2.2) - 2.0 * _suave(t, 3.0, 4.0) + _suave(t, 4.6, 5.2))
+	var c := _suave(t, 5.3, 5.9) * (1.0 - _suave(t, 8.3, 8.9))
+	var cg := 1.0 * (_suave(t, 6.4, 7.0) - 2.0 * _suave(t, 7.2, 7.9) + _suave(t, 8.0, 8.6))
+	return {"k": k, "giro": giro, "c": c, "cg": cg}
+
+
+func _inspec_pose() -> Dictionary:
+	return inspec_pose_em(_inspec_t)
+
+
 ## D-235: a pipa equipada na mão enquanto anda (1ª pessoa): um desenho da
 ## pipa, do mesmo estilo, segura pelo meio pela mão direita.
-const PIPA_CARREGADA := Vector3(0.36, -0.04, -0.82)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto; D-337: um pouco mais longe e alta (com a câmera a 90°, a mão na pegada ficava embaixo da tela)
+const PIPA_CARREGADA := Vector3(0.34, 0.12, -0.82)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto; D-337: um pouco mais longe e alta (com a câmera a 90°, a mão na pegada ficava embaixo da tela)
 var _pipa_carregada: Node3D
 var _pipa_carregada_estilo := -1
 var _pipa_carregada_criada := -1   ## D-334: qual montada (a chave)
@@ -4303,6 +4367,19 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 	var t := Transform3D(Basis(Vector3.UP, yaw + PI), cam * (PIPA_CARREGADA + _bambu_balanco * 1.3))
 	# a frente (o desenho) para você, um pouco deitada para trás e de lado
 	t.basis = t.basis * Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.FORWARD, 0.18 + 0.05 * _bambu_balanco.x / 0.03)
+	if _inspec_t >= 0.0:
+		# D-339: inspecionando: sobe na frente dos olhos, reta, segura pelo
+		# bico de baixo, e gira em volta do bico (lado direito, lado esquerdo)
+		var ps := _inspec_pose()
+		var reta := Transform3D(Basis(Vector3.UP, yaw + PI), cam * INSPEC_PIPA)
+		t = t.interpolate_with(reta, float(ps["k"]))
+		var giro := float(ps["giro"])
+		if absf(giro) > 1e-4:
+			var bico := t * (_pipa_carregada.call("ponto_da_pegada") as Vector3)
+			t = Transform3D(Basis.IDENTITY, bico) * Transform3D(Basis(cam.basis.y.normalized(), giro), Vector3.ZERO) \
+				* Transform3D(Basis.IDENTITY, -bico) * t
+		# mostrando a carretilha, a pipa desce um pouco (sai da frente)
+		t.origin += cam.basis * Vector3(0.12, -0.42, 0.0) * float(ps["c"])
 	_pipa_carregada.global_transform = t
 
 
@@ -5223,6 +5300,17 @@ func _criar_interface() -> void:
 	_botao_bambu.pressed.connect(_alternar_bambu)
 	raiz.add_child(_botao_bambu)
 	_criar_botoes_marimba(raiz)   # D-320
+	# D-339: INSPECIONAR (mostrar a pipa e a carretilha de perto)
+	_botao_inspec = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button
+	_botao_inspec.name = "Inspecionar"
+	_botao_inspec.text = "INSPE-\nCIONAR"
+	_botao_inspec.offset_left = -390.0
+	_botao_inspec.offset_right = -290.0
+	_botao_inspec.offset_top = -440.0
+	_botao_inspec.offset_bottom = -340.0
+	_botao_inspec.pressed.connect(_alternar_inspecionar)
+	_botao_inspec.visible = false
+	raiz.add_child(_botao_inspec)
 	_raiz_hud_tutorial = raiz
 	if not tutorial_feito:
 		_criar_tutorial()   # D-325
@@ -5237,6 +5325,8 @@ func _criar_interface() -> void:
 	_estilo_botao_hud(_botao_arrebentar, Color(1.0, 0.6, 0.55), 17)
 
 	_estilo_botao_hud(_botao_pular, Visual.LARANJA_CLARO, 22)
+	if _botao_inspec != null:
+		_estilo_botao_hud(_botao_inspec, Color(0.62, 0.92, 1.0), 15)
 	for bt in [_botao_roubar, _botao_bambu, _botao_carinho]:
 		_estilo_botao_hud(bt, Color(1.0, 0.86, 0.36), 18)
 	_estilo_botao_hud(_botao_marimba, Color(0.6, 0.92, 1.0), 16)
