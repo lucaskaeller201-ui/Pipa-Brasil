@@ -4349,7 +4349,10 @@ func _inspec_pose() -> Dictionary:
 
 ## D-235: a pipa equipada na mão enquanto anda (1ª pessoa): um desenho da
 ## pipa, do mesmo estilo, segura pelo meio pela mão direita.
-const PIPA_CARREGADA := Vector3(0.34, 0.12, -0.82)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto; D-337: um pouco mais longe e alta (com a câmera a 90°, a mão na pegada ficava embaixo da tela)
+const PIPA_CARREGADA := Vector3(0.34, 0.12, -0.82)
+## D-341: onde fica o bico de baixo da pipa carregada (espaço da câmera): a
+## mão fecha nele. Medido na pose da D-339 (olhando reto).
+const PEGADA_NA_TELA := Vector3(0.237, -0.261, -0.571)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto; D-337: um pouco mais longe e alta (com a câmera a 90°, a mão na pegada ficava embaixo da tela)
 var _pipa_carregada: Node3D
 var _pipa_carregada_estilo := -1
 var _pipa_carregada_criada := -1   ## D-334: qual montada (a chave)
@@ -4383,6 +4386,15 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 	var t := Transform3D(Basis(Vector3.UP, yaw + PI), cam * (PIPA_CARREGADA + _bambu_balanco * 1.3))
 	# a frente (o desenho) para você, um pouco deitada para trás e de lado
 	t.basis = t.basis * Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.FORWARD, 0.18 + 0.05 * _bambu_balanco.x / 0.03)
+	# D-341: olhando para baixo, a pipa deita para a frente junto (a ponta de
+	# cima não vem para o rosto) e o bico de baixo fica sempre no mesmo lugar
+	# da tela, onde a mão alcança (antes a pipa ficava em pé lá na frente e a
+	# mão não chegava nela)
+	var pitch := asin(clampf(-cam.basis.z.y, -1.0, 1.0))
+	if pitch < 0.0:
+		t.basis = Basis(cam.basis.x.normalized(), pitch * 0.85) * t.basis
+	var pega_l := _pipa_carregada.call("ponto_da_pegada") as Vector3
+	t.origin = cam * (PEGADA_NA_TELA + _bambu_balanco * 1.3) - t.basis * pega_l
 	if _inspec_t >= 0.0:
 		# D-339: inspecionando: sobe na frente dos olhos, reta, segura pelo
 		# bico de baixo, e gira em volta do bico (lado direito, lado esquerdo)
@@ -6701,6 +6713,9 @@ func _desenhar_placar_relo(c: Control, tela: Vector2) -> void:
 	Visual.texto_c(c, r.position + Vector2(18.0, 112.0), por, 14, Color(1.0, 0.84, 0.3, alfa), 600)
 
 
+var _vento_hud := Vector2(0.0, 1.0)   ## D-341: direção do vento geral (x, z), alisada
+
+
 func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	var m := 20.0
 	var eu := modo.you()
@@ -6743,8 +6758,20 @@ func _desenhar_hud(c: Control, tela: Vector2) -> void:
 	# vento: cartão embaixo do jogador, com a direção vista da câmera num círculo
 	var ref := eu.kite.position if eu != null else _camera.global_position + Vector3(0.0, 15.0, 0.0)
 	var vento := modo.world.wind.sample(ref, modo.world.time)
-	var na_tela := _camera.global_transform.basis.inverse() * vento
-	var dir := Vector2(na_tela.x, -na_tela.y - na_tela.z * 0.3)
+	# D-341: a seta mostra para onde o vento vai em volta de você, como no
+	# minimapa: só o giro da câmera para os lados conta (olhar para baixo ou
+	# para cima não vira a seta) e a direção é a do vento geral, lá no alto e
+	# alisada (as rajadas e o redemoinho das casas faziam a seta mudar e
+	# parecia que o vento tinha virado)
+	var geral := modo.world.wind.sample(Vector3(ref.x, (modo.players[0]["base"] as Vector3).y + 40.0, ref.z), modo.world.time)
+	var g2 := Vector2(geral.x, geral.z)
+	if g2.length() > 0.05:
+		_vento_hud = _vento_hud.lerp(g2.normalized(), clampf(get_process_delta_time() * 1.5, 0.0, 1.0))
+	var cb := _camera.global_transform.basis
+	var fw2 := Vector2(-cb.z.x, -cb.z.z)
+	fw2 = fw2.normalized() if fw2.length() > 1e-3 else Vector2(-cb.y.x, -cb.y.z).normalized()
+	var rt2 := Vector2(-fw2.y, fw2.x)
+	var dir := Vector2(_vento_hud.dot(rt2), -_vento_hud.dot(fw2))
 	dir = dir.normalized() if dir.length() > 0.01 else Vector2.DOWN
 	var vtxt := ("%.1f m/s" % vento.length()).replace(".", ",")
 	var alt_v := ref.y - (modo.players[0]["base"] as Vector3).y

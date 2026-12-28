@@ -1986,6 +1986,11 @@ const MARIMBA_TRAZ := 6.0      ## m/s: puxando, a avoada vem pela linha/rabiola 
 const MARIMBA_NA_MAO := 1.5    ## m: a pipa chegou na mão (vai para o estoque)
 
 
+## D-341: com menos linha que isso entre o enrosco e a pipa, a marimba traz a
+## pipa para o estoque em vez de deixar você segurando a linha dela.
+const MARIMBA_LINHA_MIN := 12.0
+
+
 ## D-339: a avoada está presa na sua marimba (enroscada ou vindo)?
 func _na_marimba(fl: Flyer) -> bool:
 	if fl == null:
@@ -2062,8 +2067,19 @@ func _comecar_a_trazer() -> void:
 	# D-327: pela linha, a linha da avoada chega na sua mão e fica com você
 	# (como pegar com a mão, D-119): você comanda, solta ou amarra na sua.
 	# Pela rabiola ou pela pipa, ela vem até a mão e vai para o estoque.
-	if c == av.trailing_line and you() == null and linha_na_mao.is_empty() and idx < c.size() - 2:
+	# D-341: com pouca linha até a pipa (enroscou perto dela), segurar ficava
+	# uma pipa num fiapo de linha que revirava no vento sozinha: ela vem para
+	# a mão e vai para o estoque, como pela pipa
+	var ate_a_pipa := 0.0
+	if c == av.trailing_line:
+		for j in range(idx, c.size() - 1):
+			ate_a_pipa += c.rest[j]
+	if c == av.trailing_line and you() == null and linha_na_mao.is_empty() and idx < c.size() - 2 \
+			and ate_a_pipa >= MARIMBA_LINHA_MIN:
 		_segurar_linha(av, c, idx, marimba_mao)
+		# começa calma na sua mão (sem o balanço de quando vinha rebocada)
+		av.rebocada = false
+		av.kite.angular_velocity = Vector3.ZERO
 		marimba_eventos.append("pegou:segurou")
 		return
 	marimba_trazendo = {"av": av, "cadeia": c, "idx": idx, "w": c.inv_mass[idx]}

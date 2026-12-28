@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.138.0 — 2026-12-28
+
+- A pipa carregada continua na mão olhando para baixo (D-341).
+- A envergada ficou suave: sem tranco nem "tábua dobrando" ao puxar ou desbicar (D-341).
+- Marimba: enroscando perto da pipa, ela vem para o estoque em vez de ficar num fiapo de linha revirando no vento (D-341).
+- A seta do vento não gira mais quando você olha para baixo ou para cima, e mostra o vento geral, sem as rajadas (D-341).
+
 ## 0.137.0 — 2026-12-28
 
 - A pipa carregada fica presa no punho: o bico de baixo dentro da mão fechada, sem espaço (D-340).

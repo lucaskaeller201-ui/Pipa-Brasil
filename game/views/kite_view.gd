@@ -457,8 +457,10 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 	assimetria += sin(t_bate * (2.5 + _frouxa * 2.0) + _fase_bate) * 0.5 * _frouxa * _mole * (1.0 - clampf(carga, 0.0, 1.0))
 	# D-340: 0,52 → 0,95 rad na ponta da asa (a murcha chega a ~55°)
 	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * ENVERGA_MAX
-	# cede rápido e volta um pouco mais devagar (a fibra volta)
-	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
+	# cede e volta devagar (a fibra volta). D-341: era 14/6 por segundo; com a
+	# envergada maior (D-340) um puxão fechava a pipa num quadro e parecia
+	# tranco ("tábua dobrando para frente e para trás")
+	var k := 1.0 - exp(-(5.0 if quer > _enverga else 3.0) * delta)
 	_enverga = lerpf(_enverga, quer, k)
 	_assim = lerpf(_assim, clampf(assimetria, -1.0, 1.0) * 0.35, k)
 	for m in _mats_enverga:

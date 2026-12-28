@@ -74,6 +74,38 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-341 — Pipa na mão olhando para baixo, envergada sem tranco, marimba e seta do vento (2026-12-28)
+
+Relato do Lucas (iPhone, 0.137.0):
+
+- "Segurando na meia altura fica na mão, mas se eu abaixar a tela ela sai da
+  mão": a pipa carregada ficava em pé, no mesmo lugar à frente da câmera; olhando
+  para baixo o bico ia para longe da mão (mais de 0,3 m, então a D-340 não
+  corrigia). Agora o bico de baixo fica sempre no mesmo ponto da tela
+  (`PEGADA_NA_TELA`, onde a mão fecha) e, olhando para baixo, a pipa deita
+  para a frente junto (85% do ângulo), para a ponta de cima não vir no rosto.
+- "Trancos, parece tábua, dobrando para frente/para trás ao puxar ou
+  desbicar": com a envergada maior (D-340), a pipa fechava num quadro a cada
+  puxão (cedia a 14/s). Agora cede a 5/s e volta a 3/s, e a vareta do meio
+  dobra metade do que dobrava (0,4 → 0,2 do ângulo das asas). Só desenho.
+- "Peguei uma pipa na marimba e ela revirou o vento sozinha": enroscando perto
+  da pipa, você ficava segurando uma pipa num fiapo de linha, que revira no
+  vento. Com menos de 12 m de linha entre o enrosco e a pipa
+  (`MARIMBA_LINHA_MIN`), ela vem para a mão e vai para o estoque (como pela
+  pipa). Segurando pela linha, ela começa calma (sem o giro de quando vinha e
+  sem a marca de rebocada).
+- "Aparece que o vento mudou de direção, mas continua para o mesmo lado": a
+  seta do vento girava com a câmera inteira (olhar para baixo invertia a
+  seta) e lia o vento na pipa (rajadas e redemoinho das casas). Agora ela gira
+  só com o giro da câmera para os lados, igual ao minimapa, e mostra o vento
+  geral lá no alto (40 m), alisado.
+- O celular esquentou: o relatório mostra ~27–34 FPS com o limite em 120 (o
+  aparelho no máximo o tempo todo). Sem mudar a qualidade; a dica para o
+  Lucas é o limite de FPS em 30.
+- Testes: os de marimba (D-320, D-339) passam com a regra nova (o da D-339
+  agora vem para o estoque, linha curta); `test_estilos` e D-340 com a
+  velocidade nova. Fotos: `tools/_d341_baixo.gd` (reto, −45°, −70°).
+
 ### D-340 — Pipa presa no punho e envergada mais forte (2026-12-28)
 
 O Lucas mandou prints do iPhone: ainda ficava um espaço entre a mão e a pipa

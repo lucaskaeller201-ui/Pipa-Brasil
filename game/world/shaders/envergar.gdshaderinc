@@ -9,7 +9,7 @@ uniform float meia_envergadura = 0.25;
 // para trás em volta do cruzamento das varetas): a pipa "fecha" inteira
 uniform float meia_altura = 0.0;      // 0: não dobra na altura
 uniform float centro_y = 0.0;         // altura do cruzamento das varetas
-uniform float enverga_alt = 0.4;      // quanto da envergada vai para a altura
+uniform float enverga_alt = 0.2;      // quanto da envergada vai para a altura (D-341: era 0,4)
 
 float envergar_ang(vec3 v) {
 	float u = clamp(v.x / max(meia_envergadura, 0.01), -1.3, 1.3);
