@@ -74,6 +74,23 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-344 — Fatiar a rabiola de quem voa com o PUXAR, cabresto da flechinha no arco (2026-12-28)
+
+- O Lucas: "não está dando mais para decepar a rabiola das pessoas: encosto,
+  a minha pipa fica pesada e não corta". O fatiar da rabiola em voo (D-056)
+  pedia puxada acima de 4,5 m/s (o DECEPAR_RAPIDO), mas o botão PUXAR recolhe
+  a 4 m/s: só passava com o braço ajudando ou deslizando forte. Agora o
+  limite para fatiar a rabiola de quem voa é `FATIAR_RAPIDO` = 3 m/s: o
+  PUXAR fatia (no teste, em 0,4 s); o ENROLAR (2 m/s) continua sem fatiar
+  (D-307). O decepar da avoada e o aparo não mudam. Vale para os bots também
+  (mesma regra para todo mundo).
+- Cabresto das quadradas de vareta em arco (flechinha, volantines, patang):
+  a perna de cima amarra no meio do arco, onde ele cruza a vareta do meio (o
+  Lucas marcou na foto), e não no bico. Só desenho; o nó continua no mesmo
+  lugar.
+- Testes: `test_d344_fatiar.gd` (o PUXAR fatia, o ENROLAR não; falhava antes
+  da mudança) e `test_d343` (o cabresto no meio do arco).
+
 ### D-343 — Congelando e recarregando no iPhone, arco da flechinha, INSPECIONAR de frente (2026-12-28)
 
 Relato do Lucas (iPhone, 0.139.0): quedas de FPS, o jogo congela e volta, e a

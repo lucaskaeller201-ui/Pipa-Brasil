@@ -24,3 +24,14 @@ func test_flechinha_tem_arco_e_a_pipa_nao() -> void:
 	assert_true(KiteView.ponto_do_arco(lado, topo, 1.0).distance_to(lado) < 1e-4, "e na do outro")
 	var meio := KiteView.ponto_do_arco(lado, topo, 0.5)
 	assert_true(meio.y > lado.y + 0.4 * (topo.y - lado.y) and meio.y < topo.y, "o meio sobe para perto da ponta de cima")
+
+
+## D-344: o cabresto da flechinha amarra em cima no meio do arco
+func test_cabresto_da_flechinha_no_meio_do_arco() -> void:
+	var f := _idx("Flechinha")
+	var def := FreeMode.kite_for(f)
+	var c := KiteView.contorno(def, Estilos.ESTILOS[f])
+	var pernas := KiteView.pernas_do_cabresto(def, Estilos.ESTILOS[f])
+	var meio := KiteView.ponto_do_arco(c[1], c[0], 0.5)
+	assert_near(pernas[0].y, meio.y, 0.005, "em cima: no meio do arco")
+	assert_near(pernas[0].x, 0.0, 0.001, "na vareta do meio")

@@ -73,6 +73,11 @@ const FIRMEZA_AVISO := 2.0    ## a partir daqui avisa "embolou firme"
 const DESCE_BASE := 0.5
 const DESCE_PUXANDO := 0.4
 const FATIAR_METROS := 1.5    ## m puxados rápido (abraçando) em cima da rabiola do rival para fatiá-la (D-056)
+## D-344: m/s de puxada acima dos quais a linha em cima da rabiola de quem está
+## voando vai fatiando. Era o DECEPAR_RAPIDO (4,5), mas o PUXAR do jogo recolhe
+## a 4 m/s: encostava, a pipa ficava pesada e não cortava. O ENROLAR (2 m/s)
+## continua sem fatiar.
+const FATIAR_RAPIDO := 3.0
 const SAIR_APARO := 3.0       ## s tenteando sem parar para a avoada sair do aparo (D-044)
 const PERDIDA_CHAO := 5.0     ## s com a pipa no chão até virar perdida (a linha ainda cai)
 const CUT_RATE := 5.5          ## m/s de linha puxada acima dos quais o contato decepa
@@ -350,7 +355,7 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 	for f in _fatia_last.keys():
 		var fl0: Array = _fatia_last[f]
 		var q0: Flyer = fl0[3]
-		if _clock - float(fl0[0]) > TANGLE_GAP or q0.cut or q0.kite.spin_mode != KiteBody.SpinMode.SPIN_LOCK or q0.line_rate <= DECEPAR_RAPIDO:
+		if _clock - float(fl0[0]) > TANGLE_GAP or q0.cut or q0.kite.spin_mode != KiteBody.SpinMode.SPIN_LOCK or q0.line_rate <= FATIAR_RAPIDO:
 			if _clock - float(fl0[0]) > TANGLE_GAP:
 				_fatia_last.erase(f)
 			continue
@@ -421,7 +426,7 @@ func _maybe_snag(ia: int, i: int, ib: int, j: int) -> void:
 		# abraçando (puxando forte), a rabiola dela é fatiada — não precisa
 		# estar avoada.
 		if av != null and ct != null and not av.cut and not ct.cut and chain == av.tail and cchain == ct.line \
-				and ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK and ct.line_rate > DECEPAR_RAPIDO:
+				and ct.kite.spin_mode == KiteBody.SpinMode.SPIN_LOCK and ct.line_rate > FATIAR_RAPIDO:
 			_fatia_want[av] = [chain, av_seg, ct]
 			continue
 		# D-150: embolo no ar — a rabiola de uma pipa voando encosta na linha

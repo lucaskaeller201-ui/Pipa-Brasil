@@ -330,6 +330,10 @@ static func pernas_do_cabresto(def: KiteDefinition, estilo: Dictionary) -> Packe
 	# nas pipas "abertas" (o bico de cima é só vareta e barbante), no
 	# cruzamento da vareta de cima; não na ponta do bico. Embaixo, na ponta.
 	var topo_papel := Vector3(0.0, sup.y - 0.01, f) if Estilos.aberto(estilo) else Vector3(0.0, cima.y - 0.02, f)
+	# D-344: nas quadradas de vareta em arco (flechinha), o de cima amarra no
+	# meio do arco, onde ele cruza a vareta do meio (o Lucas marcou na foto)
+	if tem_arco(def, estilo):
+		topo_papel = Vector3(0.0, ponto_do_arco(sup, cima, 0.5).y, f)
 	var pe := Vector3(0.0, baixo.y + 0.015, f)
 	# D-200: o Lucas — todos os cabrestos são como o da pipa de plástico:
 	# duas pernas, de onde o papel começa e da ponta de baixo, sem estirante

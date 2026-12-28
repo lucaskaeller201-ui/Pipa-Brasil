@@ -42,7 +42,7 @@ func _process(_d: float) -> bool:
 	for v in vistas:
 		v.call("envergar", float(v.get_meta("carga")), 0.0, 1.0 / 30.0)
 	if q == 30 or q == 31:
-		cam.position = Vector3(0.95, 0.1, -2.6)   # de trás? a vela "para você" = +z
+		cam.position = Vector3(0.95, 0.1, 2.6)   # de trás? a vela "para você" = +z
 		cam.look_at(Vector3(0.95, 0.05, 0.0))
 	if q == 40:
 		root.get_viewport().get_texture().get_image().save_jpg("/tmp/d343/frente.jpg", 0.9)

@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.141.0 — 2026-12-28
+
+- Corrigido: passando a linha na rabiola de quem está voando e segurando o PUXAR, a rabiola é fatiada de novo (o ENROLAR continua sem fatiar) (D-344).
+- Flechinha e as outras quadradas: o cabresto amarra em cima no meio da vareta em arco (D-344).
+
 ## 0.140.0 — 2026-12-28
 
 - Menos congelamento e a página não deve mais cair: o jogo não liga e desliga a sombra do sol quando o celular esquenta, só a deixa mais curta (D-343).
