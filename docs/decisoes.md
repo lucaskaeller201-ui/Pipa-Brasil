@@ -74,6 +74,33 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-342 — Pipa carregada mais baixa, INSPECIONAR olhando para baixo e skins animadas (2026-12-28)
+
+Pedidos do Lucas (iPhone, 0.138.0):
+
+- "A pipa fica atrapalhando boa parte da visão": carregada, ela vai para
+  baixo e para a direita, como na fase da carretilha do INSPECIONAR: o bico
+  em `PEGADA_NA_TELA` (0,37; −0,5; −0,571) e o braço direito fica fora da
+  tela, só os dedos no bico aparecem. A carretilha continua onde estava, só
+  um pouco mais perto do corpo andando (`CARR_ANDANDO`: o braço esquerdo
+  dobrado, "mais curto").
+- "INSPECIONAR e abaixo a tela: a pipa fica longe da mão": a pose reta da
+  inspeção ficava em pé no mundo; agora é de frente para a câmera (base da
+  câmera), olhando para onde for. Na fase da carretilha a pipa desce menos
+  (0,2 m), porque já está baixa.
+- Skins animadas, como as skins com efeito dos jogos de tiro (a pesquisa do
+  Lucas sobre as Ultimate do Manda Busca: efeito estético, sem vantagem):
+  `skins_animadas.gd` dá a cada Lendária, Ultimate e Ultra Lendária a sua
+  animação (`skin_efeitos.gdshaderinc`, no papel da pipa): raio em
+  zigue-zague passando, fogo subindo da ponta, faixa holográfica de
+  arco-íris, as partes claras do desenho piscando (olhos, chamas), faíscas
+  e o desenho ondulando ("o dragão se mexe"). Ex.: Dragão Dourado = fogo,
+  onda e raio; Fênix = fogo, onda e pulso; Águia Coroada = raio. Só luz e
+  desenho no próprio papel (Compatibility, sem pós-processo); a física é a
+  mesma. Comuns, Raras e Épicas não mudam.
+- Testes: `test_d342_skins.gd` (as raras animadas, as outras não; o
+  material recebe). Fotos: `tools/_d342_mao.gd` e `tools/_d342_skins.gd`.
+
 ### D-341 — Pipa na mão olhando para baixo, envergada sem tranco, marimba e seta do vento (2026-12-28)
 
 Relato do Lucas (iPhone, 0.137.0):

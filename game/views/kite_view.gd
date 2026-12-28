@@ -2,6 +2,7 @@ extends Node3D
 ## Desenha a pipa a partir da definição e acompanha o estado do KiteBody.
 ## Só leitura: nada aqui altera a física.
 
+const SkinsAnimadas := preload("res://game/views/skins_animadas.gd")   # D-342
 const Estilos := preload("res://game/views/estilos_pipa.gd")
 
 var _cabresto: ImmediateMesh
@@ -163,6 +164,17 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 		var cc := contorno(def, estilo)
 		y_sup = (cc[1] as Vector3).y
 		y_inf = (cc[2] as Vector3).y
+	# D-342: skin animada (só as raras) e o mapa do desenho também sem estampa
+	var ef := SkinsAnimadas.efeitos_de(estilo)
+	if ef != 0:
+		vela_material.set_shader_parameter("efeitos", ef)
+		vela_material.set_shader_parameter("efeito_cor", SkinsAnimadas.COR_RAIO)
+		vela_material.set_shader_parameter("efeito_fase", randf() * 50.0)
+		if not (arq_estampa != "" and ResourceLoader.exists(arq_estampa)) and not estilo.is_empty():
+			var ce2 := contorno(def, estilo)
+			vela_material.set_shader_parameter("estampa_meia", maxf((ce2[1] as Vector3).x, (ce2[2] as Vector3).x))
+			vela_material.set_shader_parameter("estampa_topo", (ce2[0] as Vector3).y)
+			vela_material.set_shader_parameter("estampa_alt", (ce2[0] as Vector3).y - (ce2[3] as Vector3).y)
 	vela_material.set_shader_parameter("ponta_y", def.corners[1].y)   # D-303
 	vela_material.set_shader_parameter("fase", randf() * TAU)
 	_mat_vela = vela_material

@@ -19,6 +19,7 @@ uniform float estampa_alt = 0.5;    // altura do papel até a ponta de baixo
 
 varying vec3 local;
 varying float vareta;
+#include "res://game/world/shaders/skin_efeitos.gdshaderinc"
 
 #include "res://game/world/shaders/vela_mole.gdshaderinc"
 
@@ -57,8 +58,9 @@ void fragment() {
 	float fibra = ruido(p * vec2(420.0, 160.0)) * 0.5 + ruido(p * 90.0) * 0.5;
 	float mancha = ruido(p * 9.0);
 	vec3 base = COLOR.rgb;
+	vec2 uv_p = vec2(local.x / estampa_meia * 0.5 + 0.5, (estampa_topo - local.y) / estampa_alt);
 	if (usa_estampa > 0.5) {
-		vec2 uv = vec2(local.x / estampa_meia * 0.5 + 0.5, (estampa_topo - local.y) / estampa_alt);
+		vec2 uv = skin_onda(uv_p, TIME + efeito_fase);   // D-342
 		base = texture(estampa, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
 		fibra = mix(fibra, 1.0, 0.7);   // plástico impresso: quase sem fibra
 	}
@@ -71,6 +73,7 @@ void fragment() {
 	SPECULAR = mix(0.35, 0.9, laminado);
 	METALLIC = laminado * 0.3;
 	ALBEDO *= 1.0 + 0.25 * laminado;
+	EMISSION = skin_emissao(clamp(uv_p, vec2(0.0), vec2(1.0)), base, TIME);   // D-342
 #ifdef TRANSPARENTE
 	ALPHA = 0.55;   // D-162: plástico transparente (dá para ver o céu)
 #endif

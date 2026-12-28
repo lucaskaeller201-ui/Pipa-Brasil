@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.139.0 — 2026-12-28
+
+- A pipa carregada fica mais embaixo e à direita, sem tampar a vista: só os dedos segurando o bico aparecem; a carretilha fica mais perto do corpo (D-342).
+- INSPECIONAR olhando para baixo: a pipa continua na mão (D-342).
+- Skins animadas nas pipas Lendárias, Ultimate e Ultra Lendárias: raio, fogo, brilho holográfico, desenho piscando, faíscas e o desenho se mexendo (D-342).
+
 ## 0.138.0 — 2026-12-28
 
 - A pipa carregada continua na mão olhando para baixo (D-341).

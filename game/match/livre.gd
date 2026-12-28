@@ -4352,7 +4352,7 @@ func _inspec_pose() -> Dictionary:
 const PIPA_CARREGADA := Vector3(0.34, 0.12, -0.82)
 ## D-341: onde fica o bico de baixo da pipa carregada (espaço da câmera): a
 ## mão fecha nele. Medido na pose da D-339 (olhando reto).
-const PEGADA_NA_TELA := Vector3(0.237, -0.261, -0.571)   ## no espaço da câmera (m); D-255: um pouco mais alta e perto; D-337: um pouco mais longe e alta (com a câmera a 90°, a mão na pegada ficava embaixo da tela)
+const PEGADA_NA_TELA := Vector3(0.37, -0.5, -0.571)   ## D-342: mais embaixo e à direita: a pipa não tampa a vista, só os dedos no bico aparecem   ## no espaço da câmera (m); D-255: um pouco mais alta e perto; D-337: um pouco mais longe e alta (com a câmera a 90°, a mão na pegada ficava embaixo da tela)
 var _pipa_carregada: Node3D
 var _pipa_carregada_estilo := -1
 var _pipa_carregada_criada := -1   ## D-334: qual montada (a chave)
@@ -4399,7 +4399,9 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 		# D-339: inspecionando: sobe na frente dos olhos, reta, segura pelo
 		# bico de baixo, e gira em volta do bico (lado direito, lado esquerdo)
 		var ps := _inspec_pose()
-		var reta := Transform3D(Basis(Vector3.UP, yaw + PI), cam * INSPEC_PIPA)
+		# D-342: reta de frente para a câmera mesmo olhando para baixo (antes
+		# ficava em pé no mundo e longe da mão)
+		var reta := Transform3D(cam.basis.orthonormalized() * Basis(Vector3.UP, PI), cam * INSPEC_PIPA)
 		t = t.interpolate_with(reta, float(ps["k"]))
 		var giro := float(ps["giro"])
 		if absf(giro) > 1e-4:
@@ -4407,7 +4409,7 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 			t = Transform3D(Basis.IDENTITY, bico) * Transform3D(Basis(cam.basis.y.normalized(), giro), Vector3.ZERO) \
 				* Transform3D(Basis.IDENTITY, -bico) * t
 		# mostrando a carretilha, a pipa desce um pouco (sai da frente)
-		t.origin += cam.basis * Vector3(0.12, -0.42, 0.0) * float(ps["c"])
+		t.origin += cam.basis * Vector3(0.06, -0.2, 0.0) * float(ps["c"])
 	_pipa_carregada.global_transform = t
 
 

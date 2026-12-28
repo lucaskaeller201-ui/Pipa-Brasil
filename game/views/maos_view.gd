@@ -60,6 +60,8 @@ var giro_carretilha := 0.0       ## rad (o desenho da carretilha lê)
 var carr_mostra := 0.0
 var carr_giro := 0.0
 const CARR_MOSTRA := Vector3(-0.03, -0.05, -0.34)
+const CARR_ANDANDO := Vector3(-0.035, -0.035, 0.06)   ## D-342: mais perto do corpo, andando
+var _carr_andando := 0.0
 var _na_carr := 0.0              ## 0 = direita na linha, 1 = dedo no furo
 var _furo := 0
 var _off := {"d": Vector3.ZERO, "e": Vector3.ZERO}   ## ponto da mão no referencial do pulso
@@ -393,6 +395,7 @@ func atualizar(cam: Camera3D, estado: Dictionary, delta: float) -> void:
 	# D-215: andando pela laje ou com a pipa na mão escolhendo, a carretilha
 	# também fica na mão esquerda (antes ia para o chão e te seguia)
 	segura_carretilha = modo in ["voo", "recolher", "solto", "mao"] or bool(estado.get("uma_mao", false))
+	_carr_andando = move_toward(_carr_andando, 1.0 if bool(estado.get("uma_mao", false)) else 0.0, 0.08)
 	carr_mostra = float(estado.get("carr_mostra", 0.0))
 	carr_giro = float(estado.get("carr_giro", 0.0))
 	# D-232: segurando a linha da avoada (antes do nó) a linha não está na
@@ -785,7 +788,9 @@ const BAMBU_AJUSTE_E := Vector3(0.085, -0.01, 0.0)   ## a mão de cima fecha em 
 func carretilha_t() -> Transform3D:
 	var a := CARR_EIXO.normalized()
 	var y := (Vector3.UP - a * a.y).normalized()
-	var t := Transform3D(Basis(a, y, a.cross(y)), CARR_CENTRO + Vector3(0.0, _carr_resp, 0.0))
+	# D-342: andando com a pipa na mão, a carretilha fica mais perto do corpo
+	# (o braço esquerdo dobrado, aparece menos)
+	var t := Transform3D(Basis(a, y, a.cross(y)), CARR_CENTRO + CARR_ANDANDO * _carr_andando + Vector3(0.0, _carr_resp, 0.0))
 	if carr_mostra > 0.0:
 		# D-339: inspecionando: a carretilha vem para a frente, de frente para
 		# você (o eixo apontando para os olhos), e vira de um lado e do outro
