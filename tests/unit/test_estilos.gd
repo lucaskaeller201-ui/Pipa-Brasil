@@ -145,7 +145,8 @@ func test_pipa_enverga_na_puxada() -> void:
 		v.free()
 	# ângulo da ponta da asa (rad): a murcha dobra visivelmente, sem exagero
 	assert_true(res[idx_m] > 2.5 * res[idx_b], "a murcha cede bem mais que a britt: %s" % res)
-	assert_true(res[idx_m] > 0.4 and res[idx_m] < 0.66, "murcha enverga bem (fibra, D-176) sem exagero: %s" % res)
+	# D-340: o Lucas pediu bem mais (como no Manda Busca): ~55° na ponta da murcha
+	assert_true(res[idx_m] > 0.8 and res[idx_m] < 1.05, "murcha enverga bastante (D-340) sem dobrar ao meio: %s" % res)
 
 
 ## D-160: a puxada enverga mesmo com vento fraco (a força conta em relação

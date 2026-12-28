@@ -4271,6 +4271,22 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 			"joga": clampf(1.0 - _marimba_jogou_t / 0.35, 0.0, 1.0)}
 	_mostrar_pipa_carregada(String(estado.get("modo", "")) == "andar" and bool(estado.get("uma_mao", false)) and _lanc_fase == 0)
 	_maos.call("atualizar", _camera, estado, delta)
+	_colar_pipa_na_mao(estado)
+
+
+## D-340: a pipa carregada fica presa no punho de verdade: depois que a mão
+## chega (com o atraso dela, o tamanho do modelo e a tela do celular), a pipa
+## anda o que falta para o bico ficar dentro da mão fechada. A mão mira a
+## pipa do quadro (não esta posição corrigida): não tem como ir derivando.
+func _colar_pipa_na_mao(estado: Dictionary) -> void:
+	if _pipa_carregada == null or not _pipa_carregada.visible or not estado.has("pegada"):
+		return
+	var punho: Vector3 = _maos.call("ponto_mao_no_mundo", _camera, "d")
+	var bico: Vector3 = _pipa_carregada.global_transform * (_pipa_carregada.call("ponto_da_pegada") as Vector3)
+	var falta := punho - bico
+	if falta.length() > 0.3:
+		return   # a mão ainda está chegando (acabou de pegar)
+	_pipa_carregada.global_position += falta
 
 
 ## D-339: INSPECIONAR (como olhar a arma nos jogos de tiro): a mão levanta a

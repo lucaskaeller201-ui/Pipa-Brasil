@@ -877,6 +877,13 @@ func ponto_mao(lado := "d") -> Vector3:
 	return _ponto_mao_modelo(lado)
 
 
+## D-340: o ponto da mão (dentro do punho fechado) no mundo, onde ele aparece
+## na tela (com a escala das mãos).
+func ponto_mao_no_mundo(cam: Camera3D, lado := "d") -> Vector3:
+	var p := ponto_mao(lado)
+	return cam.global_transform * Vector3(p.x * _escala, p.y * _escala, p.z)
+
+
 ## D-205: o ponto da mão no modelo de mão desta vista (sem os braços do
 ## personagem): base para levar o dedo ao furo e a mão ao cabo.
 func _ponto_mao_modelo(lado := "d") -> Vector3:

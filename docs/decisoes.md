@@ -74,6 +74,31 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-340 — Pipa presa no punho e envergada mais forte (2026-12-28)
+
+O Lucas mandou prints do iPhone: ainda ficava um espaço entre a mão e a pipa
+carregada; e prints do Manda Busca: a pipa murcha e enverga bastante (asas e
+varetas) quando puxa forte ou tenteia.
+
+- Pipa no punho (`livre.gd` `_colar_pipa_na_mao`, `maos_view.gd`
+  `ponto_mao_no_mundo`): a mão continua mirando o bico de baixo da pipa do
+  quadro; depois que ela chega (com o atraso dela, o modelo e a tela do
+  aparelho), a pipa anda o que falta para o bico ficar dentro da mão fechada
+  (entre o polegar e o indicador). A mão não mira a posição corrigida, então
+  não tem como ir derivando. Se a diferença passar de 0,3 m (a mão ainda
+  chegando), não corrige.
+- Envergada (só desenho; vem da força na linha, do tenteio e da subida, como
+  no D-159/D-216, a física não muda):
+  - ponta da asa com carga cheia: 0,52 → 0,95 rad × flexibilidade;
+  - flexibilidade: comum 0,45 → 0,7; raia/lápis/pião 0,55 → 0,8; britt e
+    caixão 0,25 → 0,35; murcha continua 1 (≈ 54° na ponta);
+  - a vareta do meio também dobra: as pontas de cima e de baixo vão para trás
+    em volta do cruzamento das varetas (40% do ângulo das asas). As varetas
+    usam o mesmo shader (`envergar.gdshaderinc`), então dobram junto com o
+    papel.
+- Testes: `test_d340_enverga.gd`; `test_estilos` atualizado para a faixa nova
+  (0,8–1,05 rad na murcha).
+
 ### D-339 — Marimba sem pipa fantasma, mão no bico de baixo e INSPECIONAR (2026-12-27)
 
 Relato do Lucas (iPhone): pegou uma avoada com a marimba, ela "se

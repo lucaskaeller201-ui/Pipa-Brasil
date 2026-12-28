@@ -76,7 +76,10 @@ func ponto_da_pegada() -> Vector3:
 ## `estilo` (de estilos_pipa.gd) muda só o desenho: forma e estampa (D-043).
 ## D-159: materiais que envergam juntos (papel, varetas, barbante do bico)
 var _mats_enverga: Array = []
-var flexibilidade := 0.45   ## quanto a pipa cede (murcha 1; dura bem menos)
+var flexibilidade := 0.7   ## quanto a pipa cede (murcha 1; dura bem menos)
+const ENVERGA_MAX := 0.95   ## D-340: rad na ponta da asa com carga cheia (era 0,52)
+var _meia_alt := 0.0       ## D-340: meia altura da pipa (do cruzamento às pontas)
+var _centro_y := 0.0
 var _meia := 0.25
 
 ## D-303: a seda e o plástico moles no vento. O vento que bate na pipa (o da
@@ -104,13 +107,15 @@ var _fase_bate := randf() * TAU
 ## pipões e lápis também cedem; a britt é dura).
 static func flexibilidade_de(estilo: Dictionary) -> float:
 	var nome := String(estilo.get("nome", ""))
+	# D-340: o Lucas quer a pipa murchando e envergando bem mais (como no
+	# Manda Busca), varetas também: todas mais moles
 	if nome.contains("Murcha") or nome.contains("Mucha"):
 		return 1.0
 	if nome.contains("Lápis") or nome.contains("Raia") or nome.contains("Pião") or nome.contains("Raião"):
-		return 0.55   # D-196: era 0,7 (envergadas demais)
+		return 0.8   # D-196: era 0,55
 	if nome.contains("Britt") or nome.contains("Caixão") or nome.contains("Sputnik"):
-		return 0.25
-	return 0.45   # D-196: de volta a 0,45 (D-176 tinha posto 0,55: envergadas demais)
+		return 0.35   # era 0,25
+	return 0.7   # era 0,45
 
 
 func construir(def: KiteDefinition, estilo := {}) -> void:
@@ -167,6 +172,15 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	if not estilo.is_empty():
 		var cc2 := contorno(def, estilo)
 		_meia = maxf(absf((cc2[1] as Vector3).x), absf((cc2[2] as Vector3).x))
+	# D-340: a vareta do meio dobra em volta do cruzamento das varetas
+	_centro_y = y_sup
+	var y_topo := def.corners[0].y
+	var y_base := def.corners[1].y
+	if not estilo.is_empty():
+		var cc3 := contorno(def, estilo)
+		y_topo = (cc3[0] as Vector3).y
+		y_base = (cc3[3] as Vector3).y
+	_meia_alt = maxf(absf(y_topo - y_sup), absf(y_sup - y_base))
 	_mats_enverga.append(vela_material)
 	var vela := MeshInstance3D.new()
 	vela.name = "Vela"
@@ -441,7 +455,8 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 	# D-306: só a vela frouxa (sem carga) bate; puxando, a pipa fica firme e
 	# simétrica (o bater na puxada parecia a pipa virando de lado)
 	assimetria += sin(t_bate * (2.5 + _frouxa * 2.0) + _fase_bate) * 0.5 * _frouxa * _mole * (1.0 - clampf(carga, 0.0, 1.0))
-	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * 0.52
+	# D-340: 0,52 → 0,95 rad na ponta da asa (a murcha chega a ~55°)
+	var quer := clampf(carga, 0.0, 1.0) * flexibilidade * ENVERGA_MAX
 	# cede rápido e volta um pouco mais devagar (a fibra volta)
 	var k := 1.0 - exp(-(14.0 if quer > _enverga else 6.0) * delta)
 	_enverga = lerpf(_enverga, quer, k)
@@ -450,6 +465,8 @@ func envergar(carga: float, assimetria: float, delta: float) -> void:
 		(m as ShaderMaterial).set_shader_parameter("enverga", _enverga)
 		(m as ShaderMaterial).set_shader_parameter("assimetria", _assim)
 		(m as ShaderMaterial).set_shader_parameter("meia_envergadura", _meia)
+		(m as ShaderMaterial).set_shader_parameter("meia_altura", _meia_alt)
+		(m as ShaderMaterial).set_shader_parameter("centro_y", _centro_y)
 	for a in _abas:
 		var piv: Node3D = a[0]
 		if not piv.has_meta("p0"):

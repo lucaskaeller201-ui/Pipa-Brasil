@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.137.0 — 2026-12-28
+
+- A pipa carregada fica presa no punho: o bico de baixo dentro da mão fechada, sem espaço (D-340).
+- A pipa murcha e enverga bem mais quando você puxa forte, tenteia ou sobe: as asas e as varetas, inclusive a do meio (D-340).
+
 ## 0.136.0 — 2026-12-27
 
 - Corrigido: a avoada pega com a marimba sumia no meio da puxada e você ficava com uma pipa "invisível" sem conseguir tirar do alto. Agora ela vem pela linha da marimba até a mão, e se algo der errado a pipa volta para a mão (D-339).
