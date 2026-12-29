@@ -361,6 +361,9 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 			continue
 		var fw: Array = [fl0[1], fl0[2], fl0[3]]
 		var quem2: Flyer = fw[2]
+		if protegidas(f as Flyer, quem2):
+			_fatia_acc.erase(f)   # D-347: recém-subida: ninguém fatia (nem ela fatia)
+			continue
 		_fatia_acc[f] = float(_fatia_acc.get(f, 0.0)) + quem2.line_rate * h
 		if float(_fatia_acc[f]) >= FATIAR_METROS:
 			_fatia_acc.erase(f)
@@ -1002,6 +1005,11 @@ func check_snags(flyers: Array) -> void:
 				events.append({"type": "perdida", "flyer": fl.id})
 
 
+## D-347: alguma das duas acabou de subir (proteção dos primeiros segundos)?
+static func protegidas(a: Flyer, b: Flyer) -> bool:
+	return (a != null and a.protecao > 0.0) or (b != null and b.protecao > 0.0)
+
+
 ## Verifica rupturas. Chamar uma vez por subpasso, depois de `solve`.
 func check_breaks(flyers: Array, loose: Array) -> void:
 	if not enabled:
@@ -1032,6 +1040,12 @@ func check_breaks(flyers: Array, loose: Array) -> void:
 			if e.has("mb"):
 				ponto = cb.locate_material(float(e["mb"]))
 		if perde == null:
+			continue
+		if protegidas(e["a"] as Flyer, e["b"] as Flyer):
+			# D-347: uma das duas acabou de subir: o relô não corta ninguém
+			# (e o desgaste não fica guardado para cortar quando acabar)
+			e["wa"] = 0.0
+			e["wb"] = 0.0
 			continue
 		# D-251: rompe no ponto exato em que as linhas se cruzam (antes, no
 		# meio do pedaço de linha, até meio pedaço longe do cruzamento)
@@ -1064,6 +1078,10 @@ func check_breaks(flyers: Array, loose: Array) -> void:
 	for f in flyers:
 		var fl: Flyer = f
 		if fl.cut or fl.line == null:
+			continue
+		var quem_p := fl.line.last_contact as Flyer
+		if fl.protecao > 0.0 or (quem_p != null and quem_p.protecao > 0.0):
+			fl.line.wear_bins.clear()   # D-347: protegida (ela ou quem encostou): a linha não gasta
 			continue
 		if fl.line.max_wear() >= fl.line.strength:
 			var seg := fl.line.weakest_segment()

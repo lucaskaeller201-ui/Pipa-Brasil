@@ -35,6 +35,9 @@ var captured := false     ## a avoada chegou na mão de quem aparou
 var rebocada := false
 var lost := false         ## a avoada caiu no chão sem ninguém aparar
 var holding := 0          ## quantas avoadas estão enroscadas na linha deste pipeiro
+## D-347: s em que a pipa ainda está protegida (acabou de subir): ninguém
+## corta a linha nem fatia a rabiola dela, e ela também não corta ninguém
+var protecao := 0.0
 var catches := 0          ## pipas aparadas por este pipeiro
 
 ## Tensão da linha no cabresto (N), medida no último subpasso.
@@ -120,6 +123,8 @@ var _vento_de: WindField
 
 
 func begin_substep(wind: WindField, t: float, h: float) -> void:
+	if protecao > 0.0:
+		protecao = maxf(protecao - h, 0.0)
 	if cut and vento_avoada != 1.0:
 		if _vento_de != wind or _vento_avo == null or _vento_avo.escala != vento_avoada:
 			_vento_avo = wind.escalado(vento_avoada)

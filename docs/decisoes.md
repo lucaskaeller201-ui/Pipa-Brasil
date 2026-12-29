@@ -74,6 +74,34 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-347 — Proteção de 4 s depois de colocar no alto e distância mínima para subir (2026-12-29)
+
+**Pedido do Lucas:** "Assim que alguém colocar a pipa no alto, tem que ter tipo
+uma invisibilidade, não fica invisível, mas ninguém consegue cortar por pelo
+menos 4 segundos. Ninguém consegue colocar um no lado do outro também."
+
+- `Flyer.protecao` (s), descontado em `begin_substep`. Com ela maior que 0:
+  - a linha não gasta (o desgaste é zerado e não fica guardado);
+  - o relô com ela não corta ninguém (`CombatSystem.protegidas`);
+  - a rabiola dela não é fatiada, e ela também não fatia nem corta ninguém
+    (vale para os dois lados, para ninguém subir só para cortar de graça).
+- `FreeMode.protecao_subida`: enquanto a pipa sobe (`sub`) ela fica com o
+  valor cheio; ao chegar no alto conta 4 s (bots também). O jogo liga 4 s
+  (`Livre.PROTECAO_SUBIDA`); os testes da física continuam com 0.
+- `FreeMode.distancia_minima` e `pipeiro_perto(i)`: o COLOCAR NO ALTO não sai
+  a menos de 15 m (no chão) de outro pipeiro com pipa no ar ou subindo; aparece
+  "MUITO PERTO!" e quantos metros afastar. O bot espera você se afastar para
+  subir a dele. Bots vizinhos de laje não travam um ao outro (as lajes do
+  Bairro ficam a 16 m da sua).
+- Enfeite (só lê a simulação): um anel azul-claro bem fraco em volta das pipas
+  protegidas (`game/world/escudo_subida.gd`, shader sem textura, leve no
+  iPhone), e "PROTEGIDA 4…1" embaixo do combo para a sua.
+- Página reiniciando no iPhone: o pacote Web (80 MB) já só leva o que o jogo
+  usa (o `teste_cartoon` não entra); é o limite de memória da aba do Safari,
+  não o armazenamento do celular. Nenhuma textura foi reduzida (o Lucas não
+  quer perder qualidade).
+- Teste: `tests/unit/test_d347_protecao.gd`.
+
 ### D-346 — Sem tranco de tábua no tenteio e ao colocar no alto; INSPECIONAR só de frente (2026-12-28)
 
 O Lucas: "colocando no alto, puxando ou desbicando, às vezes ela dá uns

@@ -416,6 +416,8 @@ func _montar_cenario() -> void:
 	modo.world.terreno = Bairro.terreno        # D-152: no morro o chão é a encosta (nos outros, null = reto)
 	modo.bots_no_chao = true   # D-196: um em cada três bots solta do chão e anda por aí
 	modo.eventos_ligados = true   # D-329: o Dono do Bairro e as pipas raras
+	modo.protecao_subida = PROTECAO_SUBIDA   # D-347: recém-subida não é cortada
+	modo.distancia_minima = DISTANCIA_MINIMA # D-347: não sobe colada em outro pipeiro
 	modo.realinhar_lajes()
 	# D-127/D-128: rua viva (trânsito, pedestres, cachorros) e natureza
 	_no_veiculo = null
@@ -6298,6 +6300,7 @@ func _efeitos_por_quadro(eu: Flyer, delta: float) -> void:
 		pipa = eu.kite.position
 	fx.call("atualizar", pipa, _camera.global_position, delta)
 	_brilho_das_raras()
+	_escudos()   # D-347
 	_chuva_segue_camera()
 	_chat_passo()   # D-337
 
@@ -6621,6 +6624,38 @@ func _brilho_das_raras() -> void:
 		if r >= Economia.Raridade.LENDARIA and not (fl == modo.you() and modo.you_on_hand):
 			lista.append([fl, (fl as Flyer).kite.position, r])
 	_brilho.call("atualizar", lista, _camera.global_position)
+
+
+## D-347: o anel das pipas protegidas (acabaram de subir) e o aviso da sua.
+var _escudo: Node3D
+var _escudo_txt: Label
+
+
+func _escudos() -> void:
+	if _escudo == null or not is_instance_valid(_escudo):
+		_escudo = EscudoSubida.new()
+		_escudo.name = "EscudoSubida"
+		add_child(_escudo)
+	if _no_lobby or modo == null:
+		_escudo.call("atualizar", [], Vector3.INF)
+		if _escudo_txt != null:
+			_escudo_txt.visible = false
+		return
+	_escudo.call("atualizar", modo.world.flyers, _camera.global_position)
+	if _escudo_txt == null and _banner != null:
+		_escudo_txt = _rotulo(_banner.get_parent() as Control, 26, Color(0.6, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+		_escudo_txt.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_escudo_txt.offset_left = -260.0
+		_escudo_txt.offset_right = 260.0
+		_escudo_txt.offset_top = 252.0
+		_escudo_txt.offset_bottom = 292.0
+		_escudo_txt.add_theme_constant_override("outline_size", 8)
+	if _escudo_txt != null:
+		var eu := modo.you()
+		var prot := eu.protecao if eu != null and not eu.cut and not modo.you_on_hand else 0.0
+		_escudo_txt.visible = prot > 0.0
+		if prot > 0.0:
+			_escudo_txt.text = "PROTEGIDA %d" % int(ceilf(prot))
 
 
 ## Sequência de cortes sem perder a pipa: 2 seguidos valem 2, 3 ou mais valem 3, 5 ou mais valem 5.
@@ -7277,6 +7312,7 @@ const PreviaPipa := preload("res://game/ui/previa_pipa.gd")
 const Carretel := preload("res://game/ui/carretel.gd")
 const Efeitos := preload("res://game/world/efeitos.gd")   ## D-297
 const BrilhoRaro := preload("res://game/world/brilho_raro.gd")   ## D-333
+const EscudoSubida := preload("res://game/world/escudo_subida.gd")   ## D-347
 const Oficina := preload("res://game/ui/oficina_pipa.gd")   ## D-334
 const Feira := preload("res://game/ui/feira.gd")   ## D-337
 const Anime := preload("res://game/world/anime.gd")
@@ -7750,6 +7786,10 @@ var _guardar_fila: Array = []     ## [{v, def, rabiola, sua, origem}]
 var _guardando := {}              ## a da vez (+ "t", "fase", "na_mao")
 var _tomadas := {}                ## Flyer -> true: a vista é da animação
 var _pilha: Array = []            ## [{v, rab}] já guardadas no canto (D-123: com a rabiola enrolada)
+## D-347: s em que a pipa que acabou de subir não pode ser cortada (nem
+## corta); m de distância de outro pipeiro com pipa no ar para subir a sua
+const PROTECAO_SUBIDA := 4.0
+const DISTANCIA_MINIMA := 15.0
 var _lanc_fase := 0         ## 0 parado · 1 amarrando · 2 indo para a beira · 3 erguendo · 4 subindo
 var _lanc_t := 0.0
 var _pipa_mao: Node3D
@@ -7759,6 +7799,12 @@ func _colocar_no_alto_animado() -> void:
 	if not _sentado.is_empty():
 		_levantar()   # D-150: levanta da cadeira para colocar no alto
 	if not modo.you_on_hand or _lanc_fase != 0 or _guardar_ativo() or not _guardar_fila.is_empty():
+		return
+	# D-347: colado em outro pipeiro com pipa no ar não sobe
+	var perto := modo.pipeiro_perto(0)
+	if perto < modo.distancia_minima and not _automatico:
+		_mostrar_banner("MUITO PERTO!")
+		_avisar("Tem pipeiro a %d m. Afaste-se uns %d m para colocar no alto." % [int(perto), int(ceilf(modo.distancia_minima - perto))])
 		return
 	# D-274: sem linha na carretilha não sobe
 	if economia != null and economia.carretel_jd < Economia.MIN_PARA_SUBIR_JD and not _automatico:
@@ -7957,6 +8003,9 @@ func _pose_largada() -> Dictionary:
 
 func _colocar_no_alto() -> void:
 	if not modo.you_on_hand:
+		return
+	if modo.pipeiro_perto(0) < modo.distancia_minima and not _automatico:
+		_mostrar_banner("MUITO PERTO!")
 		return
 	modo.launch_you(modo.you_style, modo.you_line)
 	_dedos.clear()

@@ -329,6 +329,40 @@ func remove_bot() -> bool:
 const BOT_ERGUER := 2.2
 
 
+## D-347: depois de colocar no alto, a pipa fica uns segundos sem poder ser
+## cortada (nem cortar). 0 = desligado (os testes da física); o jogo liga 4 s.
+var protecao_subida := 0.0
+## D-347: m (no chão, em linha reta) que você precisa estar longe de outro
+## pipeiro com pipa no ar para colocar a sua no alto (e o bot, de você).
+## 0 = desligado (os testes); o jogo liga.
+var distancia_minima := 0.0
+
+
+## D-347: a menor distância (no chão) do pipeiro i até outro pipeiro que
+## está com a pipa no ar ou subindo. INF se não tem ninguém.
+func pipeiro_perto(i: int) -> float:
+	var menor := INF
+	if i < 0 or i >= players.size():
+		return menor
+	var b: Vector3 = players[i]["base"]
+	for k in players.size():
+		if k == i:
+			continue
+		# os bots só olham para você (bots vizinhos de laje não travam um ao outro)
+		if i > 0 and k > 0:
+			continue
+		var pk: Dictionary = players[k]
+		var fk: Flyer = pk["flyer"]
+		var no_ar := fk != null and not fk.cut and world.flyers.has(fk)
+		if not no_ar and not bool(pk.get("sub", false)):
+			continue
+		if k == 0 and you_on_hand:
+			continue
+		var bk: Vector3 = pk["base"]
+		menor = minf(menor, Vector2(b.x - bk.x, b.z - bk.z).length())
+	return menor
+
+
 func _relancar(i: int) -> void:
 	if largada_da_mao and i > 0:
 		players[i]["espera"] = BOT_ERGUER
@@ -373,6 +407,12 @@ func ranking() -> Array:
 ## Avança um passo de física. Os comandos do jogador já devem estar em you().input.
 func update(dt: float) -> void:
 	var t := world.time
+	if protecao_subida > 0.0:
+		# D-347: subindo (e uns segundos depois de chegar no alto): protegida
+		for p0 in players:
+			var f0: Flyer = p0["flyer"]
+			if f0 != null and not f0.cut and bool(p0.get("sub", false)):
+				f0.protecao = maxf(f0.protecao, protecao_subida)
 	for f in world.flyers:
 		(f as Flyer).vento_avoada = vento_avoada   # D-247
 	for i in players.size():
@@ -383,7 +423,10 @@ func update(dt: float) -> void:
 			# D-079: bot esperando a vez de colocar a dele no alto
 			p["espera"] = float(p["espera"]) - dt
 			if float(p["espera"]) < 0.0:
-				_lancar_da_mao(i)
+				if pipeiro_perto(i) < distancia_minima:
+					p["espera"] = 1.0   # D-347: você está perto: ele espera você se afastar
+				else:
+					_lancar_da_mao(i)
 			continue
 		if i > 0 and bool(p.get("sub", false)):
 			if _subir(i, dt) == -1:
@@ -1793,6 +1836,7 @@ func _lancar(i: int, comprimento := LINHA_INICIAL, elevacao := 45.0, tensao := 3
 		esticar_linha(f, LINHA_ESTICADA)
 	f.tag = i
 	f.equipe = time_de(i)   # D-302: parceiro não corta parceiro
+	f.protecao = protecao_subida   # D-347: recém-subida: ninguém corta por uns segundos
 	p["flyer"] = f
 	p["respawn"] = -1.0
 	# D-329: às vezes o bot sobe uma pipa rara (só o desenho muda: a pipa e a

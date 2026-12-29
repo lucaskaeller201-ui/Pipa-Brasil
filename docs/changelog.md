@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.144.0 — 2026-12-29
+
+- Proteção ao colocar no alto: enquanto sobe e por 4 s depois, ninguém corta a pipa (e ela também não corta ninguém). Um anel azul fraquinho mostra quem está protegido, e a sua mostra "PROTEGIDA" (D-347).
+- Distância mínima: não dá para colocar a pipa no alto a menos de 15 m de outro pipeiro com pipa no ar; os bots também esperam você se afastar (D-347).
+
 ## 0.143.0 — 2026-12-28
 
 - Sem tranco de "tábua": no tenteio e no desbique o bico pega velocidade aos poucos (a pipa tem peso), e ao colocar no alto ela se acomoda no vento sem virar de uma vez; a subida balança mais para os lados (D-346).
