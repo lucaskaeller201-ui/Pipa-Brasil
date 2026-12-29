@@ -1319,6 +1319,8 @@ func subir(dt: float) -> int:
 func _lancar_da_mao(i: int) -> void:
 	_lancar(i, SUBIDA_LINHA_INICIAL, 30.0, 0.0)
 	var p: Dictionary = players[i]
+	if p["flyer"] != null:
+		(p["flyer"] as Flyer).kite.calma = 0.4   # D-346: sai da mão sem tranco
 	if p["flyer"] != null and RABIOLA_DESEMBOLA:
 		(p["flyer"] as Flyer).rabiola_solta = 0.0   # D-206: sai embolada e desembola no ar
 	p["sub"] = true

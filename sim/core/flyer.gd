@@ -207,6 +207,9 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 		# o embolo são com a física de sempre, e a linha girando rápido
 		# atravessava a do outro (test_puxada_forte_d197)
 		k.giro_permitido = not cut and line.contato_resta <= 0.0
+		# D-346: o tenteio pega velocidade aos poucos só longe da linha dos
+		# outros (no relô a física do bico é a de sempre: a disputa não muda)
+		k.tenteio_suave = k.giro_permitido
 		var girando := k.giro_permitido and k.voando_livre and k.pull_taut and k.pull_speed > 0.1 \
 				and k.spin_mode == KiteBody.SpinMode.SPIN_LOCK
 		_giro_suave = move_toward(_giro_suave, 1.0 if girando else 0.0, h * 3.0)

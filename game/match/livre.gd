@@ -4310,7 +4310,7 @@ func _colar_pipa_na_mao(estado: Dictionary) -> void:
 ## depois o esquerdo; aí abaixa e a esquerda mostra a carretilha (de frente,
 ## de um lado e do outro). Só desenho: nada muda na partida.
 const INSPEC_PIPA := Vector3(0.04, 0.17, -0.66)   ## a pipa reta na frente dos olhos (espaço da câmera)
-const INSPEC_DURA := 11.8                        ## s: a volta inteira (D-343: de frente e de costas)
+const INSPEC_DURA := 11.2                        ## s: a inspeção inteira (D-346: só a frente)
 const INSPEC_GIRO := 1.15                        ## rad: o quanto vira para cada lado
 var _botao_inspec: Button
 var _inspec_t := -1.0   ## -1: parado; senão, o tempo da inspeção
@@ -4352,14 +4352,12 @@ static func _suave(t: float, a: float, b: float) -> float:
 ## na frente), giro (rad, em volta do bico), c (0..1: a carretilha subindo
 ## para a frente) e cg (giro da carretilha).
 static func inspec_pose_em(t: float) -> Dictionary:
-	# D-343: primeiro de frente (reta, lado direito), depois de costas, o
-	# outro lado e de frente de novo: uma volta inteira em volta do bico
-	var k := _suave(t, 0.0, 0.6) * (1.0 - _suave(t, 7.4, 8.0))
-	var giro := INSPEC_GIRO * _suave(t, 1.6, 2.4) + (PI - INSPEC_GIRO) * _suave(t, 3.0, 4.0) \
-		+ (PI - INSPEC_GIRO) * _suave(t, 5.0, 6.0) + INSPEC_GIRO * _suave(t, 6.6, 7.4)
-	# (no fim fica 2π: a volta inteira, igual a de frente)
-	var c := _suave(t, 8.1, 8.7) * (1.0 - _suave(t, 11.1, 11.7))
-	var cg := 1.0 * (_suave(t, 9.2, 9.8) - 2.0 * _suave(t, 10.0, 10.7) + _suave(t, 10.8, 11.4))
+	# D-346: só a frente (o Lucas preferiu): reta, o lado direito, de frente de
+	# novo, o lado esquerdo e de frente; depois a carretilha
+	var k := _suave(t, 0.0, 0.6) * (1.0 - _suave(t, 6.8, 7.4))
+	var giro := INSPEC_GIRO * (_suave(t, 1.6, 2.4) - _suave(t, 3.0, 3.8) - _suave(t, 4.4, 5.2) + _suave(t, 5.8, 6.6))
+	var c := _suave(t, 7.5, 8.1) * (1.0 - _suave(t, 10.5, 11.1))
+	var cg := 1.0 * (_suave(t, 8.6, 9.2) - 2.0 * _suave(t, 9.4, 10.1) + _suave(t, 10.2, 10.8))
 	return {"k": k, "giro": giro, "c": c, "cg": cg}
 
 

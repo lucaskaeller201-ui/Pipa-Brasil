@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.143.0 — 2026-12-28
+
+- Sem tranco de "tábua": no tenteio e no desbique o bico pega velocidade aos poucos (a pipa tem peso), e ao colocar no alto ela se acomoda no vento sem virar de uma vez; a subida balança mais para os lados (D-346).
+- INSPECIONAR só pela frente (D-346).
+
 ## 0.142.0 — 2026-12-28
 
 - Combo de cortes: uma pipinha no alto da tela conta os cortes seguidos. A cada nível ela muda de cor e ganha efeitos (neon, vento, raios, reflexo de metal, faíscas, eletricidade, arco-íris, estrelas, coroa), e a rabiola cresce. Avoou: ela quebra, cai e o combo zera (D-345).

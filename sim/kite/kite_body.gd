@@ -57,6 +57,10 @@ var pull_taut := false
 ## Segundos desde o último tenteio: o vento só traz o bico de volta depois de
 ## uma pausa (D-036), para o tenteio mudar a direção de verdade.
 var since_kick := 99.0
+## D-346: rad/s² que o bico ganha no tenteio (acelerando) e perde (freando)
+const TENTEIO_ACEL := 400.0
+const TENTEIO_FREIO := 1.0e5   ## (freia na hora, como antes: para exato)
+var tenteio_suave := false   ## D-346: longe da linha dos outros (o Flyer liga)
 var _hold_ang := 0.0   ## ângulo do bico guardado no fim do tenteio (rad)
 var _lock_ang := 0.0   ## D-257: ângulo do bico (em relação ao céu) quando começou a puxar
 var _lock_prev := false
@@ -217,6 +221,8 @@ func voltar_sem_quicar(dx: Vector3) -> void:
 
 const V_MAX := 100.0   ## D-260: m/s
 const W_MAX := 100.0   ## D-260: rad/s
+const W_CALMA := 5.0   ## D-346: rad/s de capotar/empinar logo que sai da mão
+var calma := 0.0       ## D-346: s em que ela ainda está se acomodando (saiu da mão)
 
 
 ## Aplica uma correção de posição (impulso posicional P) no ponto de offset r.
@@ -564,6 +570,15 @@ func integrate(h: float) -> void:
 		if segura:
 			var erro := wrapf(_nose_ang(nn) - alvo_bico, -PI, PI)
 			novo = clampf(erro * d.spin_kick_damp, -deg_to_rad(d.spin_kick_max_deg), deg_to_rad(d.spin_kick_max_deg))
+			# D-346: o bico ganha velocidade aos poucos (a pipa tem peso e a
+			# rabiola segura): antes ia de parado a 550 °/s num passo e voltava,
+			# um tranco seco, a pipa parecendo uma tábua. Freia como antes (para
+			# exato onde os toques mandaram, sem passar).
+			if tenteio_suave:
+				var dv := novo - wnn
+				var acelerando := absf(novo) > absf(wnn) and (signf(novo) == signf(wnn) or absf(wnn) < 0.05)
+				var lim_dv := (TENTEIO_ACEL if acelerando else TENTEIO_FREIO) * h
+				novo = wnn + clampf(dv, -lim_dv, lim_dv)
 		var girando := segura
 		angular_velocity += nn * (novo - wnn)
 		_spin_controlado = spin_mode != SpinMode.SPIN_FREE or segura or girando
@@ -629,6 +644,21 @@ func update_velocities(h: float) -> void:
 	# encosto ruim não virar bola de neve até a conta explodir
 	velocity = velocity.limit_length(V_MAX)
 	angular_velocity = angular_velocity.limit_length(W_MAX)
+	# D-346: logo que sai da mão (colocar no alto), a pipa se acomoda no vento
+	# aos poucos: a primeira passada virava a pipa de uma vez (66 rad/s, um
+	# tranco de tábua). Só nesse começo (`calma` s), o giro fora do plano dela
+	# tem teto; o resto vem nos passos seguintes. (Com teto o voo todo, a pipa
+	# brigava com a linha e tremia: só no começo.)
+	if calma > 0.0:
+		calma -= h
+		var n_t := rotation * Vector3(0.0, 0.0, 1.0)
+		var fora_t := angular_velocity - n_t * angular_velocity.dot(n_t)
+		var lf_t := fora_t.length()
+		if lf_t > W_CALMA:
+			var eixo_t := fora_t / lf_t
+			var excesso_t := lf_t - W_CALMA
+			rotation = (Quaternion(eixo_t, -excesso_t * h) * rotation).normalized()
+			angular_velocity -= eixo_t * excesso_t
 	if _spin_controlado:
 		# Giro comandado (D-028/D-032): as restrições da linha e da rabiola não
 		# podem acelerar o giro no plano da pipa além do comando.

@@ -74,6 +74,37 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-346 — Sem tranco de tábua no tenteio e ao colocar no alto; INSPECIONAR só de frente (2026-12-28)
+
+O Lucas: "colocando no alto, puxando ou desbicando, às vezes ela dá uns
+trancos e parece que dá tábua"; "na vida real tem um balanço esquerda e
+direita" na subida; e o INSPECIONAR só pela frente. Ele mandou também uma
+descrição do tenteio de verdade (a pipa "bica" no lugar, murcha na folga e
+balança de um lado para o outro como pêndulo).
+
+- Medida (subida tentando, 3 sementes, 20 s): o giro visto da pipa chegava a
+  66 rad/s, e 120 a 177 quadros com mais de 8 rad/s. Duas causas:
+  - Tenteio/desbique: o bico ia de parado a 550 °/s num passo e parava num
+    passo (o ganho do D-041 sem limite de aceleração): uma tábua. Agora,
+    longe da linha dos outros (`tenteio_suave`, o mesmo critério do
+    `giro_permitido`), ganha velocidade a no máximo `TENTEIO_ACEL` = 400
+    rad/s² e freia como antes (sem limite: para exato; com limite de 260
+    rad/s² o bot "alto" do festival não subia mais, 66 → 36 m). No relô a
+    física do bico é a de sempre: com 200 rad/s² em tudo, a disputa contra
+    o Mestre virou 6 × 0 (test_d259) e a linha fazia "V" (test_barriga).
+  - Saindo da mão: a primeira passada virava a pipa de uma vez (66 rad/s em
+    torno do eixo de empinar). Nos primeiros 0,4 s (`calma`, só no colocar
+    no alto), o giro fora do plano da pipa tem teto de 5 rad/s e ela se
+    acomoda aos poucos. (Testado com teto no voo todo: a pipa brigava com a
+    linha e tremia, 227 → 338 °/s no teste da rabiola; ficou só no começo.)
+  - Depois: no máximo 15,6 rad/s (era 66) e 43 a 96 quadros acima de
+    8 rad/s (eram 120 a 177); a subida continua balançando de um lado para o
+    outro (4 a 5 trocas de lado).
+- INSPECIONAR: só a frente: reta, lado direito, de frente, lado esquerdo, de
+  frente; depois a carretilha (11,2 s).
+- Testes: `test_d339_inspecionar` (nunca de costas); os de subida (D-196,
+  D-275), rabiola (D-310) e marimba (D-320) passam.
+
 ### D-345 — Combo de cortes: a pipinha no alto da tela (2026-12-28)
 
 O Lucas viu no Manda Busca um contador de cortes seguidos (zera quando avoa,
