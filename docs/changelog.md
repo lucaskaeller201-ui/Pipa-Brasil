@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.145.0 — 2026-12-29
+
+- O vento vira como na vida real: perde a pressão, vira para o outro lado (de frente para as costas) e pega pressão de novo (D-348).
+- Corrigido: a avoada pega pela linha com a marimba não dá mais o tranco e não revira sozinha na mão (D-348).
+- Rabiola enrolada presa na pipa da mão, com as fitinhas tremulando no vento e com o movimento (também no INSPECIONAR); ao subir ela desenrola (D-348).
+- Cabresto mais mole: na mão faz barriga e balança (D-348).
+- Linha da carretilha áspera, fosca, com relevo e cruzada como a de verdade (D-348).
+
 ## 0.144.0 — 2026-12-29
 
 - Proteção ao colocar no alto: enquanto sobe e por 4 s depois, ninguém corta a pipa (e ela também não corta ninguém). Um anel azul fraquinho mostra quem está protegido, e a sua mostra "PROTEGIDA" (D-347).

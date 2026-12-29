@@ -3299,11 +3299,20 @@ const CLIMA_DURA := 120.0         ## s que dura
 const CLIMAS := {
 	"ventania": {"vento": 13.8, "giro": 0.0, "nome": "VENTANIA", "msg": "VENTANIA! O vento ficou forte: a pipa corre mais e o relô fica brabo."},
 	"calmaria": {"vento": 7.4, "giro": 0.0, "nome": "CALMARIA", "msg": "CALMARIA: o vento caiu. Tenteie para a pipa não descer."},
-	"virada": {"vento": 10.3, "giro": 35.0, "nome": "VENTO VIRANDO", "msg": "O VENTO ESTÁ VIRANDO de direção. Acompanhe a pipa."},
+	"virada": {"vento": 10.3, "giro": 180.0, "nome": "VENTO VIRANDO", "msg": "O VENTO VAI VIRAR: ele perde força, vira para o outro lado e pega pressão de novo."},
 	"garoa": {"vento": 9.2, "giro": 0.0, "nome": "GAROA", "msg": "GAROA: chuvinha fina e vento um pouco mais fraco."},
 }
 const CLIMA_MUDA := 0.35          ## m/s por segundo (a velocidade do vento muda devagar)
 const CLIMA_GIRA := 1.2           ## graus por segundo
+## D-348: o vento virando como na vida real (pedido do Lucas): ele não gira
+## de lado, ele fica ou de frente ou de costas para você. Quando vai virar,
+## perde a pressão (cai para ~35%), vira para o outro lado enquanto está fraco
+## e depois pega pressão de novo. E fica virado (até a próxima virada).
+const VIRADA_FRACA := 0.35        ## fração do vento normal enquanto vira
+const VIRADA_MUDA := 0.8          ## m/s por segundo: perde e pega pressão
+const VIRADA_GIRA := 12.0         ## graus por segundo enquanto está fraco
+var _giro_base := 0.0             ## graus: para onde o vento fica (0 ou ±180)
+var _pegando_pressao := false
 var clima := ""                   ## "" = normal
 var _clima_conta := CLIMA_PRIMEIRO
 var _clima_t := 0.0
@@ -3330,12 +3339,25 @@ func _clima_passo(dt: float) -> void:
 			var nomes := CLIMAS.keys()
 			clima = String(nomes[_rng_eventos.randi() % nomes.size()])
 			_clima_t = CLIMA_DURA
+			if clima == "virada":
+				# vira para o outro lado (passando por um lado ou pelo outro)
+				_giro_base += 180.0 if _rng_eventos.randf() < 0.5 else -180.0
 			screen_events.append({"type": "clima", "clima": clima})
 			_messages.append(String(CLIMAS[clima]["msg"]))
 	var alvo_v := VENTO_JOGO if clima == "" else float(CLIMAS[clima]["vento"])
-	var alvo_g := 0.0 if clima == "" else float(CLIMAS[clima]["giro"])
-	world.wind.speed = move_toward(world.wind.speed, alvo_v, CLIMA_MUDA * dt)
-	_giro_atual = move_toward(_giro_atual, alvo_g, CLIMA_GIRA * dt)
+	var taxa := CLIMA_MUDA
+	if absf(_giro_base - _giro_atual) > 0.01:
+		# D-348: virando: primeiro perde a pressão, e só vira quando está fraco
+		alvo_v = VENTO_JOGO * VIRADA_FRACA
+		taxa = VIRADA_MUDA
+		_pegando_pressao = true
+		if world.wind.speed <= alvo_v + 0.3:
+			_giro_atual = move_toward(_giro_atual, _giro_base, VIRADA_GIRA * dt)
+	elif _pegando_pressao:
+		taxa = VIRADA_MUDA   # pega pressão de novo
+		if absf(world.wind.speed - alvo_v) < 0.01:
+			_pegando_pressao = false
+	world.wind.speed = move_toward(world.wind.speed, alvo_v, taxa * dt)
 	world.wind.direction = _dir_vento0.rotated(Vector3.UP, deg_to_rad(_giro_atual))
 
 
@@ -3650,6 +3672,10 @@ func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> 
 	av.line = nova
 	av.trailing_line = null
 	av.cut = false
+	# D-348: passa da avoada para a sua mão sem revirar: o vento volta ao
+	# inteiro aos poucos e o primeiro segundo é de acomodar (como ao subir)
+	av.vento_volta = 0.0 if av.vento_avoada != 1.0 else 1.0
+	av.kite.calma = 1.0
 	av.cut_age = 0.0
 	av.lost = false
 	av.caught_by = null

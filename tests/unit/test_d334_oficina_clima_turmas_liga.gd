@@ -69,7 +69,7 @@ func test_clima_muda_o_vento_devagar_e_volta() -> void:
 		if not encurtou and visto != "" and m.world.time > 2.0 + 32.0:
 			m._clima_t = 0.1
 			encurtou = true
-		if encurtou and m.clima == "" and absf(m.world.wind.speed - FreeMode.VENTO_JOGO) < 0.01 and absf(m._giro_atual) < 0.01:
+		if encurtou and m.clima == "" and absf(m.world.wind.speed - FreeMode.VENTO_JOGO) < 0.01 and absf(m._giro_atual - m._giro_base) < 0.01:
 			break
 		maior_passo = maxf(maior_passo, absf(m.world.wind.speed - antes))
 		antes = m.world.wind.speed
@@ -85,7 +85,11 @@ func test_clima_muda_o_vento_devagar_e_volta() -> void:
 	assert_true(maior_passo < 0.02, "muda devagar, sem tranco")
 	assert_eq(m.clima, "", "acabou")
 	assert_near(m.world.wind.speed, FreeMode.VENTO_JOGO, 0.05, "voltou ao normal")
-	assert_near(m.world.wind.direction.normalized().angle_to(dir0), 0.0, 0.01, "e na direção de antes")
+	if visto == "virada":
+		# D-348: virou de vez para o outro lado (de frente para as costas)
+		assert_near(m.world.wind.direction.normalized().angle_to(dir0), PI, 0.01, "ficou virado para o outro lado")
+	else:
+		assert_near(m.world.wind.direction.normalized().angle_to(dir0), 0.0, 0.01, "e na direção de antes")
 
 
 func test_os_quatro_climas_existem() -> void:

@@ -4290,6 +4290,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 	_mostrar_pipa_carregada(String(estado.get("modo", "")) == "andar" and bool(estado.get("uma_mao", false)) and _lanc_fase == 0)
 	_maos.call("atualizar", _camera, estado, delta)
 	_colar_pipa_na_mao(estado)
+	_rolo_da_rabiola(delta)   # D-348
 
 
 ## D-340: a pipa carregada fica presa no punho de verdade: depois que a mão
@@ -4376,6 +4377,65 @@ const PEGADA_NA_TELA := Vector3(0.37, -0.5, -0.571)   ## D-342: mais embaixo e �
 var _pipa_carregada: Node3D
 var _pipa_carregada_estilo := -1
 var _pipa_carregada_criada := -1   ## D-334: qual montada (a chave)
+var _pipa_carregada_def: KiteDefinition
+var _rolo: Node3D   ## D-348: a rabiola enrolada pendurada na pipa da mão
+const RoloRabiola := preload("res://game/views/rolo_rabiola.gd")
+const ROLO_NA_PIPA := Vector3(0.0, 0.1, 0.045)   ## m (espaço da pipa): do bico de baixo até o rolo
+
+
+## D-348: a rabiola enrolada (rolo + pontas das fitinhas) na pipa que está na
+## sua mão, balançando com o vento e com a sua mão. Só desenho.
+func _rolo_da_rabiola(delta: float) -> void:
+	var mostra := _pipa_carregada != null and _pipa_carregada.visible and _pipa_carregada_def != null \
+		and not _pipa_carregada_def.tail_hidden and _pipa_carregada_def.tail_length > 0.5
+	if not mostra:
+		if _rolo != null and _rolo.visible:
+			_rolo.visible = false
+		return
+	if _rolo == null:
+		_rolo = RoloRabiola.new()
+		_rolo.name = "RoloRabiola"
+		add_child(_rolo)
+	if not _rolo.visible:
+		_rolo.visible = true
+		_rolo.call("reiniciar")
+	var fitas: Array = _estilo_meu().get("fitas", [])
+	if economia != null and economia.rabiola > 0 and economia.rabiola < Estilos.RABIOLAS.size():
+		fitas = Estilos.RABIOLAS[economia.rabiola]["cores"]   # a rabiola comprada (D-181)
+	_rolo.call("cores", fitas)
+	var ancora := _rabiola_ancora(_pipa_carregada, _pipa_carregada_def)
+	# o rolo fica apertado na frente do papel, logo acima da mão (como se
+	# segura de verdade, e como no Manda Busca)
+	var alvo: Vector3 = _pipa_carregada.global_transform * (_pipa_carregada.call("no_desenho", _pipa_carregada_def.tail_attach + ROLO_NA_PIPA) as Vector3)
+	var lado := _pipa_carregada.global_transform.basis.x
+	var vento := modo.world.wind.direction.normalized() * modo.world.wind.speed
+	_rolo.call("atualizar", ancora, alvo, lado, vento, delta)
+	_cabresto_carregada(delta)
+
+
+## D-348: o cabresto da pipa na mão: frouxo, balança e fica para trás
+## quando a mão mexe (uma molinha no desenho).
+var _cab_pos_ant := Vector3.INF
+var _cab_vel_ant := Vector3.ZERO
+var _cab_off := Vector3.ZERO
+var _cab_off_v := Vector3.ZERO
+
+
+func _cabresto_carregada(delta: float) -> void:
+	var dt := clampf(delta, 1.0 / 240.0, 1.0 / 20.0)
+	var p := _pipa_carregada.global_position
+	var vel := Vector3.ZERO if not _cab_pos_ant.is_finite() else (p - _cab_pos_ant) / dt
+	var acel := (vel - _cab_vel_ant) / dt
+	_cab_pos_ant = p
+	_cab_vel_ant = vel
+	if acel.length() > 60.0:
+		acel = acel.normalized() * 60.0
+	# mola amortecida: a aceleração da mão empurra o barbante para trás
+	_cab_off_v += (-acel * 0.0012 - _cab_off * 120.0 - _cab_off_v * 9.0) * dt
+	_cab_off += _cab_off_v * dt
+	_cab_off = _cab_off.limit_length(0.05)
+	var mexe := clampf(vel.length() * 0.6, 0.0, 1.5)
+	_pipa_carregada.call("cabresto_mole", 1.0, 1.0 + mexe, _cab_off)
 
 
 func _carregando_pipa() -> bool:
@@ -4397,7 +4457,8 @@ func _mostrar_pipa_carregada(sim: bool) -> void:
 		_pipa_carregada.name = "PipaCarregada"
 		_pipa_carregada.set("cabresto_curto", true)   # D-255
 		add_child(_pipa_carregada)
-		_pipa_carregada.call("construir", modo.kite_for(modo.you_style), _estilo_meu())
+		_pipa_carregada_def = modo.kite_for(modo.you_style)
+		_pipa_carregada.call("construir", _pipa_carregada_def, _estilo_meu())
 		_pipa_carregada_estilo = modo.you_style
 		_pipa_carregada_criada = _chave_estilo_meu()   # D-334
 	_pipa_carregada.visible = true

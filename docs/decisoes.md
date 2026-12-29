@@ -74,6 +74,46 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-348 — Vento virando de verdade, marimba sem revirar, rabiola enrolada na mão, cabresto mole e linha áspera na carretilha (2026-12-29)
+
+**Pedido do Lucas:** o vento, quando muda, fica de frente ou de costas: perde
+a pressão, vai virando e pega pressão de novo; a pipa pega pela linha com a
+marimba ainda revirava sozinha; a rabiola enrolada presa na pipa da mão (como
+no Manda Busca, mas de fitinhas balançando com o vento, com a tela e no
+INSPECIONAR) que desenrola ao subir; o cabresto mais molenga; a linha da
+carretilha áspera e com relevo como a de verdade (foto que ele mandou).
+
+- **Vento (FreeMode, clima "virada"):** a virada agora é de 180° (de frente
+  para as costas, passando por um lado ou pelo outro) e fica virada até a
+  próxima. Primeiro o vento cai para 35% (`VIRADA_FRACA`, 0,8 m/s por
+  segundo), só gira enquanto está fraco (`VIRADA_GIRA` 12°/s) e depois pega
+  pressão de novo. Teste: `test_d348_vento_vira`; o
+  `test_d334...clima` passa a esperar o vento virado no fim da virada.
+- **Marimba (Flyer.vento_volta):** medido com a configuração do jogo: ao
+  passar da marimba para a sua mão a avoada saía do vento de avoada (38%,
+  D-247) para o vento inteiro de uma vez e dava um tranco de até 1900 °/s.
+  Agora o vento volta ao inteiro em 2 s (`VENTO_VOLTA_S`) e o primeiro
+  segundo é de acomodar (`kite.calma`, D-346). Vale para pegar pela linha com
+  a mão também (`_pegar_pela_linha`). Teste: `test_d348_marimba` (giro máximo
+  abaixo de 600 °/s, menos de 1,5 volta em 15 s, continua no céu).
+- **Rabiola enrolada (`game/views/rolo_rabiola.gd`, só desenho):** um rolo de
+  fitinhas (shader `rolo_rabiola`, cores da sua rabiola) apertado na frente
+  do papel, logo acima da mão, preso no bico de baixo por um barbante, com 16
+  pontas de fitinha soltas que tremulam no vento e ficam para trás quando a
+  mão mexe (andar, olhar, INSPECIONAR). Ao colocar no alto, a rabiola da
+  física já nasce embolada e desenrola no ar (D-206).
+- **Cabresto mole (shader `cabresto_mole`, só desenho):** o barbante em 8
+  pedaços; frouxo (na mão) faz barriga e balança, e fica para trás quando a
+  mão mexe; com a linha esticada no céu fica quase reto, tremendo pouco.
+- **Linha da carretilha (`linha_enrolada.gdshader`):** fosca, linha cruzada
+  (losanguinhos), cada fio torcido, penugem clara de lado e relevo pelo
+  NORMAL_MAP; sem os pontinhos brilhantes. Os detalhes finos somem suavemente
+  de longe (fwidth) para não piscar. Sem textura nova (leve no iPhone).
+- Trancos de "tábua" no voo normal: procurados com pilotagem automática, sem
+  um caso que se repita além do da marimba; fica para quando o Lucas mandar
+  um vídeo do momento.
+- Testes: `test_d348_vento_vira`, `test_d348_marimba`, `test_d348_visual`.
+
 ### D-347 — Proteção de 4 s depois de colocar no alto e distância mínima para subir (2026-12-29)
 
 **Pedido do Lucas:** "Assim que alguém colocar a pipa no alto, tem que ter tipo

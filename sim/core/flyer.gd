@@ -120,14 +120,24 @@ func bridle_position() -> Vector3:
 var vento_avoada := 1.0
 var _vento_avo: WindField
 var _vento_de: WindField
+## D-348: a avoada que você pegou pela linha (marimba ou mão) voava sentindo
+## o vento de avoada (`vento_avoada`); na sua mão ela passava a sentir o vento
+## inteiro de uma vez (de ~4 para ~10 m/s num passo) e revirava. 0..1: quanto
+## do caminho até o vento inteiro ela já fez (1 = normal).
+var vento_volta := 1.0
+const VENTO_VOLTA_S := 2.0   ## s para voltar ao vento inteiro
 
 
 func begin_substep(wind: WindField, t: float, h: float) -> void:
 	if protecao > 0.0:
 		protecao = maxf(protecao - h, 0.0)
-	if cut and vento_avoada != 1.0:
-		if _vento_de != wind or _vento_avo == null or _vento_avo.escala != vento_avoada:
-			_vento_avo = wind.escalado(vento_avoada)
+	var esc_v := vento_avoada if cut else 1.0
+	if not cut and vento_volta < 1.0:
+		vento_volta = minf(1.0, vento_volta + h / VENTO_VOLTA_S)
+		esc_v = snappedf(lerpf(vento_avoada, 1.0, smoothstep(0.0, 1.0, vento_volta)), 0.02)
+	if esc_v != 1.0:
+		if _vento_de != wind or _vento_avo == null or _vento_avo.escala != esc_v:
+			_vento_avo = wind.escalado(esc_v)
 			_vento_de = wind
 		_vento_avo.speed = wind.speed
 		_vento_avo.direction = wind.direction

@@ -247,15 +247,16 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 		linhas.surface_add_vertex(no)
 	linhas.surface_end()
 	# D-091: o cabresto com volume (barbante), para aparecer de perto
+	# D-348: mole (faz barriga e balança quando frouxo; shader cabresto_mole)
 	var cab := SurfaceTool.new()
 	cab.begin(Mesh.PRIMITIVE_TRIANGLES)
-	cab.set_color(Color(0.96, 0.94, 0.88))
-	for perna in pernas:
-		_tubo(cab, perna, no, 0.0011)
+	cab.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	for k in pernas.size():
+		_tubo_mole(cab, pernas[k], no, 0.0011, float(k))
 	cab.generate_normals()
-	var cab_mat := StandardMaterial3D.new()
-	cab_mat.vertex_color_use_as_albedo = true
-	cab_mat.roughness = 0.9
+	var cab_mat := ShaderMaterial.new()
+	cab_mat.shader = preload("res://game/world/shaders/cabresto_mole.gdshader")
+	_mat_cabresto = cab_mat
 	var cab_no := MeshInstance3D.new()
 	cab_no.name = "Cabresto"
 	cab_no.mesh = cab.commit()
@@ -338,6 +339,44 @@ static func pernas_do_cabresto(def: KiteDefinition, estilo: Dictionary) -> Packe
 	# D-200: o Lucas — todos os cabrestos são como o da pipa de plástico:
 	# duas pernas, de onde o papel começa e da ponta de baixo, sem estirante
 	return PackedVector3Array([topo_papel, pe])
+
+
+## D-348: o cabresto mole. folga 0..1 (1 = frouxo, na mão); balanco: o
+## quanto balança; empurra: m no mundo (a mão mexeu: ele fica para trás).
+var _mat_cabresto: ShaderMaterial
+var _folga := 0.0
+
+
+func cabresto_mole(folga: float, balanco: float, empurra := Vector3.ZERO) -> void:
+	if _mat_cabresto == null:
+		return
+	_mat_cabresto.set_shader_parameter("folga", folga)
+	_mat_cabresto.set_shader_parameter("balanco", balanco)
+	_mat_cabresto.set_shader_parameter("empurra", empurra)
+
+
+## D-348: tubo do cabresto em pedaços (para dobrar no shader): UV.x vai de 0
+## (na pipa) a 1 (no nó); UV.y é a perna; CUSTOM0 = a perna (xyz) e o
+## comprimento (w).
+static func _tubo_mole(st: SurfaceTool, a: Vector3, b: Vector3, r: float, perna: float) -> void:
+	const PEDACOS := 8
+	var d := (b - a).normalized()
+	var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized() * r
+	var v := d.cross(u).normalized() * r
+	var anel := [u, v, -u, -v]
+	var cu := Color(b.x - a.x, b.y - a.y, b.z - a.z, a.distance_to(b))
+	for i in PEDACOS:
+		var t0 := float(i) / PEDACOS
+		var t1 := float(i + 1) / PEDACOS
+		var p0 := a.lerp(b, t0)
+		var p1 := a.lerp(b, t1)
+		for q in 4:
+			var p: Vector3 = anel[q]
+			var w: Vector3 = anel[(q + 1) % 4]
+			for x in [[p0 + p, t0], [p1 + p, t1], [p1 + w, t1], [p0 + p, t0], [p1 + w, t1], [p0 + w, t0]]:
+				st.set_uv(Vector2(float(x[1]), perna))
+				st.set_custom(0, cu)
+				st.add_vertex(x[0])
 
 
 ## Tubo fino de a até b (barbante do cabresto).
@@ -559,6 +598,13 @@ func vela_no_vento(kite: KiteBody, dt: float) -> Array:
 
 func atualizar(kite: KiteBody) -> void:
 	transform = Transform3D(Basis(kite.rotation), kite.position)
+	# D-348: com a linha esticada o cabresto fica quase reto; frouxa, mole
+	if _mat_cabresto != null:
+		var quer := 0.08 if kite.pull_taut else 0.8
+		var nova := move_toward(_folga, quer, 0.05)
+		if absf(nova - _folga) > 1e-4:
+			_folga = nova
+			_mat_cabresto.set_shader_parameter("folga", _folga)
 	if _mat_vela != null:
 		var agora := Time.get_ticks_msec() / 1000.0
 		var dt := clampf(agora - _t_vela, 0.0, 0.1) if _t_vela >= 0.0 else 0.016
