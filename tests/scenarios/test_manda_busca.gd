@@ -267,7 +267,8 @@ func test_aparada_pela_rabiola_vem_rodando() -> void:
 	var giro_rabiola := _giro_rebocada(true)
 	var giro_linha := _giro_rebocada(false)
 	print("      [aparada] giro em volta do eixo: pela rabiola %.0f°/s, pela linha %.0f°/s" % [giro_rabiola, giro_linha])
-	assert_true(giro_rabiola > 150.0, "pela rabiola vem rodando (%.0f°/s)" % giro_rabiola)
+	# D-349: rodando devagar (era 300 °/s, "furacão" para o Lucas; agora 120)
+	assert_true(giro_rabiola > 60.0 and giro_rabiola < 170.0, "pela rabiola vem rodando devagar (%.0f°/s)" % giro_rabiola)
 	assert_true(giro_linha < 40.0, "pela linha vem sem rodar (%.0f°/s)" % giro_linha)
 
 

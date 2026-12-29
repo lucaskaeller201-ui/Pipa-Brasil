@@ -23,7 +23,7 @@ var spin_mode: SpinMode = SpinMode.SPIN_FREE
 var towed := false
 ## Rebocada pela RABIOLA (D-053): vem rodando em volta do próprio eixo.
 var towed_tail := false
-const TAIL_TOW_SPIN_DEG := 300.0
+const TAIL_TOW_SPIN_DEG := 120.0   ## D-349: era 300 (o Lucas: "furacão, rodando muito rápido, que nem doida"); com 80 a aparada escapava do aparo (test_d304)
 ## Velocidade com que a linha está saindo (m/s) enquanto manda linha: o giro é
 ## proporcional a ela (D-032).
 var give_speed := 0.0
@@ -65,6 +65,7 @@ var _hold_ang := 0.0   ## ângulo do bico guardado no fim do tenteio (rad)
 var _lock_ang := 0.0   ## D-257: ângulo do bico (em relação ao céu) quando começou a puxar
 var _lock_prev := false
 var giro_permitido := true   ## D-258: sem linha de outro encostada (o Flyer diz)
+var aparando := false        ## D-349: com avoada enroscada na sua linha (o Flyer diz)
 var voando_livre := true   ## D-257: fora do chão, de telhado e de copa (o Flyer diz)
 var _segurou_ceu := false
 var com_embolo := false   ## D-285: tem avoada embolada na linha (o Flyer diz)
@@ -223,6 +224,14 @@ const V_MAX := 100.0   ## D-260: m/s
 const W_MAX := 100.0   ## D-260: rad/s
 const W_CALMA := 5.0   ## D-346: rad/s de capotar/empinar logo que sai da mão
 var calma := 0.0       ## D-346: s em que ela ainda está se acomodando (saiu da mão)
+## D-349: s depois de parar de puxar em que o arrasto de giro da placa (D-285)
+## continua: soltando o PUXAR a trava some de uma vez e a pipa dava um tranco
+## de capotar (até 800 °/s em 0,1 s, a "tábua" do vídeo do Lucas)
+var _soltou := 0.0
+const SOLTOU_S := 0.8
+const SOLTOU_CALMA := 0.5
+const REBOQUE_FREIO := 3.0     ## 1/s: o giro da avoada puxada pela linha cai
+const REBOQUE_TETO := 120.0    ## °/s: no máximo
 
 
 ## Aplica uma correção de posição (impulso posicional P) no ponto de offset r.
@@ -393,8 +402,18 @@ func integrate(h: float) -> void:
 	var iw := inertia_world(angular_velocity)
 	angular_velocity += inv_inertia_world(last_aero_torque + tau_esteira - angular_velocity.cross(iw)) * h
 	# (só puxando e sem linha de outro encostada: no relô o contato manda)
-	if PLACA_AMORTECE > 0.0 and not towed and not drifting and spin_mode == SpinMode.SPIN_LOCK \
-			and pull_speed > 0.1 and giro_permitido and not com_embolo:
+	var puxando_agora := spin_mode == SpinMode.SPIN_LOCK and pull_speed > 0.1
+	if puxando_agora:
+		# só depois do giro puxando (D-258): é ele que joga a pipa rápido e,
+		# soltando, ela capotava; o resto do voo continua como sempre
+		var no_giro := definition.giro_livre and giro_permitido and voando_livre and pull_taut
+		_soltou = SOLTOU_S if no_giro else 0.0
+	elif _soltou > 0.0:
+		if _soltou >= SOLTOU_S and voando_livre and not towed and not drifting:
+			calma = maxf(calma, SOLTOU_CALMA)   # acabou de soltar: acomoda (D-346)
+		_soltou -= h
+	if PLACA_AMORTECE > 0.0 and not drifting and puxando_agora and giro_permitido \
+			and not towed and not com_embolo:
 		# D-285: arrasto de giro da placa capotando (girando em torno de um eixo
 		# no próprio plano, o papel bate de chapa no ar: momento ~ ρ·ω²·r³·área,
 		# contra o giro). Faltava no modelo: com a linha quase frouxa, puxando
@@ -532,6 +551,12 @@ func integrate(h: float) -> void:
 				novo = wnn * exp(-d.spin_release_drag * bow_factor() * h)
 				# solta, mas sem furacão: nunca mais rápido que o teto do giro
 				var teto_livre := deg_to_rad(d.spin_give_rate_deg)
+				if towed:
+					# D-349: a avoada puxada pela linha (aparada, marimba) gira
+					# como hélice sem nada que a freie: a rabiola arrastada e o
+					# papel seguram o giro no plano dela
+					novo = wnn * exp(-REBOQUE_FREIO * h)
+					teto_livre = deg_to_rad(REBOQUE_TETO)
 				novo = clampf(novo, -teto_livre, teto_livre)
 				if d.spin_return > 0.0 and not drifting and not towed and since_kick > KICK_HOLD:
 					# Retorno elástico (D-035): o vento traz o bico para cima.

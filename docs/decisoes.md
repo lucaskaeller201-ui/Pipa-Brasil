@@ -74,6 +74,38 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-349 — Sem tranco ao soltar o PUXAR, aparada sem furacão e linha da carretilha como a da foto (2026-12-29)
+
+**Pedido do Lucas (vídeo de tela da 0.145.0, aparando e puxando):** a pipa
+dando tranco e mudando de posição "tipo a tábua", se revirando; a sua e a
+aparada "que nem um furacão, girando muito rápido"; a linha da carretilha
+tinha que ser como a da foto (carretel de verdade); algumas aparadas não
+enrolam a rabiola ao puxar.
+
+- **Medido** (configuração do jogo, linha de 70 m puxada a 4 m/s até 15 m):
+  na hora de soltar o PUXAR a trava do bico some de uma vez, a linha afrouxa e
+  a pipa capotava: até 800 °/s em 0,1 s (aceleração de 25 000 a 32 000 °/s²).
+  - `KiteBody._soltou`/`SOLTOU_CALMA`: soltando o PUXAR depois do giro
+    puxando (D-258), o primeiro meio segundo é de acomodar (`calma`, D-346:
+    teto no giro fora do plano). Pico agora ~300 °/s. Testado e descartado:
+    manter o arrasto de placa (D-285) depois de soltar — o bot não conseguia
+    mais desafogar a pipa deitada (`test_d329`) e a regressão mudava.
+  - Testado e descartado: o arrasto de placa também com a avoada enroscada
+    (a aparada escapava no ENROLAR, `test_d304`).
+- **Aparada pela rabiola**: vinha girando em parafuso a 300 °/s imposto (D-053);
+  agora 120 °/s (`TAIL_TOW_SPIN_DEG`; `test_manda_busca` pede 60–170). Com
+  80 °/s a aparada escapava do aparo no ENROLAR (`test_d304`): o giro é parte
+  do que dá as voltas na sua linha. Pela
+  linha, o giro no plano dela é freado (`REBOQUE_FREIO`, teto `REBOQUE_TETO`
+  120 °/s).
+- **Linha da carretilha** (`linha_enrolada.gdshader`): sem o cruzado em
+  losango da 0.145.0; voltas lado a lado bem juntas como na foto, cada uma um
+  fio com relevo, umas mais altas que outras, um ou outro fio atravessado por
+  cima; os riscos finos somem cedo de longe (eram chuvisco de pontinhos).
+- A rabiola que não enrola em algumas aparadas: não achei a causa (todas com
+  rabiola passam pela fase de enrolar); fica para o Lucas mostrar qual.
+- Teste: `tests/unit/test_d349_trancos.gd`.
+
 ### D-348 — Vento virando de verdade, marimba sem revirar, rabiola enrolada na mão, cabresto mole e linha áspera na carretilha (2026-12-29)
 
 **Pedido do Lucas:** o vento, quando muda, fica de frente ou de costas: perde

@@ -166,6 +166,7 @@ func begin_substep(wind: WindField, t: float, h: float) -> void:
 		k.spin_mode = KiteBody.SpinMode.SPIN_GIVE
 	else:
 		k.spin_mode = KiteBody.SpinMode.SPIN_FREE
+	k.aparando = not cut and holding > 0   # D-349
 	k.towed = cut and (caught_by != null or rebocada)
 	k.towed_tail = k.towed and caught_by_tail
 	k.slack_spin = not cut and (input.slack > 0.1 or input.free_spool)

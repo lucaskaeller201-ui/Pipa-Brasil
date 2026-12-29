@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.146.0 — 2026-12-29
+
+- Corrigido: soltar o PUXAR não faz mais a pipa capotar de uma vez (o tranco de "tábua") (D-349).
+- A aparada pela rabiola gira bem mais devagar (era como furacão) (D-349).
+- Linha da carretilha como a da foto: voltas lado a lado com relevo, fosca (D-349).
+
 ## 0.145.0 — 2026-12-29
 
 - O vento vira como na vida real: perde a pressão, vira para o outro lado (de frente para as costas) e pega pressão de novo (D-348).
