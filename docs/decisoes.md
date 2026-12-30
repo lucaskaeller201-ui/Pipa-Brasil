@@ -74,6 +74,28 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-353 — Efeito das raras simples, fitinhas soltas no alto e Colocar no Alto direto (2026-12-30)
+
+**Pedido do Lucas:** "os efeitos estão muito exagerados… tira esse fogaréu";
+"as fitinhas ficam coladas na linha da rabiola, deveria ficar mais solta";
+"a pipa já está equipada… não precisa abrir mochila para selecionar".
+
+- **Raras (`brilho_raro.gd`):** sai o rastro grande da D-352 (fita de fogo,
+  faíscas e raio). Agora são só uns pontinhos pequenos (8 a 10 por pipa,
+  22 a 32 cm) saindo de trás da pipa e indo com o vento: Lendária solta
+  faisquinhas laranja (foguinho), Ultimate estrelinhas douradas de quatro
+  pontas, Ultra Lendária estrelinhas na cor dela. O shader `rastro_raro`
+  saiu; o `brilho_raro` ganhou a estrelinha (`estrela`).
+- **Fitinhas (`LinesView._fita`):** cada fita sai de 35° a 60° do barbante
+  (antes ~18°, por isso de longe pareciam coladas), algumas também para a
+  frente/trás, e o vento balança o ângulo; tremem mais. De longe (fita
+  aumentada pela D-300) abrem menos, para não ficarem maiores que a pipa.
+  `test_estilos` ajustado (abre até 45 cm de perto).
+- **Colocar no Alto (`_apertou_alto`):** sobe direto a pipa equipada com a
+  linha que está na carretilha. A escolha só abre se a carretilha está
+  vazia ou a pipa equipada não é sua. Equipar pela Mochila agora também
+  guarda nas preferências. Teste em `test_cena_principal`.
+
 ### D-352 — A grande atualização da madrugada: tempestade, rastros, cerca, Cristo, linha inteira da avoada, carretilha cheia e covardia (2026-12-30)
 
 **Pedido do Lucas (20 itens, de madrugada, "faça tudo sem pedir permissão"):**

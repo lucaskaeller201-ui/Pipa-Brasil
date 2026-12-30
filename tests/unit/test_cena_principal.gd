@@ -218,6 +218,41 @@ func _tudo_na_mochila(raiz: Node) -> void:
 	raiz.set("economia", eco)
 
 
+## D-353: Colocar no Alto sobe a pipa equipada, sem abrir a escolha.
+func test_colocar_no_alto_sobe_a_equipada_sem_mochila() -> void:
+	var cena: PackedScene = load("res://scenes/main/main.tscn")
+	var raiz := cena.instantiate()
+	tree.root.add_child(raiz)
+	raiz.call("_jogar")
+	var modo: FreeMode = raiz.get("modo")
+	_tudo_na_mochila(raiz)
+	var eco: Economia = raiz.get("economia")
+	eco.carregar_linha(4)
+	modo.you_style = 7
+	var selecao: Control = raiz.get("_selecao")
+	var botao: Button = raiz.get("_botao_alto")
+	botao.pressed.emit()
+	assert_true(not selecao.visible, "não abriu a escolha de pipa")
+	assert_eq(int(raiz.get("_lanc_fase")), 1, "começou a colocar no alto direto")
+	assert_eq(modo.you_style, 7, "sobe a equipada")
+	assert_eq(modo.you_line, 4, "com a linha da carretilha")
+	tree.root.remove_child(raiz)
+	raiz.queue_free()
+	# sem linha na carretilha: aí sim abre a escolha
+	var raiz2 := cena.instantiate()
+	tree.root.add_child(raiz2)
+	raiz2.call("_jogar")
+	_tudo_na_mochila(raiz2)
+	var eco2: Economia = raiz2.get("economia")
+	eco2.carretel_tipo = -1
+	eco2.carretel_jd = 0.0
+	(raiz2.get("_botao_alto") as Button).pressed.emit()
+	assert_true((raiz2.get("_selecao") as Control).visible, "carretilha vazia: abre a escolha")
+	raiz2.call("_fechar_selecao")   # a tela de escolha aberta pegaria o dedo dos próximos testes
+	tree.root.remove_child(raiz2)
+	raiz2.queue_free()
+
+
 func test_escolher_pipa_e_linha() -> void:
 	var cena: PackedScene = load("res://scenes/main/main.tscn")
 	var raiz := cena.instantiate()

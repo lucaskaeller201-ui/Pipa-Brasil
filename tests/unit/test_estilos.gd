@@ -68,11 +68,11 @@ func test_rabiola_tem_fitinhas() -> void:
 	var x_max := 0.0
 	for v in vertices:
 		x_max = maxf(x_max, absf(v.x))
-	assert_true(x_max > 0.06 and x_max < 0.3, "a fita abre para o lado e vai para trás (%.2f m)" % x_max)
+	assert_true(x_max > 0.12 and x_max < 0.45, "a fita abre para o lado e vai para trás, solta (D-353) (%.2f m)" % x_max)
 	var y_min := 0.0
 	for v in vertices:
 		y_min = minf(y_min, v.y)
-	assert_true(y_min < -2.1, "as fitas do fim passam do barbante (vão para trás, %.2f)" % y_min)
+	assert_true(y_min < -2.0, "as fitas do fim passam do barbante (vão para trás, %.2f)" % y_min)
 	l.free()
 
 

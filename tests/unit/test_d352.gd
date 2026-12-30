@@ -234,27 +234,25 @@ func test_de_noite_sem_arco_iris() -> void:
 	r[0].queue_free()
 
 
-func test_rastros_das_raras() -> void:
+func test_efeito_das_raras_simples() -> void:
+	# D-353: só uns pontinhos (foguinho, estrelinhas), nada de fogaréu
 	var b: Node3D = BrilhoRaro.new()
 	Engine.get_main_loop().root.add_child(b)
-	b.set("relogio", 0.0)
 	var cam := Vector3(0, 2, 10)
-	for q in 40:
-		b.set("relogio", q * DT)
-		var lista: Array = []
-		for k in 3:
-			lista.append([k, Vector3(k * 3.0 + sin(q * 0.1) * 2.0, 20.0, 0.0), 3 + k, Vector3(0, 0, 1)])
-		b.call("atualizar", lista, cam)
+	var lista: Array = []
+	for k in 3:
+		lista.append([k, Vector3(k * 3.0, 20.0, 0.0), 3 + k, Vector3(0, 0, 1)])
+	b.call("atualizar", lista, cam)
 	assert_eq(int(b.call("quantos")), 3)
 	var efeitos: Dictionary = b.get("_efeitos")
 	for k in 3:
 		var e: Dictionary = efeitos[k]
-		var fita: MeshInstance3D = e["fita"]
-		var im := fita.mesh as ImmediateMesh
-		assert_true(im.get_surface_count() == 1, "o rastro está desenhado")
-		var m := fita.material_override as ShaderMaterial
-		assert_eq(int(m.get_shader_parameter("tipo")), k, "fogo, faíscas e raio, um por raridade")
-		assert_true((e["pts"] as Array).size() >= 8, "o rastro tem comprimento")
+		var f: CPUParticles3D = e["f"]
+		assert_true(f.amount <= 10, "poucas partículas")
+		assert_true((f.mesh as QuadMesh).size.x <= 0.4, "pequenas")
+		assert_true(e["raiz"].find_children("*", "MeshInstance3D", true, false).is_empty(), "sem fita de rastro")
+	var m1 := ((efeitos[1]["f"] as CPUParticles3D).mesh as QuadMesh).material as ShaderMaterial
+	assert_near(float(m1.get_shader_parameter("estrela")), 1.0, 0.01, "Ultimate solta estrelinhas")
 	b.queue_free()
 
 

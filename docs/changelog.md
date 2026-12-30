@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.149.1 — 2026-12-30
+
+- Efeito das pipas raras bem mais simples: só faisquinhas e estrelinhas (D-353).
+- Fitinhas da rabiola soltas no alto, sem parecerem coladas no barbante (D-353).
+- Colocar no Alto sobe direto a pipa equipada, sem abrir a escolha (D-353).
+
 ## 0.149.0 — 2026-12-30
 
 - Chuva de verdade: o céu fecha de nuvem preta antes de chover, raios com clarão, trovões atrasados pela distância e arco-íris depois que passa (D-352).

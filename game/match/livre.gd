@@ -7484,9 +7484,29 @@ func _criar_painel_mao(raiz: Control) -> void:
 	subir.name = "ColocarNoAlto"
 	caixa.add_child(subir)
 	_botao_alto = subir
-	subir.pressed.connect(_abrir_pipas)
+	subir.pressed.connect(_apertou_alto)
 	_painel_mao.visible = modo.you_on_hand
 	_criar_selecao(raiz)
+
+
+## D-353: "Colocar no Alto" sobe a pipa que já está equipada (a da mão),
+## com a linha que está na carretilha, sem abrir a escolha (o Lucas: "a pipa
+## que sobe é a que já está equipada"). Para trocar, é pela Mochila. A
+## escolha só abre se não tem pipa equipada sua ou a carretilha está vazia.
+func _apertou_alto() -> void:
+	if _pode_subir_direto():
+		modo.you_line = economia.carretel_tipo if economia != null else modo.you_line
+		_colocar_no_alto_animado()
+	else:
+		_abrir_pipas()
+
+
+func _pode_subir_direto() -> bool:
+	if economia == null:
+		return true
+	var pipa_ok := economia.criacao >= 0 or economia.tem_pipa(modo.you_style)
+	var linha_ok := economia.carretel_tipo >= 0 and economia.carretel_jd > 0.5
+	return pipa_ok and linha_ok
 
 
 func _atualizar_painel_mao() -> void:
@@ -8521,7 +8541,7 @@ func _aquecer_pipas(frente: Vector3) -> void:
 ## raras, raio e arco-íris da chuva, escudo da subida, rolo da rabiola, a
 ## cerca que só aparece de perto, a bobina de recarregar...) lá na frente da
 ## câmera por dois quadros: o celular monta tudo antes de começar.
-const AQUECER_SHADERS := ["res://game/world/shaders/rastro_raro.gdshader", "res://game/world/shaders/brilho_raro.gdshader",
+const AQUECER_SHADERS := ["res://game/world/shaders/brilho_raro.gdshader",
 	"res://game/world/shaders/arco_iris.gdshader", "res://game/world/shaders/escudo_subida.gdshader",
 	"res://game/world/shaders/madeira.gdshader", "res://game/world/shaders/fogo.gdshader",
 	"res://game/views/shaders/linha_enrolada.gdshader", "res://game/world/shaders/rolo_rabiola.gdshader",
@@ -9150,7 +9170,8 @@ func _usar(tipo: String, i: int) -> void:
 			modo.you_style = i
 			economia.criacao = -1   # D-334: escolheu uma do catálogo
 			economia.salvar()
-			_avisar("Pipa escolhida: vale para a próxima que você colocar no alto.")
+			_salvar_preferencias()   # D-353: a equipada fica guardada (Colocar no Alto sobe ela)
+			_avisar("Pipa equipada: é ela que sobe quando você apertar Colocar no Alto.")
 		"linha":
 			# D-274: a linha vai para a carretilha (a outra volta para a mochila);
 			# com a pipa no alto não dá para trocar
@@ -9159,6 +9180,7 @@ func _usar(tipo: String, i: int) -> void:
 				return
 			economia.carregar_linha(i)
 			modo.you_line = i
+			_salvar_preferencias()   # D-353
 			_avisar("Carretilha com %s: %d jardas." % [String(Estilos.LINHAS[i].get("vitrine", Estilos.LINHAS[i]["nome"])), roundi(economia.carretel_jd)])
 		"carretilha":
 			if _pipa_voando():
