@@ -33,6 +33,10 @@ func test_moleques_correm_e_pegam_na_rua() -> void:
 			var alvo := an.pos + Vector3(6.0 - 4.0 * rodada, 0.0, -5.0)
 			alvo.y = Bairro.chao_y(alvo.x, alvo.z) + 0.3
 			var av := _avoada_caindo(m, alvo + Vector3(0.0, 4.0, 0.0))
+			# D-352: depois de pegar, o moleque descansa (testado no test_d352);
+			# aqui o teste é se eles correm e pegam
+			for mo in m.moleques:
+				mo["descanso"] = 0.0
 			var antes: Array = []
 			for mo in m.moleques:
 				antes.append((mo["an"] as Andador).pos)

@@ -352,6 +352,142 @@ static func criar(pai: Node3D, lajes := 2, semente := 7, mapa := "bairro") -> vo
 	ArvoreCheia.fechar(raiz)   # D-326: as copas das árvores num MultiMesh por variante
 	_juntar_malhas(raiz)   # D-152: menos desenhos por quadro (FPS no celular)
 	solidos = _montar_solidos(praia)
+	_cerca(raiz, solidos, praia)   # D-352
+
+
+## D-352: cerca de madeira nos limites do mapa (pedido do Lucas): mourões a
+## cada 2,4 m com três tábuas, logo do lado de fora do limite de andar (onde o
+## pipeiro já para). Acompanha o chão (o morro), não passa por dentro de casa,
+## árvore, poste ou muro (ali fica o vão) e não entra na areia da praia nem no
+## mar. Pedaços de ~60 m (um desenho cada) que só aparecem de perto.
+const CERCA_VAO := 2.4
+const CERCA_FORA := 0.35
+const CERCA_ALTURA := 1.15
+const CERCA_PEDACO := 60.0
+const CERCA_VE_ATE := 110.0
+static var cerca_mouroes := 0   ## quantos mourões (testes)
+
+
+static func _cerca(raiz: Node3D, m: MundoSolido, praia: bool) -> void:
+	cerca_mouroes = 0
+	var r := m.limites.grow(CERCA_FORA)
+	var cantos := [Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Vector2(r.position.x, r.end.y)]
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://game/world/shaders/madeira.gdshader")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 352
+	var pedacos := {}
+	for lado in 4:
+		var a: Vector2 = cantos[lado]
+		var b: Vector2 = cantos[(lado + 1) % 4]
+		var comp := a.distance_to(b)
+		var n := int(ceil(comp / CERCA_VAO))
+		var dir := (b - a) / comp
+		for k in n:
+			var p0 := a + dir * (comp * k / n)
+			var p1 := a + dir * (comp * (k + 1) / n)
+			if not _cerca_cabe(m, p0, p1, praia):
+				continue
+			var chave := "%d_%d" % [lado, int(comp * k / n / CERCA_PEDACO)]
+			if not pedacos.has(chave):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				pedacos[chave] = st
+			_cerca_vao(pedacos[chave], p0, p1, rng, lado)
+	for chave in pedacos:
+		var st: SurfaceTool = pedacos[chave]
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "Cerca_" + String(chave)
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.visibility_range_end = CERCA_VE_ATE
+		mi.visibility_range_end_margin = 10.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(mi)
+
+
+## Um vão de cerca cabe se nada sólido está no caminho e o chão não é praia/mar.
+static func _cerca_cabe(m: MundoSolido, p0: Vector2, p1: Vector2, praia: bool) -> bool:
+	for k in 7:
+		var p := p0.lerp(p1, k / 6.0)
+		if praia and p.y < -38.0:
+			return false
+		var y0 := chao_y(p.x, p.y)
+		for i in m.perto(p.x, p.y, 0.6):
+			var sd: Dictionary = m.solidos[i]
+			for d in [Vector2.ZERO, Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0, 0.45), Vector2(0, -0.45)]:
+				if m.dentro(sd, p.x + d.x, p.y + d.y) and m.topo(sd, p.x + d.x, p.y + d.y) > y0 + 0.3:
+					return false
+	return true
+
+
+## Um mourão no começo do vão (e no fim, se o próximo não vier) e três tábuas.
+static func _cerca_vao(st: SurfaceTool, p0: Vector2, p1: Vector2, rng: RandomNumberGenerator, lado: int) -> void:
+	var y0 := chao_y(p0.x, p0.y)
+	var y1 := chao_y(p1.x, p1.y)
+	var dir := Vector3(p1.x - p0.x, y1 - y0, p1.y - p0.y)
+	var ao := Vector3(dir.x, 0, dir.z).normalized()
+	var fora := Vector3(ao.z, 0, -ao.x)   # perpendicular (as tábuas ficam do lado de fora do mourão)
+	for pp in [[p0, y0], [p1, y1]]:
+		var c := Vector3((pp[0] as Vector2).x, float(pp[1]), (pp[0] as Vector2).y)
+		var tom := rng.randf_range(0.85, 1.05)
+		var cor := Color(0.42, 0.3, 0.2) * tom
+		var alt := CERCA_ALTURA + 0.15 + rng.randf_range(-0.04, 0.04)
+		_cerca_caixa(st, c + Vector3(0, alt * 0.5 - 0.05, 0), ao, fora, Vector3(0.13, alt, 0.13), cor, true)
+		cerca_mouroes += 1
+	for t in 3:
+		var hh := 0.32 + t * 0.36
+		var a := Vector3(p0.x, y0 + hh, p0.y) + fora * 0.09
+		var b := Vector3(p1.x, y1 + hh, p1.y) + fora * 0.09
+		var cor: Color = [Color(0.6, 0.45, 0.3), Color(0.52, 0.4, 0.29), Color(0.55, 0.52, 0.47), Color(0.66, 0.5, 0.33)][rng.randi() % 4]
+		cor = cor * rng.randf_range(0.88, 1.06)
+		var meio := (a + b) * 0.5 + Vector3(0, rng.randf_range(-0.015, 0.015), 0)
+		var eixo := (b - a)
+		_cerca_caixa(st, meio, eixo.normalized(), fora, Vector3(0.03, 0.14, eixo.length() + 0.12), cor, false, true)
+
+
+## Caixa com UV de madeira (UV.x ao longo do comprimento, UV.y de lado).
+## `ao` = eixo do comprimento (z local), `fora` = a espessura (x local).
+static func _cerca_caixa(st: SurfaceTool, c: Vector3, ao: Vector3, fora: Vector3, t: Vector3, cor: Color, mourao: bool, tabua := false) -> void:
+	var ex: Vector3
+	var ey: Vector3
+	var ez: Vector3
+	if tabua:
+		ez = ao * t.z * 0.5
+		ex = fora * t.x * 0.5
+		ey = ez.cross(ex).normalized() * t.y * 0.5
+		if ey.y < 0.0:
+			ey = -ey
+	else:
+		ex = ao * t.x * 0.5
+		ey = Vector3.UP * t.y * 0.5
+		ez = fora * t.z * 0.5
+	var faces := [[ex, ey, ez], [-ex, ey, -ez], [ez, ey, -ex], [-ez, ey, ex], [ey, ez, ex], [-ey, ez, -ex]]
+	for f in faces:
+		var nrm: Vector3 = f[0]
+		var u: Vector3 = f[2]
+		var v: Vector3 = f[1]
+		var centro: Vector3 = c + nrm
+		var comp_u := u.length() * 2.0
+		var cs := [centro - u - v, centro + u - v, centro + u + v, centro - u + v]
+		var esc := 1.0 / 0.6
+		var uvs := [Vector2(0, 0), Vector2(comp_u * esc, 0), Vector2(comp_u * esc, 1), Vector2(0, 1)]
+		if tabua or mourao:
+			# o comprimento da tábua (ou a altura do mourão) é o "ao longo" do veio
+			var longo: Vector3 = ez if tabua else ey
+			var ul := absf((u.normalized()).dot(longo.normalized())) > 0.5
+			if not ul:
+				var cl := v.length() * 2.0 * esc
+				uvs = [Vector2(0, 0), Vector2(0, 1), Vector2(cl, 1), Vector2(cl, 0)]
+		var ordem := [0, 1, 2, 0, 2, 3]
+		# virar o triângulo para fora (Godot: a frente é a do sentido horário)
+		if (cs[1] - cs[0]).cross(cs[2] - cs[0]).dot(nrm) > 0.0:
+			ordem = [0, 2, 1, 0, 3, 2]
+		for i in ordem:
+			st.set_color(cor)
+			st.set_uv(uvs[i])
+			st.add_vertex(cs[i])
 
 
 ## D-241: uma fileira de casas no estilo novo (CasaEstilo) na frente das
@@ -2691,39 +2827,31 @@ static func _cristo(pai: Node3D, ruido: FastNoiseLite, onde := Vector3.INF) -> v
 	var raiz := Node3D.new()
 	raiz.name = "Cristo"
 	raiz.position = melhor + Vector3(0.0, -3.0, 0.0)
+	# D-352: virado para o bairro (o centro do mapa)
+	raiz.rotation.y = atan2(-melhor.x, -melhor.z)
 	pai.add_child(raiz)
-	var pedra := StandardMaterial3D.new()
-	pedra.albedo_color = Color(0.88, 0.88, 0.85)
-	pedra.roughness = 0.85
+	# D-352: o Cristo mais realista (game/world/cristo.gd): pedra-sabão clara
+	# um pouco esverdeada, o pedestal de concreto mais cinza e a porta escura
 	var s := 1.5   # um pouco maior que o de verdade, para aparecer de longe
-	var pecas := [
-		# [malha, posição, rotação z]
-		[_malha_caixa(Vector3(9.0, 11.0, 9.0) * s), Vector3(0.0, 5.5 * s, 0.0), 0.0],          # pedestal
-		[_malha_caixa(Vector3(10.5, 1.2, 10.5) * s), Vector3(0.0, 11.2 * s, 0.0), 0.0],         # beirada do pedestal
-		[_malha_cilindro(2.0 * s, 3.1 * s, 20.0 * s), Vector3(0.0, 21.8 * s, 0.0), 0.0],        # manto
-		[_malha_cilindro(2.6 * s, 2.1 * s, 4.0 * s), Vector3(0.0, 33.0 * s, 0.0), 0.0],         # peito e ombros
-		[_malha_caixa(Vector3(27.0, 2.0, 2.2) * s), Vector3(0.0, 33.6 * s, 0.0), 0.0],          # braços abertos
-		[_malha_caixa(Vector3(2.0, 2.6, 1.6) * s), Vector3(13.6 * s, 33.1 * s, 0.0), -0.25],    # mão direita
-		[_malha_caixa(Vector3(2.0, 2.6, 1.6) * s), Vector3(-13.6 * s, 33.1 * s, 0.0), 0.25],    # mão esquerda
-		[_malha_cilindro(0.9 * s, 1.1 * s, 1.4 * s), Vector3(0.0, 35.6 * s, 0.0), 0.0],         # pescoço
-	]
-	for p in pecas:
+	var pedra := StandardMaterial3D.new()
+	pedra.albedo_color = Color(0.86, 0.87, 0.82)
+	pedra.roughness = 0.82
+	var base := StandardMaterial3D.new()
+	base.albedo_color = Color(0.76, 0.75, 0.71)
+	base.roughness = 0.9
+	var escuro := StandardMaterial3D.new()
+	escuro.albedo_color = Color(0.16, 0.14, 0.12)
+	escuro.roughness = 0.9
+	for p in [[CristoMalha.malha(s), pedra, "Estatua"], [CristoMalha.pedestal(s), base, "Pedestal"], [CristoMalha.porta(s), escuro, "Porta"]]:
 		var mi := MeshInstance3D.new()
+		mi.name = p[2]
 		mi.mesh = p[0]
-		mi.material_override = pedra
-		mi.position = p[1]
-		mi.rotation.z = p[2]
+		mi.material_override = p[1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(mi)
-	var cabeca := MeshInstance3D.new()
-	var esfera := SphereMesh.new()
-	esfera.radius = 1.7 * s
-	esfera.height = 3.8 * s
-	cabeca.mesh = esfera
-	cabeca.material_override = pedra
-	cabeca.position = Vector3(0.0, 38.0 * s, 0.0)
-	cabeca.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	raiz.add_child(cabeca)
+
+
+const CristoMalha := preload("res://game/world/cristo.gd")
 
 
 static func _malha_caixa(t: Vector3) -> BoxMesh:
@@ -3437,7 +3565,7 @@ static func acender_noite(pai: Node3D, ligado: bool) -> void:
 	for no in pai.find_children("Cristo", "Node3D", true, false):
 		for mi in (no as Node3D).find_children("*", "MeshInstance3D", true, false):
 			var pedra := (mi as MeshInstance3D).material_override as StandardMaterial3D
-			if pedra == null:
+			if pedra == null or mi.name == "Porta":
 				continue
 			if not pedra.has_meta("d235"):
 				pedra = pedra.duplicate()   # D-152: o material pode ser o mesmo de outras peças

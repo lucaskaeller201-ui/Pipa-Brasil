@@ -538,13 +538,82 @@ vec3 cor_roupa(vec2 uv, vec2 uv2) {
 // joelho, do lado de dentro, umas linhas curvas mais escuras (o tecido
 // franze quando a junta dobra); na barra da calça, o pano amontoa em cima do
 // tênis. Finas e suaves: de longe somem (fwidth), sem tremer.
+// D-352: ruído macio (o tecido e a pele não ficam de plástico liso)
+float _rv_roupa(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(_hash2(i), _hash2(i + vec2(1.0, 0.0)), u.x), mix(_hash2(i + vec2(0.0, 1.0)), _hash2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+// D-352: a pele com vida (pedido do Lucas: "detalhes na pele"): manchinhas
+// macias de tom, cotovelo, joelho e nós dos dedos um pouco mais rosados, e a
+// palma da mão mais clara. Tudo bem de leve (é desenho).
+vec3 _pele_viva(vec3 c, int parte, vec2 uv, float t) {
+	float n = _rv_roupa(vec2(uv.x * 9.0, t * 7.0)) * 0.6 + _rv_roupa(vec2(uv.x * 23.0, t * 19.0)) * 0.4;
+	c *= 0.965 + 0.06 * n;
+	vec3 rosado = c * vec3(1.05, 0.9, 0.86);
+	if (parte == 1 || parte == 2) {
+		float cot = exp(-pow((t - 1.0) / 0.09, 2.0)) * (1.0 - smoothstep(0.1, 0.3, abs(fract(uv.x + 0.5) - 0.5)));
+		c = mix(c, rosado, cot * 0.55);
+	} else if (parte == 4 || parte == 5) {
+		float joe = exp(-pow((t - 1.0) / 0.1, 2.0)) * (1.0 - smoothstep(0.1, 0.3, abs(fract(uv.x) - 0.75)));
+		c = mix(c, rosado, joe * 0.45);
+	} else if (parte == 3) {
+		c = mix(c, rosado, smoothstep(0.55, 0.75, t) * 0.35);
+		c = mix(c, c * vec3(1.08, 1.04, 1.0), (1.0 - smoothstep(0.15, 0.35, abs(fract(uv.x) - 0.5))) * 0.5);
+	}
+	return c;
+}
+
 vec3 dobras_roupa(vec3 c, vec2 uv, vec2 uv2) {
 	int parte = int(uv2.x + 0.5);
 	float t = uv2.y;
 	if (distance(c, pele) < 0.04) {
-		return c;
+		return _pele_viva(c, parte, uv, t);
 	}
 	float dob = 0.0;
+	// D-352: a trama do tecido (some de longe, sem piscar) e o pano um pouco
+	// mais escuro nas dobras de baixo do braço e dos lados
+	float trama_f = fwidth(uv.x * 70.0) + fwidth(t * 90.0);
+	float trama = (_rv_roupa(vec2(uv.x * 70.0, t * 90.0)) - 0.5) * (1.0 - smoothstep(0.4, 1.2, trama_f));
+	c *= 1.0 + trama * 0.09;
+	if (parte == 0) {
+		// tronco: pregas em diagonal saindo das axilas para a frente da
+		// cintura (o pano puxado) e o franzido logo acima do cós
+		float xf = fract(uv.x + 0.5) - 0.5;   // 0 na frente, ±0.5 atrás
+		float ax = abs(xf);
+		if (ax < 0.26 && t > cintura + 0.1 && t < 0.78) {
+			for (int k = 0; k < 3; k++) {
+				float alvo = 0.245 - (0.76 - t) * (0.32 + 0.05 * float(k)) - float(k) * 0.018;
+				float forca = smoothstep(cintura + 0.1, cintura + 0.3, t) * (1.0 - smoothstep(0.62, 0.76, t)) * (1.0 - 0.25 * float(k));
+				dob = max(dob, _linha(ax - alvo, 0.005) * forca * step(0.02, alvo));
+			}
+		}
+		if (t > cintura && t < cintura + 0.11 && ax < 0.3) {
+			float onda = cintura + 0.05 + 0.012 * sin(xf * 60.0);
+			dob = max(dob, _linha(t - onda, 0.004) * 0.7);
+			dob = max(dob, _linha(fract(xf * 14.0) - 0.5, 0.03) * 0.35 * (1.0 - smoothstep(cintura + 0.03, cintura + 0.11, t)));
+		}
+		// lados mais escuros (o pano faz volume e a luz não chega)
+		c *= 1.0 - 0.07 * smoothstep(0.17, 0.25, ax) * (1.0 - smoothstep(0.3, 0.4, ax));
+	}
+	if ((parte == 1 || parte == 2) && t < manga + 0.02 && t > manga - 0.12) {
+		// a barra da manga: a dobra virada (um filete claro e a sombra embaixo)
+		dob = max(dob, _linha(t - (manga - 0.05), 0.006) * 0.8);
+		c *= 1.0 - 0.12 * smoothstep(manga - 0.05, manga, t);
+	}
+	if (parte == 4 || parte == 5) {
+		// a calça: o vinco da frente e a costura do lado
+		// (nas pernas UV.x 0 é o lado de fora; a frente fica em 0.75)
+		float frente_p = 1.0 - smoothstep(0.0, 0.03, abs(fract(uv.x) - 0.75));
+		dob = max(dob, frente_p * 0.3 * step(t, perna));
+		dob = max(dob, _linha(fract(uv.x + 0.5) - 0.5, 0.006) * 0.4 * step(t, perna));
+		if (t < perna + 0.02 && t > perna - 0.14) {
+			// a barra (bermuda/calça): o pano dobrado para dentro
+			dob = max(dob, _linha(t - (perna - 0.06), 0.006) * 0.8);
+		}
+	}
 	if (parte == 1 || parte == 2) {
 		// cotovelo: 3 vincos curvados, mais fortes do lado de dentro
 		float dentro = 1.0 - smoothstep(0.08, 0.3, abs(fract(uv.x) - 0.5));

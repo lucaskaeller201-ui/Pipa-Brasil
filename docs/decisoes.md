@@ -74,6 +74,86 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-352 — A grande atualização da madrugada: tempestade, rastros, cerca, Cristo, linha inteira da avoada, carretilha cheia e covardia (2026-12-30)
+
+**Pedido do Lucas (20 itens, de madrugada, "faça tudo sem pedir permissão"):**
+linha da avoada inteira, rolo da rabiola mais baixo, cabresto duplicado,
+bots só com linha vermelha ou azul, carretilha parecendo vazia, nó somando
+as jardas, abastecer com a bobina no chão, vibrar no contato, rastros no
+lugar do brilho, arrastar na Loja e na Mochila, cerca nos limites, Cristo
+mais realista, V's na linha da avoada, chuva com céu azul, celular quente e
+travando, tirar o "toque solta linha", covardia no aparo, xepeiros pegando
+quase tudo, detalhes de roupa/pele/casas.
+
+- **Avoada pega pela linha (`FreeMode._segurar_linha`):** o máximo que dá
+  para mandar é a linha **inteira** da avoada (pegou nos 50 m de 100 m,
+  manda os 100). No nó (`amarrar_na_linha`), as jardas dela entram na
+  carretilha (`Economia.ganhar_linha_da_avoada`: até encher; o resto vai
+  para a mochila, na linha dela) e a cor dela fica por cima na carretilha
+  até você usar.
+- **Carretilha:** a linha enrolada vai até perto da borda das laterais com
+  a carretilha cheia (`RAIO_LINHA` 0,119 → 0,128 m) e o volume acompanha a
+  capacidade de verdade da carretilha (antes era sempre 914 m).
+- **Pipa na mão:** o rolo da rabiola desceu para baixo da vareta onde a
+  rabiola é amarrada; o cabresto só o mole (as retas duras saíram).
+- **Bots:** a linha deles é desenhada na cor da linha que cada um usa
+  (todas as cores, as de várias cores também de perto), não mais na cor da
+  turma. **Covardia:** quando alguém está aparando perto (até 140 m), 70%
+  dos bots rivais vão em cima dele por 8–14 s (`_aparador_perto`).
+  **Xepeiros:** seguem só avoada a até 45 m (era 70), correm a 0,72 (era
+  0,9), desistem em 18 s (era 30) e descansam 25–45 s
+  depois de pegar uma.
+- **Linha da avoada sem V's:** só no desenho, abaixo da altura dos prédios,
+  as dobras mais fechadas que 95° (a linha deitada no chão e nos telhados)
+  são alisadas sem descer (`sem_vs`). No céu a linha fica como a física
+  deixou.
+- **Toque solta linha:** a opção saiu dos Ajustes (o valor salvo é ignorado).
+- **Arrastar para rolar na Loja e na Mochila:** os filhos do rolo deixam o
+  toque passar (PASS) e, no celular, quem rola é o próprio ScrollContainer
+  (o arrasto nativo), com os botões cancelados ao arrastar.
+- **Vibrar no contato:** no iPhone não existe vibração pelo navegador; o
+  truque do interruptor só funciona com um toque na tela. Agora, enquanto as
+  linhas estão encostando, cada toque na tela dá o tique (no Android vibra
+  sozinho como antes).
+- **Tempestade (`game/world/tempestade.gd`):** quando vem a chuva (o clima
+  "garoa", agora chamado TEMPORAL), o céu fecha de nuvem cinza-chumbo em
+  ~14 s (nos dois céus, de foto e de shader, sem TIME no de foto e refeito
+  em degraus de 4%), a luz do sol cai para 25%, a névoa engrossa, e a chuva
+  só começa com o céu já fechado. Relâmpagos a cada 4–10 s: clarão no céu e
+  no chão (1 a 3 piscadas), o raio desenhado lá longe com galhos, e o trovão
+  chega atrasado pela distância (343 m/s). Som de chuva e 5 trovões feitos
+  por síntese (`tools/sons/gerar_tempestade.py`, CC0). Quando passa, o céu
+  abre em ~22 s e, de dia, aparece um **arco-íris** a 42° do ponto oposto
+  ao sol (com o segundo arco fraquinho por fora), por ~75 s. A luz volta
+  exatamente como era (o ciclo de dia e noite continua mandando).
+- **Rastros das raras (`brilho_raro.gd` + `rastro_raro.gdshader`):** no
+  lugar do brilho: Lendária solta **fogo** (labaredas e brasas subindo),
+  Ultimate **faíscas** (fio de brasa cintilando e faíscas caindo), Ultra
+  Lendária **raio** (um raio elétrico estalando e mudando de forma). Uma fita
+  de poucos triângulos virada para a câmera com as posições dos últimos
+  décimos de segundo; os pontos antigos vão com o vento (a pipa parada no
+  alto também solta o rastro). Máximo de 6 pipas.
+- **Cerca de madeira (`Bairro._cerca`):** mourões a cada 2,4 m com três
+  tábuas, logo do lado de fora do limite de andar, acompanhando o chão;
+  vão aberto onde tem casa, árvore, poste ou muro; não entra na areia nem
+  no mar. Madeira por shader (veio, nós, tábuas de tons diferentes). Em
+  pedaços de 60 m que só aparecem até 110 m.
+- **Cristo (`game/world/cristo.gd`):** uma malha feita por código: manto
+  achatado com pregas, cordão, coração, ombros, braços afinando, mangas
+  caindo, mãos abertas com polegar, cabeça inclinada com cabelo e barba,
+  pedestal art déco com a porta da capela. Virado para o bairro.
+- **Abastecer:** o pipeiro tira a bobina da linha certa (na cor dela) da
+  mochila, põe no chão à frente, dá o nó na carretilha e só então enrola,
+  com a bobina girando no chão e esvaziando (as jardas sobem só enrolando).
+- **Detalhes:** roupas com trama de tecido, pregas do tronco saindo das
+  axilas, franzido no cós, barra da manga dobrada, vinco e costura da calça;
+  pele com manchinhas de tom e cotovelo, joelho e nós dos dedos rosados;
+  casas com sombra de canto no pé e embaixo do topo.
+- **Travadas:** os desenhos que só apareciam no meio do jogo (rastros,
+  raio, arco-íris, escudo, rolo da rabiola, cabresto mole, cerca, bobina,
+  gota de chuva) são montados na tela de carregamento (`_aquecer_materiais`).
+- Teste: `tests/unit/test_d352.gd`.
+
 ### D-351 — A pipa pega pela marimba não vira mais furacão: a linha chegava esticada (2026-12-29)
 
 **Pedido do Lucas:** "Peguei a pipa pela marimba e a pipa ainda foi para as

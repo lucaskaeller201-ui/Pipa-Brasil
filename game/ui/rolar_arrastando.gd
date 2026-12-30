@@ -16,6 +16,9 @@ var _ultimo := Vector2.ZERO
 var _vel := 0.0
 var _usa_toque := false
 var _injetando := false
+## D-352: tela de toque: o ScrollContainer rola sozinho (os de dentro deixam
+## o toque passar); aqui só cancela o botão embaixo do dedo
+var _nativo := DisplayServer.is_touchscreen_available()
 
 
 static func ligar(sc: ScrollContainer) -> Node:
@@ -28,6 +31,29 @@ static func ligar(sc: ScrollContainer) -> Node:
 
 func _ready() -> void:
 	set_process(true)
+	# D-352: o Lucas ainda não conseguia rolar arrastando no iPhone. O próprio
+	# ScrollContainer do Godot rola arrastando em tela de toque, mas só quando
+	# o que está dentro deixa o toque passar (MOUSE_FILTER_PASS): os cartões e
+	# botões seguravam (STOP). Agora tudo dentro da lista deixa passar (o botão
+	# continua funcionando no toque curto).
+	_deixar_passar(alvo)
+	get_tree().node_added.connect(_novo)
+	if alvo != null:
+		alvo.scroll_deadzone = int(LIMIAR)
+
+
+func _novo(n: Node) -> void:
+	if alvo != null and is_instance_valid(alvo) and n is Control and alvo.is_ancestor_of(n):
+		_deixar_passar(n)
+
+
+static func _deixar_passar(n: Node) -> void:
+	if n == null:
+		return
+	if n is Control and (n as Control).mouse_filter == Control.MOUSE_FILTER_STOP and not (n is ScrollBar):
+		(n as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+	for c in n.get_children():
+		_deixar_passar(c)
 
 
 func _dentro(p: Vector2) -> bool:
@@ -82,7 +108,9 @@ func _input(e: InputEvent) -> void:
 		if not _rolando and absf(pos.y - _inicio.y) > LIMIAR:
 			_rolando = true
 			_cancelar_botao()
-		if _rolando:
+		if _rolando and _usa_toque and _nativo:
+			pass   # D-352: no celular quem rola é o próprio ScrollContainer (não rola em dobro)
+		elif _rolando:
 			var dy := pos.y - _ultimo.y
 			alvo.scroll_vertical = int(alvo.scroll_vertical - dy)
 			var dt := maxf(get_process_delta_time(), 1.0 / 120.0)
@@ -108,7 +136,7 @@ func _cancelar_botao() -> void:
 
 
 func _process(delta: float) -> void:
-	if _apertado or absf(_vel) < 5.0 or alvo == null:
+	if _apertado or absf(_vel) < 5.0 or alvo == null or (_usa_toque and _nativo):
 		return
 	alvo.scroll_vertical = int(alvo.scroll_vertical + _vel * delta)
 	_vel *= exp(-ATRITO * delta)

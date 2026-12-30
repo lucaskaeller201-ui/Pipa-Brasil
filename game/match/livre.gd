@@ -1114,9 +1114,7 @@ func _carregar_preferencias() -> void:
 			puxar_com_botao = pb
 		# D-237: o tenteio volta a ser como antes do D-235 (o toque não solta
 		# linha); só vale o "toque_solta" salvo depois desta versão
-		var ts: Variant = (dados as Dictionary).get("toque_solta", null)
-		if ts is bool and bool((dados as Dictionary).get("toque_solta_d237", false)):
-			toque_solta_linha = ts
+		# D-352: a opção saiu; o toque nunca solta linha (o salvo é ignorado)
 		if GRAFICOS.has(String((dados as Dictionary).get("graficos", ""))):
 			_graficos = String(dados["graficos"])
 		# D-130: pipa e linha equipadas (arquivos antigos não têm: fica o padrão;
@@ -1624,6 +1622,15 @@ func _texto_vibrar() -> void:
 func _pulso_vibrar() -> void:
 	if OS.has_feature("web"):
 		if not _vib_js:
+			_pulso_vibrar_preparar()
+		JavaScriptBridge.eval("window.__pipaVib && window.__pipaVib()", true)
+	elif OS.get_name() == "Android" or OS.get_name() == "iOS":
+		Input.vibrate_handheld(25)
+
+
+func _pulso_vibrar_preparar() -> void:
+	if OS.has_feature("web") and not _vib_js:
+		if true:
 			_vib_js = true
 			JavaScriptBridge.eval("""
 window.__pipaVib = function () {
@@ -1639,19 +1646,42 @@ window.__pipaVib = function () {
     l.click();
     document.head.removeChild(l);
   } catch (e) {}
-};""", true)
-		JavaScriptBridge.eval("window.__pipaVib && window.__pipaVib()", true)
-	elif OS.get_name() == "Android" or OS.get_name() == "iOS":
-		Input.vibrate_handheld(25)
+};
+// D-352: o "tique" do iPhone só sai junto de um toque na tela (o iOS só
+// deixa durante o toque). Enquanto as linhas estão encostadas, cada toque
+// (tenteio, puxar, soltar o dedo) já dá o tique na hora, dentro do toque.
+window.__pipaContato = false;
+['pointerdown', 'pointerup', 'touchend'].forEach(function (ev) {
+  document.addEventListener(ev, function () {
+    if (window.__pipaContato && window.__pipaVib) window.__pipaVib();
+  }, {capture: true, passive: true});
+});""", true)
+
+
+## D-352: avisa a página (navegador) se as linhas estão encostadas: lá cada
+## toque na tela dá o tique do iPhone na hora (só muda quando muda).
+var _contato_avisado := false
+
+
+func _contato_js(sim: bool) -> void:
+	if sim == _contato_avisado or not OS.has_feature("web"):
+		return
+	_contato_avisado = sim
+	if not _vib_js:
+		_pulso_vibrar_preparar()
+	JavaScriptBridge.eval("window.__pipaContato = %s" % ("true" if sim else "false"), true)
 
 
 func _vibrar_por_quadro(delta: float) -> void:
 	if not vibrar or _no_lobby or modo == null:
+		_contato_js(false)
 		return
 	var eu := modo.you()
 	# D-206: também no atrito (a sua linha encostando em outra), não só no relô
 	var atrito := eu != null and eu.line != null and eu.line.contato_resta > 0.8
-	if eu == null or eu.cut or not (atrito or modo._lacado(eu)):
+	var encostou := eu != null and not eu.cut and (atrito or modo._lacado(eu))
+	_contato_js(encostou)
+	if not encostou:
 		_vib_t = 0.0
 		return
 	_vib_t -= delta
@@ -1822,8 +1852,10 @@ func _process(delta: float) -> void:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
 			_cor_de[fl] = cor   # D-328: a sua avoada também mantém a cor (ficava branca)
 		elif fl.tag > 0:
-			if not modo.turmas.is_empty() and modo.turma_de(fl.tag) >= 0:
-				cor = modo.turmas[modo.turma_de(fl.tag)]["cor"]   # D-334: a cor da turma
+			# D-352: a cor da linha que o bot usa (o Lucas: "todos os bots
+			# usam ou a linha vermelha ou azul" — era a cor da turma, D-334)
+			if fl.line_kind >= 0 and fl.line_kind < Estilos.LINHAS.size():
+				cor = Estilos.LINHAS[fl.line_kind]["cor"]
 			_cor_de[fl] = cor   # D-139: a avoada continua com a cor da linha do dono
 		elif _cor_de.has(fl):
 			cor = _cor_de[fl]
@@ -1841,9 +1873,11 @@ func _process(delta: float) -> void:
 			# desenha só pelos pontos da física (sem pontos extras de curva)
 			var suave_l := 4 if fl.tag == 0 else (2 if fl.kite.position.distance_squared_to(_camera.global_position) < 2500.0 else 1)
 			var cores_l: Array = Estilos.LINHAS[modo.you_line].get("cores", []) if fl.tag == 0 else []
+			if fl.tag > 0 and suave_l >= 2 and fl.line_kind >= 0 and fl.line_kind < Estilos.LINHAS.size():
+				cores_l = Estilos.LINHAS[fl.line_kind].get("cores", [])   # D-352: a linha de 2–3 cores do bot (de perto)
 			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, suave_l, cores_l if cores_l.size() > 1 and fl.line.max_wear() < 0.3 * fl.line.strength else [])
 		if fl.trailing_line != null:
-			_linhas.call("desenhar_cadeia", _linha_visual(fl.trailing_line.pos), cor, 0.0012)
+			_linhas.call("desenhar_cadeia", _linha_visual(_sem_vs(fl.trailing_line.pos)), cor, 0.0012)
 		if fl.holding > 0 and not fl.cut:
 			_desenhar_voltas(fl)
 		if fl.tail != null and not fl.kite.definition.tail_hidden:
@@ -2934,6 +2968,12 @@ func _atualizar_amarrar(delta: float) -> void:
 				_premio(15, 10)   # D-195/D-273
 				_tremor = 0.2
 				_mostrar_banner("NÓ DADO! A avoada está na sua linha.")
+				# D-352: a linha da avoada (inteira) entra na sua conta
+				if economia != null:
+					var nd: Dictionary = modo.no_da_linha
+					var jd := float(nd.get("inteira", nd.get("m", 0.0))) / Economia.M_POR_JARDA
+					var entrou := economia.ganhar_linha_da_avoada(jd, int(nd.get("tipo", -1)))
+					_avisar("+%d jardas da avoada na carretilha (%d no total)." % [entrou, roundi(economia.carretel_jd)])
 
 
 var _botao_arrebentar: Button
@@ -3130,6 +3170,7 @@ var _lata_cor := Color(-1, -1, -1)   ## D-221
 var _lata_chave := ""   ## D-309
 ## D-309: a linha na carretilha, volta por volta, e a de fora (da mão à pipa)
 var _bobina: Bobina = null
+var _bob_cap := -1
 var _bob_flyer: Flyer = null
 var _bob_L := 0.0
 var _bob_linha := -1
@@ -3152,13 +3193,16 @@ func _no_na_carretilha() -> bool:
 ## D-309: conta a linha que entra e sai da carretilha (camadas com a cor de
 ## cada linha). Só desenho e contagem: a física e as jardas não mudam.
 func _atualizar_bobina(delta: float) -> void:
-	if _bobina == null or _bob_linha != modo.you_line:
+	var cap_agora := economia.capacidade() if economia != null else 1000
+	if _bobina == null or _bob_linha != modo.you_line or cap_agora != _bob_cap:
+		_bob_cap = cap_agora   # D-352: trocou de carretilha: outra capacidade
 		var l: Dictionary = Estilos.LINHAS[modo.you_line]
 		var cap := 914.0
 		var tem := cap
 		if economia != null:
 			tem = clampf(float(economia.carretel_jd) * 0.9144, 0.0, 5000.0)
-			cap = maxf(cap, tem)
+			# D-352: cheia = a capacidade da SUA carretilha (era sempre 1000 jd)
+			cap = maxf(float(economia.capacidade()) * 0.9144, tem)
 		_bobina = Bobina.new(l["cor"], l.get("cores", []), tem, cap)
 		_bob_linha = modo.you_line
 		_bob_flyer = null
@@ -3176,6 +3220,11 @@ func _atualizar_bobina(delta: float) -> void:
 		if not nd.is_empty() and nd.get("av") == eu:
 			# deu o nó numa avoada: a linha de fora é a dela
 			_bobina.amarrar(_cor_de.get(eu, Color(0.92, 0.92, 0.9)), [], L)
+			# D-352: e o resto da linha dela (a que não tinha saído) entra por
+			# cima da sua, na cor dela, até você mandar
+			var resto := float(nd.get("inteira", L)) - L
+			if resto > 0.5:
+				_bobina.carregar(_cor_de.get(eu, Color(0.92, 0.92, 0.9)), [], resto)
 		else:
 			_bobina.soltar(L)   # subiu uma pipa: a linha saiu da carretilha
 		_bob_flyer = eu
@@ -3313,6 +3362,42 @@ func _rabiola_passo(rab: Dictionary, ancora: Vector3, dt: float) -> void:
 ## reto cortava a quina do telhado. Aqui o desenho ganha pontos extras
 ## empurrados para fora das mesmas formas que seguram a linha na física
 ## (Obstacles). Só o desenho muda; a física continua a mesma.
+## D-352: a linha da avoada caída (no chão, nos telhados) se dobrava em
+## "V" (o Lucas: "a linha fica cheia de V's"): a física só segura a linha
+## esticada; deitada, os pedaços de ~1,25 m se dobram em sanfona. Só no
+## desenho e só embaixo (nos obstáculos e no chão; no céu, onde a linha
+## encosta em outra, o bico é de verdade e fica): cada dobra fechada vira
+## curva (o ponto do bico vai para perto da média dos vizinhos).
+func _sem_vs(pts: PackedVector3Array) -> PackedVector3Array:
+	var teto := 2.0
+	var obs: Obstacles = modo.world.obstacles
+	if obs != null and not obs.vazio():
+		teto = obs.altura_max + 0.5
+	return sem_vs(pts, teto)
+
+
+## Só o desenho: abaixo de `teto`, as dobras mais fechadas que 95° são
+## alisadas (duas passadas, puxando o ponto para o meio dos vizinhos sem
+## descer). Em cima de tudo (no céu) a linha fica como a física deixou.
+static func sem_vs(pts: PackedVector3Array, teto: float) -> PackedVector3Array:
+	if pts.size() < 3:
+		return pts
+	var out := pts.duplicate()
+	for volta in 2:
+		for j in range(1, out.size() - 1):
+			var p := out[j]
+			if p.y > teto:
+				continue
+			var a := p - out[j - 1]
+			var b := out[j + 1] - p
+			if a.length_squared() < 1e-6 or b.length_squared() < 1e-6:
+				continue
+			if a.angle_to(b) > deg_to_rad(95.0):
+				var meio := (out[j - 1] + out[j + 1]) * 0.5
+				out[j] = Vector3(lerpf(p.x, meio.x, 0.75), maxf(p.y, meio.y), lerpf(p.z, meio.z, 0.75))
+	return out
+
+
 func _linha_visual(pts: PackedVector3Array) -> PackedVector3Array:
 	var obs: Obstacles = modo.world.obstacles
 	if obs == null or obs.vazio() or pts.size() < 2:
@@ -3951,6 +4036,13 @@ func _posicionar_camera_sem_zoom(imediato: bool) -> void:
 			b_q = Basis(Vector3.UP, deg_to_rad(_olhar_anim.x)) * b_q
 			b_q = b_q * Basis(Vector3.RIGHT, deg_to_rad(_olhar_anim.y))
 			olhos_q.basis = b_q.orthonormalized()
+		# D-352: abastecendo, ele olha para baixo (a bobina no chão) e depois volta
+		var alvo_rec := 0.0
+		if not _recarga.is_empty() and float(_recarga["t"]) > 0.25 and _recarga_k() < 0.92:
+			alvo_rec = OLHAR_RECARGA
+		_olhar_recarga = move_toward(_olhar_recarga, alvo_rec, 60.0 * get_process_delta_time())
+		if _olhar_recarga != 0.0:
+			olhos_q.basis = (olhos_q.basis * Basis(Vector3.RIGHT, deg_to_rad(_olhar_recarga))).orthonormalized()
 		# D-122: andando, a câmera não pode ficar atrasada (atrasada, o corpo
 		# passava à frente dela e aparecia de costas)
 		if imediato or _corpo_em_1p():
@@ -4280,7 +4372,7 @@ func _atualizar_maos(eu: Flyer, delta: float) -> void:
 		estado = {"modo": "mao_sobre_mao", "d": ms["d"], "e": ms["e"], "gd": ms["gd"], "ge": ms["ge"]}
 	if not _recarga.is_empty() and not _com_bambu and not _com_marimba:
 		# D-323: enrolando a linha do rolo na carretilha
-		estado = {"modo": "recolher", "t": 0.0, "giro": 6.0}
+		estado = {"modo": "recolher", "t": 0.0, "giro": 6.0 if float(_recarga["t"]) >= RECARGA_PREPARO else 0.0}
 		_maos.set("cor_linha", Estilos.LINHAS[modo.you_line]["cor"])
 		_maos.set("cores_linha", Estilos.LINHAS[modo.you_line].get("cores", []))
 	if _com_marimba:
@@ -4380,7 +4472,7 @@ var _pipa_carregada_criada := -1   ## D-334: qual montada (a chave)
 var _pipa_carregada_def: KiteDefinition
 var _rolo: Node3D   ## D-348: a rabiola enrolada pendurada na pipa da mão
 const RoloRabiola := preload("res://game/views/rolo_rabiola.gd")
-const ROLO_NA_PIPA := Vector3(0.0, 0.1, 0.045)   ## m (espaço da pipa): do bico de baixo até o rolo
+const ROLO_NA_PIPA := Vector3(0.0, -0.07, 0.03)   ## m (espaço da pipa), do ponto da rabiola até o rolo. D-352: abaixo dele (o Lucas: estava em cima da pipa)
 
 
 ## D-348: a rabiola enrolada (rolo + pontas das fitinhas) na pipa que está na
@@ -5678,8 +5770,7 @@ func _criar_ajustes(raiz: Control) -> void:
 	col2.add_child(Telas.secao("CONTROLES"))
 	_botao_modo_puxar = linha.call(col2, "ModoPuxar", "pipa", Telas.AZUL_VIVO)
 	_botao_modo_puxar.pressed.connect(_alternar_puxar)
-	_botao_toque_solta = linha.call(col2, "ToqueSolta", "pipa", Telas.AZUL_VIVO)
-	_botao_toque_solta.pressed.connect(_alternar_toque_solta)
+	# D-352: "Toque solta linha" saiu (o Lucas: "péssima, remove")
 	_texto_controles()
 	col2.add_child(Telas.secao("DESEMPENHO"))
 	# D-248: limite de FPS (30, 60, 120, 144 ou sem limite; fica salvo)
@@ -6242,9 +6333,9 @@ func _tratar_acontecimentos() -> void:
 				# D-334: o tempo mudou (o vento na física já está mudando devagar)
 				var cl := String(e["clima"])
 				_mostrar_banner(String(FreeMode.CLIMAS[cl]["nome"]) + "!")
-				_chuva_ligar(cl == "garoa")
+				_tempestade_ligar(cl == "garoa")   # D-352: a chuva vem com o céu fechando
 			"clima_fim":
-				_chuva_ligar(false)
+				_tempestade_ligar(false)
 			"turma_brava":
 				_mostrar_banner("O %s FICOU BRAVO! Eles vêm atrás de você." % String(modo.turmas[int(e["turma"])]["nome"]).to_upper())
 			"turma_toda":
@@ -6589,7 +6680,32 @@ func _chuva_ligar(ligar: bool) -> void:
 			_chuva = null
 
 
+## D-352: a tempestade (céu fechando, relâmpagos, trovões, arco-íris depois).
+var _tempestade: Tempestade
+
+
+func _tempestade_ligar(sim: bool) -> void:
+	if sim and (_tempestade == null or not is_instance_valid(_tempestade)):
+		_tempestade = Tempestade.new()
+		_tempestade.name = "Tempestade"
+		add_child(_tempestade)
+	if _tempestade == null or not is_instance_valid(_tempestade):
+		return
+	var we := find_children("*", "WorldEnvironment", true, false)
+	_tempestade.we = we[0] if not we.is_empty() else null
+	_tempestade.sol = _sol()
+	_tempestade.sons = _sons
+	_tempestade.camera = _camera
+	_tempestade.ligar(sim)
+
+
 func _chuva_segue_camera() -> void:
+	if _tempestade != null and is_instance_valid(_tempestade):
+		if _no_lobby or modo == null or modo.clima != "garoa":
+			_tempestade.ligar(false)
+		var quer := _tempestade.chovendo()
+		if quer != (_chuva != null and is_instance_valid(_chuva)):
+			_chuva_ligar(quer)
 	if _chuva != null and (_no_lobby or modo == null or modo.clima != "garoa"):
 		_chuva_ligar(false)
 	if _chuva != null and is_instance_valid(_chuva) and _camera != null:
@@ -6684,7 +6800,7 @@ func _brilho_das_raras() -> void:
 			continue
 		var r := int(_raridade_de[fl])
 		if r >= Economia.Raridade.LENDARIA and not (fl == modo.you() and modo.you_on_hand):
-			lista.append([fl, (fl as Flyer).kite.position, r])
+			lista.append([fl, (fl as Flyer).kite.position, r, modo.world.wind.direction])
 	_brilho.call("atualizar", lista, _camera.global_position)
 
 
@@ -8370,6 +8486,7 @@ func _aquecer() -> void:
 		var frente := -_camera.global_transform.basis.z
 		_garantir_efeitos().estouro(_camera.global_position + frente * 400.0, Color(1, 1, 1, 0.0), true)
 		_aquecer_pipas(frente)
+		_aquecer_materiais(frente)   # D-352
 		if not _corpos.is_empty() and _corpos[0].has_method("_soltar_poeira"):
 			_corpos[0].call("_soltar_poeira", _camera.global_position + frente * 400.0 + Vector3.DOWN * 50.0, Vector3.FORWARD, 9.0)
 
@@ -8396,6 +8513,58 @@ func _aquecer_pipas(frente: Vector3) -> void:
 		v.global_position = _camera.global_position + frente * (60.0 + 3.0 * k)
 		k += 1
 		_some_depois(v, 2)
+
+
+## D-352: "às vezes trava" (o Lucas): a primeira vez que um efeito aparece,
+## o iPhone (WebGL) para para montar o desenho dele. Na tela de carregamento,
+## um quadradinho de cada desenho que só aparece no meio do jogo (rastros das
+## raras, raio e arco-íris da chuva, escudo da subida, rolo da rabiola, a
+## cerca que só aparece de perto, a bobina de recarregar...) lá na frente da
+## câmera por dois quadros: o celular monta tudo antes de começar.
+const AQUECER_SHADERS := ["res://game/world/shaders/rastro_raro.gdshader", "res://game/world/shaders/brilho_raro.gdshader",
+	"res://game/world/shaders/arco_iris.gdshader", "res://game/world/shaders/escudo_subida.gdshader",
+	"res://game/world/shaders/madeira.gdshader", "res://game/world/shaders/fogo.gdshader",
+	"res://game/views/shaders/linha_enrolada.gdshader", "res://game/world/shaders/rolo_rabiola.gdshader",
+	"res://game/world/shaders/cabresto_mole.gdshader"]
+
+
+func _aquecer_materiais(frente: Vector3) -> void:
+	var raiz := Node3D.new()
+	raiz.name = "Aquecer"
+	add_child(raiz)
+	var mats: Array = []
+	for caminho in AQUECER_SHADERS:
+		if ResourceLoader.exists(caminho):
+			var m := ShaderMaterial.new()
+			m.shader = load(caminho)
+			mats.append(m)
+	# o raio e as gotas da chuva (materiais comuns com transparência)
+	var raio := StandardMaterial3D.new()
+	raio.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	raio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	raio.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	raio.disable_fog = true
+	raio.cull_mode = BaseMaterial3D.CULL_DISABLED
+	raio.vertex_color_use_as_albedo = true
+	mats.append(raio)
+	var gota := StandardMaterial3D.new()
+	gota.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gota.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gota.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	gota.disable_receive_shadows = true
+	mats.append(gota)
+	var lado := _camera.global_transform.basis.x
+	for k in mats.size():
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.4, 0.4)
+		mi.mesh = q
+		mi.material_override = mats[k]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(mi)
+		mi.global_position = _camera.global_position + frente * 40.0 + lado * (float(k) - mats.size() * 0.5) * 0.5
+		mi.look_at(_camera.global_position)
+	_some_depois(raiz, 2)
 
 
 func _some_depois(n: Node, quadros: int) -> void:
@@ -8839,7 +9008,7 @@ func _desenhar_carretel_jardas(c: Control, pos: Vector2, eu: Flyer) -> void:
 	var tem := economia.carretel_jd
 	if not _recarga.is_empty():
 		# D-323: enrolando: o número sobe junto com a linha entrando
-		tem -= float(_recarga["jd"]) * (1.0 - clampf(float(_recarga["t"]) / float(_recarga["dur"]), 0.0, 1.0))
+		tem -= float(_recarga["jd"]) * (1.0 - _recarga_k())
 	var no_ar := 0.0
 	if eu != null and not eu.cut and eu.line != null and not modo.you_on_hand:
 		no_ar = minf(eu.line.rest_total() / Economia.M_POR_JARDA, tem)
@@ -9743,8 +9912,28 @@ func _bot_saindo_da_mao(fl: Flyer, vista: Node3D) -> void:
 # e o número de jardas subindo junto. Antes a linha aparecia na hora.
 
 var _recarga := {}
-var _rolo_recarga: MeshInstance3D
+var _rolo_recarga: Node3D
 const ROLO_NA_TELA := Vector3(0.3, -0.2, -0.6)
+## D-352: antes de enrolar (pedido do Lucas): o pipeiro tira a bobina da linha
+## certa (na cor dela) da mochila, põe no chão na frente dele, dá o nó da
+## ponta na carretilha e só então enrola, com a bobina girando no chão e
+## esvaziando. As jardas só começam a subir quando ele começa a enrolar.
+const RECARGA_PEGA := 0.45       ## s: a bobina sobe da mochila para a mão
+const RECARGA_CHAO := 0.55       ## s: desce até o chão
+const RECARGA_NO := 0.6          ## s: dando o nó
+const RECARGA_PREPARO := RECARGA_PEGA + RECARGA_CHAO + RECARGA_NO
+const BOBINA_NO_CHAO := Vector2(1.35, 2.6)   ## m: à direita e à frente do pé (à vista ao lado da mão enrolando)
+const BOBINA_RAIO := 0.09
+const OLHAR_RECARGA := -38.0   ## graus: olha para baixo enquanto abastece
+var _olhar_recarga := 0.0
+const BOBINA_ALTURA := 0.15
+
+
+## Quanto da linha já entrou (0..1): só conta enrolando, depois do preparo.
+func _recarga_k() -> float:
+	if _recarga.is_empty():
+		return 1.0
+	return clampf((float(_recarga["t"]) - RECARGA_PREPARO) / float(_recarga["dur"]), 0.0, 1.0)
 
 
 func _atualizar_recarga(delta: float) -> void:
@@ -9753,37 +9942,15 @@ func _atualizar_recarga(delta: float) -> void:
 			_rolo_recarga.visible = false
 		return
 	_recarga["t"] = float(_recarga["t"]) + delta
-	var k := clampf(float(_recarga["t"]) / float(_recarga["dur"]), 0.0, 1.0)
+	var k := _recarga_k()
 	var deve := float(_recarga["m"]) * k
 	var falta := deve - float(_recarga["feito"])
+	var l: Dictionary = Estilos.LINHAS[modo.you_line]
 	if falta > 0.0 and _bobina != null:
-		var l: Dictionary = Estilos.LINHAS[modo.you_line]
 		_bobina.carregar(l["cor"], l.get("cores", []), falta)
 	_recarga["feito"] = deve
-	# o rolo de linha (1ª pessoa) e a linha indo dele para a carretilha
 	if _primeira_pessoa and _camera != null and _maos != null and _maos.visible:
-		if _rolo_recarga == null:
-			_rolo_recarga = MeshInstance3D.new()
-			var cil := CylinderMesh.new()
-			cil.top_radius = 0.05
-			cil.bottom_radius = 0.05
-			cil.height = 0.07
-			cil.radial_segments = 14
-			cil.rings = 1
-			_rolo_recarga.mesh = cil
-			_rolo_recarga.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(_rolo_recarga)
-			var mr := StandardMaterial3D.new()
-			mr.roughness = 0.85
-			_rolo_recarga.material_override = mr
-		(_rolo_recarga.material_override as StandardMaterial3D).albedo_color = Estilos.LINHAS[modo.you_line]["cor"]
-		var b := _camera.global_transform.basis * Basis(Vector3.FORWARD, PI * 0.5)
-		b = b * Basis(Vector3.UP, float(_recarga["t"]) * 9.0)   # desenrolando
-		var esvazia := lerpf(1.0, 0.45, k)
-		_rolo_recarga.global_transform = Transform3D(b * Basis.from_scale(Vector3(esvazia, 1.0, esvazia)), _camera.global_transform * ROLO_NA_TELA)
-		_rolo_recarga.visible = true
-		var de: Vector3 = _maos.call("ponto_linha_no_mundo", _camera, 0.5)
-		_linhas.call("desenhar_cadeia", PackedVector3Array([_rolo_recarga.global_position, de]), Estilos.LINHAS[modo.you_line]["cor"], 0.0008, 1.0, 1)
+		_bobina_desenhar(float(_recarga["t"]), k, l)
 	elif _rolo_recarga != null:
 		_rolo_recarga.visible = false
 	if k >= 1.0:
@@ -9792,6 +9959,133 @@ func _atualizar_recarga(delta: float) -> void:
 		if _som_moeda != null:
 			_som_moeda.play()
 		_mostrar_banner("RECARREGOU +%d JARDAS" % jd)
+
+
+## A bobina: tubo de papelão com a linha enrolada (o mesmo desenho de voltas
+## da carretilha, na cor e nas cores da linha) e as pontas do tubo de fora.
+func _bobina_criar() -> void:
+	_rolo_recarga = Node3D.new()
+	_rolo_recarga.name = "BobinaDeLinha"
+	add_child(_rolo_recarga)
+	var corpo := MeshInstance3D.new()
+	corpo.name = "Linha"
+	var cil := CylinderMesh.new()
+	cil.top_radius = BOBINA_RAIO
+	cil.bottom_radius = BOBINA_RAIO
+	cil.height = BOBINA_ALTURA
+	cil.radial_segments = 20
+	cil.rings = 1
+	corpo.mesh = cil
+	var ml := ShaderMaterial.new()
+	ml.shader = preload("res://game/views/shaders/linha_enrolada.gdshader")
+	corpo.material_override = ml
+	_rolo_recarga.add_child(corpo)
+	var tubo := MeshInstance3D.new()
+	tubo.name = "Tubo"
+	var ct := CylinderMesh.new()
+	ct.top_radius = 0.024
+	ct.bottom_radius = 0.024
+	ct.height = BOBINA_ALTURA + 0.022
+	ct.radial_segments = 14
+	ct.rings = 1
+	tubo.mesh = ct
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(0.62, 0.48, 0.32)
+	mt.roughness = 0.95
+	tubo.material_override = mt
+	_rolo_recarga.add_child(tubo)
+	# o furo do tubo (escuro, em cima e embaixo)
+	for lado in [-1.0, 1.0]:
+		var furo := MeshInstance3D.new()
+		var cf := CylinderMesh.new()
+		cf.top_radius = 0.016
+		cf.bottom_radius = 0.016
+		cf.height = 0.002
+		cf.radial_segments = 12
+		cf.rings = 1
+		furo.mesh = cf
+		var mf := StandardMaterial3D.new()
+		mf.albedo_color = Color(0.12, 0.09, 0.06)
+		furo.material_override = mf
+		furo.position = Vector3(0, lado * (BOBINA_ALTURA * 0.5 + 0.012), 0)
+		_rolo_recarga.add_child(furo)
+	for n in _rolo_recarga.get_children():
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _bobina_desenhar(t: float, k: float, l: Dictionary) -> void:
+	if _rolo_recarga == null:
+		_bobina_criar()
+	_rolo_recarga.visible = true
+	var corpo := _rolo_recarga.get_node("Linha") as MeshInstance3D
+	var ml := corpo.material_override as ShaderMaterial
+	var cores: Array = l.get("cores", [])
+	ml.set_shader_parameter("cor", cores[0] if cores.size() > 1 else l["cor"])
+	ml.set_shader_parameter("n_cores", mini(cores.size(), 3) if cores.size() > 1 else 1)
+	if cores.size() > 1:
+		ml.set_shader_parameter("cor2", cores[1])
+		ml.set_shader_parameter("cor3", cores[2] if cores.size() > 2 else cores[0])
+	# esvazia enquanto enrola (o volume da linha some até perto do tubo)
+	var esvazia := lerpf(1.0, 0.42, k)
+	corpo.scale = Vector3(esvazia, 1.0, esvazia)
+	# onde fica no chão: à frente e à direita do pé (o pé do andador)
+	var pe := _andador.pos if _andador != null else _camera.global_position - Vector3(0, 1.6, 0)
+	var frente := -_camera.global_transform.basis.z
+	frente.y = 0.0
+	frente = frente.normalized() if frente.length_squared() > 1e-4 else Vector3.FORWARD
+	var direita := frente.cross(Vector3.UP)
+	# no chão à frente (onde dá para ver entre a carretilha e a mão); se ali
+	# não é o mesmo piso (beira da laje, parede), mais perto
+	var no_chao := pe + frente * 1.2 + direita * 0.5
+	for tentativa in 4:
+		var f := lerpf(BOBINA_NO_CHAO.y, 1.2, tentativa / 3.0)
+		var c := pe + frente * f + direita * BOBINA_NO_CHAO.x
+		if Bairro.solidos == null:
+			no_chao = c
+			break
+		c.y = Bairro.solidos.chao(c.x, c.z, pe.y + 0.4)
+		if absf(c.y - pe.y) < 0.4 and not Bairro.solidos.dentro_de_algo(c + Vector3(0, 0.05, 0), 0.1, 0.2):
+			no_chao = c
+			break
+	if absf(no_chao.y - pe.y) > 0.4:
+		no_chao.y = pe.y
+	no_chao.y += BOBINA_ALTURA * 0.5
+	var em_pe := Basis(Vector3.UP, atan2(frente.x, frente.z))
+	var na_mao_t := _camera.global_transform * Transform3D(Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.RIGHT, 0.25), ROLO_NA_TELA)
+	var de_baixo := _camera.global_transform * Transform3D(na_mao_t.basis, ROLO_NA_TELA + Vector3(0.12, -0.55, 0.15))
+	de_baixo.basis = na_mao_t.basis
+	var tf: Transform3D
+	if t < RECARGA_PEGA:
+		# tirando da mochila: sobe de baixo da tela para a mão
+		var u := smoothstep(0.0, 1.0, t / RECARGA_PEGA)
+		tf = de_baixo.interpolate_with(na_mao_t, u)
+	elif t < RECARGA_PEGA + RECARGA_CHAO:
+		# abaixa e põe no chão (fazendo um arquinho), de pé
+		var u := smoothstep(0.0, 1.0, (t - RECARGA_PEGA) / RECARGA_CHAO)
+		var chao_t := Transform3D(em_pe, no_chao)
+		tf = na_mao_t.interpolate_with(chao_t, u)
+		tf.origin += Vector3(0, sin(u * PI) * 0.12, 0)
+	else:
+		# no chão: parada no nó, girando (desenrolando) quando enrola
+		var giro := maxf(t - RECARGA_PREPARO, 0.0) * 9.0
+		tf = Transform3D(em_pe * Basis(Vector3.UP, giro), no_chao)
+	_rolo_recarga.global_transform = tf
+	# a linha: da bobina (o lado de cima, por onde ela sai) até a carretilha
+	if t >= RECARGA_PEGA:
+		var de: Vector3 = _maos.call("ponto_linha_no_mundo", _camera, 0.5)
+		var saida := tf.origin + tf.basis.y.normalized() * (BOBINA_ALTURA * 0.5) + tf.basis.x.normalized() * BOBINA_RAIO * esvazia
+		var pts := PackedVector3Array([saida])
+		if t < RECARGA_PREPARO and t >= RECARGA_PEGA + RECARGA_CHAO:
+			# o nó: a ponta da linha dá umas voltinhas perto da carretilha
+			var u := (t - RECARGA_PEGA - RECARGA_CHAO) / RECARGA_NO
+			var meio := saida.lerp(de, 0.92)
+			var lado := (_camera.global_transform.basis.x * 0.012)
+			pts.append(meio)
+			for v in 3:
+				var ang := (u * 3.0 + v * 0.33) * TAU
+				pts.append(de + lado.rotated(_camera.global_transform.basis.z.normalized(), ang) * (1.0 - u * 0.6))
+		pts.append(de)
+		_linhas.call("desenhar_cadeia", pts, l["cor"], 0.0008, 1.0, 1)
 
 
 # ---------------------------------------------------------------------------

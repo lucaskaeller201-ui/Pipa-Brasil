@@ -679,6 +679,22 @@ func equipar_carretilha(i: int) -> void:
 	salvar()
 
 
+## D-352: deu o nó numa avoada: a linha dela passa a ser sua. Entra na
+## carretilha (até encher); o que não cabe vai para a mochila, na linha dela.
+## Devolve as jardas que entraram na carretilha.
+func ganhar_linha_da_avoada(jd: float, tipo: int) -> int:
+	if jd <= 0.0:
+		return 0
+	var cabe := maxf(float(capacidade()) - carretel_jd, 0.0)
+	var entra := minf(jd, cabe)
+	carretel_jd += entra
+	var sobra := int(round(jd - entra))
+	if sobra > 0 and tipo >= 0:
+		estoque[tipo] = int(estoque.get(tipo, 0)) + sobra
+	salvar()
+	return int(round(entra))
+
+
 ## Cortaram (ou arrebentou): a linha que foi junto com a pipa se perde.
 func perder_linha(jd: float) -> void:
 	carretel_jd = maxf(carretel_jd - maxf(jd, 0.0), 0.0)

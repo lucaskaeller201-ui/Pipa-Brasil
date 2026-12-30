@@ -945,6 +945,19 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 		p["parado_t"] = 0.0
 		if ant.distance_to(f.kite.position) < 4.0:
 			p["humor_t"] = 0.0
+	# D-352: alguém aparou uma pipa: os bots vêm em cima dele (covardia!)
+	var aparador := _aparador_perto(i, f)
+	if aparador >= 0 and int(p.get("alvo", -1)) != aparador and int(p.get("covardia_de", -2)) != aparador:
+		p["covardia_de"] = aparador
+		if _rng.randf() < COVARDIA_CHANCE:
+			p["humor"] = "ataque"
+			p["alvo"] = aparador
+			p["humor_t"] = _rng.randf_range(8.0, 14.0)
+			var ao: Flyer = players[aparador]["flyer"]
+			bot.line_target = clampf(ao.line_length() + _rng.randf_range(-4.0, 6.0), 20.0, 90.0)
+			return
+	if aparador < 0:
+		p.erase("covardia_de")
 	if float(p["humor_t"]) > 0.0 and not _alvo_sumiu(p):
 		return
 	# o "alto" primeiro chega lá em cima (dando linha), depois varia
@@ -1010,6 +1023,30 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 				# pega a mesma altura do alvo (mais ou menos)
 				bot.line_target = clampf(ao.line_length() + _rng.randf_range(-6.0, 8.0), 60.0 if perfil == "alto" else 20.0, 90.0)
 	p["alvo"] = alvo
+
+
+## D-352: a chance de um bot largar o que fazia e ir em cima de quem aparou
+## (o Lucas: "quando um bot apara uma pipa, os outros poderiam ser mais
+## agressivos contra o que aparou, para fazer covardia")
+const COVARDIA_CHANCE := 0.7
+const COVARDIA_LONGE := 140.0   ## m: só vem quem está por perto
+
+
+## Quem (não aliado) está aparando uma pipa perto do bot i (-1: ninguém).
+func _aparador_perto(i: int, f: Flyer) -> int:
+	var melhor := COVARDIA_LONGE
+	var achou := -1
+	for k in players.size():
+		if k == i or aliados(i, k):
+			continue
+		var o: Flyer = players[k]["flyer"]
+		if o == null or o.cut or o.holding <= 0:
+			continue
+		var d := o.kite.position.distance_to(f.kite.position)
+		if d < melhor:
+			melhor = d
+			achou = k
+	return achou
 
 
 ## D-330: a rajada (chegar junto mandando linha) só começa com o bico para
@@ -2379,10 +2416,14 @@ var linha_na_mao := {}
 ## desbicar, puxar e mandar com os mesmos comandos de sempre (a física é a
 ## mesma). A linha ainda é a da avoada até você dar o nó na sua (AMARRAR).
 func _segurar_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> void:
+	# D-352: a linha INTEIRA da avoada é sua para mandar (o Lucas: pegou nos
+	# 50 m de uma avoada com 100 m, tem que poder usar os 100). O pedaço de
+	# baixo da mão sai do desenho (D-227), mas conta: vem da mão como linha.
+	var inteira := tl.rest_total()
 	_pegar_pela_linha(av, tl, idx, mao)
 	# D-139: dá para mandar linha só até acabar a linha da avoada; para mandar
 	# mais, tem que dar o nó na sua
-	linha_na_mao = {"av": av, "max": av.line.rest_total(), "tipo": av.line_kind}
+	linha_na_mao = {"av": av, "max": maxf(inteira, av.line.rest_total()), "tipo": av.line_kind}
 	_messages.append("Segurou a linha da avoada! Comande a pipa e amarre na sua linha.")
 
 
@@ -2427,10 +2468,12 @@ func amarrar_na_linha() -> bool:
 	if linha_na_mao.is_empty():
 		return false
 	var av: Flyer = linha_na_mao["av"]
+	var linha_na_mao_antes: Dictionary = linha_na_mao
 	linha_na_mao = {}
 	if not world.flyers.has(av) or you() != av or av.line == null:
 		return false
-	no_da_linha = {"av": av, "m": av.line.rest_total(), "tipo": av.line_kind}
+	no_da_linha = {"av": av, "m": av.line.rest_total(), "tipo": av.line_kind, "inteira": float(linha_na_mao_antes.get("max", av.line.rest_total()))}
+	av.set_meta("linha_ganha", true)   # D-352: a linha dela já entrou na sua carretilha (no nó)
 	apply_line(av, you_line, you_style)
 	_messages.append("Nó dado! A avoada agora está na sua linha.")
 	return true
@@ -2865,10 +2908,12 @@ func _bots_passeiam(dt: float) -> void:
 ## atravessam nada, não pulam de lugar), alcançam como o jogador e só veem o
 ## que se vê: onde a avoada e a linha dela estão. Nunca entram na sua casa.
 const MOLEQUES := 3
-const MOLEQUE_SEGUE := 70.0       ## m: vai acompanhando a avoada que vem caindo
-const MOLEQUE_CORRE := 0.9        ## força no Andador correndo (um pouco menos que você no limite)
+const MOLEQUE_SEGUE := 45.0       ## m: vai acompanhando a avoada que vem caindo (D-352: era 70)
+const MOLEQUE_CORRE := 0.72       ## força no Andador correndo (D-352: era 0.9; o Lucas: "estão pegando quase todas")
+## D-352: depois de pegar uma, o xepeiro descansa (guarda, conta vantagem)
+const MOLEQUE_DESCANSO := Vector2(25.0, 45.0)   ## s sem correr atrás de nada depois de pegar
 const MOLEQUE_BAIXA := 10.0       ## m acima da mão: daqui para baixo corre
-const MOLEQUE_DESISTE := 30.0     ## s atrás da mesma avoada sem pegar: desiste
+const MOLEQUE_DESISTE := 18.0     ## s atrás da mesma avoada sem pegar: desiste (D-352: era 30)
 ## Cada moleque: {an: Andador, alvo, parado, t, av, av_t, desistiu, pegou}
 var moleques: Array = []
 
@@ -2936,10 +2981,16 @@ func _moleques_passo(dt: float) -> void:
 		if String(m.get("estado", "")) == "linha":
 			_moleque_com_a_linha(k, m, an, dt)
 			continue
-		var av: Flyer = _avoada_do_moleque(k, an.pos)
+		# D-352: pegou uma: descansa um tempo
+		if int(m.get("pegou", 0)) > int(m.get("pegou_visto", 0)):
+			m["pegou_visto"] = int(m["pegou"])
+			m["descanso"] = _rng.randf_range(MOLEQUE_DESCANSO.x, MOLEQUE_DESCANSO.y)
+		m["descanso"] = float(m.get("descanso", 0.0)) - dt
+		var av: Flyer = null if float(m["descanso"]) > 0.0 else _avoada_do_moleque(k, an.pos)
 		if av != m["av"]:
 			m["av"] = av
 			m["av_t"] = 0.0
+		var av_perto := av
 		var dir := Vector2.ZERO
 		if av != null:
 			m["av_t"] = float(m["av_t"]) + dt
@@ -2980,16 +3031,16 @@ func _moleques_passo(dt: float) -> void:
 			an.teleportar(antes)   # o Andador desprendeu de algo: não pula de lugar
 			m["alvo"] = Vector3.INF
 			m["parado"] = 1.0
-		if av != null:
+		if av_perto != null:
 			# D-331: como você: pegou a pipa, guarda; pegou a linha, segura
 			var mao := an.pos + Vector3(0.0, 1.05 + CORRIDA_PULO, 0.0)
-			var k_ := av.kite.position
+			var k_ := av_perto.kite.position
 			if Vector2(k_.x - mao.x, k_.z - mao.z).length() < XEPA_ALCANCE and k_.y > mao.y - 2.2 and k_.y < mao.y + 1.0:
-				_moleque_guarda(k, av)
+				_moleque_guarda(k, av_perto)
 			else:
-				var j := _ponto_da_linha_ao_alcance(av, mao)
+				var j := _ponto_da_linha_ao_alcance(av_perto, mao)
 				if j >= 0:
-					_moleque_segura_linha(k, av, j)
+					_moleque_segura_linha(k, av_perto, j)
 
 
 ## Para onde o moleque corre: embaixo do ponto de pegar; se a avoada foi para
@@ -3300,7 +3351,7 @@ const CLIMAS := {
 	"ventania": {"vento": 13.8, "giro": 0.0, "nome": "VENTANIA", "msg": "VENTANIA! O vento ficou forte: a pipa corre mais e o relô fica brabo."},
 	"calmaria": {"vento": 7.4, "giro": 0.0, "nome": "CALMARIA", "msg": "CALMARIA: o vento caiu. Tenteie para a pipa não descer."},
 	"virada": {"vento": 10.3, "giro": 180.0, "nome": "VENTO VIRANDO", "msg": "O VENTO VAI VIRAR: ele perde força, vira para o outro lado e pega pressão de novo."},
-	"garoa": {"vento": 9.2, "giro": 0.0, "nome": "GAROA", "msg": "GAROA: chuvinha fina e vento um pouco mais fraco."},
+	"garoa": {"vento": 9.2, "giro": 0.0, "nome": "TEMPORAL", "msg": "VEM CHUVA: o céu está fechando, com raios e trovões. O vento fica um pouco mais fraco."},
 }
 const CLIMA_MUDA := 0.35          ## m/s por segundo (a velocidade do vento muda devagar)
 const CLIMA_GIRA := 1.2           ## graus por segundo

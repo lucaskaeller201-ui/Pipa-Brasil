@@ -11,3 +11,8 @@
   em tools/sons/gerar_sons.py (função carretilha), domínio público (CC0). As
   medidas (faixa de frequência, ataque, queda, cliques por segundo) vieram de
   um vídeo de referência; nenhum trecho de áudio dele foi usado.
+
+- trovao_1..3, trovao_longe_1..2, chuva_loop (D-352): síntese em
+  tools/sons/gerar_tempestade.py (ruído marrom com várias ondas de ronco,
+  estalo inicial nos de perto; chuva = chiado filtrado com gotinhas),
+  domínio público (CC0).

@@ -242,9 +242,11 @@ func construir(def: KiteDefinition, estilo := {}) -> void:
 	# Só o desenho: a linha continua presa no mesmo ponto da física (o nó).
 	var pernas := pernas_do_cabresto(def, estilo)
 	var no := _no_cru(def)
-	for perna in pernas:
-		linhas.surface_add_vertex(perna)
-		linhas.surface_add_vertex(no)
+	# D-352: o cabresto é só o barbante mole (D-348); a reta dura que ficava
+	# junto aparecia em dobro (o Lucas: "ficou o duro e o molengo").
+	# (um ponto parado no nó: a superfície não pode ficar vazia)
+	linhas.surface_add_vertex(no)
+	linhas.surface_add_vertex(no)
 	linhas.surface_end()
 	# D-091: o cabresto com volume (barbante), para aparecer de perto
 	# D-348: mole (faz barriga e balança quando frouxo; shader cabresto_mole)

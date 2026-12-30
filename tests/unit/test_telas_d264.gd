@@ -18,10 +18,11 @@ func test_configuracoes_em_janela_com_grupos() -> void:
 	var raiz := _cena()
 	var painel: Control = raiz.find_children("Ajustes", "PanelContainer", true, false)[0]
 	assert_true(painel.anchor_right == 1.0 and painel.anchor_bottom == 1.0, "ocupa a tela toda (escurece o jogo atrás)")
-	for nome in ["Musica", "MusicaPartida", "Vibrar", "ModoPuxar", "ToqueSolta", "LimiteFPS", "Diagnostico", "VoltarLobby"]:
+	for nome in ["Musica", "MusicaPartida", "Vibrar", "ModoPuxar", "LimiteFPS", "Diagnostico", "VoltarLobby"]:   # D-352: sem "ToqueSolta"
 		var bs := painel.find_children(nome, "Button", true, false)
 		assert_eq(bs.size(), 1, "opção %s" % nome)
 		assert_true(bs[0] is Telas.LinhaAjuste, "%s no desenho novo (nome + valor)" % nome)
+	assert_eq(painel.find_children("ToqueSolta", "Button", true, false).size(), 0, "D-352: a opção saiu")
 	var textos := []
 	for l in painel.find_children("*", "Label", true, false):
 		textos.append((l as Label).text)

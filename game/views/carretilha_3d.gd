@@ -9,7 +9,7 @@ extends Node3D
 const RAIO := 0.134        ## D-227: 0,12 → 0,134 (o Lucas: um pouco maior). m: raio das laterais (D-207: maior, como na foto do Lucas)
 const LARGURA := 0.115     ## D-227: 0,105 → 0,115. m: distância entre as laterais (D-213: carretel mais largo, como as de verdade)
 const CABO := 0.1         ## m: o cabo atrás, onde a mão esquerda segura (D-207)
-const RAIO_LINHA := 0.119  ## D-227: 0,106 → 0,119. m: a linha enrolada (D-213: cheia, quase até a borda)
+const RAIO_LINHA := 0.128  ## D-227: 0,106 → 0,119; D-352: 0,128 (o Lucas: cheia tem que "quase encher a lateral", não chegar na borda). m: a linha enrolada
 const ESPESSURA := 0.005
 
 var _gira: Node3D

@@ -20,6 +20,55 @@ uniform float energia_b = 1.0;
 uniform float mistura = 0.0;
 uniform float escurecer = 0.0;
 uniform vec3 cor_noite : source_color = vec3(0.05, 0.09, 0.22);
+// D-352: tempestade (0 = céu limpo, 1 = fechado de nuvem de chuva) e o clarão
+// do relâmpago. Sem TIME aqui: o céu só é refeito quando um valor muda.
+uniform float tempestade = 0.0;
+uniform float relampago = 0.0;
+uniform vec3 raio_dir = vec3(0.0, 0.3, -1.0);
+
+float t_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float t_ruido(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(t_hash(i), t_hash(i + vec2(1.0, 0.0)), u.x),
+		mix(t_hash(i + vec2(0.0, 1.0)), t_hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+float t_fbm(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int k = 0; k < 4; k++) {
+		v += a * t_ruido(p);
+		p = p * 2.07 + vec2(3.1, 7.7);
+		a *= 0.5;
+	}
+	return v;
+}
+
+// nuvem de chuva: barriga cinza-chumbo e baixa, com volumes (mais escura onde é
+// mais grossa), clareando um pouco no horizonte (a chuva longe vira névoa)
+vec3 nuvem_de_chuva(vec3 d, vec3 c_limpo, float forca, float clarao) {
+	float h = max(d.y, 0.0);
+	vec2 p = d.xz / (h + 0.12) * 0.75;
+	vec2 w = vec2(t_fbm(p * 0.6 + vec2(1.3, 4.1)), t_fbm(p * 0.6 + vec2(8.2, 2.7)));
+	float n = t_fbm(p + w * 1.6);
+	float grossa = smoothstep(0.25, 0.85, n);
+	vec3 barriga = mix(vec3(0.30, 0.32, 0.36), vec3(0.11, 0.12, 0.145), grossa);
+	// as bordas das nuvens um pouco mais claras (luz passando entre elas)
+	barriga += vec3(0.05, 0.055, 0.06) * smoothstep(0.55, 0.35, n);
+	float horiz = smoothstep(0.32, 0.0, d.y);
+	barriga = mix(barriga, vec3(0.36, 0.38, 0.41), horiz * 0.7);
+	// o relâmpago acende as nuvens por dentro, mais forte do lado do raio
+	float lado = pow(max(dot(normalize(d), normalize(raio_dir)) * 0.5 + 0.5, 0.0), 3.0);
+	barriga += vec3(0.75, 0.8, 1.0) * clarao * (0.25 + 1.4 * lado) * (0.5 + 0.7 * (1.0 - grossa));
+	// cobre o céu aos poucos: primeiro o horizonte e o lado de onde vem a chuva
+	float cobre = smoothstep(0.0, 1.0, forca * 1.35 - (1.0 - horiz) * 0.25 * (1.0 - forca));
+	return mix(c_limpo, barriga, clamp(cobre, 0.0, 1.0));
+}
 
 void sky() {
 	vec3 d = normalize(EYEDIR);
@@ -64,6 +113,12 @@ void sky() {
 		float alto_n = smoothstep(-0.05, 0.6, d.y);
 		vec3 noite = mix(cor_noite * 1.8, cor_noite, alto_n);
 		c = mix(c, noite, clamp(escurecer * (1.0 + 0.4 * alto_n), 0.0, 1.0));
+	}
+	if (tempestade > 0.0 || relampago > 0.0) {
+		vec3 fechado = nuvem_de_chuva(d, c, tempestade, relampago);
+		c = d.y < 0.0 ? mix(fechado, c, smoothstep(0.0, -0.08, d.y)) : fechado;
+		// de noite a nuvem de chuva também fica escura
+		c *= mix(1.0, 0.35, escurecer * tempestade);
 	}
 	COLOR = c;
 }

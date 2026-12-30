@@ -142,6 +142,9 @@ void fragment() {
 			float faixa = ruido(vec2(h_lado * 4.5, mundo.y * 0.12));
 			faixa = smoothstep(0.55, 0.95, faixa) * (0.35 + 0.65 * exp(-dtopo * 0.6));
 			sujo += 0.3 * faixa;
+			// D-352: sombra de canto (o chão e o beiral seguram a luz): a parede
+			// escurece rente ao chão e logo embaixo do topo
+			cor *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.3, alt)) - 0.14 * (1.0 - smoothstep(0.0, 0.35, dtopo));
 		}
 		if (id > 0.7 && id < 0.9) {
 			// telha: limo e sujeira mais escuros nas manchas

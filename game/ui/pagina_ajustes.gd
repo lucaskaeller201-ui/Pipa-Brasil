@@ -213,9 +213,8 @@ func trocar_parte(qual: String) -> void:
 			_escolha("Puxar", "Puxar a linha", [[true, "BOTÃO PUXAR"], [false, "DESLIZAR PARA BAIXO"]],
 				func() -> Variant: return bool(host.get("puxar_com_botao")), "puxar",
 				"Botão: segure PUXAR. Deslizar: arraste o dedo para baixo no meio da tela. Dar linha é igual nos dois.")
-			_escolha("ToqueSolta", "Toque solta linha", [[true, "LIGADO"], [false, "DESLIGADO"]],
-				func() -> Variant: return bool(host.get("toque_solta_linha")), "toque_solta",
-				"Ligado: cada toque do tenteio também solta um pouco de linha.")
+			# D-352: no lugar do "toque solta linha" (saiu), como os toques funcionam
+			_cartao("Toques na tela", "Um toque: tenteio. Dois toques: vira a pipa. Deslizar para cima: manda linha.")
 			_cartao("Força da puxada, giro e tenteio", "São iguais para todo mundo: ninguém ganha vantagem mexendo nisso.")
 		"conta":
 			var eco: Object = host.get("economia")
@@ -289,7 +288,7 @@ func _apertou_apagar() -> void:
 const ICONES := {"Seu nome": "chat", "Mapa": "mapa", "Hora": "sol", "Dica dos gestos no começo": "pipa",
 	"Tutorial da primeira vez": "play", "Efeitos sonoros": "som", "Música do lobby": "som", "Música da partida": "som",
 	"Vibração": "chat", "Câmera": "camera", "Qualidade gráfica": "graficos", "Limite de FPS": "graficos",
-	"Mostrar FPS e desempenho": "lab", "Puxar a linha": "carretel", "Toque solta linha": "pipa",
+	"Mostrar FPS e desempenho": "lab", "Puxar a linha": "carretel",
 	"Seu progresso": "trofeu", "Começar de novo": "engrenagem", "Achou um problema?": "chat"}
 
 

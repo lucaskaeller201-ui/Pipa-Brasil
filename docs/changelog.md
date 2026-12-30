@@ -1,5 +1,21 @@
 # Histórico de alterações
 
+## 0.149.0 — 2026-12-30
+
+- Chuva de verdade: o céu fecha de nuvem preta antes de chover, raios com clarão, trovões atrasados pela distância e arco-íris depois que passa (D-352).
+- Pipas raras com rastro: fogo (Lendária), faíscas (Ultimate) e raio (Ultra Lendária) no lugar do brilho (D-352).
+- Cerca de madeira nos limites do mapa, sem passar por casas e objetos (D-352).
+- Cristo Redentor mais realista (D-352).
+- Avoada pega pela linha: dá para usar a linha inteira dela; o nó soma as jardas na carretilha e a cor fica nela (D-352).
+- Carretilha cheia de verdade, esvaziando conforme a linha sai (D-352).
+- Abastecer: a bobina da linha certa vai para o chão, o nó e depois enrola (D-352).
+- Bots com linhas de todas as cores; bots em cima de quem apara (covardia); xepeiros pegam menos (D-352).
+- Linha da avoada sem os V's no chão e nos telhados (D-352).
+- Rolo da rabiola mais baixo na pipa da mão; cabresto sem duplicar (D-352).
+- Arrastar com o dedo na Loja e na Mochila; saiu a opção "toque solta linha" (D-352).
+- Vibração enquanto as linhas encostam (no iPhone, no toque na tela) (D-352).
+- Roupas, pele e casas com mais detalhes; menos travadas (efeitos preparados no carregamento) (D-352).
+
 ## 0.148.0 — 2026-12-30
 
 - Corrigido: a pipa pega pela marimba (ou pela linha, com a mão) não vira mais furacão nem cai sozinha. A linha dela chegava esticada e dava um tranco ao passar para a sua mão (D-351).

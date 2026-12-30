@@ -11,6 +11,10 @@ uniform float cobertura = 0.5;
 // Via Láctea, e a lua com disco nítido e halo contido (não ofusca).
 uniform float noite = 0.0;
 uniform float lua_forca = 1.0;
+// D-352: tempestade (nuvens de chuva escuras) e o clarão do relâmpago
+uniform float tempestade = 0.0;
+uniform float relampago = 0.0;
+uniform vec3 raio_dir = vec3(0.0, 0.3, -1.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -71,6 +75,7 @@ void sky() {
 	// nuvens nem estrelas (era um custo fixo grande por quadro no iPhone)
 	if (AT_CUBEMAP_PASS) {
 		COLOR = h >= 0.0 ? mix(horizonte, topo, pow(clamp(h, 0.0, 1.0), 0.42)) : baixo;
+		COLOR = mix(COLOR, vec3(0.25, 0.27, 0.3) * mix(1.0, 0.3, noite), clamp(tempestade, 0.0, 1.0)) + vec3(0.5, 0.55, 0.7) * relampago * 0.4;
 	} else {
 		if (h >= 0.0) {
 			float t = pow(clamp(h, 0.0, 1.0), 0.42);
@@ -117,6 +122,19 @@ void sky() {
 			cor = mix(cor, cor_nuvem, nuvem * (noite > 0.5 ? 0.85 : 0.92));
 		} else {
 			cor = mix(horizonte * 0.75, baixo, clamp(-h * 5.0, 0.0, 1.0));
+		}
+		if (tempestade > 0.0 || relampago > 0.0) {
+			// D-352: o céu fecha de nuvem de chuva (cinza-chumbo, com volumes)
+			float hh = max(h, 0.0);
+			vec2 p = d.xz / (hh + 0.12) * 0.75 + vec2(TIME * 0.012, TIME * 0.004);
+			float n = fbm(p + vec2(fbm(p * 0.6), fbm(p * 0.6 + 4.0)) * 1.5);
+			float grossa = smoothstep(0.25, 0.85, n);
+			vec3 barriga = mix(vec3(0.30, 0.32, 0.36), vec3(0.11, 0.12, 0.145), grossa);
+			barriga = mix(barriga, vec3(0.36, 0.38, 0.41), smoothstep(0.32, 0.0, h) * 0.7);
+			barriga *= mix(1.0, 0.3, noite);
+			float lado = pow(max(dot(normalize(d), normalize(raio_dir)) * 0.5 + 0.5, 0.0), 3.0);
+			barriga += vec3(0.75, 0.8, 1.0) * relampago * (0.25 + 1.4 * lado) * (0.5 + 0.7 * (1.0 - grossa));
+			cor = mix(cor, barriga, clamp(tempestade * 1.2, 0.0, 1.0));
 		}
 		COLOR = cor;
 	}
