@@ -598,6 +598,29 @@ func vela_no_vento(kite: KiteBody, dt: float) -> Array:
 	return [_bojo, _tremor, freq]
 
 
+## D-355: na mão (ou chegando nela, já sem a linha puxando), a pipa volta a
+## ficar reta: a vareta desenverga e a vela desmurcha (sem vento, sem
+## tremer). O Lucas: "quando chega na minha mão deveria ficar normal/reta".
+## `rapidez` em 1/s (quanto maior, mais rápido assenta).
+func relaxar(delta: float, rapidez := 6.0) -> void:
+	var k := 1.0 - exp(-rapidez * maxf(delta, 0.0))
+	_enverga = lerpf(_enverga, 0.0, k)
+	_assim = lerpf(_assim, 0.0, k)
+	for m in _mats_enverga:
+		(m as ShaderMaterial).set_shader_parameter("enverga", _enverga)
+		(m as ShaderMaterial).set_shader_parameter("assimetria", _assim)
+	for a in _abas:
+		var piv: Node3D = a[0]
+		if piv.has_meta("p0"):
+			var p0: Vector3 = piv.get_meta("p0")
+			piv.position = p0.rotated(Vector3.UP, _enverga * clampf(p0.x / maxf(_meia, 0.01), -1.3, 1.3))
+	_bojo = lerpf(_bojo, 0.0, k)
+	_tremor = lerpf(_tremor, 0.0, k)
+	if _mat_vela != null:
+		_mat_vela.set_shader_parameter("vela_bojo", _bojo)
+		_mat_vela.set_shader_parameter("tremor", _tremor)
+
+
 func atualizar(kite: KiteBody) -> void:
 	transform = Transform3D(Basis(kite.rotation), kite.position)
 	# D-348: com a linha esticada o cabresto fica quase reto; frouxa, mole

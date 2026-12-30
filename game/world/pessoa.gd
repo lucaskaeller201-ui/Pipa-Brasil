@@ -1261,13 +1261,17 @@ func tocar_emote(id: String) -> void:
 	emote = id
 	_em_id = id
 	emote_t = 0.0
+	_em_s.clear()
+	_em_vel.clear()
 	emote_olhar = Vector3.INF
-	var fx := String(EmotesDados.pegar(id).get("fx", ""))
-	if fx != "":
+	var dados: Dictionary = EmotesDados.pegar(id)
+	var fx := String(dados.get("fx", ""))
+	var rar := int(dados.get("raridade", 0))
+	if fx != "" or rar >= 1:
 		_em_fx = EmoteFx.new()
 		_em_fx.name = "EmoteFx"
 		add_child(_em_fx)
-		_em_fx.call("comecar", self, fx)
+		_em_fx.call("comecar", self, fx, rar)   # D-355: e a luz da raridade no chão
 
 
 func parar_emote(avisar := true) -> void:
@@ -1303,13 +1307,53 @@ func _emote_passo(delta: float) -> void:
 		_em_giro = 0.0
 		_em_lado = 0.0
 		return
-	_em_pose = EmotesDados.amostrar(_em_id, emote_t)
+	_em_pose = _emote_mola(EmotesDados.amostrar(_em_id, emote_t), delta)
 	_em_ag = float(_em_pose["ag"])
 	_em_pulo = float(_em_pose["pulo"])
 	_em_giro = float(_em_pose["giro"])
 	_em_lado = float(_em_pose["lado"])
 	if _em_fx != null and is_instance_valid(_em_fx):
 		_em_fx.call("passo", emote_t, delta)
+
+
+## D-355: o Lucas achou os emotes "robóticos". Duas coisas tiram o jeito de
+## máquina: (1) cada parte segue a pose por uma mola (inércia): a mão chega
+## um tiquinho atrasada, passa um pouco e assenta, e o corpo vai mais
+## pesado que as mãos (follow-through); (2) uma camada de vida por cima:
+## respiração, a cabeça mexendo um pouco, o peso passando de um pé para o
+## outro. As chaves continuam as mesmas (e os testes de pose valem).
+var _em_s := {}      ## pose alisada
+var _em_vel := {}    ## velocidade de cada canal
+const MOLA_MAO := [17.0, 0.72]    ## ω (rad/s), amortecimento: mãos e cotovelos (passa um pouquinho)
+const MOLA_CORPO := [11.0, 0.95]  ## tronco, cabeça, quadril (mais pesado, sem passar)
+const MOLA_GIRO := [14.0, 1.0]
+
+
+func _emote_mola(alvo: Dictionary, dt: float) -> Dictionary:
+	if _em_s.is_empty() or emote_t <= dt * 1.5:
+		_em_s = alvo.duplicate()
+		_em_vel.clear()
+	var t := _t
+	# a camada de vida (no alvo, antes da mola: fica macia também)
+	var vida := alvo.duplicate()
+	vida["col"] = float(alvo["col"]) + 0.014 * sin(t * 1.9)
+	vida["cab"] = (alvo["cab"] as Vector2) + Vector2(0.035 * sin(t * 0.7 + 0.4), 0.025 * sin(t * 1.3 + 1.0))
+	vida["lado"] = float(alvo["lado"]) + 0.01 * sin(t * 0.85)
+	vida["md"] = (alvo["md"] as Vector3) + Vector3(0.0, 0.006 * sin(t * 2.3), 0.0)
+	vida["me"] = (alvo["me"] as Vector3) + Vector3(0.0, 0.006 * sin(t * 2.1 + 1.7), 0.0)
+	var h := clampf(dt, 0.0, 0.05)
+	for c in vida:
+		var m: Array = MOLA_MAO if c in ["md", "me", "pd", "pe", "dd", "de"] else (MOLA_GIRO if c == "giro" else MOLA_CORPO)
+		var w := float(m[0])
+		var z := float(m[1])
+		var x: Variant = _em_s.get(c, vida[c])
+		var v: Variant = _em_vel.get(c, vida[c] * 0.0)
+		# mola semi-implícita (estável no passo do quadro)
+		v = v + ((vida[c] - x) * (w * w) - v * (2.0 * z * w)) * h
+		x = x + v * h
+		_em_s[c] = x
+		_em_vel[c] = v
+	return _em_s
 
 
 func _emote_tf() -> Transform3D:

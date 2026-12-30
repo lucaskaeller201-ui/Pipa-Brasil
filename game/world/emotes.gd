@@ -58,10 +58,10 @@ static func _montar() -> void:
 	# ---------------- comuns ----------------
 	L.append({"id": "tchau", "nome": "Tchauzinho", "raridade": Raridade.COMUM, "dur": 1.2, "loop": true,
 		"desc": "Acena para a galera da laje.", "k": [
-		[0.0, {"md": Vector3(0.30, 1.74, -0.12), "pd": Vector3(0.85, 1.25, 0.15), "dd": 0.0, "cab": Vector2(0.15, 0.05), "lat": 0.04}],
-		[0.3, {"md": Vector3(0.45, 1.70, -0.10)}],
-		[0.6, {"md": Vector3(0.30, 1.74, -0.12)}],
-		[0.9, {"md": Vector3(0.45, 1.70, -0.10)}]]})
+		[0.0, {"md": Vector3(0.30, 1.76, -0.12), "pd": Vector3(0.85, 1.22, 0.15), "dd": 0.0, "cab": Vector2(0.15, 0.05), "lat": 0.05}],
+		[0.3, {"md": Vector3(0.47, 1.66, -0.08), "lat": 0.03}],
+		[0.6, {"md": Vector3(0.30, 1.76, -0.12), "lat": 0.05}],
+		[0.9, {"md": Vector3(0.47, 1.66, -0.08), "lat": 0.03}]]})
 	L.append({"id": "joinha", "nome": "Joinha", "raridade": Raridade.COMUM, "dur": 2.2, "loop": false,
 		"desc": "Tudo certo por aqui.", "k": [
 		[0.0, {"md": Vector3(0.2, 1.28, -0.42), "pd": Vector3(0.5, 1.0, 0.25), "dd": 1.1, "col": 0.03}],
@@ -70,8 +70,8 @@ static func _montar() -> void:
 		[2.2, {"md": Vector3(0.22, 1.33, -0.46)}]]})
 	L.append({"id": "palmas", "nome": "Palmas", "raridade": Raridade.COMUM, "dur": 0.5, "loop": true,
 		"desc": "Aplaude a aparada bonita.", "k": [
-		[0.0, {"md": Vector3(0.05, 1.22, -0.36), "me": Vector3(-0.05, 1.22, -0.36), "pd": Vector3(0.5, 0.95, 0.05), "pe": Vector3(-0.5, 0.95, 0.05), "dd": 0.15, "de": 0.15}],
-		[0.25, {"md": Vector3(0.2, 1.27, -0.34), "me": Vector3(-0.2, 1.27, -0.34)}]]})
+		[0.0, {"md": Vector3(0.05, 1.22, -0.36), "me": Vector3(-0.05, 1.22, -0.36), "pd": Vector3(0.5, 0.95, 0.05), "pe": Vector3(-0.5, 0.95, 0.05), "dd": 0.15, "de": 0.15, "col": 0.05, "ag": 0.04}],
+		[0.25, {"md": Vector3(0.2, 1.28, -0.33), "me": Vector3(-0.2, 1.28, -0.33), "col": 0.02, "ag": 0.0}]]})
 	L.append({"id": "e_nois", "nome": "É Nóis!", "raridade": Raridade.COMUM, "dur": 1.4, "loop": true,
 		"desc": "Soco no ar e pulinho de comemoração.", "k": [
 		[0.0, {"md": Vector3(0.26, 1.18, -0.24), "me": Vector3(-0.26, 1.05, -0.16), "dd": 1.1, "de": 1.1, "ag": 0.12}],
@@ -81,13 +81,13 @@ static func _montar() -> void:
 	L.append({"id": "risada", "nome": "Risada", "raridade": Raridade.COMUM, "dur": 0.9, "loop": true,
 		"desc": "Morre de rir da pipa que foi pro mato.", "k": [
 		[0.0, {"md": Vector3(0.1, 1.02, -0.25), "me": Vector3(-0.1, 1.02, -0.25), "pd": Vector3(0.5, 1.0, 0.15), "pe": Vector3(-0.5, 1.0, 0.15), "col": 0.2, "cab": Vector2(0.0, -0.15), "dd": 0.6, "de": 0.6}],
-		[0.22, {"col": 0.06, "cab": Vector2(0.0, 0.22), "pulo": 0.02}],
-		[0.45, {"col": 0.2, "cab": Vector2(0.0, -0.1), "pulo": 0.0}],
-		[0.67, {"col": 0.06, "cab": Vector2(0.0, 0.22), "pulo": 0.02}]]})
+		[0.22, {"col": 0.06, "cab": Vector2(0.0, 0.22), "pulo": 0.02, "lat": 0.04, "tor": 0.06}],
+		[0.45, {"col": 0.2, "cab": Vector2(0.0, -0.1), "pulo": 0.0, "lat": -0.03, "tor": -0.04}],
+		[0.67, {"col": 0.06, "cab": Vector2(0.0, 0.22), "pulo": 0.02, "lat": 0.04, "tor": 0.06}]]})
 	L.append({"id": "mandando_linha", "nome": "Mandando Linha", "raridade": Raridade.COMUM, "dur": 1.0, "loop": true,
 		"desc": "Mão sobre mão, olhando a pipa lá em cima.", "k": [
 		[0.0, {"md": Vector3(0.12, 1.3, -0.3), "me": Vector3(-0.12, 1.42, -0.44), "pd": Vector3(0.5, 1.0, 0.3), "pe": Vector3(-0.5, 1.0, 0.3), "dd": 1.0, "de": 1.0, "cab": Vector2(0.0, 0.6), "col": -0.03}],
-		[0.5, {"md": Vector3(0.12, 1.42, -0.44), "me": Vector3(-0.12, 1.3, -0.3)}]]})
+		[0.5, {"md": Vector3(0.12, 1.42, -0.44), "me": Vector3(-0.12, 1.3, -0.3), "tor": -0.08}]]})
 	# ---------------- raros ----------------
 	L.append({"id": "coracao", "nome": "Coração", "raridade": Raridade.RARO, "dur": 3.0, "loop": false, "fx": "coracoes",
 		"desc": "Coração com as mãos e coraçõezinhos subindo.", "k": [

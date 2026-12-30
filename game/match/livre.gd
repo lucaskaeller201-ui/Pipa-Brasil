@@ -541,6 +541,18 @@ var _no_bolinha: MeshInstance3D
 ## D-139: a sua linha com a avoada: segurando sem nó, a linha é toda da cor da
 ## avoada; depois do nó, da mão até o nó é a sua linha e do nó até a pipa a da
 ## avoada, com um nozinho no meio. Retorna false se não é o caso.
+## D-355: a linha (tipo) da avoada que você segura pela linha ou amarrou
+## (-1 = não é uma).
+func _tipo_da_avoada_na_mao(fl: Flyer) -> int:
+	var lm: Dictionary = modo.linha_na_mao
+	if not lm.is_empty() and lm.get("av") == fl:
+		return int(lm.get("tipo", -1))
+	var nd: Dictionary = modo.no_da_linha
+	if not nd.is_empty() and nd.get("av") == fl:
+		return int(nd.get("tipo", -1))
+	return -1
+
+
 func _linha_com_no(fl: Flyer, cor_sua: Color) -> bool:
 	var segurando: bool = not (modo.linha_na_mao as Dictionary).is_empty()
 	var nd: Dictionary = modo.no_da_linha
@@ -1864,7 +1876,13 @@ func _process(delta: float) -> void:
 		var cor: Color = CORES[fl.tag % CORES.size()] if fl.tag >= 0 else Color(0.85, 0.85, 0.85)
 		if fl.tag == 0:
 			cor = Estilos.LINHAS[modo.you_line]["cor"]   # a linha que você escolheu
-			_cor_de[fl] = cor   # D-328: a sua avoada também mantém a cor (ficava branca)
+			# D-355: a avoada que você pegou pela linha continua com a cor DELA
+			# (pegou a verde: é verde até você avoar com ela ou perder tudo)
+			var tipo_av := _tipo_da_avoada_na_mao(fl)
+			if tipo_av >= 0 and tipo_av < Estilos.LINHAS.size():
+				_cor_de[fl] = Estilos.LINHAS[tipo_av]["cor"]
+			else:
+				_cor_de[fl] = cor   # D-328: a sua avoada também mantém a cor (ficava branca)
 		elif fl.tag > 0:
 			# D-352: a cor da linha que o bot usa (o Lucas: "todos os bots
 			# usam ou a linha vermelha ou azul" — era a cor da turma, D-334)
@@ -2037,6 +2055,10 @@ func _atualizar_vistas() -> void:
 			var a_t := fl.tenteio_age
 			var murcha := (a_t / 0.1) if a_t < 0.1 else exp(-(a_t - 0.1) * 5.0)
 			carga_v = maxf(carga_v, 0.8 * murcha)
+		if fl.tag == 0 and not fl.cut and fl.line != null:
+			# D-355: nos últimos metros até a mão, a pipa já não enverga (a mão
+			# segura ela reta, não a linha esticada)
+			carga_v *= smoothstep(1.5, 5.0, fl.line.rest_total())
 		(_vistas[fl] as Node3D).call("envergar", carga_v, clampf(fl.kite.roll_angle() / deg_to_rad(20.0), -1.0, 1.0), get_process_delta_time())
 	for fl in _vistas.keys():
 		if not vivos.has(fl):
@@ -2841,6 +2863,10 @@ func _guardar_passo(delta: float) -> void:
 		return
 	g["t"] = float(g["t"]) + delta
 	var t: float = g["t"]
+	# D-355: chegando e na mão, a pipa volta a ficar reta (sem a linha
+	# puxando, a vareta desenverga e a vela desmurcha)
+	if v.has_method("relaxar"):
+		v.call("relaxar", delta, 3.0 if int(g["fase"]) <= 1 else 8.0)
 	var segura := _guardar_segura(bool(g["na_mao"]))
 	match int(g["fase"]):
 		1:
@@ -2984,12 +3010,10 @@ func _atualizar_amarrar(delta: float) -> void:
 				_premio(15, 10)   # D-195/D-273
 				_tremor = 0.2
 				_mostrar_banner("NÓ DADO! A avoada está na sua linha.")
-				# D-352: a linha da avoada (inteira) entra na sua conta
-				if economia != null:
-					var nd: Dictionary = modo.no_da_linha
-					var jd := float(nd.get("inteira", nd.get("m", 0.0))) / Economia.M_POR_JARDA
-					var entrou := economia.ganhar_linha_da_avoada(jd, int(nd.get("tipo", -1)))
-					_avisar("+%d jardas da avoada na carretilha (%d no total)." % [entrou, roundi(economia.carretel_jd)])
+				# D-352: a linha da avoada entra na sua conta. D-355: aos poucos,
+				# conforme você enrola (o Lucas: "quanto mais eu enrolar, mais
+				# aumenta"); o pedaço solto que sobrava além da mão entra no nó
+				_comecar_credito_avoada()
 
 
 var _botao_arrebentar: Button
@@ -4693,6 +4717,8 @@ func _toque(indice: int, posicao: Vector2, apertou: bool) -> void:
 	if not apertou and indice == _dedo_marimba:
 		_soltar_botao_marimba()   # D-320: soltou: joga (ou para de puxar)
 		return
+	if apertou and toque_no_mapa(posicao):
+		return   # D-355: o mini mapa abre/fecha o mapa grande
 	if apertou:
 		# D-275: na subida tentando, um toque (ou o PUXAR) e o controle é seu
 		if _lanc_fase == 4 and modo.subindo and modo.you() != null and modo.you().line_length() >= FreeMode.SUBIDA_LINHA:
@@ -4993,6 +5019,8 @@ func _desenhar_sobreposicao_tudo() -> void:
 	_desenhar_relo_e_vento(c, tela)
 	if _pode_andar() and _andador != null:
 		_desenhar_mini_mapa(c)
+	else:
+		mapa_grande = false
 	_desenhar_resto_sobreposicao(c, tela, fonte)
 	_desenhar_hud(c, tela)
 	_desenhar_placar_campeonato(c, tela)   # D-301
@@ -5005,6 +5033,37 @@ func _desenhar_sobreposicao_tudo() -> void:
 const MAPA_CENTRO := Vector2(96.0, 236.0)   ## D-244: abaixo do cartão do vento (era y 178)
 const MAPA_RAIO := 74.0
 const MAPA_METROS := 45.0
+## D-355: tocar no mini mapa abre o mapa grande (mais longe, no meio da
+## tela); tocar de novo volta. Mostra também as avoadas (com seta na borda e
+## a distância quando estão fora), os xepeiros, as árvores e a cerca do limite.
+var mapa_grande := false
+const MAPA_GRANDE_RAIO := 190.0
+const MAPA_GRANDE_METROS := 120.0
+
+
+func _mapa_centro() -> Vector2:
+	if mapa_grande:
+		return get_viewport().get_visible_rect().size * 0.5
+	return MAPA_CENTRO
+
+
+func _mapa_raio() -> float:
+	return MAPA_GRANDE_RAIO if mapa_grande else MAPA_RAIO
+
+
+func _mapa_metros() -> float:
+	return MAPA_GRANDE_METROS if mapa_grande else MAPA_METROS
+
+
+## Tocou no mini mapa? (troca pequeno ↔ grande). Devolve true se era nele.
+func toque_no_mapa(pos: Vector2) -> bool:
+	if _no_lobby or not _pode_andar() or _andador == null:
+		return false
+	if pos.distance_to(_mapa_centro()) <= _mapa_raio() + 6.0 or (mapa_grande and pos.distance_to(_mapa_centro()) > _mapa_raio() + 6.0):
+		mapa_grande = not mapa_grande
+		_mapa_chave = Vector3.INF
+		return true
+	return false
 
 
 var _lote_mapa := Lote2D.new()
@@ -5023,9 +5082,12 @@ func _desenhar_mini_mapa(c: Control) -> void:
 	var fw := Vector2(f3.x, f3.z)
 	fw = fw.normalized() if fw.length() > 0.01 else Vector2(0, -1)
 	var rt := Vector2(-fw.y, fw.x)
-	var k := MAPA_RAIO / MAPA_METROS
-	var C := MAPA_CENTRO
-	var R := MAPA_RAIO
+	var M := _mapa_metros()
+	var R := _mapa_raio()
+	var k := R / M
+	var C := _mapa_centro()
+	if mapa_grande:
+		c.draw_rect(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size), Color(0.0, 0.02, 0.06, 0.45))
 	# sombra e fundo
 	c.draw_circle(C + Vector2(0.0, 3.0), R + 5.0, Color(0.0, 0.0, 0.0, 0.28))
 	c.draw_circle(C, R + 3.0, Color(1.0, 0.55, 0.15, 0.9))   # D-296: aro laranja
@@ -5033,7 +5095,7 @@ func _desenhar_mini_mapa(c: Control) -> void:
 	c.draw_arc(C, 20.0 * k, 0.0, TAU, 48, Color(1, 1, 1, 0.06), 1.0, true)   # 20 m
 	var lote := _lote_mapa   # D-164: ruas e casas num desenho só
 	# D-166: só remonta quando você anda 25 cm ou gira a câmera; senão usa o pronto
-	var chave_mapa := Vector3(snappedf(p.x, 0.25), snappedf(p.z, 0.25), snappedf(atan2(fw.y, fw.x), 0.02))
+	var chave_mapa := Vector3(snappedf(p.x, 0.25), snappedf(p.z, 0.25), snappedf(atan2(fw.y, fw.x), 0.02) + (100.0 if mapa_grande else 0.0))
 	if chave_mapa != _mapa_chave or _mapa_idx.is_empty():
 		_mapa_chave = chave_mapa
 		# ruas: faixa clara, borda (calçada) e a faixa amarela tracejada no meio
@@ -5042,8 +5104,8 @@ func _desenhar_mini_mapa(c: Control) -> void:
 			var ao_x := rv.x < -500.0
 			var meio := (rv.z + rv.w) * 0.5 if ao_x else (rv.x + rv.y) * 0.5
 			var larg := (rv.w - rv.z) if ao_x else (rv.y - rv.x)
-			var w0 := Vector2(p.x - 80.0, meio) if ao_x else Vector2(meio, p.z - 80.0)
-			var w1 := Vector2(p.x + 80.0, meio) if ao_x else Vector2(meio, p.z + 80.0)
+			var w0 := Vector2(p.x - M * 1.8, meio) if ao_x else Vector2(meio, p.z - M * 1.8)
+			var w1 := Vector2(p.x + M * 1.8, meio) if ao_x else Vector2(meio, p.z + M * 1.8)
 			var a0 := C + Vector2((w0 - Vector2(p.x, p.z)).dot(rt), -(w0 - Vector2(p.x, p.z)).dot(fw)) * k
 			var a1 := C + Vector2((w1 - Vector2(p.x, p.z)).dot(rt), -(w1 - Vector2(p.x, p.z)).dot(fw)) * k
 			var d := a1 - a0
@@ -5070,10 +5132,40 @@ func _desenhar_mini_mapa(c: Control) -> void:
 				x += 9.0
 		# casas e escadas, com contorno
 		var m := Bairro.solidos
-		for i in m.perto(p.x, p.z, MAPA_METROS * 1.05):
+		# D-355: a cerca do limite (o tracejado marrom onde não dá para passar)
+		var lim := m.limites.grow(0.35)
+		var cantos := [Vector2(lim.position.x, lim.position.y), Vector2(lim.end.x, lim.position.y), Vector2(lim.end.x, lim.end.y), Vector2(lim.position.x, lim.end.y)]
+		for lado_l in 4:
+			var q0: Vector2 = cantos[lado_l] - Vector2(p.x, p.z)
+			var q1: Vector2 = cantos[(lado_l + 1) % 4] - Vector2(p.x, p.z)
+			var e0 := C + Vector2(q0.dot(rt), -q0.dot(fw)) * k
+			var e1 := C + Vector2(q1.dot(rt), -q1.dot(fw)) * k
+			var de := e1 - e0
+			var comp_l := de.length()
+			var passo_l := 0.0
+			while passo_l < comp_l:
+				var u0 := e0 + de * (passo_l / comp_l)
+				var u1 := e0 + de * (minf(passo_l + 5.0, comp_l) / comp_l)
+				if u0.distance_to(C) < R - 2.0 and u1.distance_to(C) < R - 2.0:
+					lote.linha(u0, u1, Color(0.72, 0.5, 0.3, 0.95), 2.2)
+				passo_l += 9.0
+		for i in m.perto(p.x, p.z, M * 1.05):
 			var sd: Dictionary = m.solidos[i]
 			var mx3: Vector3 = sd["mx"]
-			if mx3.y < 2.5 or int(sd["tipo"]) == MundoSolido.CILINDRO:
+			if int(sd["tipo"]) == MundoSolido.CILINDRO:
+				# D-355: árvores (os cilindros grossos) como bolinhas verdes
+				var rr := float(sd.get("r", 0.0))
+				if rr >= 0.5 and mx3.y > 3.0:
+					var cc2: Vector2 = (sd["c"] as Vector2) - Vector2(p.x, p.z)
+					var ct := C + Vector2(cc2.dot(rt), -cc2.dot(fw)) * k
+					if ct.distance_to(C) < R - 4.0:
+						var raio_t := maxf(2.0, minf(rr * 2.2, 3.5) * k)
+						var circ := PackedVector2Array()
+						for kk2 in 8:
+							circ.append(ct + Vector2.from_angle(kk2 * TAU / 8.0) * raio_t)
+						lote.poligono(circ, Color(0.22, 0.55, 0.3, 0.85))
+				continue
+			if mx3.y < 2.5:
 				continue
 			var mn3: Vector3 = sd["mn"]
 			var centro := Vector2((mn3.x + mx3.x) * 0.5, (mn3.z + mx3.z) * 0.5) - Vector2(p.x, p.z)
@@ -5105,6 +5197,16 @@ func _desenhar_mini_mapa(c: Control) -> void:
 		lote.limpar()
 	if not _mapa_idx.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), _mapa_idx, _mapa_pts, _mapa_cores)
+	# D-355: os xepeiros (bolinhas laranja)
+	for mo in modo.moleques:
+		var an_m: Andador = mo.get("an")
+		if an_m == null:
+			continue
+		var dm := Vector2(an_m.pos.x - p.x, an_m.pos.z - p.z)
+		var pm := C + Vector2(dm.dot(rt), -dm.dot(fw)) * k
+		if pm.distance_to(C) < R - 4.0:
+			c.draw_circle(pm, 3.6, Color(0.05, 0.07, 0.1, 0.9))
+			c.draw_circle(pm, 2.5, Color(1.0, 0.55, 0.15))
 	# lajes dos rivais (a cor de cada um)
 	for i in range(1, modo.players.size()):
 		var b: Vector3 = modo.players[i]["base"]
@@ -5113,8 +5215,32 @@ func _desenhar_mini_mapa(c: Control) -> void:
 		if pb.distance_to(C) < R - 5.0:
 			c.draw_circle(pb, 4.5, Color(0.05, 0.07, 0.1, 0.9))
 			c.draw_circle(pb, 3.2, CORES[i % CORES.size()])
+	# D-355: as avoadas (pipinha amarela piscando); longe, uma seta na borda
+	# com quantos metros
+	var pisca := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
+	for f in modo.world.flyers:
+		var fa: Flyer = f
+		if not fa.cut or fa.tag >= 0 or fa.caught_by != null:
+			continue
+		var da := Vector2(fa.kite.position.x - p.x, fa.kite.position.z - p.z)
+		var pa := C + Vector2(da.dot(rt), -da.dot(fw)) * k
+		var cor_a := Color(1.0, 0.85, 0.2, pisca)
+		if pa.distance_to(C) < R - 8.0:
+			var ps := PackedVector2Array([pa + Vector2(0, -6.5), pa + Vector2(5.0, -0.5), pa + Vector2(0, 7.0), pa + Vector2(-5.0, -0.5)])
+			c.draw_colored_polygon(ps, cor_a)
+			ps.append(ps[0])
+			c.draw_polyline(ps, Color(0.1, 0.08, 0.02, 0.9), 1.2, true)
+		else:
+			var dir_a := (pa - C).normalized()
+			var na_borda := C + dir_a * (R - 7.0)
+			var ld := Vector2(-dir_a.y, dir_a.x)
+			c.draw_colored_polygon(PackedVector2Array([na_borda + dir_a * 7.0, na_borda + ld * 5.0, na_borda - ld * 5.0]), cor_a)
+			if mapa_grande or da.length() < 200.0:
+				c.draw_string(ThemeDB.fallback_font, na_borda - dir_a * 14.0 + Vector2(-10, 4), "%dm" % roundi(da.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.9, 0.5))
 	# borda: anel e o norte
 	c.draw_arc(C, R + 1.0, 0.0, TAU, 64, Color(1, 1, 1, 0.85), 2.0, true)
+	if mapa_grande:
+		c.draw_string(ThemeDB.fallback_font, C + Vector2(-60, R + 30), "toque para fechar", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 	var norte := Vector2(0.0, -1.0)
 	var pn := C + Vector2(norte.dot(rt), -norte.dot(fw)).normalized() * (R + 1.0)
 	c.draw_circle(pn, 9.0, Color(0.85, 0.2, 0.22))
@@ -5132,7 +5258,7 @@ func _desenhar_mini_mapa(c: Control) -> void:
 	# você: cone de visão (a câmera olha sempre para cima no mapa) e a seta
 	var cone := PackedVector2Array([C])
 	for kk in 9:
-		cone.append(C + Vector2.from_angle(-PI * 0.5 - 0.5 + kk * 0.125) * 34.0)
+		cone.append(C + Vector2.from_angle(-PI * 0.5 - 0.5 + kk * 0.125) * (34.0 if not mapa_grande else 60.0))
 	c.draw_colored_polygon(cone, Color(0.35, 0.8, 1.0, 0.16))
 	var olha := Vector2(-sin(_andador.rumo), -cos(_andador.rumo))
 	var dir_v := Vector2(olha.dot(rt), -olha.dot(fw)).normalized()
@@ -6707,6 +6833,61 @@ func _chuva_ligar(ligar: bool) -> void:
 		if not ligar:
 			_chuva.queue_free()
 			_chuva = null
+
+
+## D-355: a linha da avoada amarrada entra na carretilha conforme é
+## enrolada. No nó: o pedaço solto além da mão (que já fica no carretel) e a
+## cor dela. Depois, cada metro dela que entra na carretilha (a linha no ar
+## diminuindo) soma. Se cortarem antes, o que não tinha sido enrolado se
+## perde (não era seu). Guarda em degraus de 10 jardas (não grava a cada metro).
+var _credito_av := {}
+const CREDITO_DEGRAU_JD := 10.0
+
+
+func _comecar_credito_avoada() -> void:
+	var nd: Dictionary = modo.no_da_linha
+	var av: Flyer = nd.get("av")
+	if economia == null or av == null or av.line == null:
+		return
+	var l_no := av.line.rest_total()
+	var inteira := float(nd.get("inteira", l_no))
+	_credito_av = {"av": av, "tipo": int(nd.get("tipo", -1)), "l_no": l_no, "l_min": l_no,
+		"resto": maxf(inteira - l_no, 0.0), "feito": 0.0, "jd_total": 0}
+	_creditar_avoada(true)
+
+
+## Metros da linha da avoada no ar que ainda não entraram na sua conta.
+func _avoada_pendente_m(eu: Flyer) -> float:
+	if _credito_av.is_empty() or eu == null or _credito_av.get("av") != eu:
+		return 0.0
+	return float(_credito_av["l_min"])
+
+
+func _creditar_avoada(forcar := false) -> void:
+	if _credito_av.is_empty() or economia == null:
+		return
+	var av: Flyer = _credito_av["av"]
+	var acabou := false
+	if not is_instance_valid(av) or av.cut:
+		_credito_av = {}   # cortaram: o resto foi embora com a pipa
+		return
+	if not modo.world.flyers.has(av) or av.line == null or modo.you_on_hand:
+		_credito_av["l_min"] = 0.0   # chegou na mão: enrolou tudo
+		acabou = true
+	else:
+		_credito_av["l_min"] = minf(float(_credito_av["l_min"]), av.line.rest_total())
+	var alvo := float(_credito_av["resto"]) + float(_credito_av["l_no"]) - float(_credito_av["l_min"])
+	var falta_jd := (alvo - float(_credito_av["feito"])) / Economia.M_POR_JARDA
+	if falta_jd >= CREDITO_DEGRAU_JD or (falta_jd >= 1.0 and (acabou or forcar)):
+		var jd := floorf(falta_jd)
+		economia.ganhar_linha_da_avoada(jd, int(_credito_av["tipo"]))
+		_credito_av["feito"] = float(_credito_av["feito"]) + jd * Economia.M_POR_JARDA
+		_credito_av["jd_total"] = int(_credito_av["jd_total"]) + int(jd)
+	if acabou:
+		var total := int(_credito_av["jd_total"])
+		_credito_av = {}
+		if total > 0:
+			_avisar("+%d jardas da avoada na carretilha (%d no total)." % [total, roundi(economia.carretel_jd)])
 
 
 ## D-354: EMOTES. A roda (game/ui/roda_emotes.gd) abre tocando no pipeiro no
@@ -8858,11 +9039,15 @@ func _economia_por_quadro(delta: float) -> void:
 	var eu := modo.you() if modo != null else null
 	# D-274: o máximo de linha é o que tem na carretilha; cortaram: a linha que
 	# foi junto com a pipa se perde (o pedaço da mão volta enrolado)
+	_creditar_avoada()   # D-355
 	if eu != null and eu.pilot != null and not _automatico:
-		eu.pilot.max_line = economia.max_linha_m()
+		eu.pilot.max_line = economia.max_linha_m() + _avoada_pendente_m(eu)
 	if eu != null and eu.cut and _eu_contado != eu:
 		_eu_contado = eu
 		var foi := eu.trailing_line.rest_total() if eu.trailing_line != null else 0.0
+		# D-355: a linha da avoada que ainda não tinha sido enrolada não era sua
+		foi = maxf(foi - _avoada_pendente_m(eu), 0.0)
+		_credito_av = {}
 		var foi_jd := foi / Economia.M_POR_JARDA
 		if foi_jd >= 1.0 and not _automatico:
 			economia.perder_linha(foi_jd)

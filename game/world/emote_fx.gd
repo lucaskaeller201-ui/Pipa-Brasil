@@ -21,6 +21,7 @@ var _rastro: Array = []
 var _raio_vida := 0.0
 var _rng := RandomNumberGenerator.new()
 var _pivo: Node3D
+var _feixe: MeshInstance3D
 
 
 static func mat(forma: int) -> ShaderMaterial:
@@ -71,13 +72,56 @@ func _fita_mi() -> MeshInstance3D:
 	return mi
 
 
-func comecar(pessoa: Node3D, qual: String) -> void:
+var _anel: MeshInstance3D
+var _anel_mat: ShaderMaterial
+var _raridade := 0
+const SHADER_LUZ := preload("res://game/world/shaders/emote_luz.gdshader")
+const CORES_RARIDADE := [Color(0.8, 0.82, 0.86), Color(0.3, 0.62, 1.0), Color(0.72, 0.38, 1.0), Color(1.0, 0.75, 0.2)]
+
+
+## D-355: anel de luz no chão (raro para cima) e estrelinhas subindo dele
+## (épico e lendário), na cor da raridade.
+func _luz_da_raridade(r: int) -> void:
+	_raridade = r
+	if r < 1:
+		return
+	_anel = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1.9, 1.9) * (1.0 + 0.15 * (r - 1))
+	_anel.mesh = pm
+	_anel_mat = ShaderMaterial.new()
+	_anel_mat.shader = SHADER_LUZ
+	_anel_mat.set_shader_parameter("modo", 0)
+	_anel_mat.set_shader_parameter("cor", CORES_RARIDADE[r])
+	_anel_mat.set_shader_parameter("forca", 0.0)
+	_anel.material_override = _anel_mat
+	_anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_anel.top_level = true
+	add_child(_anel)
+	if r >= 2:
+		var cr: Color = CORES_RARIDADE[r]
+		var f := _particulas(1, 10 + 6 * (r - 2), 1.4, 0.12, [Color(1, 1, 1, 0.0), Color(cr.lightened(0.3), 1.0), Color(cr, 0.0)])
+		f.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		f.emission_ring_axis = Vector3.UP
+		f.emission_ring_radius = 0.85
+		f.emission_ring_inner_radius = 0.6
+		f.emission_ring_height = 0.02
+		f.direction = Vector3.UP
+		f.spread = 8.0
+		f.initial_velocity_min = 0.5
+		f.initial_velocity_max = 1.0
+		f.gravity = Vector3.ZERO
+		f.set_meta("chao", true)
+
+
+func comecar(pessoa: Node3D, qual: String, raridade := 0) -> void:
 	p = pessoa
 	tipo = qual
+	_luz_da_raridade(raridade)
 	_rng.seed = hash(qual) + Time.get_ticks_msec()
 	match tipo:
 		"coracoes":
-			var f := _particulas(2, 10, 1.7, 0.16, [Color(1.0, 0.45, 0.62, 1.0), Color(1.0, 0.3, 0.5, 0.9), Color(1.0, 0.3, 0.5, 0.0)])
+			var f := _particulas(2, 12, 1.8, 0.22, [Color(1.0, 0.5, 0.66, 1.0), Color(1.0, 0.3, 0.5, 0.95), Color(1.0, 0.3, 0.5, 0.0)])
 			f.direction = Vector3.UP
 			f.spread = 25.0
 			f.initial_velocity_min = 0.45
@@ -136,6 +180,24 @@ func comecar(pessoa: Node3D, qual: String) -> void:
 			f5.color_ramp = g5
 		"coroa":
 			_obj = _coroa()
+			_feixe = MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.55
+			cm.bottom_radius = 0.75
+			cm.height = 6.0
+			cm.cap_top = false
+			cm.cap_bottom = false
+			cm.radial_segments = 20
+			_feixe.mesh = cm
+			var mfx := ShaderMaterial.new()
+			mfx.shader = SHADER_LUZ
+			mfx.set_shader_parameter("modo", 1)
+			mfx.set_shader_parameter("cor", Color(1.0, 0.8, 0.35))
+			mfx.set_shader_parameter("forca", 0.0)
+			_feixe.material_override = mfx
+			_feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_feixe.top_level = true
+			add_child(_feixe)
 			var f6 := _particulas(1, 26, 1.8, 0.14, [Color(1, 1, 0.85, 1), Color(1.0, 0.8, 0.3, 1), Color(1.0, 0.7, 0.2, 0.0)])
 			f6.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 			f6.emission_ring_axis = Vector3.UP
@@ -221,7 +283,7 @@ func acabar() -> void:
 	for f in _parts:
 		if is_instance_valid(f):
 			(f as CPUParticles3D).emitting = false
-	for o in [_obj, _obj2, _fita]:
+	for o in [_obj, _obj2, _fita, _anel, _feixe]:
 		if o != null and is_instance_valid(o):
 			(o as Node3D).visible = false
 	if p != null and is_instance_valid(p):
@@ -238,6 +300,12 @@ func passo(t: float, dt: float) -> void:
 	var me: Vector3 = p.call("mao_no_mundo", "e")
 	var cab: Vector3 = p.call("cabeca_no_mundo")
 	var gb := p.global_basis
+	if _anel != null:
+		_anel.global_position = p.global_position + Vector3(0, 0.03, 0)
+		_anel_mat.set_shader_parameter("forca", smoothstep(0.0, 0.35, t))
+	for f0 in _parts:
+		if (f0 as Node).has_meta("chao"):
+			(f0 as CPUParticles3D).global_position = p.global_position + Vector3(0, 0.05, 0)
 	match tipo:
 		"coracoes":
 			var f: CPUParticles3D = _parts[0]
@@ -272,6 +340,9 @@ func passo(t: float, dt: float) -> void:
 			f5.global_position = p.global_position + Vector3(0, 3.4, 0)
 			f5.emitting = t > 0.2 and t < 3.0
 		"coroa":
+			_feixe.global_position = p.global_position + Vector3(0, 3.0, 0)
+			var fx_f := smoothstep(0.0, 0.4, t) * (1.0 - smoothstep(2.2, 3.4, t))
+			(_feixe.material_override as ShaderMaterial).set_shader_parameter("forca", fx_f)
 			var u := smoothstep(0.3, 1.4, t)
 			var topo := cab + Vector3(0, 0.17, 0)
 			_obj.global_position = topo + Vector3(0, 1.3 * (1.0 - u), 0)
@@ -471,7 +542,7 @@ func _desenhar_rabiola(mao: Vector3, t: float) -> void:
 		var ang := t * TAU * 1.0 - u * 2.6
 		var raio := 0.06 + u * 0.85
 		pts.append(mao + Vector3(cos(ang) * raio, 0.08 - u * 0.25 + sin(t * 7.0 - u * 6.0) * 0.06 * u, sin(ang) * raio))
-	_tira(pts, 0.035, true)
+	_tira(pts, 0.05, true)
 
 
 ## Uma tira colorida pelos pontos (virada para a câmera), afinando na ponta.
@@ -586,9 +657,23 @@ func _desenhar_raio(mao: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var olho := cam.global_position if cam != null else Vector3(0, 2, 5)
 	var forca := clampf(_raio_vida / 0.4, 0.0, 1.0)
+	# galhos: saem de uns pontos do raio, menores
+	var galhos: Array = [pts]
+	for g in 3:
+		var de: Vector3 = pts[_rng.randi_range(2, n - 4)]
+		var gp: Array = [de]
+		var dir_g := Vector3(_rng.randf_range(-1, 1), -0.9, _rng.randf_range(-1, 1)).normalized()
+		for k2 in 4:
+			gp.append((gp[-1] as Vector3) + dir_g * 1.4 + Vector3(_rng.randf_range(-0.5, 0.5), 0, _rng.randf_range(-0.5, 0.5)))
+		galhos.append(gp)
+	for ramo in galhos:
+		_strip_raio(im, ramo, olho, forca, 1.0 if ramo == pts else 0.45)
+
+
+func _strip_raio(im: ImmediateMesh, pts: Array, olho: Vector3, forca: float, esc: float) -> void:
 	for camada in 2:
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		var w := 0.25 if camada == 0 else 0.07
+		var w := (0.25 if camada == 0 else 0.07) * esc
 		var cor := Color(0.5, 0.75, 1.0, 0.45 * forca) if camada == 0 else Color(1, 1, 1, forca)
 		for i in pts.size():
 			var a: Vector3 = pts[maxi(i - 1, 0)]

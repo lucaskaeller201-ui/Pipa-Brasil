@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.150.1 — 2026-12-30
+
+- A avoada pega pela linha mantém a cor da linha dela; as jardas entram na carretilha conforme você enrola (D-355).
+- A pipa para de envergar e murchar quando chega na mão (D-355).
+- Emotes mais naturais (mola, respiração, peso) e efeitos mais bonitos (luz no chão, feixe, raio com galhos) (D-355).
+- Mini mapa com avoadas, xepeiros, árvores e cerca; tocar abre o mapa grande (D-355).
+
 ## 0.150.0 — 2026-12-30
 
 - Emotes: roda com 16 emotes (comuns, raros, épicos e lendários), tocando no pipeiro no lobby ou no botão na partida (D-354).

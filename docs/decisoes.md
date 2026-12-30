@@ -74,6 +74,43 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-355 — Avoada com a cor dela e jardas ao enrolar, pipa reta na mão, emotes mais naturais, mapa grande (2026-12-30)
+
+**Pedido do Lucas:** emotes "esquisitos, robóticos, sem efeitos bonitos";
+a pipa continua murcha/envergada mesmo na mão; a avoada verde pega pela
+linha ficava da cor da sua linha ("como isso é possível?"); as jardas
+dela devem subir conforme enrola; melhorar o mini mapa.
+
+- **Cor da avoada:** ao pegar pela linha a avoada vira "sua" (tag 0) e a
+  cor era trocada pela da sua carretilha a cada quadro. Agora a avoada que
+  você segura ou amarrou continua com a cor da linha DELA
+  (`_tipo_da_avoada_na_mao`), na linha, no nó e na carretilha (por cima da
+  sua), até você avoar com ela ou perder.
+- **Jardas ao enrolar (`_creditar_avoada`):** no nó entra só o pedaço solto
+  além da mão; depois, cada metro dela que entra na carretilha (a linha no
+  ar diminuindo) soma, em degraus de 10 jardas, e o resto quando a pipa
+  chega na mão. Se cortarem antes, o que não tinha enrolado se perde e não
+  é descontado da sua carretilha. Enquanto isso dá para mandar a linha
+  dela também (o limite do piloto conta a parte que ainda está no ar).
+- **Pipa reta na mão (`KiteView.relaxar`):** nos últimos 5 m até a mão a
+  pipa deixa de envergar; chegando e na mão, a vareta desenverga e a vela
+  desmurcha (sem bojo nem tremor) em ~0,3 s. A física não muda.
+- **Emotes naturais (`Pessoa._emote_mola`):** cada parte segue a pose por
+  uma mola: as mãos chegam um tiquinho atrasadas e assentam (passam um
+  pouquinho), o tronco e a cabeça vão mais pesados; por cima, respiração,
+  a cabeça mexendo de leve e o peso passando de um pé para o outro. O
+  Tchauzinho virou um arco em volta do cotovelo; Palmas, Risada e Mandando
+  Linha mexem o corpo junto.
+- **Efeitos:** anel de luz no chão na cor da raridade (raro para cima) com
+  estrelinhas subindo (épico e lendário); feixe de luz dourado na coroa
+  (shader `emote_luz`); raio com galhos; corações maiores; rabiola mais
+  larga.
+- **Mini mapa:** mostra as avoadas (pipinha amarela piscando; fora do
+  mapa, seta na borda com a distância), os xepeiros (bolinhas laranja), as
+  árvores e a cerca do limite (tracejado). Tocar nele abre o mapa grande
+  no meio da tela (120 m); tocar de novo fecha.
+- Teste: `tests/unit/test_d355.gd`.
+
 ### D-354 — Emotes com roda, rabiola mole e amarrada na ponta, cabelo com volume, memória no diagnóstico (2026-12-30)
 
 **Pedido do Lucas:** rabiola "durinha para os lados" (mais mole, com o
