@@ -6,7 +6,7 @@ const DT := 1.0 / 60.0
 
 
 func _medir(sem_correcao: bool) -> Dictionary:
-	var m := FreeMode.new(3, 11, false)
+	var m := FreeMode.new(3, 13, false)   # D-356: na 11 os bots já se cortavam antes dos 25 s
 	for i in roundi(25.0 / DT):
 		m.update(DT)
 	var bot: Flyer = m.players[1]["flyer"]

@@ -108,7 +108,12 @@ cima tentar cortar". Na foto, a carretilha mostrava 4001 / 4000 jd.
   enchia 1 jd a mais. Agora conta com as jardas quebradas e nunca passa da
   capacidade; ao abrir, o que passava volta para a mochila.
 
-Teste: `tests/unit/test_d356.gd`.
+Teste: `tests/unit/test_d356.gd`. Com os bots mais agressivos, três testes
+de cenário mudaram de trajetória (não de física): `test_barriga` não mede a
+dobra de linha laçada/aparando (é dobra de verdade) e mede a sua linha sem
+combate (o bot cortava no meio); `test_d328` usa a semente 13 (na 11 os bots
+já se cortavam antes do aparo); `test_d351` usa as sementes 5 e 6 (na 9 o
+arremesso errava a linha).
 
 ### D-355 — Avoada com a cor dela e jardas ao enrolar, pipa reta na mão, emotes mais naturais, mapa grande (2026-12-30)
 

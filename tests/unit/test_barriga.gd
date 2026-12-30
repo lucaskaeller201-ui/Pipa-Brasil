@@ -44,6 +44,10 @@ func _medir(passo: float, sub: int, extras: int, leve := false, segundos := 30.0
 			# a dobra ali é da linha solta
 			if fl.tension < 0.1:
 				continue
+			# D-356: linha laçada/aparando tem a dobra de verdade (a outra linha
+			# empurra ali); com os bots mais agressivos isso aparece mais
+			if _em_contato(modo, fl):
+				continue
 			var pos := fl.line.pos
 			var a := pos[0]
 			var b := pos[pos.size() - 1]
@@ -71,6 +75,19 @@ func _medir(passo: float, sub: int, extras: int, leve := false, segundos := 30.0
 	var m := maxf(n, 1.0)
 	return {"barriga": barriga / m, "v": v_med / m, "v_max": v_max, "tensao": tensao / m,
 		"elev": elev / m, "ms_por_s": float(custo) / 1000.0 / segundos}
+
+
+func _em_contato(modo: FreeMode, fl: Flyer) -> bool:
+	var c := modo.world.combat
+	if fl.holding > 0 or c.no_embolo(fl):
+		return true
+	for e in c.engagements:
+		if e["a"] == fl or e["b"] == fl:
+			return true
+	for l in c.links:
+		if l["catcher"] == fl or l["avoada"] == fl:
+			return true
+	return false
 
 
 func _linha(nome: String, r: Dictionary) -> void:
@@ -102,6 +119,7 @@ func test_sua_linha_mais_esticada() -> void:
 	modo.world.substeps = 3
 	modo.world.leve = true
 	modo.passadas_extras = 10
+	modo.world.combat.enabled = false   # D-356: o bot (mais agressivo) cortava a sua no meio da medida
 	modo.put_you_on_hand()
 	modo.launch_you(0, 0)
 	var eu := modo.you()
