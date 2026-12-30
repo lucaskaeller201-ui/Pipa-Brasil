@@ -1004,6 +1004,70 @@ func so_sombra(sim: bool) -> void:
 		_malhas = _modelo.find_children("*", "MeshInstance3D", true, false)
 	for m in _malhas:
 		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sim else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if not sim and _detalhe != 2:
+		var d0 := _detalhe
+		_detalhe = 2
+		detalhe_por_distancia(CONTORNO_ATE if d0 == 1 else SOMBRA_ATE + 1.0)   # D-350
+
+
+## D-350: detalhe pela distância (o celular esquentava: os 50 bonecos do
+## bairro eram desenhados com contorno e sombra mesmo a 150 m, ~350 desenhos
+## por quadro só neles). Longe, o contorno tem menos de 1 ponto da tela e a
+## sombra é um borrão de poucos pontos: tirar não muda a imagem.
+const CONTORNO_ATE := 26.0   ## m: até aqui o boneco tem o contorno de desenho
+const SOMBRA_ATE := 40.0     ## m: até aqui ele faz sombra
+const VISTO_ATE := 95.0      ## m: mais longe que isso o boneco tem uns 7 pontos de altura no celular: não é desenhado
+var _detalhe := 2            ## 2 = tudo; 1 = sem contorno; 0 = sem contorno e sem sombra; -1 = não desenha
+var _contornos := {}         ## material -> o contorno dele (para devolver)
+
+
+func detalhe_por_distancia(d: float) -> void:
+	if _anime.is_empty():
+		return
+	var n := 2 if d < CONTORNO_ATE else (1 if d < SOMBRA_ATE else (0 if d < VISTO_ATE else -1))
+	# folga de 5 m para não piscar na beirada
+	if n == -1 and _detalhe == 0 and d < VISTO_ATE + 5.0:
+		n = 0
+	if n == _detalhe:
+		return
+	if (n == -1) != (_detalhe == -1):
+		for k in ["corpo", "cabeca", "cabelo"]:
+			var mv := _anime.get(k) as GeometryInstance3D
+			if mv != null and is_instance_valid(mv):
+				mv.visible = n != -1
+	_detalhe = n
+	for k in ["mat_corpo", "mat_rosto", "mat_cabelo"]:
+		var m := _anime.get(k) as ShaderMaterial
+		if m == null:
+			continue
+		if n == 2:
+			if _contornos.has(m) and m.next_pass == null:
+				m.next_pass = _contornos[m]
+		elif m.next_pass != null:
+			_contornos[m] = m.next_pass
+			m.next_pass = null
+	if _so_sombra:
+		return   # o seu boneco na primeira pessoa (só a sombra): não mexe
+	for k in ["corpo", "cabeca", "cabelo"]:
+		var mi := _anime.get(k) as GeometryInstance3D
+		if mi != null and is_instance_valid(mi):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func detalhe() -> int:
+	return _detalhe
+
+
+## D-350: todos os bonecos na cena (para o jogo ajustar o detalhe de longe)
+static var todas: Array = []
+
+
+func _enter_tree() -> void:
+	todas.append(self)
+
+
+func _exit_tree() -> void:
+	todas.erase(self)
 
 
 ## D-121: primeira pessoa olhando os pés: a cabeça (e o boné) somem, para o

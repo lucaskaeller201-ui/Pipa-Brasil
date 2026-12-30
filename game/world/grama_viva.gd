@@ -9,6 +9,8 @@ extends MultiMeshInstance3D
 ## Malha de pé, sem recorte nem sombra: barato no celular.
 
 const CELULA := 0.38   ## m entre touceiras
+const PEDACOS := 4     ## D-350: a grade em 4 × 4 pedaços
+var _total := 0
 var raio := 16.0
 var _mat: ShaderMaterial
 
@@ -19,9 +21,6 @@ func preparar(chao: ShaderMaterial, raio_m: float) -> void:
 	raio = raio_m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var lado := int(ceil(raio * 2.0 / CELULA)) + 1
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _touceira()
 	var pos: Array = []
 	var meio := (lado - 1) * 0.5
 	for i in lado:
@@ -29,10 +28,18 @@ func preparar(chao: ShaderMaterial, raio_m: float) -> void:
 			var o := Vector3((i - meio) * CELULA, 0.0, (j - meio) * CELULA)
 			if Vector2(o.x, o.z).length() <= raio + CELULA:
 				pos.append(o)
-	mm.instance_count = pos.size()
-	for k in pos.size():
-		mm.set_instance_transform(k, Transform3D(Basis.IDENTITY, pos[k]))
-	multimesh = mm
+	# D-350: em pedaços (4 × 4), cada um com a sua caixa: o que fica atrás
+	# da câmera não é desenhado (era tudo num desenho só, ~300 mil
+	# triângulos a cada quadro, metade deles fora da tela)
+	_total = pos.size()
+	var pedacos := {}
+	var lado_p := raio * 2.0 / float(PEDACOS)
+	for o in pos:
+		var chave := Vector2i(clampi(int(floor((o.x + raio) / lado_p)), 0, PEDACOS - 1), clampi(int(floor((o.z + raio) / lado_p)), 0, PEDACOS - 1))
+		if not pedacos.has(chave):
+			pedacos[chave] = []
+		(pedacos[chave] as Array).append(o)
+	var touceira := _touceira()
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://game/world/shaders/grama_viva.gdshader")
 	for p in ["rua_x1", "rua_x2", "rua_z1", "rua_z2", "praia", "calcadao_z"]:
@@ -40,8 +47,32 @@ func preparar(chao: ShaderMaterial, raio_m: float) -> void:
 	_mat.set_shader_parameter("raio", raio)
 	_mat.set_shader_parameter("celula", CELULA)
 	material_override = _mat
-	# o "AABB" cobre o círculo todo (a grade anda com a câmera)
-	custom_aabb = AABB(Vector3(-raio - 1.0, -0.2, -raio - 1.0), Vector3(raio * 2.0 + 2.0, 1.2, raio * 2.0 + 2.0))
+	for chave in pedacos:
+		var lista: Array = pedacos[chave]
+		var mmp := MultiMesh.new()
+		mmp.transform_format = MultiMesh.TRANSFORM_3D
+		mmp.mesh = touceira
+		mmp.instance_count = lista.size()
+		var mn := Vector3(INF, 0.0, INF)
+		var mx := Vector3(-INF, 0.0, -INF)
+		for k in lista.size():
+			var o: Vector3 = lista[k]
+			mmp.set_instance_transform(k, Transform3D(Basis.IDENTITY, o))
+			mn = mn.min(o)
+			mx = mx.max(o)
+		var pedaco := MultiMeshInstance3D.new()
+		pedaco.name = "Pedaco%d_%d" % [chave.x, chave.y]
+		pedaco.multimesh = mmp
+		pedaco.material_override = _mat
+		pedaco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# a folhinha se inclina e balança: folga de 1 m em volta
+		pedaco.custom_aabb = AABB(mn - Vector3(1.0, 0.2, 1.0), (mx - mn) + Vector3(2.0, 1.4, 2.0))
+		add_child(pedaco)
+
+
+## D-350: quantas touceiras no total (em todos os pedaços).
+func touceiras() -> int:
+	return _total
 
 
 ## Uma área onde não nasce grama (ex.: a moldura de terra do Campo).

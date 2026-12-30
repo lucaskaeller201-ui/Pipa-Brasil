@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.147.0 — 2026-12-29
+
+- Menos peso na placa de vídeo sem mudar a imagem: bonecos de longe sem contorno, sem sombra e, bem longe, não desenhados; a graminha atrás da câmera não é desenhada (D-350).
+
 ## 0.146.0 — 2026-12-29
 
 - Corrigido: soltar o PUXAR não faz mais a pipa capotar de uma vez (o tranco de "tábua") (D-349).

@@ -33,8 +33,10 @@ func test_graminhas_so_onde_e_gramado() -> void:
 	var g := raiz.get_node_or_null("GramaViva") as MultiMeshInstance3D
 	assert_not_null(g, "graminhas no Bairro")
 	if g != null:
-		print("      [D-249] %d touceiras perto da câmera" % g.multimesh.instance_count)
-		assert_true(g.multimesh.instance_count > 1000 and g.multimesh.instance_count < 6000, "só perto (leve)")
+		var n: int = g.call("touceiras")
+		print("      [D-249] %d touceiras perto da câmera (em %d pedaços, D-350)" % [n, g.get_child_count()])
+		assert_true(n > 1000 and n < 6000, "só perto (leve)")
+		assert_true(g.get_child_count() >= 9, "em pedaços (o de trás da câmera não é desenhado)")
 		assert_eq(g.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "sem sombra (leve no celular)")
 	raiz.free()
 	var morro := Node3D.new()

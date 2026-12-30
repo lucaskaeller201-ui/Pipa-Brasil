@@ -74,6 +74,32 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-350 — Menos peso na placa de vídeo sem mudar a imagem: bonecos de longe e graminha em pedaços (2026-12-29)
+
+**Pedido do Lucas:** o celular esquentando muito (relatório da 0.146.0: 23 a
+28 FPS, ~515 desenhos e até 1 milhão de triângulos por quadro, física 9–14
+ms, desenho/navegador ~19 ms; ULTRA, Bairro, noite).
+
+- **Medido no laboratório com as configurações do celular** (`--celular`,
+  ULTRA, noite): 562 desenhos e 429 mil triângulos. Só os ~50 bonecos anime
+  davam 77 desenhos (cada parte com o contorno é desenhada duas vezes, mais a
+  sombra), mesmo os a 150 m.
+- **Bonecos (`Pessoa.detalhe_por_distancia`, chamado pelo Livre a cada 0,3 s
+  com a distância até a câmera):** até 26 m tudo; até 40 m sem o contorno
+  (menos de 1 ponto da tela); até 95 m sem sombra; mais longe não é desenhado
+  (uns 7 pontos de altura no celular), com 5 m de folga para não piscar. O seu
+  boneco na primeira pessoa (só sombra) não é mexido.
+- **Graminha (`GramaViva`):** em 4 × 4 pedaços com a própria caixa: o que
+  fica atrás da câmera não vai para a placa (era um desenho só com ~300 mil
+  triângulos no computador).
+- Resultado no laboratório: 562 → 498 desenhos, 429 → 403 mil triângulos.
+  É pouco perto do tamanho do problema: o celular está no limite o tempo
+  todo (o FPS nunca chega ao limite de 120 escolhido). O que mais alivia de
+  verdade muda a imagem (resolução 3D, gráficos ALTO); fica para o Lucas
+  escolher.
+- Teste: `tests/unit/test_d350_peso.gd`; `test_d249` conta as touceiras nos
+  pedaços.
+
 ### D-349 — Sem tranco ao soltar o PUXAR, aparada sem furacão e linha da carretilha como a da foto (2026-12-29)
 
 **Pedido do Lucas (vídeo de tela da 0.145.0, aparando e puxando):** a pipa

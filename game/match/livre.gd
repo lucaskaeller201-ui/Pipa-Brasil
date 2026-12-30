@@ -6362,6 +6362,7 @@ func _efeitos_por_quadro(eu: Flyer, delta: float) -> void:
 	fx.call("atualizar", pipa, _camera.global_position, delta)
 	_brilho_das_raras()
 	_escudos()   # D-347
+	_detalhe_dos_bonecos(delta)   # D-350
 	_chuva_segue_camera()
 	_chat_passo()   # D-337
 
@@ -6685,6 +6686,22 @@ func _brilho_das_raras() -> void:
 		if r >= Economia.Raridade.LENDARIA and not (fl == modo.you() and modo.you_on_hand):
 			lista.append([fl, (fl as Flyer).kite.position, r])
 	_brilho.call("atualizar", lista, _camera.global_position)
+
+
+## D-350: de longe, os bonecos sem contorno e (mais longe) sem sombra.
+var _detalhe_t := 0.0
+
+
+func _detalhe_dos_bonecos(delta: float) -> void:
+	_detalhe_t -= delta
+	if _detalhe_t > 0.0 or _camera == null:
+		return
+	_detalhe_t = 0.3
+	var olho := _camera.global_position
+	for p in Pessoa.todas:
+		var no := p as Node3D
+		if no != null and is_instance_valid(no) and no.is_inside_tree():
+			no.call("detalhe_por_distancia", olho.distance_to(no.global_position))
 
 
 ## D-347: o anel das pipas protegidas (acabaram de subir) e o aviso da sua.
