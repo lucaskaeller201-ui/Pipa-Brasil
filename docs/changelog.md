@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.148.0 — 2026-12-30
+
+- Corrigido: a pipa pega pela marimba (ou pela linha, com a mão) não vira mais furacão nem cai sozinha. A linha dela chegava esticada e dava um tranco ao passar para a sua mão (D-351).
+
 ## 0.147.0 — 2026-12-29
 
 - Menos peso na placa de vídeo sem mudar a imagem: bonecos de longe sem contorno, sem sombra e, bem longe, não desenhados; a graminha atrás da câmera não é desenhada (D-350).

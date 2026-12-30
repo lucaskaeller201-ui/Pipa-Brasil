@@ -74,6 +74,28 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-351 — A pipa pega pela marimba não vira mais furacão: a linha chegava esticada (2026-12-29)
+
+**Pedido do Lucas:** "Peguei a pipa pela marimba e a pipa ainda foi para as
+minhas costas sozinha revirando o vento" — e que isso já acontecia antes da
+virada do vento (D-348).
+
+- **Medido** com os bots como no jogo (linha de bot com 1 passada,
+  `passadas_bots`): em 5 de 5 pegas a pipa girava a 5 700 °/s (o teto) e
+  caía em segundos. O `test_d348_marimba` não pegava isso porque punha 4
+  passadas na linha do bot.
+- **A causa:** a linha da avoada chegava esticada: 25 m de repouso ocupando
+  33 m (a marimba arrastando a pipa pelo vento, com a linha de bot calculada
+  com poucas passadas). Na sua mão, com as passadas cheias, ela voltava aos
+  25 m num passo: 190 N de tranco e a pipa a 90 m/s.
+- **Correção (`FreeMode.ajustar_linha_ao_esticado`, em `_pegar_pela_linha`,
+  vale para marimba e mão):** cada pedaço da linha passa a ter de repouso o
+  tamanho que já tem (só cresce). A pipa vem como estava e sobe: 8 de 8 pegas
+  no céu, giro máximo 170–370 °/s no primeiro segundo e depois menos de 15.
+- A pipa ir para trás de você, por si só, é o vento: ela sempre fica do lado
+  para onde o vento vai.
+- Teste: `tests/unit/test_d351_marimba.gd` (com a linha de bot como no jogo).
+
 ### D-350 — Menos peso na placa de vídeo sem mudar a imagem: bonecos de longe e graminha em pedaços (2026-12-29)
 
 **Pedido do Lucas:** o celular esquentando muito (relatório da 0.146.0: 23 a

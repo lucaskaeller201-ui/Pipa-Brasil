@@ -3650,6 +3650,15 @@ func _amarrar(av: Flyer, tl: ParticleChain, idx: int, eu: Flyer) -> void:
 	_messages.append("Amarrou a avoada na sua linha! Recolha para levar ao estoque.")
 
 
+## D-351: cada pedaço da linha passa a ter de repouso o tamanho que já tem
+## (só cresce; nunca encurta).
+static func ajustar_linha_ao_esticado(c: ParticleChain) -> void:
+	for j in c.rest.size():
+		var real := c.pos[j].distance_to(c.pos[j + 1])
+		if is_finite(real) and real > c.rest[j]:
+			c.rest[j] = real
+
+
 func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> void:
 	world.combat.forget(av)
 	# o de cima (até a pipa) vira a sua linha. D-227: o pedaço de baixo da mão
@@ -3669,6 +3678,13 @@ func _pegar_pela_linha(av: Flyer, tl: ParticleChain, idx: int, mao: Vector3) -> 
 	# passadas): na sua mão ela esticava menos e fazia barriga. Agora é calculada
 	# como a sua.
 	av.extra_sweeps = passadas_extras
+	# D-351: a linha da avoada chega esticada (a marimba arrastando a pipa
+	# pelo vento, com a linha de bot calculada com poucas passadas): 25 m de
+	# repouso ocupando 33 m. Na sua mão, com as passadas cheias, ela voltava aos
+	# 25 m num passo e jogava a pipa a 90 m/s: a pipa virava um furacão e caía
+	# ("revirando o vento sozinha"). Agora cada pedaço fica do tamanho que já
+	# está (a linha não dá tranco); a pipa vem como estava.
+	ajustar_linha_ao_esticado(nova)
 	av.line = nova
 	av.trailing_line = null
 	av.cut = false
