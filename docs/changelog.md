@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.150.0 — 2026-12-30
+
+- Emotes: roda com 16 emotes (comuns, raros, épicos e lendários), tocando no pipeiro no lobby ou no botão na partida (D-354).
+- Rabiola amarrada na ponta de baixo da pipa e fitinhas moles balançando com o vento (D-354).
+- Cabelos com mais volume (D-354).
+- Página reiniciando: menos trocas de resolução no navegador; memória no diagnóstico (D-354).
+
 ## 0.149.1 — 2026-12-30
 
 - Efeito das pipas raras bem mais simples: só faisquinhas e estrelinhas (D-353).

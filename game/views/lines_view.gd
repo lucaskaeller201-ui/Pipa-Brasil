@@ -189,8 +189,8 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 				cresce = minf(6.4 / maxf(tam, 0.5), 1.8)   # D-310: era 1,2 (de longe a fita some)
 			# D-162 (FPS): fita pequena na tela tem menos pedaços; bem pequena,
 			# metade das fitas (a rabiola de longe parece igual)
-			var n := 1 if tam < 22.0 else (2 if tam < 45.0 else (4 if tam < 90.0 else 6))
-			if n == 1 and cresce <= 1.0 and k % 2 == 1:
+			var n := 2 if tam < 45.0 else (4 if tam < 90.0 else 6)   # D-354: no mínimo 2 (a curva mole aparece de longe)
+			if tam < 22.0 and cresce <= 1.0 and k % 2 == 1:
 				k += 1
 				continue
 			var lado := dir.cross(para_camera)
@@ -224,21 +224,27 @@ func _fita(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: floa
 	var f1 := tempo * 15.0 + semente * 1.7
 	var f2 := tempo * 11.0 + semente * 0.9
 	# D-236: cada fita abre mais para o lado (soltas, cada uma se vê)
-	# D-353: no alto pareciam coladas no barbante (o Lucas): agora cada fita
-	# sai de 35° a 60° do barbante, umas também para a frente/trás (fora do
-	# plano da tela), e o vento balança o ângulo (soltas, como enrolando)
+	# D-353: no alto pareciam coladas no barbante: passaram a sair a 35°–60°.
+	# D-354: mas ficaram "durinhas para os lados" (o Lucas): agora a fita é
+	# mole: sai do nó para o lado e vai CURVANDO para trás com o vento (o
+	# pano não fica reto), cai um pouco com o peso, e uma onda corre por ela
+	# (tremula mais na ponta); o vento muda o quanto ela abre, devagar.
 	var hs := fposmod(semente * 0.53, 1.0)
-	var abre := 0.6 + 0.35 * hs + 0.12 * sin(tempo * 3.1 + semente * 2.3)
+	var abre := 0.5 + 0.3 * hs + 0.18 * sin(tempo * 2.3 + semente * 2.3) + 0.08 * sin(tempo * 5.1 + semente)
 	# de longe (fita aumentada, D-300) abre menos: não fica maior que a pipa
 	abre *= clampf(0.45 / maxf(comp, 0.01), 0.5, 1.0)
-	var corpo := dir * (comp * (1.0 - 0.45 * abre)) + saida * (comp * abre) + normal * (comp * 0.35 * (fposmod(semente * 0.29, 1.0) - 0.5))
+	var fora_plano := normal * (comp * 0.3 * (fposmod(semente * 0.29, 1.0) - 0.5))
 	var branco := Color(1, 1, 1, cor.a)
 	for j in n + 1:
 		var s := float(j) / n
-		var treme := sin(f1 + s * 5.0) * s
-		var treme2 := cos(f2 + s * 3.0) * s
-		# corpo da fita: para trás (dir), um pouco para fora (saida), com o vento
-		var pos := c + corpo * s + saida * (comp * 0.2 * treme) + normal * (comp * 0.22 * treme2)
+		# onda correndo da raiz para a ponta (mais forte na ponta)
+		var treme := sin(f1 - s * 6.0) * s
+		var treme2 := cos(f2 - s * 4.0) * s
+		# para o lado primeiro, depois curvando para trás (curva mole)
+		var lateral := abre * comp * 1.25 * (s - 0.5 * s * s)
+		var atras := comp * (0.3 * s + 0.65 * s * s)
+		var pos := c + saida * lateral + dir * atras + fora_plano * s + Vector3.DOWN * (comp * 0.18 * s * s) \
+			+ saida * (comp * 0.16 * treme) + normal * (comp * 0.24 * treme2)
 		# torção: a fita gira em volta do comprimento
 		var ang := torce0 + s * TAU * voltas + tempo * 6.0 * s
 		var ca := cos(ang)

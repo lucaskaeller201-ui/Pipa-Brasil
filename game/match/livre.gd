@@ -601,6 +601,8 @@ func _linha_com_no(fl: Flyer, cor_sua: Color) -> bool:
 
 
 var _escala_base := -1.0
+var _trocas_escala := 0
+const TROCAS_ESCALA_WEB := 6
 
 
 ## D-139: no celular, a resolução do 3D se ajusta sozinha: caindo de 40 fps,
@@ -649,12 +651,23 @@ func _resolucao_dinamica(fps_teste := -1.0) -> void:
 	_escala_espera = maxi(_escala_espera - 1, 0)
 	if _escala_espera > 0:
 		return
+	# D-354: no navegador (iPhone), a página reiniciava sozinha depois de
+	# 15–20 min. A memória do jogo fica parada numa partida longa (medido);
+	# o que cresce é a da placa de vídeo, e cada troca de resolução deixa as
+	# imagens velhas do 3D para o navegador soltar quando quiser. No
+	# navegador: no máximo uma troca por minuto e 6 por partida.
+	var web := OS.has_feature("web")
+	var espera := 120 if web else 12
+	if web and _trocas_escala >= TROCAS_ESCALA_WEB:
+		return
 	if fps < alvo * 0.67 and _degrau_calor >= 2 and vp.scaling_3d_scale > maxf(0.45, _escala_base - 0.25):
-		vp.scaling_3d_scale -= 0.05
-		_escala_espera = 12
+		vp.scaling_3d_scale -= 0.1 if web else 0.05
+		_escala_espera = espera
+		_trocas_escala += 1
 	elif fps > alvo * 0.92 and vp.scaling_3d_scale < _escala_base:
-		vp.scaling_3d_scale = minf(_escala_base, vp.scaling_3d_scale + 0.05)
-		_escala_espera = 12
+		vp.scaling_3d_scale = minf(_escala_base, vp.scaling_3d_scale + (0.1 if web else 0.05))
+		_escala_espera = espera
+		_trocas_escala += 1
 
 
 const ALVO_QUALIDADE := 30.0   ## D-251: FPS abaixo do qual (×0,8) a economia começa
@@ -1606,7 +1619,8 @@ func _amostra_diag(fps: float, quadro_ms: float, jogo_ms: float, fisica_ms: floa
 		"escala": get_viewport().scaling_3d_scale, "pipas": modo.world.flyers.size(), "avoadas": av,
 		"economia": _degrau_calor,
 		"objetos": Performance.get_monitor(Performance.OBJECT_COUNT),
-		"memoria": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0})
+		"memoria": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		"video": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0})
 	_pior_quadro = 0.0
 
 
@@ -1890,16 +1904,17 @@ func _process(delta: float) -> void:
 			# longe aparecia sem rabiola); presa numa linha, sempre
 			var d2_r := fl.kite.position.distance_squared_to(_camera.global_position)
 			if fl.tag == 0 or d2_r < 25600.0 or fl.caught_by != null:
-				_linhas.call("desenhar_cadeia", fl.tail.pos, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else (2 if d2_r < 4900.0 else 1))   # D-150: barbante da rabiola mais liso
+				var rab_pts := rabiola_no_desenho(fl.kite, fl.tail.pos, KiteView.escala_de(estilo))   # D-354
+				_linhas.call("desenhar_cadeia", rab_pts, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else (2 if d2_r < 4900.0 else 1))   # D-150: barbante da rabiola mais liso
 				var fitas: Array = estilo["fitas"]
 				var fita_larga := false
 				if fl.tag == 0 and economia.rabiola > 0 and economia.rabiola < Estilos.RABIOLAS.size():
 					fitas = Estilos.RABIOLAS[economia.rabiola]["cores"]   # D-181: a rabiola comprada
 					fita_larga = bool(Estilos.RABIOLAS[economia.rabiola].get("fita", false))
 				if fita_larga:
-					_linhas.call("desenhar_rabiola", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0, fl.kite.velocity.length())   # D-216
+					_linhas.call("desenhar_rabiola", rab_pts, fitas, Time.get_ticks_msec() / 1000.0, fl.kite.velocity.length())   # D-216
 				else:
-					_linhas.call("desenhar_fitinhas", fl.tail.pos, fitas, Time.get_ticks_msec() / 1000.0)
+					_linhas.call("desenhar_fitinhas", rab_pts, fitas, Time.get_ticks_msec() / 1000.0)
 	_desenhar_soltos()
 	_desenhar_marimba()   # D-320
 	if _tutorial != null and is_instance_valid(_tutorial):
@@ -1962,6 +1977,7 @@ func _process(delta: float) -> void:
 	_atualizar_textos(eu)
 	_sobreposicao.queue_redraw()
 	_medir_tempo("textos", tq)
+	_emotes_por_quadro()   # D-354
 
 
 func _atualizar_vistas() -> void:
@@ -5634,6 +5650,11 @@ func _criar_interface() -> void:
 	chat.pressed.connect(_abrir_chat)
 	_criar_chat(raiz)
 	# D-273: a mochila (equipar pipa, linha e rabiola sem sair da partida)
+	# D-354: a roda de emotes
+	var bt_emote: Button = BotaoRedondo.new("emote")
+	bt_emote.name = "BotaoEmote"
+	cantos.add_child(bt_emote)
+	bt_emote.pressed.connect(_abrir_emotes)
 	var moch: Button = BotaoRedondo.new("mochila")
 	moch.name = "BotaoMochila"
 	cantos.add_child(moch)
@@ -5658,6 +5679,7 @@ func _criar_interface() -> void:
 
 	_criar_painel_mao(raiz)
 	_criar_lobby(raiz)
+	_criar_roda_emotes()   # D-354
 
 	var versao := Label.new()
 	_versao = versao
@@ -6168,6 +6190,13 @@ func _animar_bonecos(delta: float) -> void:
 			corpo.set("mao_e_alvo", Vector3.INF)
 			corpo.set("fecha_d", -1.0)
 			corpo.set("fecha_e", -1.0)
+			if not _no_lobby and corpo.has_method("emote_peso") and float(corpo.call("emote_peso")) > 0.0:
+				# D-354: fazendo emote na partida: a pose do emote manda no corpo
+				var fr_em := -corpo.global_basis.z
+				corpo.call("atualizar", corpo.global_transform * Vector3(0.22, 0.87, -0.03), corpo.global_position + fr_em * 20.0 + Vector3(0.0, 1.6, 0.0), 0.0, dt_b)
+				if _andador != null:
+					corpo.call("andar", _andador.vel, dt_b)
+				continue
 			if not _corpo_em_1p() and _pose_3p(corpo, dt_b):
 				continue
 		if i == 0 and _guardar_ativo() and bool(_guardando["na_mao"]):
@@ -6678,6 +6707,112 @@ func _chuva_ligar(ligar: bool) -> void:
 		if not ligar:
 			_chuva.queue_free()
 			_chuva = null
+
+
+## D-354: EMOTES. A roda (game/ui/roda_emotes.gd) abre tocando no pipeiro no
+## lobby ou no botão de emote na partida. Na partida, com a pipa no alto não
+## dá (a mão está na linha); com ela na mão, a pipa some da mão durante o
+## emote e a câmera vai para trás do pipeiro (para você se ver) e volta no
+## fim. Andar, pular, colocar no alto ou guardar cancela na hora (a pose
+## volta misturando em 0,25 s).
+const RodaEmotes := preload("res://game/ui/roda_emotes.gd")
+var _roda: Control
+var _emote_cam_antes := -1      ## -1: a câmera não foi mexida; 0/1: era 1ª pessoa?
+var _pipa_escondida_emote := false
+var ultimo_emote := ""          ## (testes)
+
+
+func _criar_roda_emotes() -> void:
+	var camada := CanvasLayer.new()
+	camada.name = "CamadaEmotes"
+	camada.layer = 60
+	camada.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(camada)
+	_roda = RodaEmotes.new()
+	camada.add_child(_roda)
+	_roda.add_to_group("botao_livre")
+	_roda.escolheu.connect(_tocar_meu_emote)
+
+
+func _abrir_emotes() -> void:
+	if _roda == null or _corpos.is_empty():
+		return
+	if not _no_lobby and _pipa_voando():
+		_avisar("Recolha a pipa para fazer emote: a mão está na linha.")
+		return
+	if not _no_lobby and (_lanc_fase != 0 or _guardar_ativo()):
+		return
+	_roda.call("abrir")
+
+
+func _tocar_meu_emote(id: String) -> void:
+	if _corpos.is_empty():
+		return
+	var c: Node3D = _corpos[0]
+	if not c.has_method("tocar_emote"):
+		return
+	if not _no_lobby and _emote_cam_antes < 0:
+		_emote_cam_antes = 1 if _primeira_pessoa else 0
+		_primeira_pessoa = false
+	ultimo_emote = id
+	c.call("tocar_emote", id)
+
+
+func _emotes_por_quadro() -> void:
+	if _corpos.is_empty():
+		return
+	var c: Node3D = _corpos[0]
+	if not c.has_method("emote_ativo"):
+		return
+	var ativo := bool(c.call("emote_ativo"))
+	if ativo:
+		var cancela := false
+		if _no_lobby:
+			cancela = not _vitrine_lobby()
+		else:
+			cancela = (_andador != null and _andador.rapidez() > 0.25) or _lanc_fase != 0 or _pipa_voando() \
+				or _guardar_ativo() or (_andador != null and not _andador.no_chao)
+		if cancela:
+			c.call("parar_emote")
+	var peso := float(c.call("emote_peso"))
+	var esconder := peso > 0.01 and not _no_lobby
+	if esconder and is_instance_valid(_pipa_mao) and _pipa_mao.visible:
+		_pipa_mao.visible = false
+		_pipa_escondida_emote = true
+	elif not esconder and _pipa_escondida_emote:
+		_pipa_escondida_emote = false
+		if is_instance_valid(_pipa_mao) and modo.you_on_hand:
+			_pipa_mao.visible = true
+	if _emote_cam_antes >= 0 and not bool(c.call("emote_ativo")) and peso <= 0.0:
+		_primeira_pessoa = _emote_cam_antes == 1
+		_emote_cam_antes = -1
+
+
+## D-354: a rabiola amarrada na ponta de baixo do DESENHO da pipa. A pipa é
+## desenhada 30% maior que a da física (D-176, crescendo em volta do
+## cabresto), mas a rabiola prende na ponta de baixo da física: no desenho
+## ela saía ~14 cm acima da ponta (o Lucas: "parece amarrada no meio da
+## pipa"). Só o desenho: o começo da rabiola vai para a ponta desenhada e o
+## deslocamento some ao longo do primeiro 1,5 m; a física não muda.
+const RABIOLA_EMENDA := 1.5
+
+
+static func rabiola_no_desenho(kite: KiteBody, pts: PackedVector3Array, escala: float) -> PackedVector3Array:
+	if pts.is_empty() or absf(escala - 1.0) < 0.001:
+		return pts
+	var def := kite.definition
+	var tow := def.tow_point
+	var d := kite.world_point(tow + (def.tail_attach - tow) * escala) - kite.world_point(def.tail_attach)
+	var out := pts.duplicate()
+	var andou := 0.0
+	for i in out.size():
+		if i > 0:
+			andou += pts[i].distance_to(pts[i - 1])
+		var f := 1.0 - smoothstep(0.0, RABIOLA_EMENDA, andou)
+		if f <= 0.0:
+			break
+		out[i] = pts[i] + d * f
+	return out
 
 
 ## D-352: a tempestade (céu fechando, relâmpagos, trovões, arco-íris depois).

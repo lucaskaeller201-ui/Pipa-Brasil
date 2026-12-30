@@ -443,6 +443,25 @@ func abrir_perfil() -> void:
 func _pagina_jogar() -> Control:
 	var pg := _pagina()
 	pg.name = "Jogar"
+	# D-354: tocar no pipeiro (no meio da tela) abre a roda de emotes
+	var toque := Control.new()
+	toque.name = "ToqueNoPipeiro"
+	toque.anchor_left = 0.36
+	toque.anchor_right = 0.64
+	toque.anchor_top = 0.16
+	toque.anchor_bottom = 0.9
+	toque.mouse_filter = Control.MOUSE_FILTER_STOP
+	var de := [Vector2.INF]
+	toque.gui_input.connect(func(ev: InputEvent) -> void:
+		var aperto := (ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT) or ev is InputEventScreenTouch
+		if not aperto:
+			return
+		if ev.pressed:
+			de[0] = ev.position
+		elif de[0].is_finite() and (ev.position - de[0]).length() < 24.0:
+			de[0] = Vector2.INF
+			host.call("_abrir_emotes"))
+	pg.add_child(toque)
 	# canto de baixo à direita: o cartão do mapa, as escolhas e o JOGAR
 	var largura := 430.0
 	_jogar = _BotaoJogar.new()

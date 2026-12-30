@@ -75,6 +75,7 @@ func amostra(d: Dictionary, agora_ms := -1) -> void:
 	_acum["pior"] = maxf(float(_acum.get("pior", 0.0)), float(d.get("pior", 0.0)))
 	_acum["objetos"] = float(d.get("objetos", 0.0))
 	_acum["memoria"] = float(d.get("memoria", 0.0))
+	_acum["video"] = float(d.get("video", 0.0))   # D-354
 	_n += 1
 	if t - _minuto_ms >= MINUTO_MS:
 		_fechar_minuto(t)
@@ -92,6 +93,7 @@ func _fechar_minuto(t: int) -> void:
 	l["pior"] = _acum["pior"]
 	l["objetos"] = _acum["objetos"]
 	l["memoria"] = _acum["memoria"]
+	l["video"] = _acum.get("video", 0.0)
 	linhas.append(l)
 	if linhas.size() > 90:
 		linhas.remove_at(0)   # guarda até 1h30
@@ -101,13 +103,16 @@ func _fechar_minuto(t: int) -> void:
 
 
 func _linha_txt(l: Dictionary) -> String:
-	return "%5.1f %4.0f %4.0f %5.1f %5.0f %5.1f %5.1f %5.1f %4.0f %5.0f %4.2f %3.0f %3.0f %3.1f" % [
+	# D-354: memória do jogo e de vídeo (MB) no fim de cada minuto: a página
+	# que reinicia depois de 15–20 min é a memória crescendo
+	return "%5.1f %4.0f %4.0f %5.1f %5.0f %5.1f %5.1f %5.1f %4.0f %5.0f %4.2f %3.0f %3.0f %3.1f %4.0f %4.0f" % [
 		float(l["min"]), float(l["fps"]), float(l["fps_min"]), float(l["quadro"]), float(l["pior"]),
 		float(l["jogo"]), float(l["fisica"]), float(l["resto"]), float(l["desenhos"]), float(l["tri"]) / 1000.0,
-		float(l["escala"]), float(l["pipas"]), float(l["avoadas"]), float(l["economia"])]
+		float(l["escala"]), float(l["pipas"]), float(l["avoadas"]), float(l["economia"]),
+		float(l.get("memoria", 0.0)), float(l.get("video", 0.0))]
 
 
-const CABECALHO := "  min  fps  mín quadro  pior  jogo físic resto desen tri.k  3D  pip avo eco"
+const CABECALHO := "  min  fps  mín quadro  pior  jogo físic resto desen tri.k  3D  pip avo eco  mem  víd"
 
 
 func _atualizar_texto(atual := {}) -> void:
@@ -117,9 +122,10 @@ func _atualizar_texto(atual := {}) -> void:
 	for l in linhas.slice(maxi(linhas.size() - 6, 0)):
 		s += "\n" + _linha_txt(l)
 	if not atual.is_empty():
-		s += "\nagora: %d fps · quadro %.0f ms · 3D %.2f · %d desenhos · %dk tri" % [
+		s += "\nagora: %d fps · quadro %.0f ms · 3D %.2f · %d desenhos · %dk tri · mem %d MB · vídeo %d MB" % [
 			int(atual.get("fps", 0)), float(atual.get("quadro", 0)), float(atual.get("escala", 0)),
-			int(atual.get("desenhos", 0)), int(float(atual.get("tri", 0)) / 1000.0)]
+			int(atual.get("desenhos", 0)), int(float(atual.get("tri", 0)) / 1000.0),
+			int(atual.get("memoria", 0)), int(atual.get("video", 0))]
 	_texto.text = s
 
 

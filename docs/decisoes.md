@@ -74,6 +74,56 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-354 — Emotes com roda, rabiola mole e amarrada na ponta, cabelo com volume, memória no diagnóstico (2026-12-30)
+
+**Pedido do Lucas:** rabiola "durinha para os lados" (mais mole, com o
+vento); "parece amarrada no meio da pipa"; a página reiniciou depois de
+15–20 min; cabelos com mais volume; emotes com uma roda como nos jogos de
+ação, dos básicos aos lendários, alguns de pipa, sem braço atravessando o
+corpo.
+
+- **Rabiola amarrada na ponta (`rabiola_no_desenho`):** a pipa é desenhada
+  30% maior em volta do cabresto (D-176), mas a rabiola prendia na ponta de
+  baixo da física: no desenho saía ~16 cm acima da ponta. Só o desenho: o
+  começo da rabiola vai para a ponta desenhada e o deslocamento some no
+  primeiro 1,5 m. A física não muda.
+- **Fitinhas moles (`LinesView._fita`):** cada fita sai do nó para o lado e
+  vai curvando para trás (curva, não reta), cai um pouco com o peso, uma
+  onda corre da raiz para a ponta e o vento muda devagar o quanto ela abre.
+  De longe, no mínimo 2 pedaços por fita (a curva aparece).
+- **Página reiniciando:** partida longa no computador (8,5 min, bots,
+  ciclo): objetos e memória do jogo param de crescer (336 MB estáveis
+  depois de 5 min). O que sobra é a memória da placa de vídeo no navegador:
+  cada troca da resolução 3D deixa as imagens velhas para o Safari soltar.
+  No navegador agora é no máximo uma troca por minuto e 6 por partida (em
+  passos de 10%). O diagnóstico ganhou as colunas `mem` e `víd` (MB) por
+  minuto para confirmar no iPhone.
+- **Cabelo com volume (`Anime._cabelo`):** mechas 22% mais compridas e 15%
+  mais grossas na base, casca mais alta; o espetado ganhou pontas grossas e
+  compridas subindo e abrindo para trás. A franja não cresce (não tampa os
+  olhos). Com boné, como antes.
+- **Emotes (`game/world/emotes.gd`, `emote_fx.gd`, `game/ui/roda_emotes.gd`):**
+  16 emotes nossos em 4 raridades: Comum (Tchauzinho, Joinha, Palmas, É
+  Nóis!, Risada, Mandando Linha), Raro (Coração, Passinho da Laje, Olha Lá
+  Em Cima), Épico (Rabiola no Ar, Carretilha Turbo, Chuva de Pipas) e
+  Lendário (Rei da Laje, Pipa Voadora, Trovão do Céu, Dança do Vento).
+  Cada um é uma sequência de poses (mãos, cotovelos, tronco, cabeça,
+  agachar, pulo, giro, quadril, dedos) tocada pelo `Pessoa` por cima da
+  pose normal (mistura de 0,25 s na entrada e na saída); os braços seguem
+  no IK com os cotovelos para fora (teste: nenhuma mão dentro do corpo,
+  cruzando para o outro lado ou longe demais). Efeitos sem luz nova:
+  corações, estrelas, pipinhas caindo, rabiola girando, carretilha com
+  faíscas, coroa dourada, pipinha que dá a volta nele e volta para a mão,
+  raio com trovão, redemoinho de vento.
+  **Roda:** 8 espaços por página (2 páginas), cada um com o bonequinho na
+  pose do emote, o nome e a cor da raridade; toque ou arraste e solte.
+  Abre tocando no pipeiro no lobby ou no botão novo de emote na partida.
+  Na partida: com a pipa no alto não dá (a mão está na linha); com ela na
+  mão, a pipa some da mão, a câmera vai para trás do pipeiro e volta no
+  fim; andar, pular, colocar no alto ou guardar cancela na hora. Emote em
+  dupla fica para quando tiver jogo online.
+- Teste: `tests/unit/test_d354.gd`.
+
 ### D-353 — Efeito das raras simples, fitinhas soltas no alto e Colocar no Alto direto (2026-12-30)
 
 **Pedido do Lucas:** "os efeitos estão muito exagerados… tira esse fogaréu";

@@ -232,6 +232,15 @@ static func icone(c: CanvasItem, nome: String, p: Vector2, r: float, cor := BRAN
 			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.45, r * 0.4), p + Vector2(-r * 0.6, r * 0.85), p + Vector2(-r * 0.05, r * 0.45)]), cor)
 			for k in 3:
 				c.draw_circle(p + Vector2((k - 1) * r * 0.45, -r * 0.1), r * 0.12, Color(0.03, 0.04, 0.07))
+		"emote":
+			# D-354: bonequinho com um braço para cima (a roda de emotes)
+			var w := maxf(r * 0.16, 1.5)
+			c.draw_circle(p + Vector2(0, -r * 0.62), r * 0.2, cor)
+			c.draw_line(p + Vector2(0, -r * 0.4), p + Vector2(0, r * 0.2), cor, w * 1.2, true)
+			c.draw_polyline(PackedVector2Array([p + Vector2(0, -r * 0.3), p + Vector2(r * 0.35, -r * 0.55), p + Vector2(r * 0.5, -r * 0.9)]), cor, w, true)
+			c.draw_polyline(PackedVector2Array([p + Vector2(0, -r * 0.3), p + Vector2(-r * 0.4, -r * 0.1), p + Vector2(-r * 0.55, r * 0.1)]), cor, w, true)
+			c.draw_polyline(PackedVector2Array([p + Vector2(0, r * 0.2), p + Vector2(r * 0.25, r * 0.5), p + Vector2(r * 0.3, r * 0.85)]), cor, w, true)
+			c.draw_polyline(PackedVector2Array([p + Vector2(0, r * 0.2), p + Vector2(-r * 0.3, r * 0.45), p + Vector2(-r * 0.5, r * 0.75)]), cor, w, true)
 		"pausa":
 			c.draw_rect(Rect2(p + Vector2(-r * 0.5, -r * 0.65), Vector2(r * 0.35, r * 1.3)), cor)
 			c.draw_rect(Rect2(p + Vector2(r * 0.15, -r * 0.65), Vector2(r * 0.35, r * 1.3)), cor)

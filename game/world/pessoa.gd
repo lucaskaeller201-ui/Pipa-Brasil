@@ -67,6 +67,8 @@ static func veste_time(arquivo: String) -> bool:
 	return ANIME or MODELOS.has(arquivo)
 const Camisas := preload("res://game/world/camisas.gd")
 const Anime := preload("res://game/world/anime.gd")
+const EmoteFx := preload("res://game/world/emote_fx.gd")   ## D-354
+const EmotesDados := preload("res://game/world/emotes.gd")   ## D-354
 ## D-286: personagens anime (malha feita em código sobre o mesmo esqueleto)
 const ANIME := true
 var _anime := {}
@@ -1088,6 +1090,15 @@ var _no_ar_antes := false
 
 
 func _pernas() -> void:
+	_pernas_base()
+	# D-354: o emote mexe o corpo inteiro (pulinho, quadril de lado, giro)
+	if _modelo != null:
+		_modelo.rotation.y = PI + _em_giro * _em_w
+		_modelo.position.x += _em_lado * _em_w
+		_modelo.position.y += _em_pulo * _em_w
+
+
+func _pernas_base() -> void:
 	var cab := int(_ossos.get("cabeca", -1))
 	if cab >= 0:
 		_esq.set_bone_pose_scale(cab, Vector3.ONE * (0.001 if sem_cabeca else 1.0))
@@ -1105,10 +1116,11 @@ func _pernas() -> void:
 	if _ossos.get("coxa_d", -1) < 0 or _ossos.get("coxa_e", -1) < 0:
 		return
 	var inv := _esq.global_transform.affine_inverse()
-	if agachar > 0.01:
+	var ag_t := maxf(agachar, _em_ag * _em_w)   # D-354: o emote também agacha
+	if ag_t > 0.01:
 		# D-182: agachado: o quadril desce, os pés ficam no chão e os joelhos
 		# dobram para a frente
-		_modelo.position.y = -0.48 * agachar
+		_modelo.position.y = -0.48 * ag_t
 		_modelo.position.x = 0.0
 		inv = _esq.global_transform.affine_inverse()
 		var fr := -global_basis.z
@@ -1156,7 +1168,7 @@ func _pernas() -> void:
 	var dt_p := maxf(get_process_delta_time(), 1e-3)
 	if is_finite(_yaw_ant):
 		var w := absf(wrapf(rotation.y - _yaw_ant, -PI, PI)) / dt_p
-		var quer_g := 1.0 if (w > 0.9 and v < 0.15 and agachar < 0.01) else 0.0
+		var quer_g := 1.0 if (w > 0.9 and v < 0.15 and ag_t < 0.01 and _em_w < 0.01) else 0.0
 		_gira_passo = move_toward(_gira_passo, quer_g, dt_p * (6.0 if quer_g > 0.0 else 2.5))
 		if _gira_passo > 0.0 and v < 0.15:
 			_fase = fmod(_fase + dt_p * 9.0 * _gira_passo, TAU)
@@ -1222,6 +1234,111 @@ func _pernas() -> void:
 		_ik(_ossos["coxa_" + lado], _ossos["joelho_" + lado], _ossos["pe_" + lado], inv * alvo, inv * polo)
 
 
+# ---------------------------------------------------------------------------
+# D-354: emotes (game/world/emotes.gd): a pose do emote vai por cima da pose
+# normal, misturada (entra e sai em EMOTE_MISTURA s). Os braços continuam
+# no IK com os cotovelos para fora: nada atravessa o corpo.
+# ---------------------------------------------------------------------------
+const EMOTE_MISTURA := 0.25
+var emote := ""                 ## o emote tocando ("" = nenhum)
+var emote_t := 0.0
+var emote_olhar := Vector3.INF  ## (efeitos) a cabeça segue este ponto do mundo
+var _em_id := ""                ## o último (continua enquanto sai da mistura)
+var _em_w := 0.0
+var _em_pose := {}
+var _em_ag := 0.0
+var _em_pulo := 0.0
+var _em_giro := 0.0
+var _em_lado := 0.0
+var _em_fx: Node3D
+signal emote_acabou(id: String)
+
+
+func tocar_emote(id: String) -> void:
+	if EmotesDados.pegar(id).is_empty():
+		return
+	parar_emote(false)
+	emote = id
+	_em_id = id
+	emote_t = 0.0
+	emote_olhar = Vector3.INF
+	var fx := String(EmotesDados.pegar(id).get("fx", ""))
+	if fx != "":
+		_em_fx = EmoteFx.new()
+		_em_fx.name = "EmoteFx"
+		add_child(_em_fx)
+		_em_fx.call("comecar", self, fx)
+
+
+func parar_emote(avisar := true) -> void:
+	var era := emote
+	emote = ""
+	emote_olhar = Vector3.INF
+	if _em_fx != null and is_instance_valid(_em_fx):
+		_em_fx.call("acabar")
+	_em_fx = null
+	if avisar and era != "":
+		emote_acabou.emit(era)
+
+
+func emote_ativo() -> bool:
+	return emote != ""
+
+
+## Peso do emote agora (0..1): para quem quiser saber se ainda está saindo.
+func emote_peso() -> float:
+	return _em_w
+
+
+func _emote_passo(delta: float) -> void:
+	if emote != "":
+		emote_t += delta
+		var e: Dictionary = EmotesDados.pegar(emote)
+		if not bool(e["loop"]) and emote_t >= float(e["dur"]):
+			parar_emote()
+	_em_w = move_toward(_em_w, 1.0 if emote != "" else 0.0, delta / EMOTE_MISTURA)
+	if _em_w <= 0.0:
+		_em_ag = 0.0
+		_em_pulo = 0.0
+		_em_giro = 0.0
+		_em_lado = 0.0
+		return
+	_em_pose = EmotesDados.amostrar(_em_id, emote_t)
+	_em_ag = float(_em_pose["ag"])
+	_em_pulo = float(_em_pose["pulo"])
+	_em_giro = float(_em_pose["giro"])
+	_em_lado = float(_em_pose["lado"])
+	if _em_fx != null and is_instance_valid(_em_fx):
+		_em_fx.call("passo", emote_t, delta)
+
+
+func _emote_tf() -> Transform3D:
+	return global_transform * Transform3D(Basis(Vector3.UP, _em_giro * _em_w), Vector3(_em_lado * _em_w, _em_pulo * _em_w, 0.0))
+
+
+func _emote_olhar_dir(cabeca: Vector3) -> Vector3:
+	if emote_olhar.is_finite() and emote_olhar.distance_to(cabeca) > 0.3:
+		return (emote_olhar - cabeca).normalized()
+	var gb := global_basis * Basis(Vector3.UP, _em_giro * _em_w)
+	var c: Vector2 = _em_pose["cab"]
+	return (Basis(Vector3.UP, c.x) * Basis(gb.x.normalized(), c.y)) * (-gb.z).normalized()
+
+
+## Onde está a mão agora no mundo ("d" ou "e"): para os efeitos.
+func mao_no_mundo(lado: String) -> Vector3:
+	var b := int(_ossos.get("mao_" + lado, -1))
+	if b < 0 or _esq == null:
+		return global_position + Vector3(0, 1.2, 0)
+	return _esq.global_transform * _global(b).origin
+
+
+func cabeca_no_mundo() -> Vector3:
+	var b := int(_ossos.get("cabeca", -1))
+	if b < 0 or _esq == null:
+		return global_position + Vector3(0, 1.65, 0)
+	return _esq.global_transform * _global(b).origin
+
+
 ## mao: onde está a mão da física; alvo: a pipa; puxando: 0..1.
 func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> void:
 	if _esq == null or not is_inside_tree():
@@ -1237,9 +1354,10 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	else:
 		_mao_s = _mao_s.lerp(mao, 1.0 - exp(-20.0 * delta))
 	mao = _mao_s
+	_emote_passo(delta)   # D-354
 	var para := alvo - global_position
 	para.y = 0.0
-	if para.length_squared() > 0.01:
+	if para.length_squared() > 0.01 and _em_w < 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-para.x, -para.z), 1.0 - exp(-6.0 * delta))
 	for b in _repouso:
 		_esq.set_bone_pose_rotation(b, _repouso[b])
@@ -1257,6 +1375,13 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		_girar(_ossos["coluna"], Quaternion((ib * direita).normalized(), -ang))
 		if _anda > 0.05:
 			_girar(_ossos["coluna"], Quaternion((ib * Vector3.UP).normalized(), sin(_fase) * (0.06 + 0.12 * corre_c) * _anda))
+		if _em_w > 0.001:
+			# D-354: o tronco no emote (debruça, gira, de lado), nos eixos já girados
+			var gb := global_basis * Basis(Vector3.UP, _em_giro * _em_w)
+			var pose_c: Dictionary = _em_pose
+			_girar(_ossos["coluna"], Quaternion((ib * gb.x).normalized(), -float(pose_c["col"]) * _em_w))
+			_girar(_ossos["coluna"], Quaternion((ib * gb.y).normalized(), float(pose_c["tor"]) * _em_w))
+			_girar(_ossos["coluna"], Quaternion((ib * -gb.z).normalized(), float(pose_c["lat"]) * _em_w))
 	# braço da linha (direito) até a mão da física
 	var ombro_d := global_transform * Vector3(0.18, 1.42, 0.0)
 	var polo_d := ombro_d + Vector3.DOWN * 0.6 + direita * 0.35 - frente * 0.1
@@ -1294,6 +1419,10 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 		# manda na laje; respira e muda o peso de perna devagar
 		mao = global_transform * Vector3(0.2, 0.97 + sin(_t * 1.6) * 0.004, 0.04)
 		polo_d = global_transform * Vector3(0.6, 1.08, 0.12)
+	if _em_w > 0.001:
+		var etf := _emote_tf()
+		mao = mao.lerp(etf * (_em_pose["md"] as Vector3), _em_w)
+		polo_d = polo_d.lerp(etf * (_em_pose["pd"] as Vector3), _em_w)
 	if _ossos["ombro_d"] >= 0:
 		falta = _ik(_ossos["ombro_d"], _ossos["cot_d"], _ossos["mao_d"], inv * mao, inv * polo_d)
 	# D-154: debruçar suave. Antes, liga-desliga a cada quadro pelo que o IK
@@ -1335,6 +1464,10 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 	if mao_e_alvo.is_finite():
 		barriga = mao_e_alvo
 		polo_e = global_transform * Vector3(-0.5, 0.85, 0.15)
+	if _em_w > 0.001:
+		var etf2 := _emote_tf()
+		barriga = barriga.lerp(etf2 * (_em_pose["me"] as Vector3), _em_w)
+		polo_e = polo_e.lerp(etf2 * (_em_pose["pe"] as Vector3), _em_w)
 	if _ossos["ombro_e"] >= 0:
 		_ik(_ossos["ombro_e"], _ossos["cot_e"], _ossos["mao_e"], inv * barriga, inv * polo_e)
 	# cabeça olha para a pipa (limitada)
@@ -1351,12 +1484,19 @@ func atualizar(mao: Vector3, alvo: Vector3, puxando: float, delta: float) -> voi
 			var yaw := clampf(frente.signed_angle_to(plano.normalized(), Vector3.UP), -1.05, 1.05)
 			var pitch := clampf(atan2(quer.y, Vector3(quer.x, 0.0, quer.z).length()), -0.5, 1.05)
 			var dir_cab := (Basis(Vector3.UP, yaw) * Basis(direita, pitch)) * frente
+			if _em_w > 0.001:
+				dir_cab = dir_cab.slerp(_emote_olhar_dir(g), _em_w)   # D-354
 			_olhar = dir_cab if _olhar == Vector3.ZERO else _olhar.slerp(dir_cab, 1.0 - exp(-8.0 * delta))
 			_girar(cab, _de_para(ib * frente, ib * _olhar))
 	_pernas()
 	# D-112: mão da linha fechada; a outra fecha mais quando abraça
-	_fechar_dedos("r", 1.15 if fecha_d < 0.0 else fecha_d)
-	_fechar_dedos("l", lerpf(0.6, 1.1, _abraco) if fecha_e < 0.0 else fecha_e)
+	var fd := 1.15 if fecha_d < 0.0 else fecha_d
+	var fe := lerpf(0.6, 1.1, _abraco) if fecha_e < 0.0 else fecha_e
+	if _em_w > 0.001:
+		fd = lerpf(fd, float(_em_pose["dd"]), _em_w)
+		fe = lerpf(fe, float(_em_pose["de"]), _em_w)
+	_fechar_dedos("r", fd)
+	_fechar_dedos("l", fe)
 
 
 ## D-294: põe (ou tira) a aura do efeito da roupa vestida

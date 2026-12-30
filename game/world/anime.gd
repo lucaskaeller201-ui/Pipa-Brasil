@@ -1186,9 +1186,11 @@ static func _cabelo(esq: Skeleton3D, osso: int, cc: Vector3, med: Dictionary, es
 	var zonas: Array = []
 	match estilo:
 		"espetado":
-			zonas = [[18, -180, 180, 48, 86, 10.0, 15.0, 3.9, 5.2, "subir", 0.42],
-				[14, 65, 295, 2, 46, 9.0, 13.0, 3.5, 4.5, "lado", 0.4],
-				[9, -52, 52, 30, 46, 10.0, 13.5, 3.0, 4.0, "franja", 0.34]]
+			# D-354: espetado de anime com volume (o Lucas: "cabelo com mais
+			# volume"): pontas grossas e compridas subindo e abrindo para trás
+			zonas = [[20, -180, 180, 44, 88, 15.0, 23.0, 5.0, 6.8, "subir", 0.5],
+				[14, 65, 295, 2, 46, 12.0, 17.0, 4.3, 5.4, "lado", 0.45],
+				[9, -52, 52, 30, 46, 11.0, 15.0, 3.4, 4.4, "franja", 0.36]]
 		"repicado":
 			zonas = [[16, -180, 180, 46, 86, 9.0, 13.0, 3.9, 4.9, "cair", 0.38],
 				[16, 60, 300, 0, 46, 11.0, 15.0, 3.6, 4.5, "cair", 0.36],
@@ -1221,7 +1223,18 @@ static func _cabelo(esq: Skeleton3D, osso: int, cc: Vector3, med: Dictionary, es
 			zonas = [[9, -48, 48, 34, 46, 6.0, 9.0, 3.0, 3.8, "franja", 0.3],
 				[10, -180, 180, 45, 86, 6.0, 9.0, 3.9, 4.7, "cair", 0.34],
 				[10, 70, 290, 5, 40, 7.0, 10.0, 3.4, 4.2, "cair", 0.32]]
+	# D-354: mais volume em todos (mechas mais compridas e mais grossas na
+	# base; a casca um pouco mais alta). O boné aperta, como antes.
+	var vol_comp := 1.0 if com_bone or estilo == "espetado" else 1.22
+	var vol_base := 1.0 if com_bone or estilo == "espetado" else 1.15
+	if not com_bone:
+		grosso += 0.35
 	for z in zonas:
+		var vc := 1.0 if String(z[9]) == "franja" else vol_comp   # a franja não tampa os olhos
+		z[5] = float(z[5]) * vc
+		z[6] = float(z[6]) * vc
+		z[7] = float(z[7]) * vol_base
+		z[8] = float(z[8]) * vol_base
 		for i in int(z[0]):
 			var az := rng.randf_range(float(z[1]), float(z[2]))
 			var el := rng.randf_range(float(z[3]), float(z[4]))
@@ -1276,7 +1289,7 @@ static func _cabelo(esq: Skeleton3D, osso: int, cc: Vector3, med: Dictionary, es
 				"nb":
 					dir = nn * 0.45 + Vector3.DOWN
 				"subir":
-					dir = nn * 0.55 + cima * 0.6 + tras * 0.3 + fl * 0.35 + mexe
+					dir = nn * 0.6 + cima * (0.85 if estilo == "espetado" else 0.6) + tras * 0.3 + fl * 0.35 + mexe
 					curva = tras * 0.4 + baixo * 0.12
 				"lado":
 					dir = nn * 0.55 + fl * 0.65 + cima * 0.1 + mexe
