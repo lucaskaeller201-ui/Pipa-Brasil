@@ -1717,6 +1717,11 @@ func _vibrar_por_quadro(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# D-356: a câmera lenta do corte volta ao normal LOGO no começo do quadro
+	# (estava no fim: se algo no meio falhasse, o jogo ficava a 30% da
+	# velocidade e os bots pareciam parados)
+	if Engine.time_scale < 1.0 and Time.get_ticks_msec() / 1000.0 > _lenta_ate:
+		Engine.time_scale = 1.0
 	_gravar_t += delta
 	if _gravar_t >= GRAVAR_CADA_S:
 		_gravar_t = 0.0
@@ -1974,8 +1979,6 @@ func _process(delta: float) -> void:
 	_tratar_acontecimentos()
 	_efeitos_por_quadro(eu, delta)
 	var agora_real := Time.get_ticks_msec() / 1000.0
-	if Engine.time_scale < 1.0 and agora_real > _lenta_ate:
-		Engine.time_scale = 1.0
 	_banner.visible = agora_real < _banner_ate
 	if eu != null:
 		_giro_carretilha += eu.input.haul_speed * delta * 3.0

@@ -74,6 +74,42 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-356 — Bots mais em cima e atrás de quem alcançam, avoada sem alcance sai, carretilha sem passar da capacidade (2026-12-30)
+
+O Lucas: "as pipas dos bots ficaram paradas, ninguém se mexia; algumas pipas
+caem no canto das casas, a rabiola passa por dentro da casa, não dá para
+pegar e fica ali um bom tempo; os bots devem ser mais ativos e ir mais para
+cima tentar cortar". Na foto, a carretilha mostrava 4001 / 4000 jd.
+
+- **Bots parados**: medido numa partida de verdade (sem você, 240 s, sementes
+  fixas): os bots se mexem 30-45 m a cada 10 s, igual à 0.148.0, e no fluxo
+  "pega a avoada pela linha e dá o nó" a física continua andando. O travado
+  não se repetiu aqui. Achados: (1) bots mirando pipa fora do alcance da linha
+  (lá do outro lado do bairro) ficavam com a linha no máximo, baixos e
+  parados; agora só vão atrás de quem a linha alcança (`_alcanca`) e, se o
+  alvo foge do alcance, escolhem outro em 1 s; (2) bot arrastando a pipa
+  pelo chão lá longe (300 m de linha por 50 s) não contava como "baixa";
+  agora conta e ele sobe outra em 18 s; (3) a volta da câmera lenta ficava
+  no fim do `_process` (se algo no meio falhasse, o jogo ficava a 30%):
+  foi para o começo.
+- **Mais em cima, mais ataque**: linha sem alvo 35-65 m (era 25-60), atacando
+  nunca menos de 30 m (era 20), chegam 0-10 m além da pipa do alvo (era -2 a
+  8), partem para cima de 38 m (era 30) e mais vezes (0,2 s, era 0,3), mais
+  tempo atacando (92%) e decidem mais vezes. Medido: linha de 100 m ou mais
+  faz barriga e a pipa fica MAIS baixa (~20° do chão), por isso o teto ficou
+  em 88-93 m. Puxadas para subir (mesmos comandos) foram testadas e deram
+  só +1° de altura: ficaram de fora. A física não mudou.
+- **Avoada no canto da casa**: `alcancavel()` procura um lugar livre para o
+  pipeiro ficar em pé em volta da pipa ou da linha (0, 0,6 e 1,2 m, com o
+  corpo do Andador e a altura da mão das contas do xepar). Parada (menos de
+  1,5 m/s) e sem alcance por 5 s: sai. As que dá para pegar ficam o tempo de
+  sempre.
+- **4001 / 4000**: o recarregar usava `int(carretel_jd)` (3999,6 → 3999) e
+  enchia 1 jd a mais. Agora conta com as jardas quebradas e nunca passa da
+  capacidade; ao abrir, o que passava volta para a mochila.
+
+Teste: `tests/unit/test_d356.gd`.
+
 ### D-355 — Avoada com a cor dela e jardas ao enrolar, pipa reta na mão, emotes mais naturais, mapa grande (2026-12-30)
 
 **Pedido do Lucas:** emotes "esquisitos, robóticos, sem efeitos bonitos";

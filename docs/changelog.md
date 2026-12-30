@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## 0.150.2 — 2026-12-30
+
+- Bots mais ativos: mais linha (pipas mais em cima), chegam por cima do alvo, partem para o corte mais vezes e só vão atrás de quem a linha alcança (D-356).
+- Bot com a pipa sendo arrastada no chão lá longe desiste e sobe outra (D-356).
+- Avoada presa no canto da casa (onde ninguém alcança) sai em 5 s, em vez de ficar 20-25 s (D-356).
+- A carretilha não passa mais da capacidade (mostrava 4001 / 4000); quem já tinha salvo assim volta ao normal (D-356).
+- A câmera lenta volta ao normal logo no começo do quadro (não prende mais o jogo devagar) (D-356).
+
 ## 0.150.1 — 2026-12-30
 
 - A avoada pega pela linha mantém a cor da linha dela; as jardas entram na carretilha conforme você enrola (D-355).

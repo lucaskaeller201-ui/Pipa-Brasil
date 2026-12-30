@@ -624,6 +624,7 @@ func update(dt: float) -> void:
 	for c in _solta_desde.keys():
 		if not world.loose_chains.has(c):
 			_solta_desde.erase(c)
+	_sem_inalcancaveis(dt)
 	for r in _remocoes.duplicate():
 		if _na_marimba(r[0]):
 			_remocoes.erase(r)   # D-339: enroscou na marimba: não some mais
@@ -632,6 +633,92 @@ func update(dt: float) -> void:
 			_remocoes.erase(r)
 	_sem_nan()
 	_sem_pipa_fantasma()
+
+
+## D-356: o Lucas: "algumas pipas caem no canto das casas, as rabiolas passam
+## por dentro da casa e não dá para pegar, e fica ali um bom tempo". A avoada
+## parada (ou caída) num lugar onde ninguém alcança, nem a pipa nem a linha
+## (dentro do canto da casa, em cima da beirada do telhado), sai em
+## INALCANCAVEL_SOME s, em vez de ficar 20-25 s enfeitando o canto.
+const INALCANCAVEL_SOME := 5.0
+const INALCANCAVEL_VEL := 1.5      ## m/s: mais que isso ainda está caindo/voando
+const INALCANCAVEL_CHECA := 0.5    ## s entre as conferências (é barato, mas não precisa todo quadro)
+var _inalc := {}                   ## avoada -> s parada sem alcance
+var _inalc_t := 0.0
+
+
+func _sem_inalcancaveis(dt: float) -> void:
+	_inalc_t += dt
+	if _inalc_t < INALCANCAVEL_CHECA:
+		return
+	var passo := _inalc_t
+	_inalc_t = 0.0
+	var eu_av := you()
+	for fl_p in _inalc.keys():
+		if not world.flyers.has(fl_p):
+			_inalc.erase(fl_p)
+	for f in world.flyers:
+		var fl: Flyer = f
+		if not _avoada_livre(fl) or _com_voce(fl, eu_av) or _na_marimba(fl) or fl.kite.velocity.length() > INALCANCAVEL_VEL:
+			_inalc.erase(fl)
+			continue
+		if alcancavel(fl):
+			_inalc.erase(fl)
+			continue
+		_inalc[fl] = float(_inalc.get(fl, 0.0)) + passo
+		if float(_inalc[fl]) >= INALCANCAVEL_SOME:
+			_inalc.erase(fl)
+			var achou := false
+			for r in _remocoes:
+				if r[0] == fl:
+					r[1] = minf(float(r[1]), world.time)
+					achou = true
+			if not achou:
+				_remocoes.append([fl, world.time])
+
+
+## D-356: dá para pegar essa avoada (a pipa ou a linha dela) a pé? Procura um
+## lugar livre para ficar em pé, em volta, com a mão na altura (as mesmas
+## contas do xepar). Sem o mapa de sólidos (testes da física), sempre dá.
+func alcancavel(fl: Flyer) -> bool:
+	if Bairro.solidos == null:
+		return true
+	var pontos: Array[Vector3] = [fl.kite.position]
+	if fl.trailing_line != null:
+		var tl := fl.trailing_line
+		var n := tl.size()
+		for i in range(0, n, maxi(n / 8, 1)):
+			pontos.append(tl.pos[i])
+		if n > 0:
+			pontos.append(tl.pos[n - 1])
+	for q in pontos:
+		if _da_para_ficar_perto(q):
+			return true
+	return false
+
+
+const _ALCANCE_DIRS := 8
+
+
+func _da_para_ficar_perto(q: Vector3) -> bool:
+	var ms = Bairro.solidos
+	var lim: Rect2 = ms.limites
+	for raio in [0.0, 0.6, 1.2]:   # o xepar alcança 1,3 m no plano
+		for k in (1 if raio == 0.0 else _ALCANCE_DIRS):
+			var ang := TAU * float(k) / float(_ALCANCE_DIRS)
+			var x: float = q.x + cos(ang) * raio
+			var z: float = q.z + sin(ang) * raio
+			if not lim.has_point(Vector2(x, z)):
+				continue
+			var chao: float = ms.chao(x, z, q.y + 0.6)
+			var mao_y := chao + 1.15
+			# o xepar pega com a pipa entre 2,2 m abaixo e 1 m acima da mão
+			if q.y < mao_y - 2.2 or q.y > mao_y + 1.0:
+				continue
+			if ms.dentro_de_algo(Vector3(x, chao, z), 0.3, 1.7):   # o corpo do pipeiro (Andador)
+				continue
+			return true
+	return false
 
 
 ## D-339: rede de segurança. A sua pipa (não cortada) tem que estar no céu
@@ -735,7 +822,10 @@ const BAIXA_DESISTE := 18.0   ## D-211: s com a pipa baixa e parada até o bot s
 ## D-211: pipa de bot baixa e parada por BAIXA_DESISTE s: marca para o bot
 ## desistir dela (sobe outra no próximo quadro), mesmo no meio da subida.
 func _vigia_baixa(p: Dictionary, fl: Flyer, dt: float) -> void:
-	if (fl.elevation_deg() < 8.0 or fl.kite_on_ground) and fl.kite.velocity.length() < 2.0:
+	# D-356: arrastando no chão (lá longe, com a linha toda) também conta: o
+	# bot ficava puxando a pipa pelo chão sem fim (medido: 50 s com 300 m)
+	var arrastando := (fl.kite_on_ground or fl.elevation_deg() < 3.0) and fl.line_length() > 15.0
+	if (fl.elevation_deg() < 8.0 or fl.kite_on_ground) and (fl.kite.velocity.length() < 2.0 or arrastando):
 		p["baixa"] = float(p.get("baixa", 0.0)) + dt
 	else:
 		p["baixa"] = maxf(float(p.get("baixa", 0.0)) - dt * 2.0, 0.0)
@@ -954,7 +1044,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			p["alvo"] = aparador
 			p["humor_t"] = _rng.randf_range(8.0, 14.0)
 			var ao: Flyer = players[aparador]["flyer"]
-			bot.line_target = clampf(ao.line_length() + _rng.randf_range(-4.0, 6.0), 20.0, 90.0)
+			bot.line_target = clampf(ao.line_length() + _rng.randf_range(0.0, 10.0), BOT_LINHA_MIN, BOT_LINHA_MAX)
 			return
 	if aparador < 0:
 		p.erase("covardia_de")
@@ -968,7 +1058,7 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 	# mais tempo atacando, menos se afastando
 	# D-202: mais iniciativa ainda (o Lucas: os bots não vêm tentar me cortar)
 	# D-329: o Lucas ainda via bot fugindo: menos tempo se afastando ("reposiciona")
-	var pesos := {"ataque": 0.87, "reposiciona": 0.1, "defesa": 0.03}
+	var pesos := {"ataque": 0.92, "reposiciona": 0.07, "defesa": 0.01}   # D-356: era 0,87/0,1/0,03
 	match perfil:
 		"cacador":
 			pesos = {"ataque": 0.95, "reposiciona": 0.04, "defesa": 0.01}
@@ -989,11 +1079,12 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			break
 	p["humor"] = humor
 	p["encara"] = 1 if perfil == "fujao" and _rng.randf() < 0.9 else 0   # D-157: o fujão às vezes encara; D-323: quase sempre; D-329: 9 em 10
-	p["humor_t"] = _rng.randf_range(3.0, 6.0) if perfil == "doido" else _rng.randf_range(5.0, 10.0)   # D-157: decide mais vezes; D-202: ainda mais
+	p["humor_t"] = _rng.randf_range(3.0, 6.0) if perfil == "doido" else _rng.randf_range(4.0, 8.0)   # D-356: era 5–10   # D-157: decide mais vezes; D-202: ainda mais
 	p["varre_w"] = _rng.randf_range(1.6, 3.0)   # D-221: o ritmo de cada um varrer
-	p["passa"] = _rng.randf_range(-2.0, 8.0)   # D-221: chega um pouco antes ou passa por cima
+	p["passa"] = _rng.randf_range(BOT_PASSA.x, BOT_PASSA.y)   # D-221: chega um pouco antes ou passa por cima; D-356: mais por cima
 	p["mira_livre"] = _rng.randf_range(-25.0, 25.0) if perfil == "alto" else _rng.randf_range(-45.0, 45.0)
-	var faixa := Vector2(65.0, 88.0) if perfil == "alto" else Vector2(25.0, 60.0)
+	# D-356: o Lucas: "os bots devem ser mais ativos e irem mais para cima"
+	var faixa := BOT_FAIXA_ALTO if perfil == "alto" else BOT_FAIXA
 	if humor == "defesa":
 		faixa = Vector2(faixa.y, faixa.y + 8.0)   # D-157: se afasta menos
 	bot.line_target = _rng.randf_range(faixa.x, faixa.y)
@@ -1003,6 +1094,9 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 		# D-185: você é o alvo preferido (o caçador quase sempre; os outros, metade das vezes)
 		var vc: Flyer = players[0]["flyer"]
 		var voce_no_alto := vc != null and not vc.cut and i != 0 and not aliados(i, 0)   # D-301: parceiro não ataca você
+		# D-356: só vai atrás de quem a linha alcança (antes mirava pipa lá do
+		# outro lado do bairro, ficava com a linha toda no máximo e parado)
+		voce_no_alto = voce_no_alto and _alcanca(f, vc)
 		if voce_no_alto and _rng.randf() < (0.95 if perfil == "cacador" else 0.75):   # D-202: era 0,8 / 0,5
 			alvo = 0
 		elif perfil == "doido" and not campeonato:
@@ -1014,6 +1108,8 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 				if k == i or o == null or o.cut or aliados(i, k):   # D-301: só o time de lá
 					continue
 				var d := o.kite.position.distance_to(f.kite.position) * _rng.randf_range(0.8, 1.25)
+				if not _alcanca(f, o):
+					d += 1000.0   # D-356: longe demais só se não tiver outro
 				if d < melhor:
 					melhor = d
 					alvo = k
@@ -1021,8 +1117,13 @@ func _humor_do_bot(i: int, p: Dictionary, f: Flyer, bot: BotPilot, dt: float) ->
 			var ao: Flyer = players[alvo]["flyer"]
 			if ao != null:
 				# pega a mesma altura do alvo (mais ou menos)
-				bot.line_target = clampf(ao.line_length() + _rng.randf_range(-6.0, 8.0), 60.0 if perfil == "alto" else 20.0, 90.0)
+				bot.line_target = clampf(ao.line_length() + _rng.randf_range(-2.0, 12.0), 60.0 if perfil == "alto" else BOT_LINHA_MIN, BOT_LINHA_MAX)
 	p["alvo"] = alvo
+
+
+## D-356: a pipa do alvo está ao alcance da linha do bot (da mão dele)?
+func _alcanca(f: Flyer, o: Flyer) -> bool:
+	return o != null and o.kite.position.distance_to(f.hand_position) < BOT_LINHA_MAX + 5.0
 
 
 ## D-352: a chance de um bot largar o que fazia e ir em cima de quem aparou
@@ -1055,7 +1156,17 @@ const RAJADA_BICO_COMECA := 45.0   ## graus
 const RAJADA_BICO_PARA := 75.0     ## graus
 const RAJADA_EL_MIN := 15.0        ## graus de elevação
 var pilotagem_segura := true       ## só para o teste comparar com o jeito de antes
-const ATAQUE_DE := 30.0   ## D-221: m para chegar junto mandando linha (D-202: 45, mas fazia a linha sobrar)
+const ATAQUE_DE := 38.0   ## D-221: m para chegar junto mandando linha (D-202: 45, mas fazia a linha sobrar); D-356: 30 -> 38
+const ATAQUE_RITMO := 0.2  ## D-356: s (em média) até partir para cima quando dá (era 0,3)
+## D-356: o Lucas achou os bots parados e baixos. Mais linha (mais alto),
+## chegam por cima do alvo e partem para cima mais vezes.
+## (medido: linha de 100 m ou mais faz barriga e a pipa fica MAIS baixa, a
+## ~20° do chão; a altura boa vem de 35 a 70 m de linha com o bico para cima)
+const BOT_FAIXA := Vector2(35.0, 65.0)        ## m de linha sem alvo (era 25–60)
+const BOT_FAIXA_ALTO := Vector2(65.0, 88.0)   ## o perfil "alto" (igual)
+const BOT_LINHA_MIN := 30.0                   ## m: atacando, nunca menos que isso (era 20)
+const BOT_LINHA_MAX := 88.0                   ## m (era 90)
+const BOT_PASSA := Vector2(0.0, 10.0)         ## m além da pipa do alvo (era -2 a 8)
 
 
 func _alvo_sumiu(p: Dictionary) -> bool:
@@ -1112,18 +1223,20 @@ func _atitude_do_bot(i: int, p: Dictionary, f: Flyer, dt: float) -> void:
 	if o == null or o.cut:
 		return
 	var d := o.kite.position.distance_to(f.kite.position)
+	if not _alcanca(f, o):
+		p["humor_t"] = minf(float(p.get("humor_t", 0.0)), 1.0)   # D-356: fugiu do alcance: escolhe outro logo
 	# D-221: vai de verdade até a pipa do alvo: quer a linha do tamanho da
 	# distância da mão dele até ela (antes copiava o tamanho da linha do alvo,
 	# que sai de outra laje: ficavam a ~70 m um do outro)
 	var bot_a: BotPilot = p["bot"]
 	if bot_a != null:
 		var quer := o.kite.position.distance_to(f.hand_position) + float(p.get("passa", 4.0))
-		bot_a.line_target = clampf(quer, 20.0, 95.0)
+		bot_a.line_target = clampf(quer, BOT_LINHA_MIN, BOT_LINHA_MAX + 5.0)
 	# D-221: a rajada (chegar junto mandando linha) só de perto e sem já
 	# estar com linha sobrando (antes, de 45 m, mandava linha demais: a pipa
 	# ia lá longe e baixa, parada)
 	var pode_rajada := not pilotagem_segura or (absf(f.nose_angle_deg()) < RAJADA_BICO_COMECA and f.elevation_deg() > RAJADA_EL_MIN + 5.0)   # D-330
-	if pode_rajada and d < ATAQUE_DE and f.line_length() < float(bot_a.line_target if bot_a != null else 999.0) + 10.0 and _rng.randf() < dt / 0.3:   # D-202: parte para cima de mais longe (45 m) e mais vezes   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
+	if pode_rajada and d < ATAQUE_DE and f.line_length() < float(bot_a.line_target if bot_a != null else 999.0) + 10.0 and _rng.randf() < dt / ATAQUE_RITMO:   # D-202: parte para cima de mais longe (45 m) e mais vezes   # D-185: de mais longe ainda (era 20 m)   # D-157: parte para cima de mais longe e mais vezes (era 14 m, 1,5 s)
 		# chega junto: manda linha para cruzar por cima (ou puxa, o técnico)
 		# D-202: mais ágil: chega com a linha toda (4 m/s, o máximo do jogador)
 		p["rajada"] = _rng.randf_range(1.5, 3.5)

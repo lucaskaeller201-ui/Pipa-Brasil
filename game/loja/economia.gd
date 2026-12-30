@@ -650,13 +650,15 @@ func carregar_linha(k: int) -> void:
 func recarregar() -> int:
 	if carretel_tipo < 0:
 		return 0
-	var falta := maxi(capacidade() - int(carretel_jd), 0)
+	# D-356: com jardas quebradas (3999,6) o int() arredondava para baixo e
+	# enchia 1 jd a mais: a carretilha mostrava 4001 / 4000
+	var falta := maxi(int(floor(float(capacidade()) - carretel_jd + 0.001)), 0)
 	var tem_jd := int(estoque.get(carretel_tipo, 0))
 	var entra := mini(falta, tem_jd)
 	if entra <= 0:
 		return 0
 	estoque[carretel_tipo] = tem_jd - entra
-	carretel_jd += entra
+	carretel_jd = minf(carretel_jd + entra, float(capacidade()))
 	salvar()
 	return entra
 
@@ -890,6 +892,18 @@ func carregar() -> void:
 	if criacao >= criacoes.size():
 		criacao = -1
 	carretel_jd = float(d.get("carretel_jd", 0.0))
+	_caber_na_carretilha()   # D-356: quem já tinha 4001 / 4000 salvo
+
+
+## D-356: nunca mais jardas na carretilha do que ela leva (o que passa volta
+## para a mochila, como na troca de carretilha).
+func _caber_na_carretilha() -> void:
+	var cap := float(capacidade())
+	if carretel_jd > cap:
+		var sobra := int(floor(carretel_jd - cap + 0.001))
+		if sobra > 0 and carretel_tipo >= 0:
+			estoque[carretel_tipo] = int(estoque.get(carretel_tipo, 0)) + sobra
+		carretel_jd = cap
 
 
 ## Som curtinho (gerado aqui, sem arquivo): duas notas subindo.
