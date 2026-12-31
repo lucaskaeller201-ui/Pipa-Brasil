@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.150.3 — 2026-12-30
+
+- Muitas avoadas no seu aparo não derrubam mais o FPS: as do mesmo aparo não se encostam entre si (cada uma continua presa na sua linha). Medido com 8 aparadas: física de 50 para 14 ms por quadro (D-357).
+
 ## 0.150.2 — 2026-12-30
 
 - Bots mais ativos: mais linha (pipas mais em cima), chegam por cima do alvo, partem para o corte mais vezes e só vão atrás de quem a linha alcança (D-356).

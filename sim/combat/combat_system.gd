@@ -41,6 +41,13 @@ const RENOVA_PULO := 40.0       ## D-281: m/s acima disso foi pulo do ponto, nã
 
 var enabled := true
 const GRUPO_EQUIPE := -1000000   ## D-302: grupo das linhas de um time (bem longe dos ids e dos pedaços)
+## D-357: as avoadas presas no aparo de um mesmo pipeiro formam um grupo (não
+## se encostam entre si; cada uma continua encostando na linha de quem aparou
+## e em todo o resto). O Lucas aparou muitas de uma vez: todas enroladas no
+## mesmo ponto da linha, cada par de linha/rabiola delas virava contato e o
+## contato entre linhas foi de 0,2 para 4 ms por quadro (medido com 8).
+const GRUPO_APARO := -2000000
+static var aparo_em_grupo := true   ## (os testes comparam com e sem)
 var wear_rate := 1.0           ## desgaste por (N · m/s · s), no ponto de contato
 ## Eventos desde o último `take_events()`: dicionários com "type" e dados.
 var events: Array = []
@@ -182,6 +189,8 @@ func solve(flyers: Array, loose: Array, h: float) -> void:
 		# D-302: em voo, o mesmo time é um grupo só (as linhas não se encostam);
 		# avoada (cortada) volta a ser dela mesma (dá para aparar)
 		var grupo := fl.id if (fl.equipe < 0 or fl.cut) else GRUPO_EQUIPE - fl.equipe
+		if aparo_em_grupo and fl.cut and fl.caught_by != null and not fl.captured:
+			grupo = GRUPO_APARO - fl.caught_by.id   # D-357
 		for c in fl.chains():
 			_chains.append(c)
 			_owners.append(fl)

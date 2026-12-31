@@ -74,6 +74,28 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-357 — Avoadas do mesmo aparo não se encostam entre si (2026-12-30)
+
+Relatório do Lucas (iPhone, 0.150.2): do 4º ao 8º minuto o FPS caiu para
+20-23 e a física foi de 6 para 25 ms por quadro, com até 15 pipas e 8
+avoadas; ele confirmou que estava "aparando muito". As avoadas do seu aparo
+nunca saem (são suas), e todas ficam enroladas no mesmo ponto da sua linha:
+cada par de linha e rabiola delas virava contato (O(n²)).
+
+Medido (7 bots, vento do jogo, ninguém cortando, 10 s): com 4 aparadas a
+física ia de 7 para 16 ms (contato 8,6 ms); com 8, 50 ms (contato 43 ms).
+Agora as avoadas presas no aparo de um mesmo pipeiro formam um grupo no
+contato (`KiteCombatSystem.GRUPO_APARO`, como o time da D-302): não se
+encostam entre si, mas cada uma continua encostando na linha de quem aparou,
+nas outras pipas e nos pedaços soltos. Com 4: 10 ms (contato 3,3); com 8:
+14 ms (contato 7,4). Com uma só no aparo nada muda. O que se perde: duas
+avoadas no mesmo aparo podem se atravessar (no bolo do aparo não se vê) e
+não embolam uma na outra.
+
+Teste: `tests/unit/test_d357.gd` (pares de contato com 6 aparadas: 224 mil
+antes, 182 mil deles entre as avoadas; 39 mil agora, nenhum entre elas;
+todas continuam presas).
+
 ### D-356 — Bots mais em cima e atrás de quem alcançam, avoada sem alcance sai, carretilha sem passar da capacidade (2026-12-30)
 
 O Lucas: "as pipas dos bots ficaram paradas, ninguém se mexia; algumas pipas
