@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 0.151.3 — 2026-12-31
+
+- Guardar uma pipa com a rabiola decepada: o pipeiro não faz mais a animação de enrolar o que não existe; com um pedaço, enrola só o pedaço, mais rápido e no tamanho certo (D-361).
+- Botão MÃOS LIVRES: guarda a pipa e a carretilha e fica de mãos vazias; PEGAR A PIPA (ou Colocar no Alto) pega de volta (D-361).
+
 ## 0.151.2 — 2026-12-31
 
 - Gente na areia arredondada (braços, pernas, tronco, cabeça e cabelo), não mais "boneco de Minecraft"; metade com biquíni (D-360).

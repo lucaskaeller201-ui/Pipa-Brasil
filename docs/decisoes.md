@@ -74,6 +74,28 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-361 — Enrolar só a rabiola que sobrou; MÃOS LIVRES (2026-12-31)
+
+O Lucas descobriu por que achava que algumas pipas não tinham a animação de
+enrolar a rabiola: eram as de rabiola decepada. "Mesmo com a rabiola
+decepada o personagem fazia a animação de enrolar; com um pedacinho fazia
+bugado, lento". Pediu também "desequipar a pipa e a linha para ficar com as
+mãos vazias".
+
+- A rabiola copiada para a animação (`_rab_da_pipa`, usado ao guardar e pelo
+  xepeiro) usava o comprimento da rabiola de fábrica dividido pelos pontos
+  que sobraram: decepada rente, sobravam 2 pontos e um "segmento" do tamanho
+  da rabiola inteira, e a mão enrolava 2 s. Agora o comprimento é o de
+  repouso da física (`rab_tamanho`): menos de 0,6 m não tem o que enrolar
+  (vai direto guardar); o tempo de enrolar acompanha o tamanho (mínimo
+  0,35 s).
+- MÃOS LIVRES (`_maos_livres`): com a pipa na mão, parado, guarda a pipa e a
+  carretilha: em 1ª pessoa as mãos ficam soltas; em 3ª pessoa os braços
+  descem do lado do corpo. PEGAR A PIPA, Colocar no Alto, ou a pipa subir por
+  qualquer caminho pega de volta. Só o que está na mão: nada muda na partida.
+
+Teste: `tests/unit/test_d361.gd`.
+
 ### D-360 — Banhistas redondos, cerca aberta nas ruas, rabiolas na placa de vídeo (2026-12-31)
 
 O Lucas (print da Praia, pôr do sol): "os bonecos na praia deitados e em pé

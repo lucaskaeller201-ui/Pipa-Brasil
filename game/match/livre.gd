@@ -2112,6 +2112,44 @@ func _carga_suave(fl: Flyer, delta: float) -> float:
 	return c
 
 
+## D-361: a rabiola que a pipa tem AGORA, para a animação de enrolar. O Lucas:
+## "mesmo com a rabiola decepada o personagem fazia a animação de enrolar; com
+## um pedacinho fazia bugado, lento". A conta usava o comprimento da rabiola
+## inteira (de fábrica) dividido pelos pontos que sobraram: com 2 pontos dava
+## um "segmento" de 20 m, e enrolava 2 s mesmo sem nada. Agora: o comprimento
+## de verdade do que sobrou (repouso da física); sem rabiola (menos de
+## RAB_MINIMA m), não tem o que enrolar; o tempo de enrolar acompanha o
+## tamanho (o pedaço curto enrola rápido).
+const RAB_MINIMA := 0.6     ## m: menos que isso é só o nó (nada para enrolar)
+const RAB_DUR_MIN := 0.35   ## s: o pedacinho mais curto ainda dá uma volta
+
+
+## [comprimento de verdade da rabiola (m), tempo de enrolar (s)]; [0, 0] sem rabiola.
+static func rab_tamanho(fl: Flyer) -> Array:
+	if fl.tail == null or fl.kite.definition.tail_hidden or fl.tail.size() < 2:
+		return [0.0, 0.0]
+	var comp := 0.0
+	for r in fl.tail.rest:
+		comp += r
+	if comp < RAB_MINIMA:
+		return [0.0, 0.0]
+	var inteira := maxf(fl.kite.definition.tail_length, 0.01)
+	return [comp, maxf(ENROLAR * clampf(comp / inteira, 0.0, 1.0), RAB_DUR_MIN)]
+
+
+func _rab_da_pipa(fl: Flyer) -> Dictionary:
+	var tam := rab_tamanho(fl)
+	var comp := float(tam[0])
+	if comp <= 0.0:
+		return {}
+	var est: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
+	var cc: Array = KiteView.contorno(fl.kite.definition, est)
+	return {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
+		"seg": comp / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
+		"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point, "escala": KiteView.escala_de(est),
+		"dur": float(tam[1]), "comp": comp}
+
+
 ## D-106: a vista desta pipa passa para a animação de guardar.
 func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 	if _tomadas.has(fl) or not _vistas.has(fl):
@@ -2120,13 +2158,7 @@ func _tomar(fl: Flyer, rabiola: bool, sua: bool, xepa := false) -> void:
 	_tomadas[fl] = true
 	# D-123: a rabiola continua (pega os pontos da física na hora) e a pipa
 	# vem de onde estava, puxada pela linha (sem pular)
-	var rab := {}
-	if fl.tail != null and not fl.kite.definition.tail_hidden and fl.tail.size() >= 2:
-		var est: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
-		var cc: Array = KiteView.contorno(fl.kite.definition, est)
-		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
-			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
-			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point, "escala": KiteView.escala_de(est)}
+	var rab := _rab_da_pipa(fl)   # D-361
 	var item := {"v": v, "def": fl.kite.definition, "rabiola": rabiola, "sua": sua, "origem": v.global_transform, "rab": rab, "xepa": xepa,
 		"cor": _cor_de.get(fl, Color(0.85, 0.85, 0.85)),   # D-328: a linha chega com a cor dela
 		"estilo_i": _indice_do_estilo(_estilo_de.get(fl, Estilos.ESTILOS[0]))}
@@ -2927,8 +2959,9 @@ func _guardar_passo(delta: float) -> void:
 			v.global_transform = segura.rotated_local(Vector3.UP, PI)
 			var rab5: Dictionary = g["rab"]
 			var n5 := (rab5["p"] as PackedVector3Array).size()
-			rab5["voltas"] = clampi(int(floor(smoothstep(0.0, 1.0, t / ENROLAR) * n5)), 0, n5)
-			if t >= ENROLAR:
+			var dur5 := float(rab5.get("dur", ENROLAR))   # D-361: pedaço curto enrola rápido
+			rab5["voltas"] = clampi(int(floor(smoothstep(0.0, 1.0, t / dur5) * n5)), 0, n5)
+			if t >= dur5:
 				rab5["voltas"] = n5
 				rab5["enrolada"] = true
 				g["t"] = 0.0
@@ -4511,7 +4544,45 @@ func _alternar_inspecionar() -> void:
 		_inspec_t = 0.0
 
 
+## D-361: o Lucas: "a opção de desequipar a pipa e a linha para ficar com as
+## mãos vazias". Com a pipa na mão (parado no chão, sem nada acontecendo),
+## MÃOS LIVRES guarda a pipa e a carretilha: as mãos ficam soltas (1ª pessoa)
+## e os braços descem do lado do corpo (3ª pessoa). PEGAR A PIPA (ou Colocar
+## no Alto) pega de volta. Só o que está na mão: nada muda na partida.
+var _maos_livres := false
+var _botao_maos: Button
+
+
+func _pode_maos_livres() -> bool:
+	if modo == null or not modo.you_on_hand or _no_lobby:
+		return false
+	if _maos_livres:
+		return _lanc_fase == 0
+	return _carregando_pipa()
+
+
+func _alternar_maos_livres() -> void:
+	if not _pode_maos_livres():
+		return
+	_maos_livres = not _maos_livres
+	_inspec_t = -1.0
+	if _sons != null:
+		_sons.call("tocar", "papel_pipa", 0.25, 0.95 if _maos_livres else 1.05)
+	_avisar("Pipa e carretilha guardadas: mãos livres." if _maos_livres else "Pegou a pipa e a carretilha.")
+
+
+func _atualizar_maos_livres() -> void:
+	if modo != null and not modo.you_on_hand:
+		_maos_livres = false   # subiu a pipa (por qualquer caminho): as mãos estão na linha
+	if _botao_maos != null:
+		_botao_maos.visible = _pode_maos_livres()
+		var txt := "PEGAR\nA PIPA" if _maos_livres else "MÃOS\nLIVRES"
+		if _botao_maos.text != txt:
+			_botao_maos.text = txt
+
+
 func _atualizar_inspecionar(delta: float) -> void:
+	_atualizar_maos_livres()
 	if _botao_inspec != null:
 		_botao_inspec.visible = _pode_inspecionar() or _inspec_t >= 0.0 and _carregando_pipa()
 	if _inspec_t < 0.0:
@@ -4616,7 +4687,7 @@ func _cabresto_carregada(delta: float) -> void:
 
 
 func _carregando_pipa() -> bool:
-	return modo != null and modo.you_on_hand and _lanc_fase == 0 and not _guardar_ativo() \
+	return modo != null and modo.you_on_hand and _lanc_fase == 0 and not _guardar_ativo() and not _maos_livres \
 		and not _com_bambu and _bambu_desce <= 0.0 and not _com_marimba and _sentado.is_empty() and _no_veiculo == null \
 		and (modo.linha_na_mao as Dictionary).is_empty() and not _no_lobby and _recarga.is_empty() \
 		and (modo.rabiola_na_mao as Dictionary).is_empty()
@@ -5703,6 +5774,17 @@ func _criar_interface() -> void:
 	_botao_inspec.pressed.connect(_alternar_inspecionar)
 	_botao_inspec.visible = false
 	raiz.add_child(_botao_inspec)
+	# D-361: guardar a pipa e a carretilha e ficar de mãos vazias
+	_botao_maos = _botao_roubar.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Button
+	_botao_maos.name = "MaosLivres"
+	_botao_maos.text = "MÃOS\nLIVRES"
+	_botao_maos.offset_left = -510.0
+	_botao_maos.offset_right = -410.0
+	_botao_maos.offset_top = -440.0
+	_botao_maos.offset_bottom = -340.0
+	_botao_maos.pressed.connect(_alternar_maos_livres)
+	_botao_maos.visible = false
+	raiz.add_child(_botao_maos)
 	_raiz_hud_tutorial = raiz
 	if not tutorial_feito:
 		_criar_tutorial()   # D-325
@@ -5719,6 +5801,8 @@ func _criar_interface() -> void:
 	_estilo_botao_hud(_botao_pular, Visual.LARANJA_CLARO, 22)
 	if _botao_inspec != null:
 		_estilo_botao_hud(_botao_inspec, Color(0.62, 0.92, 1.0), 15)
+	if _botao_maos != null:
+		_estilo_botao_hud(_botao_maos, Color(0.85, 0.95, 0.7), 15)   # D-361
 	for bt in [_botao_roubar, _botao_bambu, _botao_carinho]:
 		_estilo_botao_hud(bt, Color(1.0, 0.86, 0.36), 18)
 	_estilo_botao_hud(_botao_marimba, Color(0.6, 0.92, 1.0), 16)
@@ -6192,13 +6276,7 @@ func _xepeiro_tomar(chave: String, corpo: Node3D, fl: Flyer) -> void:
 		return
 	var v: Node3D = _vistas[fl]
 	_tomadas[fl] = true
-	var rab := {}
-	if fl.tail != null and not fl.kite.definition.tail_hidden and fl.tail.size() >= 2:
-		var est: Dictionary = _estilo_de.get(fl, Estilos.ESTILOS[0])
-		var cc: Array = KiteView.contorno(fl.kite.definition, est)
-		rab = {"p": fl.tail.pos.duplicate(), "q": fl.tail.pos.duplicate(),
-			"seg": fl.kite.definition.tail_length / float(fl.tail.size() - 1), "cores": est["fitas"], "enrola": 0.0,
-			"sup": cc[1], "inf": cc[2], "topo": cc[0], "base": cc[3], "voltas": 0, "tow": fl.kite.definition.tow_point, "escala": KiteView.escala_de(est)}
+	var rab := _rab_da_pipa(fl)   # D-361
 	var velho: Dictionary = _xepeiro_guarda.get(chave, {})
 	if not velho.is_empty() and is_instance_valid(velho.get("v")):
 		(velho["v"] as Node).queue_free()
@@ -6245,8 +6323,9 @@ func _xepeiros_guardam(delta: float) -> void:
 			5:
 				v.global_transform = segura.rotated_local(Vector3.UP, PI)
 				var n5 := (rab["p"] as PackedVector3Array).size()
-				rab["voltas"] = clampi(int(floor(smoothstep(0.0, 1.0, t / ENROLAR) * n5)), 0, n5)
-				if t >= ENROLAR:
+				var dur_x := float(rab.get("dur", ENROLAR))   # D-361
+				rab["voltas"] = clampi(int(floor(smoothstep(0.0, 1.0, t / dur_x) * n5)), 0, n5)
+				if t >= dur_x:
 					rab["voltas"] = n5
 					rab["enrolada"] = true
 					g["fase"] = 4
@@ -6416,7 +6495,10 @@ func _animar_bonecos(delta: float) -> void:
 				# (andando de lado, as pernas andam de lado)
 				var yw := deg_to_rad(_olhar_yaw)
 				olha = base + Vector3(-sin(yw), 0.0, -cos(yw)) * 20.0 + Vector3(0.0, 1.6, 0.0)
-			corpo.call("atualizar", corpo.global_transform * Vector3(0.3, 1.0, -0.4) if i == 0 else base + Vector3(0.3, 1.0, -0.4), olha, 0.0, dt_b)
+			var mao_p := corpo.global_transform * Vector3(0.3, 1.0, -0.4) if i == 0 else base + Vector3(0.3, 1.0, -0.4)
+			if i == 0 and _maos_livres:
+				mao_p = corpo.global_transform * Vector3(0.2, 0.86, -0.02)   # D-361: braço solto do lado do corpo
+			corpo.call("atualizar", mao_p, olha, 0.0, dt_b)
 			if i == 0 and _corpo_em_1p():
 				corpo.rotation.y = deg_to_rad(_olhar_yaw)   # sem atraso: a cabeça nunca entra na frente
 			continue
@@ -7855,6 +7937,7 @@ func _criar_painel_mao(raiz: Control) -> void:
 ## que sobe é a que já está equipada"). Para trocar, é pela Mochila. A
 ## escolha só abre se não tem pipa equipada sua ou a carretilha está vazia.
 func _apertou_alto() -> void:
+	_maos_livres = false   # D-361: pega a pipa e a carretilha de volta
 	if _pode_subir_direto():
 		modo.you_line = economia.carretel_tipo if economia != null else modo.you_line
 		_colocar_no_alto_animado()
