@@ -178,8 +178,9 @@ func test_praia_anda_na_areia() -> void:
 		menor_z = minf(menor_z, a.pos.z)
 	print("      [praia] andou até z = %.1f (mar começa em −95)" % menor_z)
 	assert_true(menor_z < -80.0, "chega na areia perto do mar")
-	assert_true(menor_z > -95.0, "não entra no mar")
-	assert_true(absf(a.pos.y) < 0.3, "pé na areia")
+	# D-359: agora entra no mar até 20 m, com o pé no fundo (até a cintura)
+	assert_true(menor_z > -95.0 - Bairro.MAR_ENTRA - 0.1, "entra no mar só até 20 m")
+	assert_true(a.pos.y <= 0.01 and a.pos.y >= -Bairro.MAR_FUNDO_MAX - 0.05, "pé no fundo (areia ou mar raso)")
 	raiz.queue_free()
 
 
