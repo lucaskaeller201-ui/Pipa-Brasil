@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.151.0 — 2026-12-31
+
+- Oceano novo na Praia (D-358): turquesa cristalino na beira, azul-petróleo e azul profundo longe; água rasa transparente (a areia aparece no fundo, entortada pelas ondas, com as luzinhas do sol); reflexo da mesma foto do céu (nuvens e tudo) e das ilhas; brilho do sol cintilando nas ondinhas; ondulação que cresce chegando, fica íngreme e quebra (a água sobe de verdade); espuma rendada; ondinhas do vento sem repetição; a água vai até o horizonte (sem faixa).
+- Areia: molha e fica espelhada exatamente onde a onda acabou de voltar, marquinhas da água, linhas onde as ondas pararam, conchinhas e pedrinhas, pegadas na areia seca (D-358).
+- Ilhas com costão de pedra molhada e espuma batendo (não parecem mais flutuar) (D-358).
+- Coqueiros balançando com o vento e folhas tremendo (só o desenho) (D-358).
+
 ## 0.150.3 — 2026-12-30
 
 - Muitas avoadas no seu aparo não derrubam mais o FPS: as do mesmo aparo não se encostam entre si (cada uma continua presa na sua linha). Medido com 8 aparadas: física de 50 para 14 ms por quadro (D-357).

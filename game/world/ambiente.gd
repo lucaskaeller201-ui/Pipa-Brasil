@@ -262,21 +262,12 @@ static func criar(pai: Node3D, hora := "por_do_sol", mapa := "bairro", com_marco
 			gv.sem_grama(Vector2(cc.x - meia.x, cc.z - meia.y), Vector2(cc.x + meia.x, cc.z + meia.y))
 		pai.add_child(gv)
 	if mapa == "praia":
-		# o mar, do fim da areia até o horizonte
-		var agua := MeshInstance3D.new()
-		agua.name = "Mar"
-		var plano := PlaneMesh.new()
-		plano.size = Vector2(3000.0, 1500.0)
-		# D-267: pontos a cada ~8 m na beira (a água sobe na areia trecho a trecho)
-		plano.subdivide_width = 380
-		agua.mesh = plano
-		agua.position = Vector3(0.0, 0.04, -95.0 - 750.0)
-		var mat_agua := ShaderMaterial.new()
-		mat_agua.shader = load("res://game/world/shaders/agua.gdshader")
-		agua.material_override = mat_agua
-		agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		agua.extra_cull_margin = 8.0   # D-267: a beira sobe na areia (fora da caixa da malha)
-		pai.add_child(agua)
+		# o mar, do fim da areia até o horizonte (D-358: Oceano, com o reflexo
+		# do céu e do sol; detalhe pela qualidade dos gráficos)
+		var B2 = load("res://game/world/bairro.gd")
+		var q: String = B2.qualidade
+		var detalhe := 0 if q == "leve" else (1 if (celular_leve or q != "ultra") else 2)
+		Oceano.criar(pai, sol, mundo, detalhe)
 
 	if not com_marcos:
 		return

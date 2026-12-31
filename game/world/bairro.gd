@@ -1892,17 +1892,15 @@ static func _carregar_palmas() -> void:
 		# transparência com pré-passada de profundidade (duas passadas por
 		# coqueiro e ordenação), um verde um pouco mais vivo (contra o céu
 		# claro elas ficavam pretas) e foscas
+		# D-358: o mesmo, num material que balança com o vento (coqueiro.gdshader)
 		for sup in malha.get_surface_count():
 			var mt := malha.surface_get_material(sup) as StandardMaterial3D
 			if mt != null and not mt.has_meta("d233"):
-				mt = mt.duplicate()
-				mt.set_meta("d233", true)
-				mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				mt.alpha_scissor_threshold = 0.45
-				mt.albedo_color = Color(1.12, 1.18, 1.0)
-				mt.roughness = 0.9
-				mt.metallic_specular = 0.25
-				malha.surface_set_material(sup, mt)
+				var sm := ShaderMaterial.new()
+				sm.shader = load("res://game/world/shaders/coqueiro.gdshader")
+				sm.set_shader_parameter("tex", mt.albedo_texture)
+				sm.set_shader_parameter("corte", 0.45)
+				malha.surface_set_material(sup, sm)
 		var caixa := t * malha.get_aabb()
 		# pé do tronco = média dos vértices mais baixos; copa = dos mais altos
 		# (nos coqueiros tortos o pé não fica no meio da caixa)
@@ -1923,6 +1921,11 @@ static func _carregar_palmas() -> void:
 		pe = pe / maxf(npe, 1) if npe > 0 else caixa.get_center()
 		copa = copa / maxf(ncopa, 1) if ncopa > 0 else caixa.get_center() + Vector3(0.0, caixa.size.y * 0.35, 0.0)
 		var ajuste := Transform3D(Basis(), Vector3(-pe.x, -caixa.position.y, -pe.z)) * t
+		# D-358: onde fica o pé do coqueiro na malha (o balanço cresce dali para cima)
+		for sup in malha.get_surface_count():
+			var smt := malha.surface_get_material(sup) as ShaderMaterial
+			if smt != null:
+				smt.set_shader_parameter("pe_local", ajuste.affine_inverse() * Vector3.ZERO)
 		_palmas.append([malha, ajuste, caixa.size.y, Vector3(copa.x - pe.x, copa.y - caixa.position.y, copa.z - pe.z)])
 	cena.free()
 
@@ -3069,10 +3072,17 @@ static func ar_dos_morros(cor: Color) -> void:
 		_mat_morros.set_shader_parameter("ar", cor)
 
 
+## D-358: as ilhas no mar (x, z, raio em x, raio em z) para a espuma do costão.
+static var ilhas: Array = []
+static var ilhas_alt: Array = []
+
+
 ## Morros saindo do mar (como os do Rio), dos dois lados da praia.
 ## D-226: eram meias-esferas cinza; agora pão de açúcar: paredão de pedra
 ## íngreme com o topo arredondado e mata nas encostas mais deitadas.
 static func _morros_verdes(pai: Node3D) -> void:
+	ilhas.clear()
+	ilhas_alt.clear()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://game/world/shaders/pedra_mato.gdshader")
 	_mat_morros = mat
@@ -3085,6 +3095,15 @@ static func _morros_verdes(pai: Node3D) -> void:
 		m.position = Vector3(float(d[0]), -2.0, float(d[1]))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pai.add_child(m)
+		# D-358: onde a ilha encontra a água (a espuma do mar em volta)
+		var rng_i := RandomNumberGenerator.new()
+		rng_i.seed = int(d[5])
+		rng_i.randf()
+		rng_i.randf()
+		rng_i.randf()
+		var alonga := 1.0 + rng_i.randf_range(0.1, 0.35)
+		ilhas.append(Vector4(float(d[0]), float(d[1]), float(d[2]) * alonga, float(d[2])))
+		ilhas_alt.append(float(d[3]) - 2.0)
 
 
 ## Malha de um morro: anéis do pé ao topo. forma 0: lados quase em pé e topo

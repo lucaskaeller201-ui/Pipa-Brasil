@@ -71,7 +71,15 @@ void fragment() {
 	float cp2 = copas(pc * 2.3 + 7.0);
 	verde *= mix(1.22, 0.58, smoothstep(0.15, 0.85, cp)) * mix(1.06, 0.9, smoothstep(0.3, 0.8, cp2));
 	verde = mix(verde, verde * vec3(1.15, 1.08, 0.8), step(0.86, fract(sin(dot(floor(pc), vec2(12.9, 78.2))) * 4375.5)));   // umas copas mais amarelas
+	// D-358: rente ao mar é costão de pedra (a mata não desce até a água), a
+	// pedra molhada escurece e o mar bate em espuma (a ilha não "flutua")
+	float costao = smoothstep(4.0, 10.0, p_mundo.y + (r2 - 0.5) * 6.0);
+	tem_mata *= costao;
+	float molhada = 1.0 - smoothstep(0.4, 2.6, p_mundo.y + (r1 - 0.5) * 1.2 - 0.5 * sin(TIME * 0.9 + az * 7.0));
+	rocha = mix(rocha, rocha * vec3(0.38, 0.4, 0.4), molhada);
 	vec3 cor = mix(rocha, verde, tem_mata);
+	float bate = 1.0 - smoothstep(0.0, 0.9, p_mundo.y - 0.05 - 0.45 * (0.5 + 0.5 * sin(TIME * 0.9 + az * 7.0)) - (r1 - 0.5) * 0.6);
+	cor = mix(cor, vec3(0.92, 0.95, 0.96), bate * 0.9);
 	// um véu de ar (de longe as cores ficam mais claras e azuladas), mais no pé
 	float veu = ar_forca * (1.0 - 0.4 * smoothstep(0.0, 160.0, p_mundo.y));
 	ALBEDO = cor * (1.0 - veu);

@@ -74,6 +74,67 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-358 — Oceano tropical na Praia (2026-12-31)
+
+O Lucas pediu o mar da Praia "qualidade AAA, digno de jogo moderno" (Noronha,
+Arraial do Cabo): turquesa na beira, azul profundo longe, reflexos do sol e
+do céu, ondas quebrando com espuma, transparência na água rasa, areia
+molhada, conchas, pegadas, coqueiros balançando. Autorizado (melhoria
+gráfica). Física, mecânica e controles não mudaram.
+
+O que NÃO dá no iPhone (Safari usa o renderizador Compatibility): Nanite,
+Lumen, GI, SSAO, SSR, textura 4K (estoura a memória: D-343). Tudo foi feito
+dentro dos materiais:
+
+- **Oceano** (`game/world/oceano.gd` + `agua.gdshader`): malha própria com
+  fileiras a cada 0,75 m nos primeiros 26 m (a onda tem frente íngreme) e
+  2,5 m ao longo da praia (±160 m), abrindo até 20 km; 14 mil pontos (Leve:
+  9 mil). Os pontos além de 1,9 km vêm para 1,9 km pela mesma linha de visão
+  (a câmera desenha até 2 km): a água chega ao horizonte sem a faixa do céu
+  de baixo.
+- Cor pela profundidade (rasa 0,07 m por m de distância da areia): turquesa,
+  azul-petróleo, azul profundo. Água rasa: a foto da areia no fundo,
+  entortada pela normal (refração), absorvendo primeiro o vermelho, com
+  cáusticas (duas redes de células tortas) mais fortes com 0,5-2 m de água.
+- Reflexo: a mesma foto do céu (lida na direção refletida, com o giro para o
+  sol igual ao céu), Fresnel de Schlick (de cima vê o fundo, de longe é
+  espelho). As ilhas aparecem refletidas (raio contra um cilindro com a
+  altura da ilha). Tempestade e noite escurecem o reflexo. O sol: disco e
+  halo largos + pontinhos que cintilam nas ondinhas. A luz do céu entra como
+  EMISSION; o corpo da água como ALBEDO (sombra e noite normais). A névoa do
+  jogo fica de fora (`fog_disabled`): a água faz o próprio ar até a cor do
+  horizonte.
+- Ondas: ondulação de 22 m com frente íngreme chegando a cada 7,5 s (cada
+  trecho no seu tempo, em séries), crescendo entre 130 e 14 m e quebrando
+  entre 9 e 1 m (a malha sobe até ~0,45 m, nunca abaixo da areia); três trens
+  de ondinhas do vento; ruído com derivada em 2-3 escalas para as
+  ondinhas finas (somem longe, sem tremer). A onda que chega é a que sobe na
+  areia (`mar_comum.gdshaderinc`, usado pela água e pela areia).
+- Espuma: na frente da onda que quebra, a renda que fica para trás (bolhas
+  em cachos: F1 das células, com furinhos menores no Ultra), a franja na
+  ponta da água que sobe, carneirinhos lá fora (Ultra) e em volta das ilhas.
+- `copiar_luz()` copia do sol e do céu (a cada 0,25 s) a direção e a cor do
+  sol, a foto (e a da próxima hora na troca), a névoa, a tempestade e a noite.
+- **Areia** (`chao.gdshader`): molhada até onde as ondas chegam; espelho
+  (rugosidade 0,12) logo atrás da água que volta; marquinhas paralelas à
+  praia; três linhas onde as ondas mais altas pararam; conchinhas e
+  pedrinhas desenhadas (mais perto da linha das ondas); pegadas em quatro
+  trilhas na areia seca. As contas da onda só perto da água.
+- **Ilhas** (`pedra_mato.gdshader`): rente ao mar é costão de pedra, molhada
+  e com espuma batendo (antes a mata descia até a água e a ilha parecia
+  flutuar). `Bairro.ilhas` / `ilhas_alt` passam o lugar e a altura para a
+  água.
+- **Coqueiros** (`coqueiro.gdshader`): o tronco enverga com rajadas (mais
+  no alto) e as folhas tremem nas pontas, a partir do pé (`pe_local`). Os
+  obstáculos não mudam.
+- Desempenho (`godot-performance`): sem textura nova, sem luz nova, sem
+  passada de tela; a água não faz sombra; contas caras só onde aparecem
+  (ondulação até 135 m, espuma até 26 m, fundo onde dá para ver, ar só
+  longe). No Leve: malha menor, sem cáusticas, sem furinhos, sem ondinhas
+  finas extras. No celular, detalhe 1 (Ultra do computador: 2).
+
+Teste: `tests/unit/test_d358.gd`; `test_d267` passou a conferir o Oceano.
+
 ### D-357 — Avoadas do mesmo aparo não se encostam entre si (2026-12-30)
 
 Relatório do Lucas (iPhone, 0.150.2): do 4º ao 8º minuto o FPS caiu para

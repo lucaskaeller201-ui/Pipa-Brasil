@@ -115,6 +115,36 @@ float pedrinhas(vec2 p, float cel, float chance, float px) {
 	return dentro(length(p - centro) - raio, px) * visivel(raio * 2.0, px);
 }
 
+#include "res://game/world/shaders/mar_comum.gdshaderinc"
+uniform float mar_beira = -95.0;   // D-358: onde a água encontra a areia (igual à agua.gdshader)
+uniform float mar_subida = 5.0;
+
+// D-358: pegadas na areia: trilhas tortas da calçada até o mar (pé esquerdo,
+// pé direito), mais fundas na areia seca. 1 dentro da pegada.
+float pegadas(vec2 p, float px) {
+	float tudo = 0.0;
+	for (int k = 0; k < 4; k++) {
+		float fk = float(k);
+		float x0 = -70.0 + fk * 41.0 + sin(fk * 3.7) * 9.0;
+		float cx = x0 + sin(p.y * 0.045 + fk * 1.9) * 6.0 + sin(p.y * 0.13 + fk) * 1.2;
+		float u = p.x - cx;
+		if (abs(u) > 0.6) { continue; }
+		float passo = 0.72 + 0.06 * fk;
+		float n = floor(p.y / passo);
+		float lado = mod(n, 2.0) * 2.0 - 1.0;
+		vec2 c = vec2(lado * 0.13 + (hash(vec2(n, fk)) - 0.5) * 0.06, (n + 0.5) * passo);
+		vec2 q = vec2(u, p.y) - c;
+		// o pé: oval com o calcanhar mais estreito, um pouco virado para fora
+		float ang = lado * 0.12;
+		q = mat2(vec2(cos(ang), sin(ang)), vec2(-sin(ang), cos(ang))) * q;
+		float larg = mix(0.045, 0.06, smoothstep(-0.12, 0.08, q.y));
+		float d = length(vec2(q.x / larg, q.y / 0.13)) - 1.0;
+		tudo = max(tudo, 1.0 - smoothstep(-0.2, 0.15, d));
+	}
+	return tudo * visivel(0.15, px);
+}
+
+
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -193,9 +223,29 @@ void fragment() {
 			// areia dourada, mais escura e molhada perto do mar; montinhos
 			// largos (pegadas e vento) e, perto, o grão da foto em duas
 			// escalas (não aparece a repetição)
-			float molhada = smoothstep(-80.0, -95.0, p.y);
+			// D-358: a areia acompanha a onda: s = m acima da beira; a água
+			// cobre até `ponta`; o que ela acabou de deixar fica espelhado
+			float s_ = p.y - mar_beira;
+			float ph = 0.0;
+			float alcance = 0.0;
+			float ponta = -10.0;
+			bool perto_mar = s_ < mar_subida * 2.2 + 4.0;   // as contas da onda só perto da água
+			if (perto_mar) {
+				ponta = mar_lavada(p.x, TIME, mar_subida, ph, alcance);
+			}
+			float umida = 1.0 - smoothstep(mar_subida * 1.05, mar_subida * 1.05 + 3.5 + ruido(p * 0.15) * 2.0, s_);
+			float molhada = max(umida, smoothstep(-80.0, -95.0, p.y) * 0.5);
+			// espelho d'água recém-deixado: logo atrás da água que volta
+			float recente = 0.0;
+			if (ph > 0.28 && s_ < alcance + 0.3) {
+				float atras_m = s_ - ponta;
+				recente = (1.0 - smoothstep(0.0, 1.0 + alcance * 0.5, atras_m)) * smoothstep(-0.05, 0.1, atras_m);
+				recente *= 1.0 - smoothstep(0.85, 1.0, ph);
+			}
 			vec3 seca = mix(AREIA_A, AREIA_B, macro);
 			seca *= 0.93 + 0.14 * meso;
+			vec3 nm = vec3(0.5, 0.5, 1.0);
+			float nm_forca = 0.0;
 			if (areia_com_foto > 0.5) {
 				vec2 uv1 = p / 2.3;
 				vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 7.1;
@@ -203,9 +253,8 @@ void fragment() {
 				float g2 = dot(texture(areia_foto, uv2).rgb, vec3(0.3, 0.59, 0.11)) / 0.19;
 				float grao = 1.0 + (g1 * 0.55 + g2 * 0.45 - 1.0) * 1.5 * visivel(1.2, px);
 				seca *= clamp(grao, 0.55, 1.4);
-				vec3 nm = texture(areia_relevo, uv1).rgb;
-				NORMAL_MAP = nm;
-				NORMAL_MAP_DEPTH = 0.8 * visivel(1.5, px) * (1.0 - molhada * 0.6);
+				nm = texture(areia_relevo, uv1).rgb;
+				nm_forca = 0.8 * visivel(1.5, px) * (1.0 - molhada * 0.6);
 			}
 			// D-263: marolas do vento na areia seca (sombra e luz bem leves) e
 			// marcas de pisada mais escuras perto do calçadão
@@ -213,11 +262,59 @@ void fragment() {
 			seca *= 1.0 + 0.05 * marola * visivel(0.4, px) * (1.0 - molhada);
 			float pisada = pedrinhas(p + vec2(0.3, 0.0), 0.9, 0.35, px) * smoothstep(-60.0, -42.0, p.y);
 			seca *= 1.0 - 0.06 * pisada;
-			cor = mix(seca, AREIA_MOLHADA, molhada);
+			// D-358: pegadas (fundas na seca; a onda apaga as da parte molhada)
+			float pe = 0.0;
+			if (px < 0.08 && s_ > mar_subida) {
+				pe = pegadas(p, px) * smoothstep(mar_subida * 1.0, mar_subida * 1.4, s_);
+			}
+			seca *= 1.0 - 0.18 * pe;
+			vec3 mol_cor = seca * vec3(0.66, 0.62, 0.56);   // a mesma areia, molhada (mais escura, com o grão)
+			cor = mix(seca, mol_cor, molhada);
+			cor *= 1.0 - 0.12 * pe * molhada;
+			// D-358: marquinhas que a água deixa na areia molhada (ondinhas
+			// paralelas à praia) e as linhas onde as ondas mais altas pararam,
+			// com conchinhas, pedrinhas e espuma seca
+			float ver_marca = visivel(0.12, px) * umida * (1.0 - recente);
+			float marca = ver_marca > 0.0 ? sin(s_ * 38.0 + ruido(p * 1.3) * 5.0 + ruido(p * 0.2) * 9.0) : 0.0;
+			nm.xy += vec2(0.0, marca * 0.1 * ver_marca);
+			nm_forca = max(nm_forca, 0.6 * ver_marca);
+			float linhas = 0.0;
+			for (int k = 0; k < (perto_mar && px < 0.1 ? 3 : 0); k++) {
+				float fk = float(k);
+				float onde = mar_subida * (0.55 + 0.22 * fk) + (ruido(vec2(p.x * 0.05 + fk * 7.0, fk)) - 0.5) * 2.4 + sin(p.x * 0.3 + fk) * 0.25;
+				float l = 1.0 - smoothstep(0.0, 0.05 + px, abs(s_ - onde) - 0.03);
+				linhas = max(linhas, l * (0.5 + 0.5 * step(0.35, ruido(p * vec2(3.0, 0.5) + fk))));
+			}
+			cor = mix(cor, cor * 0.72, linhas * 0.55 * visivel(0.08, px));
+			// conchinhas e pedrinhas (mais perto da linha das ondas)
+			float faixa_c = smoothstep(-1.0, 2.0, s_) * (1.0 - smoothstep(mar_subida * 1.4, mar_subida * 3.5, s_));
+			vec2 cc = floor(p / 0.35);
+			float hc = hash(cc + 17.0);
+			if (px < 0.05 && hc < 0.09 * faixa_c + 0.012) {
+				vec2 centro = (cc + 0.25 + 0.5 * vec2(hash(cc + 3.1), hash(cc + 7.7))) * 0.35;
+				vec2 q = p - centro;
+				float ra = 0.018 + 0.028 * hash(cc + 1.3);
+				float ang = hash(cc + 5.0) * 6.28;
+				q = mat2(vec2(cos(ang), sin(ang)), vec2(-sin(ang), cos(ang))) * q;
+				float d = length(q / vec2(ra, ra * (0.65 + 0.35 * hash(cc + 9.0)))) - 1.0;
+				float tem = (1.0 - smoothstep(-0.15, 0.1, d)) * visivel(ra * 2.5, px);
+				float tipo = hash(cc + 11.0);
+				vec3 cor_c = tipo < 0.4 ? vec3(0.92, 0.86, 0.8) : (tipo < 0.6 ? vec3(0.9, 0.7, 0.62) : (tipo < 0.8 ? vec3(0.4, 0.38, 0.36) : vec3(0.62, 0.6, 0.55)));
+				// as listras da concha (as do tipo claro)
+				cor_c *= tipo < 0.6 ? 0.85 + 0.15 * sin(atan(q.y, q.x) * 9.0) : 1.0;
+				cor = mix(cor, cor_c * (1.0 - 0.25 * molhada), tem);
+				nm.xy += (q / ra) * 0.25 * tem;
+				nm_forca = max(nm_forca, 0.7 * tem);
+			}
 			// a marca da maré: uma faixa um pouco mais clara onde a areia molha
 			float mare = abs(p.y + 80.0 + sin(p.x * 0.07) * 1.5) - 0.35;
 			cor = mix(cor, cor * 1.08, dentro(mare, px) * 0.6);
-			rug = mix(0.95, 0.35, molhada);
+			// espelho: escurece e fica liso e brilhante (reflete o céu e o sol)
+			cor = mix(cor, mol_cor * 0.95 + vec3(0.015, 0.03, 0.05), recente * 0.4);
+			nm_forca *= 1.0 - recente * 0.85;
+			rug = mix(mix(0.95, 0.5, molhada), 0.12, recente);
+			NORMAL_MAP = nm;
+			NORMAL_MAP_DEPTH = nm_forca;
 		}
 	} else if (r.x > 1.5) {
 		// calçada: lajotas de 1 m com junta fina, um tom por lajota, e o
@@ -290,4 +387,5 @@ void fragment() {
 	ROUGHNESS = rug;
 	// D-233: chão fosco
 	SPECULAR = mix(0.2, 0.45, clamp((0.9 - rug) * 2.0, 0.0, 1.0));
+	if (rug < 0.2) { SPECULAR = 0.6; }   // D-358: areia espelhada pela onda
 }

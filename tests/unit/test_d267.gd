@@ -37,8 +37,10 @@ func test_mar_sobe_na_areia() -> void:
 	var sh := (load("res://game/world/shaders/agua.gdshader") as Shader).code
 	assert_true(sh.contains("lavada(") and sh.contains("franja") and sh.contains("crista"), "água subindo, franja de espuma e cristas")
 	assert_false(sh.contains("discard"), "sem discard (pesado no celular)")
+	# D-358: a malha do mar agora é a do Oceano (pontos a cada 2,5 m na beira;
+	# o teste dela está em test_d358)
 	var amb := FileAccess.get_file_as_string("res://game/world/ambiente.gd")
-	assert_true(amb.contains("plano.subdivide_width = 380"), "a beira tem pontos para subir trecho a trecho")
+	assert_true(amb.contains("Oceano.criar("), "a praia usa o Oceano (a beira tem pontos para subir trecho a trecho)")
 
 
 func test_branco_de_tinta() -> void:
