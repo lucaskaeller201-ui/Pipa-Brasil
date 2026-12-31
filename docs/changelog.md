@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.151.1 — 2026-12-31
+
+- Dá para entrar no mar da Praia até 20 m da areia. O fundo desce devagar até a água chegar na cintura; a câmera nunca desce abaixo da água (D-359).
+
 ## 0.151.0 — 2026-12-31
 
 - Oceano novo na Praia (D-358): turquesa cristalino na beira, azul-petróleo e azul profundo longe; água rasa transparente (a areia aparece no fundo, entortada pelas ondas, com as luzinhas do sol); reflexo da mesma foto do céu (nuvens e tudo) e das ilhas; brilho do sol cintilando nas ondinhas; ondulação que cresce chegando, fica íngreme e quebra (a água sobe de verdade); espuma rendada; ondinhas do vento sem repetição; a água vai até o horizonte (sem faixa).

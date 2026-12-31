@@ -74,6 +74,21 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-359 — Entrar no mar da Praia (2026-12-31)
+
+O Lucas: "podia deixar entrar na água até certa quantidade de metros, uns 20".
+O limite de andar da Praia ia até z = -91 (4 m antes da beira). Agora vai até
+20 m mar adentro (`Bairro.MAR_ENTRA`). O chão de andar ali é o fundo do mar
+(`Bairro.fundo_do_mar`, pelo `MundoSolido.piso` que o Morro já usava): desce
+6 cm por metro até 0,95 m abaixo da areia (a água na cintura), e a água opaca
+esconde o que está embaixo. A mão fica a ~20 cm acima do nível da areia, então
+a linha não encosta no chão da física. A câmera nunca desce abaixo da água
+(`_camera_acima_da_agua`: por baixo não tem nada desenhado). Avoada caída até
+20 m dentro do mar agora dá para pegar (o `alcancavel` da D-356 usa o mesmo
+chão). Física das pipas sem mudança.
+
+Teste: `tests/unit/test_d359.gd`.
+
 ### D-358 — Oceano tropical na Praia (2026-12-31)
 
 O Lucas pediu o mar da Praia "qualidade AAA, digno de jogo moderno" (Noronha,

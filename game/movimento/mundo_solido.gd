@@ -21,6 +21,7 @@ var limites := Rect2(-60.0, -50.0, 120.0, 95.0)   ## x, z, largura, fundo (D-179
 ## D-151: chão que não é reto (o asfalto descendo o morro): piso(x, z) -> y.
 ## Vazio = chão da rua em y = 0.
 var piso := Callable()
+var com_mar := false   ## D-359: dá para entrar no mar (Praia)
 ## D-151: onde se pode andar além do retângulo (o asfalto do morro):
 ## ajustar(c: Vector2) -> Vector2 traz o ponto para o lugar permitido.
 var ajustar := Callable()

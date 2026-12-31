@@ -753,7 +753,12 @@ static func _montar_solidos(praia: bool) -> MundoSolido:
 	# andar (D-179, 120 m de largura) cortava as ruas no meio. Agora vai até
 	# onde o bairro tem casas e ruas (o mesmo retângulo das casas).
 	if praia:
-		m.limites = Rect2(-105.0, -91.0, 210.0, 166.0)   # D-160: areia até a beira do mar; atrás, até as últimas casas
+		# D-160: areia até a beira do mar; atrás, até as últimas casas.
+		# D-359: o Lucas pediu para entrar na água: até MAR_ENTRA m mar adentro,
+		# afundando devagar (o fundo desce até a cintura)
+		m.limites = Rect2(-105.0, MAR_BEIRA - MAR_ENTRA, 210.0, 75.0 - (MAR_BEIRA - MAR_ENTRA))
+		m.piso = fundo_do_mar
+		m.com_mar = true
 	elif no_campo:
 		m.limites = Rect2(-105.0, CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0, 210.0, 70.0 - (CAMPO_CENTRO.z - CAMPO_TAM.y * 0.5 - 6.0))   # D-181: até o fundo do campo
 	elif no_morro:
@@ -3070,6 +3075,20 @@ static var _mat_morros: ShaderMaterial
 static func ar_dos_morros(cor: Color) -> void:
 	if _mat_morros != null:
 		_mat_morros.set_shader_parameter("ar", cor)
+
+
+## D-359: dá para entrar no mar da Praia. O fundo desce devagar a partir da
+## beira até MAR_FUNDO_MAX (a água chega na cintura) e para em MAR_ENTRA m.
+const MAR_BEIRA := -95.0
+const MAR_ENTRA := 20.0
+const MAR_DESCE := 0.06        ## m de fundo por m mar adentro
+const MAR_FUNDO_MAX := 0.95    ## m abaixo da areia, no máximo
+
+
+static func fundo_do_mar(_x: float, z: float) -> float:
+	if z >= MAR_BEIRA:
+		return 0.0
+	return -minf((MAR_BEIRA - z) * MAR_DESCE, MAR_FUNDO_MAX)
 
 
 ## D-358: as ilhas no mar (x, z, raio em x, raio em z) para a espuma do costão.

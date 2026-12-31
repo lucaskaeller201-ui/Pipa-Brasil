@@ -3993,6 +3993,7 @@ func _posicionar_camera(imediato: bool) -> void:
 		_cam_carinho_aplicado = false
 	_posicionar_camera_sem_zoom(imediato)
 	_camera_sem_nan()
+	_camera_acima_da_agua()
 	if _carinho_ativo() and _no_veiculo == null and not _no_lobby:
 		# D-182: abaixa (em primeira pessoa: os olhos descem e olham o cachorro)
 		_cam_sem_carinho = _camera.global_transform
@@ -4019,6 +4020,17 @@ func _posicionar_camera(imediato: bool) -> void:
 	# abrir o ângulo dividido pelo zoom (pela tangente: 2x mostra metade da altura)
 	var meia := deg_to_rad(_fov_sem_zoom * 0.5)
 	_camera.fov = clampf(rad_to_deg(2.0 * atan(tan(meia) / _zoom_atual)), 2.0, 120.0)
+
+
+## D-359: dentro do mar a câmera nunca desce abaixo da água (por baixo não
+## tem nada desenhado). Acima das ondas mais altas que chegam ali.
+func _camera_acima_da_agua() -> void:
+	if Bairro.solidos == null or not Bairro.solidos.com_mar:
+		return
+	var c := _camera.global_position
+	if c.z < Bairro.MAR_BEIRA + 0.5 and c.y < Oceano.ALTURA + 0.6:
+		c.y = Oceano.ALTURA + 0.6
+		_camera.global_position = c
 
 
 func _posicionar_camera_sem_zoom(imediato: bool) -> void:
