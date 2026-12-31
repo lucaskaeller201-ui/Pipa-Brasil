@@ -10,6 +10,8 @@ render_mode cull_disabled;
 // Quem anda vai e volta ao longo da beira (x), sem conta no processador.
 
 varying vec3 cor;
+varying vec3 cor_roupa;
+varying float alt_peito;   // D-360: > 0 no tronco de quem usa biquíni (a altura no corpo)
 
 vec3 matiz(float h) {
 	vec3 k = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
@@ -44,6 +46,11 @@ void vertex() {
 	VERTEX = v;
 	float peca = COLOR.a;
 	vec3 pele = mix(vec3(0.93, 0.74, 0.6), vec3(0.36, 0.22, 0.14), cd.x);
+	// D-360: metade das pessoas usa biquíni (a parte de cima no peito)
+	// (decidido ponto a ponto no fragmento: a malha é grossa para isso)
+	bool mulher = fract(cd.z * 13.7) > 0.5;
+	alt_peito = (mulher && peca > 0.98 && abs(UV.x) < 0.5) ? UV.y : -1.0;
+	cor_roupa = COLOR.rgb;
 	if (peca > 0.8) {
 		cor = pele;
 	} else if (peca > 0.45) {
@@ -57,6 +64,9 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = cor;
-	ROUGHNESS = 0.8;
-	SPECULAR = 0.25;
+	if (alt_peito > 0.0 && alt_peito > 1.19 && alt_peito < 1.32) {
+		ALBEDO = cor_roupa;
+	}
+	ROUGHNESS = 0.7;
+	SPECULAR = 0.3;
 }

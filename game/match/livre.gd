@@ -1874,6 +1874,7 @@ func _process(delta: float) -> void:
 	_linhas.call("limpar")
 	if _no_bolinha != null:
 		_no_bolinha.visible = false
+	_frustum = _camera.get_frustum()   # D-360: só desenha linha e rabiola que aparecem na tela
 	for f in modo.world.flyers:
 		var fl: Flyer = f
 		if _tomadas.has(fl):
@@ -1905,6 +1906,8 @@ func _process(delta: float) -> void:
 			pass
 		elif fl.line != null and fl.tag == 0 and _saida_t < SAIDA_DA_MAO:
 			pass   # D-176: a pipa ainda saindo da mão (a linha aparece quando ela chega)
+		elif fl.line != null and fl.tag != 0 and not _na_tela(fl.line.pos):
+			pass   # D-360: a linha do rival fora da tela (atrás de você, de lado) não é desenhada
 		elif fl.line != null:
 			# D-142: linha de rival longe (mais de 50 m da câmera até a pipa):
 			# desenha só pelos pontos da física (sem pontos extras de curva)
@@ -1913,7 +1916,7 @@ func _process(delta: float) -> void:
 			if fl.tag > 0 and suave_l >= 2 and fl.line_kind >= 0 and fl.line_kind < Estilos.LINHAS.size():
 				cores_l = Estilos.LINHAS[fl.line_kind].get("cores", [])   # D-352: a linha de 2–3 cores do bot (de perto)
 			_linhas.call("desenhar_cadeia", _linha_visual(_linha_da_mao(fl.line.pos) if fl.tag == 0 else fl.line.pos), cor.lerp(Color(1.0, 0.1, 0.05), clampf(fl.line.max_wear() / fl.line.strength, 0.0, 1.0)), 0.0012, 1.0, suave_l, cores_l if cores_l.size() > 1 and fl.line.max_wear() < 0.3 * fl.line.strength else [])
-		if fl.trailing_line != null:
+		if fl.trailing_line != null and _na_tela(fl.trailing_line.pos):
 			_linhas.call("desenhar_cadeia", _linha_visual(_sem_vs(fl.trailing_line.pos)), cor, 0.0012)
 		if fl.holding > 0 and not fl.cut:
 			_desenhar_voltas(fl)
@@ -1926,7 +1929,7 @@ func _process(delta: float) -> void:
 			# D-211: até 160 m (a rabiola de 15 m se vê de longe: a aparada lá
 			# longe aparecia sem rabiola); presa numa linha, sempre
 			var d2_r := fl.kite.position.distance_squared_to(_camera.global_position)
-			if fl.tag == 0 or d2_r < 25600.0 or fl.caught_by != null:
+			if (fl.tag == 0 or d2_r < 25600.0 or fl.caught_by != null) and (fl.tag == 0 or _na_tela(fl.tail.pos, 1.0)):
 				var rab_pts := rabiola_no_desenho(fl.kite, fl.tail.pos, KiteView.escala_de(estilo))   # D-354
 				_linhas.call("desenhar_cadeia", rab_pts, Color(0.9, 0.9, 0.9, 0.8), 0.0008, 0.5, 4 if fl.tag == 0 else (2 if d2_r < 4900.0 else 1))   # D-150: barbante da rabiola mais liso
 				var fitas: Array = estilo["fitas"]
@@ -4020,6 +4023,33 @@ func _posicionar_camera(imediato: bool) -> void:
 	# abrir o ângulo dividido pelo zoom (pela tangente: 2x mostra metade da altura)
 	var meia := deg_to_rad(_fov_sem_zoom * 0.5)
 	_camera.fov = clampf(rad_to_deg(2.0 * atan(tan(meia) / _zoom_atual)), 2.0, 120.0)
+
+
+## D-360: os planos da câmera neste quadro (para não desenhar o que não aparece).
+var _frustum: Array[Plane] = []
+
+
+## D-360: algum pedaço da cadeia (pela caixa que envolve os pontos, com folga
+## de `folga` m para a fita e a largura) pode aparecer na tela? Com muitos bots,
+## metade das linhas e rabiolas fica atrás ou do lado: o desenho delas (feito
+## no processador, ponto a ponto) era o que mais pesava depois da física.
+func _na_tela(pts: PackedVector3Array, folga := 0.5) -> bool:
+	var n := pts.size()
+	if n == 0 or _frustum.is_empty():
+		return true
+	var mn := pts[0]
+	var mx := pts[0]
+	for i in range(1, n):
+		mn = mn.min(pts[i])
+		mx = mx.max(pts[i])
+	var c := (mn + mx) * 0.5
+	var e := (mx - mn) * 0.5 + Vector3(folga, folga, folga)
+	for pl in _frustum:
+		var nn := pl.normal
+		# os planos da câmera apontam para fora: a caixa toda do lado de fora
+		if pl.distance_to(c) - (absf(nn.x) * e.x + absf(nn.y) * e.y + absf(nn.z) * e.z) > 0.0:
+			return false
+	return true
 
 
 ## D-359: dentro do mar a câmera nunca desce abaixo da água (por baixo não

@@ -210,18 +210,81 @@ func _caixa_p(st: SurfaceTool, c: Vector3, t: Vector3, peca: float, perna: float
 			st.add_vertex(xf * (pts[i] as Vector3))
 
 
-## Pessoa em pé (frente +z), 1,7 m. xf leva para outra pose.
+## D-360: pedaço do corpo arredondado (o Lucas: "quadrados que nem boneco de
+## Minecraft"): uma cápsula de `a` até `b`, raio r0 em `a` e r1 em `b`, com as
+## pontas redondas. `achata` aperta a grossura na frente/trás (tronco).
+## UV como em _caixa_p (perna, quadril); nos pedaços sem perna, UV.y leva a
+## altura do ponto no corpo em pé (o shader acha o peito para o biquíni).
+func _capsula_p(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, peca: float, perna: float, quadril: float, xf := Transform3D.IDENTITY, achata := 1.0, lados := 8) -> void:
+	var eixo := b - a
+	var comp := eixo.length()
+	if comp < 1e-5:
+		eixo = Vector3.UP
+		comp = 0.0
+	else:
+		eixo /= comp
+	var u := eixo.cross(Vector3.FORWARD if absf(eixo.z) < 0.9 else Vector3.RIGHT).normalized()
+	var w := eixo.cross(u).normalized()
+	# o "achata" vale para a direção z do corpo (frente/trás)
+	if absf(w.z) > absf(u.z):
+		w *= achata
+	else:
+		u *= achata
+	# anéis: meia esfera em a (2 anéis), o corpo, meia esfera em b (2 anéis)
+	var aneis: Array = []   # [centro, raio, direção ao longo do eixo da normal]
+	for k in [-1.0, -0.7, 0.0]:
+		var ang: float = k * PI * 0.5
+		aneis.append([a + eixo * (sin(ang) * r0), cos(ang) * r0, sin(ang)])
+	for k in [0.0, 0.7, 1.0]:
+		var ang2: float = k * PI * 0.5
+		aneis.append([b + eixo * (sin(ang2) * r1), cos(ang2) * r1, sin(ang2)])
+	var pts: Array = []
+	var nrs: Array = []
+	for an in aneis:
+		var linha_p: Array = []
+		var linha_n: Array = []
+		for j in lados:
+			var t := TAU * float(j) / lados
+			var radial := u * cos(t) + w * sin(t)
+			linha_p.append((an[0] as Vector3) + radial * float(an[1]))
+			linha_n.append((radial * sqrt(maxf(1.0 - float(an[2]) * float(an[2]), 0.0)) + eixo * float(an[2])).normalized())
+		pts.append(linha_p)
+		nrs.append(linha_n)
+	for r in aneis.size() - 1:
+		for j in lados:
+			var j2 := (j + 1) % lados
+			var quad := [[r, j], [r + 1, j], [r + 1, j2], [r, j], [r + 1, j2], [r, j2]]
+			for q in quad:
+				var pp: Vector3 = pts[q[0]][q[1]]
+				var nn: Vector3 = nrs[q[0]][q[1]]
+				st.set_color(Color(1, 1, 1, peca))
+				st.set_uv(Vector2(perna, quadril if absf(perna) > 0.5 else pp.y))
+				st.set_normal((xf.basis * nn).normalized())
+				st.add_vertex(xf * pp)
+
+
+## Pessoa em pé (frente +z), 1,7 m, arredondada (D-360). xf leva para outra pose.
+## Pele: 0,95; o tronco 1,0 (é onde vai a parte de cima do biquíni).
 func _corpo(st: SurfaceTool, xf := Transform3D.IDENTITY, pernas := true) -> void:
 	var q := 0.86
 	if pernas:
-		for s: float in [-1.0, 1.0]:
-			_caixa_p(st, Vector3(s * 0.09, 0.42, 0.0), Vector3(0.13, 0.84, 0.14), 1.0, s, q, xf)
-	_caixa_p(st, Vector3(0.0, 0.87, 0.0), Vector3(0.35, 0.2, 0.19), 0.6, 0.0, q, xf)
-	_caixa_p(st, Vector3(0.0, 1.21, 0.0), Vector3(0.34, 0.5, 0.2), 1.0, 0.0, q, xf)
-	for s: float in [-1.0, 1.0]:
-		_caixa_p(st, Vector3(s * 0.23, 1.15, 0.0), Vector3(0.09, 0.6, 0.1), 1.0, 0.0, q, xf)
-	_caixa_p(st, Vector3(0.0, 1.6, 0.0), Vector3(0.2, 0.24, 0.22), 1.0, 0.0, q, xf)
-	_caixa_p(st, Vector3(0.0, 1.73, -0.01), Vector3(0.22, 0.07, 0.24), 0.1, 0.0, q, xf)
+		for sx: float in [-1.0, 1.0]:
+			_capsula_p(st, Vector3(sx * 0.095, 0.86, 0.0), Vector3(sx * 0.1, 0.09, 0.0), 0.075, 0.045, 0.95, sx, q, xf)
+			# o pé, para a frente
+			_capsula_p(st, Vector3(sx * 0.1, 0.05, -0.02), Vector3(sx * 0.11, 0.04, 0.12), 0.042, 0.035, 0.95, sx, q, xf)
+	# sunga / parte de baixo do biquíni
+	_capsula_p(st, Vector3(-0.1, 0.88, 0.0), Vector3(0.1, 0.88, 0.0), 0.115, 0.115, 0.6, 0.0, q, xf, 0.8)
+	# tronco: cintura mais fina, peito e ombros mais largos
+	_capsula_p(st, Vector3(0.0, 0.96, 0.0), Vector3(0.0, 1.3, 0.0), 0.13, 0.16, 1.0, 0.0, q, xf, 0.7)
+	_capsula_p(st, Vector3(-0.13, 1.37, 0.0), Vector3(0.13, 1.37, 0.0), 0.075, 0.075, 1.0, 0.0, q, xf, 0.9)
+	# braços (ombro ao pulso) e as mãos
+	for sx: float in [-1.0, 1.0]:
+		_capsula_p(st, Vector3(sx * 0.2, 1.38, 0.0), Vector3(sx * 0.25, 0.93, 0.02), 0.05, 0.034, 0.95, 0.0, q, xf)
+		_capsula_p(st, Vector3(sx * 0.255, 0.9, 0.025), Vector3(sx * 0.26, 0.83, 0.03), 0.036, 0.03, 0.95, 0.0, q, xf)
+	# pescoço, cabeça e cabelo (por cima e atrás)
+	_capsula_p(st, Vector3(0.0, 1.4, 0.0), Vector3(0.0, 1.5, 0.0), 0.05, 0.05, 0.95, 0.0, q, xf)
+	_capsula_p(st, Vector3(0.0, 1.58, 0.005), Vector3(0.0, 1.66, 0.0), 0.1, 0.095, 0.95, 0.0, q, xf, 1.05)
+	_capsula_p(st, Vector3(0.0, 1.66, -0.025), Vector3(0.0, 1.69, -0.03), 0.104, 0.09, 0.1, 0.0, q, xf, 1.05)
 
 
 func _malha_pose(pose: String) -> ArrayMesh:
@@ -237,8 +300,9 @@ func _malha_pose(pose: String) -> ArrayMesh:
 		"sentado":
 			_caixa_p(st, Vector3(0.0, 0.01, 0.2), Vector3(0.95, 0.02, 1.9), 0.3, 0.0, 0.0)
 			# pernas esticadas para a frente, o tronco em pé (sem as pernas de pé)
-			for s: float in [-1.0, 1.0]:
-				_caixa_p(st, Vector3(s * 0.09, 0.09, 0.42), Vector3(0.13, 0.14, 0.84), 1.0, 0.0, 0.0)
+			for sx: float in [-1.0, 1.0]:
+				_capsula_p(st, Vector3(sx * 0.1, 0.1, 0.05), Vector3(sx * 0.11, 0.07, 0.85), 0.075, 0.045, 0.95, 0.0, 0.0)
+				_capsula_p(st, Vector3(sx * 0.11, 0.09, 0.85), Vector3(sx * 0.11, 0.2, 0.9), 0.04, 0.035, 0.95, 0.0, 0.0)
 			_corpo(st, Transform3D(Basis.IDENTITY, Vector3(0.0, -0.72, 0.0)), false)
 	return st.commit()
 

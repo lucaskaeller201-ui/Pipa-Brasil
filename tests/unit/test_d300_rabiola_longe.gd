@@ -7,6 +7,7 @@ const LinesView := preload("res://game/views/lines_view.gd")
 
 func _extensao(dist: float, comp_rabiola: float) -> Array:
 	var v: MeshInstance3D = LinesView.new()
+	v.set("fitas_na_gpu", false)   # D-360: confere a forma da fita (o mesmo desenho que o fita.gdshader)
 	tree.root.add_child(v)
 	v.set("camera_position", Vector3.ZERO)
 	var pts := PackedVector3Array()

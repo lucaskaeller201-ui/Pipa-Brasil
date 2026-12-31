@@ -44,6 +44,7 @@ func test_todos_os_desenhos_montam_a_pipa() -> void:
 
 func test_rabiola_tem_fitinhas() -> void:
 	var l: MeshInstance3D = LinesView.new()
+	l.set("fitas_na_gpu", false)   # D-360: confere a forma da fita (o mesmo desenho que o fita.gdshader)
 	l.set("camera_position", Vector3(0.0, -1.0, 2.0))   # de perto: fita com todos os pedaços
 	var pontos := PackedVector3Array()
 	for i in 11:
@@ -80,6 +81,7 @@ func test_rabiola_tem_fitinhas() -> void:
 ## D-300: mas aparecem (sumiam, e a rabiola parecia curta).
 func test_rabiola_de_longe_nao_engrossa() -> void:
 	var l: MeshInstance3D = LinesView.new()
+	l.set("fitas_na_gpu", false)   # D-360: confere a forma da fita (o mesmo desenho que o fita.gdshader)
 	l.set("camera_position", Vector3(0.0, 0.0, 120.0))
 	l.set("min_width_per_meter", 0.002)
 	var pontos := PackedVector3Array()

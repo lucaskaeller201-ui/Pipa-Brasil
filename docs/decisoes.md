@@ -74,6 +74,38 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-360 — Banhistas redondos, cerca aberta nas ruas, rabiolas na placa de vídeo (2026-12-31)
+
+O Lucas (print da Praia, pôr do sol): "os bonecos na praia deitados e em pé
+estão quadrados que nem Minecraft"; "carros e motos atravessam a mureta do
+limite"; "com muitos bots o FPS cai muito".
+
+- **Banhistas** (`fundo_vivo.gd`): as caixas viraram cápsulas (`_capsula_p`):
+  pernas afinando até o tornozelo, pés, quadril com a sunga, cintura fina e
+  peito largo (achatado na frente/trás), ombros, braços com mãos, pescoço,
+  cabeça e cabelo. 3.360 pontos por pessoa (34 pessoas, MultiMesh). Metade
+  com a parte de cima do biquíni (decidida no fragmento pela altura no corpo,
+  `alt_peito`). O andar continua igual (as pernas giram no quadril).
+- **Cerca**: o trânsito (D-137) entra e sai pelas pontas das ruas, que ficam
+  fora do limite de andar; a cerca (D-352) fechava as ruas. Agora `_cerca_cabe`
+  deixa aberto onde é rua (`_na_rua`): a rua continua para fora do mapa. O
+  limite de andar não mudou.
+- **Muitos bots** (medido no computador, partida de verdade, 19 bots): física
+  ~30-48 ms e "linhas" 7-10 ms por quadro; das linhas, as fitinhas eram 3/4
+  (cada fita montada ponto a ponto no processador). Agora:
+  - as fitinhas viram instâncias de uma MultiMesh (`LinesView._fita_gpu`); a
+    forma (curva mole, torção, tremor, escurecido) é feita no
+    `fita.gdshader` com as mesmas contas de `_fita` (que fica para os testes
+    da forma, `fitas_na_gpu = false`);
+  - linha, linha da avoada e rabiola de rival fora da tela não são desenhadas
+    (`_na_tela`: a caixa dos pontos contra os planos da câmera).
+  - "linhas" caiu para 3,7-4,7 ms com 19 bots. A física não mudou: cada bot
+    tem linha, rabiola e pipa de verdade, e com 19 ela pesa (é o limite do
+    celular). A válvula da D-298 continua limitando as avoadas.
+
+Teste: `tests/unit/test_d360.gd`; `test_estilos` e `test_d300` conferem a
+forma das fitas no caminho do processador.
+
 ### D-359 — Entrar no mar da Praia (2026-12-31)
 
 O Lucas: "podia deixar entrar na água até certa quantidade de metros, uns 20".

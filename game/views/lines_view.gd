@@ -19,6 +19,14 @@ var _material := StandardMaterial3D.new()
 var camera_position := Vector3.ZERO
 var min_width_per_meter := 0.002
 
+## D-360: as fitinhas vão para a placa de vídeo (uma instância por fita, a
+## forma no fita.gdshader). false: montadas ponto a ponto no processador como
+## antes (os testes da forma da fita usam esse caminho).
+var fitas_na_gpu := true
+var _mm_fitas: MultiMeshInstance3D
+var _fb := PackedFloat32Array()   ## 20 números por fita (posição 3×4, cor, custom)
+var n_fitas := 0
+
 
 func _init() -> void:
 	mesh = _am
@@ -30,6 +38,7 @@ func _init() -> void:
 
 
 func limpar() -> void:
+	n_fitas = 0
 	_tv.clear()
 	_tc.clear()
 	_lv.clear()
@@ -46,6 +55,7 @@ func _marcar() -> void:
 ## Sobe as listas para a malha (uma vez por quadro).
 func _enviar() -> void:
 	_marcado = false
+	_enviar_fitas()
 	_am.clear_surfaces()
 	for par in [[_tv, _tc, Mesh.PRIMITIVE_TRIANGLES], [_lv, _lc, Mesh.PRIMITIVE_LINES]]:
 		var v: PackedVector3Array = par[0]
@@ -206,9 +216,100 @@ func desenhar_fitinhas(pontos: PackedVector3Array, cores: Array, tempo: float, c
 			var metade := -1.0 if k % 2 == 0 else 1.0
 			# D-236: fina de perto (1 cm), mas nunca menor que ~1 ponto na tela,
 			# senão de longe a fita vira poeira e a rabiola some
-			_fita(c, dir, lado * metade, normal, 2.0 * comp * cresce * (0.85 + 0.3 * h), cf, tempo, k, n, maxf(MEIA_LARGURA_FITA, px * 0.9))
+			if fitas_na_gpu:
+				_fita_gpu(c, dir, lado * metade, normal, 2.0 * comp * cresce * (0.85 + 0.3 * h), cf, k, n, maxf(MEIA_LARGURA_FITA, px * 0.9))
+			else:
+				_fita(c, dir, lado * metade, normal, 2.0 * comp * cresce * (0.85 + 0.3 * h), cf, tempo, k, n, maxf(MEIA_LARGURA_FITA, px * 0.9))
 			k += 1
 		falta -= (seg - andou)
+
+
+## D-360: uma fita para a placa de vídeo: só o nó (c), os eixos (para onde
+## sai, a normal, para trás) e os números dela. A forma é feita no fita.gdshader
+## com as mesmas contas de _fita.
+func _fita_gpu(c: Vector3, dir: Vector3, saida: Vector3, normal: Vector3, comp: float, cor: Color, semente: int, n: int, meia_largura: float) -> void:
+	var i := n_fitas * 20
+	if i + 20 > _fb.size():
+		_fb.resize(maxi(_fb.size() * 2, 256 * 20))   # cresce com folga (o resto fica de fora: visible_instance_count)
+	_fb[i] = saida.x
+	_fb[i + 1] = normal.x
+	_fb[i + 2] = dir.x
+	_fb[i + 3] = c.x
+	_fb[i + 4] = saida.y
+	_fb[i + 5] = normal.y
+	_fb[i + 6] = dir.y
+	_fb[i + 7] = c.y
+	_fb[i + 8] = saida.z
+	_fb[i + 9] = normal.z
+	_fb[i + 10] = dir.z
+	_fb[i + 11] = c.z
+	_fb[i + 12] = cor.r
+	_fb[i + 13] = cor.g
+	_fb[i + 14] = cor.b
+	_fb[i + 15] = cor.a
+	_fb[i + 16] = comp
+	_fb[i + 17] = float(semente)
+	_fb[i + 18] = meia_largura
+	_fb[i + 19] = 1.0 if n > 2 else 0.0
+	n_fitas += 1
+
+
+## A malha de uma fita: tira de 6 pedaços (UV.x de 0 na raiz a 1 na ponta,
+## UV.y −1/+1 os dois lados).
+static func _malha_fita() -> ArrayMesh:
+	var n := 6
+	var vs := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var cs := PackedColorArray()
+	for j in n + 1:
+		for lado in [-1.0, 1.0]:
+			vs.append(Vector3.ZERO)
+			uv.append(Vector2(float(j) / n, lado))
+			cs.append(Color.WHITE)
+	var idx := PackedInt32Array()
+	for j in n:
+		var a := j * 2
+		idx.append_array([a, a + 1, a + 3, a, a + 3, a + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_COLOR] = cs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
+	return m
+
+
+func _enviar_fitas() -> void:
+	if _mm_fitas == null:
+		if n_fitas == 0:
+			return
+		_mm_fitas = MultiMeshInstance3D.new()
+		_mm_fitas.name = "Fitas"
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = _malha_fita()
+		_mm_fitas.multimesh = mm
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://game/views/shaders/fita.gdshader")
+		_mm_fitas.material_override = mat
+		_mm_fitas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mm_fitas.top_level = true   # as posições já são do mundo
+		add_child(_mm_fitas)
+		_mm_fitas.global_transform = Transform3D.IDENTITY
+		# a caixa de todas as fitas: o céu todo (não some por estar fora da caixa)
+		_mm_fitas.custom_aabb = AABB(Vector3(-2000.0, -50.0, -2000.0), Vector3(4000.0, 1000.0, 4000.0))
+	var m := _mm_fitas.multimesh
+	var cap := _fb.size() / 20
+	if m.instance_count != cap:
+		m.instance_count = cap   # (só quando a lista cresce)
+	if n_fitas > 0:
+		m.buffer = _fb
+	m.visible_instance_count = n_fitas
 
 
 ## Uma fita: presa pela ponta no nó, vai para trás com o barbante (o vento leva)

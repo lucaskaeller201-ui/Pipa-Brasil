@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## 0.151.2 — 2026-12-31
+
+- Gente na areia arredondada (braços, pernas, tronco, cabeça e cabelo), não mais "boneco de Minecraft"; metade com biquíni (D-360).
+- A cerca do limite fica aberta onde cruza uma rua: carros e motos saem e entram por ali, não atravessam mais a cerca (D-360).
+- Com muitos bots: as fitinhas das rabiolas são desenhadas pela placa de vídeo e as linhas e rabiolas fora da tela não são desenhadas. Com 19 bots o desenho das linhas caiu de ~8 para ~4 ms por quadro (D-360).
+
 ## 0.151.1 — 2026-12-31
 
 - Dá para entrar no mar da Praia até 20 m da areia. O fundo desce devagar até a água chegar na cintura; a câmera nunca desce abaixo da água (D-359).

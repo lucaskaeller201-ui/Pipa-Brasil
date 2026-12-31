@@ -413,6 +413,10 @@ static func _cerca_cabe(m: MundoSolido, p0: Vector2, p1: Vector2, praia: bool) -
 		var p := p0.lerp(p1, k / 6.0)
 		if praia and p.y < -38.0:
 			return false
+		# D-360: onde a cerca cruza uma rua fica aberta (a rua continua para
+		# fora do mapa; os carros e as motos passam por ali, não pela cerca)
+		if _na_rua(p.x, p.y, 0.5, 0.5):
+			return false
 		var y0 := chao_y(p.x, p.y)
 		for i in m.perto(p.x, p.y, 0.6):
 			var sd: Dictionary = m.solidos[i]
