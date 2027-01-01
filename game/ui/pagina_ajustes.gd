@@ -17,6 +17,8 @@ const Economia := preload("res://game/loja/economia.gd")
 const Bairro := preload("res://game/world/bairro.gd")
 const Ambiente := preload("res://game/world/ambiente.gd")
 const Musica := preload("res://game/audio/musica.gd")
+const Idade := preload("res://game/main/idade.gd")
+const BuildInfo := preload("res://game/main/build_info.gd")
 
 const PARTES := [["jogo", "JOGO", "mapa"], ["som", "SOM E CÂMERA", "som"], ["graficos", "GRÁFICOS", "graficos"], ["controles", "CONTROLES", "pipa"], ["conta", "CONTA", "trofeu"]]
 const CREDITOS := "Personagens: Microsoft Rocketbox (MIT) · árvores e texturas: Poly Haven (CC0) · coqueiros: Yughues (CC0), hamzaunity3d e 00amza (CC BY) · casas: iagoDev e alexferrart3D · mãos: nikita887H · fontes: Baloo 2, Luckiest Guy, Anton e Roboto (OFL) · motor: Godot (MIT)"
@@ -203,11 +205,12 @@ func trocar_parte(qual: String) -> void:
 				fps.append([f, "∞" if f == 0 else str(f)])
 			_escolha("FPS", "Limite de FPS", fps, func() -> Variant: return int(host.get("_limite_fps")), "fps",
 				"Quantas imagens por segundo. Celular esquentando ou travando: escolha LEVE e 30.")
-			_escolha("Diagnostico", "Mostrar FPS e desempenho", [[true, "LIGADO"], [false, "DESLIGADO"]],
-				func() -> Variant:
-					var d: Object = host.get("_diag")
-					return d != null and bool(d.get("ligado")), "diag",
-				"Um painel pequeno no canto com os quadros por segundo.")
+			if not BuildInfo.versao_da_loja():   # D-362: ferramenta de teste fica fora da loja
+				_escolha("Diagnostico", "Mostrar FPS e desempenho", [[true, "LIGADO"], [false, "DESLIGADO"]],
+					func() -> Variant:
+						var d: Object = host.get("_diag")
+						return d != null and bool(d.get("ligado")), "diag",
+					"Um painel pequeno no canto com os quadros por segundo.")
 			_atualizar_desc_graficos()
 		"controles":
 			_escolha("Puxar", "Puxar a linha", [[true, "BOTÃO PUXAR"], [false, "DESLIZAR PARA BAIXO"]],
@@ -238,6 +241,11 @@ func trocar_parte(qual: String) -> void:
 			b.pressed.connect(_apertou_apagar)
 			_botao_apagar = b
 			_cartao("Começar de novo", "Apaga Kcoins, mochila, XP, missões e recordes. Os ajustes ficam. Pede dois toques.", b, 0.4)
+			_cartao("Idade", Idade.texto())   # D-362
+			var bpol := E.botao("ABRIR", false, 20, 56.0)
+			bpol.name = "Privacidade"
+			bpol.pressed.connect(func() -> void: OS.shell_open(PAGINA_PRIVACIDADE))
+			_cartao("Privacidade", "O que o jogo guarda (tudo fica neste aparelho) e o que ele não faz com os seus dados.", bpol, 0.4)
 			var bp := E.botao("ENVIAR PROBLEMA", false, 20, 56.0)
 			bp.name = "EnviarProblema"
 			bp.pressed.connect(_enviar_problema)
@@ -248,6 +256,8 @@ func trocar_parte(qual: String) -> void:
 ## D-325: abre um problema novo no GitHub do jogo, com o relatório já escrito
 ## (e copia o relatório, para colar onde quiser).
 const PAGINA_PROBLEMAS := "https://github.com/lucaskaeller201-ui/pipa-brasil/issues/new"
+## D-362: a política de privacidade (publicada junto com a página do jogo)
+const PAGINA_PRIVACIDADE := "https://lucaskaeller201-ui.github.io/Pipa-Brasil/privacidade.html"
 
 
 func relatorio() -> String:
@@ -289,7 +299,8 @@ const ICONES := {"Seu nome": "chat", "Mapa": "mapa", "Hora": "sol", "Dica dos ge
 	"Tutorial da primeira vez": "play", "Efeitos sonoros": "som", "Música do lobby": "som", "Música da partida": "som",
 	"Vibração": "chat", "Câmera": "camera", "Qualidade gráfica": "graficos", "Limite de FPS": "graficos",
 	"Mostrar FPS e desempenho": "lab", "Puxar a linha": "carretel",
-	"Seu progresso": "trofeu", "Começar de novo": "engrenagem", "Achou um problema?": "chat"}
+	"Seu progresso": "trofeu", "Começar de novo": "engrenagem", "Achou um problema?": "chat",
+	"Idade": "bone", "Privacidade": "olhos"}
 
 
 class _Icone extends Control:

@@ -1117,7 +1117,7 @@ func _carregar_preferencias() -> void:
 			_limite_fps = int(lf)
 		var dg: Variant = (dados as Dictionary).get("diagnostico", null)
 		if dg is bool:
-			_diag_salvo = dg
+			_diag_salvo = dg and not BuildInfo.versao_da_loja()   # D-362
 		# D-276: nome, dicas e câmera
 		var nome_salvo: Variant = (dados as Dictionary).get("nome", null)
 		if nome_salvo is String and String(nome_salvo).strip_edges() != "":
@@ -6060,6 +6060,7 @@ func _criar_ajustes(raiz: Control) -> void:
 		_texto_diag()
 		_salvar_preferencias())
 	_texto_diag()
+	_botao_diag.visible = not BuildInfo.versao_da_loja()   # D-362: na loja, sem ferramenta de teste
 	# rodapé: a versão e o Voltar ao lobby (D-161: dois toques)
 	var rodape := HBoxContainer.new()
 	rodape.add_theme_constant_override("separation", 16)

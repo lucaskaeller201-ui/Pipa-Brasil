@@ -50,6 +50,11 @@ Livre. Sem violência contra pessoas, sem compras com dinheiro de verdade
 
 ## Privacidade
 
+Página: https://lucaskaeller201-ui.github.io/Pipa-Brasil/privacidade.html
+(fonte: `tools/web/privacidade.html`, D-362). Atualizar antes de entrar
+compra, anúncio, conta ou jogo online. Falta o Lucas decidir um e-mail de
+contato (a loja pede).
+
 O jogo não coleta dados. O progresso fica salvo só no aparelho. O botão
 "Enviar problema" (Ajustes > Conta) só abre a página de problemas do GitHub
 com a versão, o aparelho e os ajustes escritos; nada é enviado sozinho.
@@ -62,7 +67,19 @@ com a versão, o aparelho e os ajustes escritos; nada é enviado sozinho.
   o nome e o ícone do jogo (D-325).
 - Tutorial da primeira vez (D-325).
 
+- Política de privacidade e botão em Ajustes > Conta (D-362).
+- Idade pelo sinal da loja; sem ele, modo para todas as idades (D-362).
+- AAB para a Play Store gerado pelo CI (preset "Android Loja", D-362).
+
 ## O que falta (decisão do Lucas)
+
+- Chave de envio da Play Store (upload key) guardada nos segredos do GitHub
+  (PLAY_UPLOAD_KEYSTORE_BASE64, _ALIAS, _PASSWORD): sem ela o AAB sai só de
+  teste.
+- Compras (gemas, passe de temporada) com o Google Play Billing e o StoreKit,
+  o plugin do sinal de idade da loja (Google Play Age Signals / Apple Declared
+  Age Range) e anúncios opcionais: só adulto confirmado pela loja
+  (`game/main/idade.gd`).
 
 - Conta de desenvolvedor na Google Play (taxa única) ou publicar o .apk por
   fora; a App Store da Apple exige conta paga anual e um Mac para o build

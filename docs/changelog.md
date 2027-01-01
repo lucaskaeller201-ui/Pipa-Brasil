@@ -1,5 +1,12 @@
 # Histórico de alterações
 
+## 0.152.0 — 2027-01-01
+
+- Política de privacidade publicada junto com o jogo (`privacidade.html`) e botão em Ajustes > Conta (D-362).
+- Idade: o jogo não pergunta (o ECA Digital veda a autodeclaração); quem informa é a loja. Sem o sinal da loja, modo para todas as idades: sem compras com dinheiro e sem anúncios. Cartão em Ajustes > Conta (D-362).
+- Versão da loja (marca "loja"): sem o painel de diagnóstico e sem o laboratório no pacote (D-362).
+- CI: novo trabalho "Versão para a Play Store (AAB)", com o build do Gradle; sai assinado quando houver a chave de envio nos segredos (D-362).
+
 ## 0.151.3 — 2026-12-31
 
 - Guardar uma pipa com a rabiola decepada: o pipeiro não faz mais a animação de enrolar o que não existe; com um pedaço, enrola só o pedaço, mais rápido e no tamanho certo (D-361).

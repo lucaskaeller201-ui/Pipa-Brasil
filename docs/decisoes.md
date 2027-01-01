@@ -74,6 +74,35 @@ Pedido do Lucas (0.69.0):
   menu e com o jogo pausado, 15 quadros por segundo (nada se mexe ali). A
   física e a jogabilidade não mudam.
 
+### D-362 — Preparação para as lojas: privacidade, idade, versão da loja e AAB (2027-01-01)
+
+O Lucas quer publicar na Play Store e na App Store e aprovou começar pelo
+que falta dentro do jogo e não depende de conta em loja.
+
+- Política de privacidade: `tools/web/privacidade.html`, copiada pelo CI
+  para a página (`.../Pipa-Brasil/privacidade.html`); botão ABRIR em Ajustes
+  > Conta. Descreve o que o jogo faz hoje: nada de cadastro, anúncio, compra,
+  análise ou envio de dados; o progresso fica no aparelho.
+- Idade: a pergunta "quantos anos você tem" foi descartada porque o ECA
+  Digital (Lei 15.211/2025) veda a autodeclaração como verificação e manda as
+  lojas entregarem um sinal de idade aos apps. `game/main/idade.gd` guarda a
+  faixa (desconhecida, criança, adolescente, adulto); só o plugin da loja a
+  define. Sem o sinal: modo para todas as idades, `pode_compra_real()` e
+  `pode_anuncio()` falsos. O futuro código de compras e anúncios consulta
+  esse módulo.
+- Versão da loja: preset "Android Loja" com a marca `loja`
+  (`BuildInfo.versao_da_loja()`): sem o diagnóstico (escolha em Ajustes e
+  botão da partida) e sem `game/lab`, `scenes/lab`, `tools` no pacote. O link
+  do iPhone e o APK continuam com o diagnóstico (o Lucas usa nos relatórios).
+- AAB: o preset da loja usa o build do Gradle com formato AAB (o que a Play
+  Store pede). Trabalho novo no CI, "Versão para a Play Store (AAB)", depois
+  dos builds e junto com a página (não atrasa o link); instala o modelo de
+  build do Android e exporta. Com os segredos da chave de envio sai assinado
+  (release); sem eles, sai com a chave de teste. Não trava o resto se falhar.
+  O AAB vai para a release `ultima-versao`.
+
+Teste: `tests/unit/test_d362.gd`.
+
 ### D-361 — Enrolar só a rabiola que sobrou; MÃOS LIVRES (2026-12-31)
 
 O Lucas descobriu por que achava que algumas pipas não tinham a animação de
