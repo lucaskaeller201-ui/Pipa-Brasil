@@ -338,8 +338,16 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p build/android
-          timeout 300 godot --headless --path . --install-android-build-template 2>&1 | tail -5 || true
-          test -d android/build || (echo "::error::O modelo de build do Android não foi instalado" && exit 1)
+          # o modelo de build do Android (o que o editor faz em Projeto > Instalar
+          # modelo de build do Android): o código do android_source.zip em
+          # android/build e a versão em android/.build_version
+          TV=$(head -n1 ~/godot-templates/templates/version.txt | tr -d '[:space:]')
+          rm -rf android && mkdir -p android/build
+          unzip -q ~/godot-templates/templates/android_source.zip -d android/build
+          echo "$TV" > android/.build_version
+          touch android/build/.gdignore
+          chmod +x android/build/gradlew || true
+          test -f android/build/build.gradle || (echo "::error::O modelo de build do Android não foi instalado" && exit 1)
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$HOME/upload.keystore"
             export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/upload.keystore"
